@@ -1215,7 +1215,7 @@
       say(`${legsDef.length > 1 ? `Étape ${k + 1}/${legsDef.length} : ` : ''}calcul de la route, du vent et du relief…`);
       const b = await compute(fk, userIds);
       say(`${legsDef.length > 1 ? `Étape ${k + 1}/${legsDef.length} : ` : ''}GRAMET, coupe météo de la route…`);
-      b.gramet = await gramet(b).catch((e) => ({ err: e.message }));
+      b.gramet = await PV.gramet(b).catch((e) => ({ err: e.message }));
       b.stage = k + 1; b.nStages = legsDef.length;
       b.night = nightInfo(b);
       try {   // échantillonne la route tous les ~5 NM pour trouver les départements traversés
@@ -1402,7 +1402,7 @@
           <p class="meta">Données OpenStreetMap incomplètes (hauteur des pylônes rarement connue) : compléter avec la carte OACI et les NOTAM d'obstacles. Turbulence de sillage derrière les éoliennes.</p>`;
         if (routeLayer) { o.turbines.forEach((t) => L.circleMarker(t.p, { radius: 3, color: '#fff', weight: 1, fillColor: '#00e5ff', fillOpacity: 1 }).bindTooltip(`Éolienne${t.ft ? ` ${t.ft} ft` : ''}`, { className: 'tip' }).addTo(routeLayer));
           o.lines.forEach((l) => L.circleMarker(l.p, { radius: 6, color: '#ffd60a', weight: 3, fillOpacity: 0 }).bindTooltip(`Ligne haute tension${l.kv ? ` ${l.kv} kV` : ''}`, { className: 'tip' }).addTo(routeLayer)); }
-        const sv = $('#pf-vp' + sfx); if (sv && b.vprofile) { sv.outerHTML = cutSvg(b.vprofile, b, { id: 'pf-vp' + sfx }); cursorOn(b, $('#pf-vp' + sfx), $('#pf-vpinfo' + sfx)); }
+        const sv = $('#pf-vp' + sfx); if (sv && b.vprofile) { sv.outerHTML = PV.cutSvg(b.vprofile, b, { id: 'pf-vp' + sfx }); PV.cursorOn(b, $('#pf-vp' + sfx), $('#pf-vpinfo' + sfx)); }
       } catch (e) { st.textContent = '⚠️ ' + (e.message || e); }
     });
     const pb = $('#pf-photo-box' + sfx);
@@ -1418,7 +1418,7 @@
         b.fields = await rescueFields(b); st.textContent = '';
         out.innerHTML = `<p class="meta">🌾 ${b.fields.length ? `${b.fields.length} champs (le plus grand par tranche de 5 NM, à moins de 1,5 NM de la route) : ${b.fields.map((x) => `${x.along.toFixed(0)} NM (${x.L} × ${x.W} m, ${x.d.toFixed(1)} NM)`).join(' · ')}` : 'aucun grand champ trouvé près de la route'}. Repérés sur OpenStreetMap (prairies, cultures) : clôtures, lignes électriques, pente et cultures hautes inconnues — à reconnaître en vol. Taille d'après le rectangle englobant.</p>`;
         if (routeLayer) b.fields.forEach((x) => L.circleMarker(x.c, { radius: 5, color: '#fff', weight: 1, fillColor: '#2ecc40', fillOpacity: .9 }).bindTooltip(`Champ ${x.L} × ${x.W} m (${esc(x.kind || '')}) — ${x.along.toFixed(0)} NM`, { className: 'tip' }).addTo(routeLayer));
-        const sv = $('#pf-vp' + sfx); if (sv && b.vprofile) { sv.outerHTML = cutSvg(b.vprofile, b, { id: 'pf-vp' + sfx }); cursorOn(b, $('#pf-vp' + sfx), $('#pf-vpinfo' + sfx)); }
+        const sv = $('#pf-vp' + sfx); if (sv && b.vprofile) { sv.outerHTML = PV.cutSvg(b.vprofile, b, { id: 'pf-vp' + sfx }); PV.cursorOn(b, $('#pf-vp' + sfx), $('#pf-vpinfo' + sfx)); }
       } catch (e) { st.textContent = '⚠️ ' + (e.message || e); }
     });
     on('pf-gpx', () => PV.exportGpx(b));
@@ -1440,7 +1440,7 @@
     on('pf-optleg', (e) => { $('#pf-legft').value = e.target.dataset.legft; run(false); });
     on('pf-optalt', (e) => { $('#pf-legft').value = ''; $('#pf-ft').value = e.target.dataset.ft; $('#pf-ft').dispatchEvent(new Event('change')); run(false); });
     on('pf-ics', () => exportIcs(b));
-    on('pf-gps', () => flightMode(b.trip || [b]));
+    on('pf-gps', () => PV.flightMode(b.trip || [b]));
     on('pf-share', () => shareFlight(sfx));
     on('pf-logit', (e) => {
       const trip = b.trip || [b];
@@ -1448,11 +1448,11 @@
       e.target.textContent = '📓 Ajouté au carnet ✔'; e.target.disabled = true;
     });
     on('pf-icao-copy', (e) => { navigator.clipboard.writeText(icaoRoute(b)).then(() => { e.target.textContent = 'Copié ✔'; }, () => { e.target.textContent = 'Copie impossible : sélectionner le texte'; }); });
-    if (b.gramet && !b.gramet.err && $('#pf-gramet' + sfx)) drawGramet($('#pf-gramet' + sfx), b.gramet, b);
-    bindProfile(b, sfx);
+    if (b.gramet && !b.gramet.err && $('#pf-gramet' + sfx)) PV.drawGramet($('#pf-gramet' + sfx), b.gramet, b);
+    PV.bindProfile(b, sfx);
     bindWhatIf(b, sfx);
     on('pf-gramet-big', () => {
-      const cv = document.createElement('canvas'); cv.width = 1800; cv.height = 860; drawGramet(cv, b.gramet, b);
+      const cv = document.createElement('canvas'); cv.width = 1800; cv.height = 860; PV.drawGramet(cv, b.gramet, b);
       const w = window.open(''); if (w) { w.document.title = 'GRAMET ' + b.ids.join(' - '); w.document.body.style.margin = 0; const im = w.document.createElement('img'); im.src = cv.toDataURL('image/png'); im.style.width = '100%'; w.document.body.appendChild(im); }
     });
   }
@@ -1621,7 +1621,7 @@
       notams: [...b.enroute.map((x) => x.n), ...b.obst.map((x) => x.n), ...b.general, ...b.adNotams.flatMap((x) => x.list)].filter((n) => n && n.ref).map(nt),
       rtba: b.rtba.map((r) => ({ id: r.z.id, slots: r.slots.join(','), conflict: r.conflict })),
       wx: b.wxRoute && b.wxRoute.pts ? b.wxRoute.worst : null,
-      alerts: alertsOf(b), min: b.totMin, sum: (() => { const x = tripSummary([b]); return { stop: x.stop, imp: x.imp, wx: x.wx, gust: Math.round(x.gust), fuel: x.fuel, head: x.head }; })(), gramet: b.gramet && !b.gramet.err ? grametSummary(b.gramet, b) : null,
+      alerts: alertsOf(b), min: b.totMin, sum: (() => { const x = tripSummary([b]); return { stop: x.stop, imp: x.imp, wx: x.wx, gust: Math.round(x.gust), fuel: x.fuel, head: x.head }; })(), gramet: b.gramet && !b.gramet.err ? PV.grametSummary(b.gramet, b) : null,
       sups: b.sups.map((x) => x.s.num || x.s.title),
       // pour le rappel à l'ouverture du site (sans recalcul) : TAF et NOTAM des terrains, NOTAM RTBA, formulaire
       ids: [b.f.dep, b.f.arr, b.f.alt].filter(Boolean), title: `${b.f.dep} → ${b.f.arr}`,
@@ -2061,7 +2061,7 @@
         notam: Date.parse((A.NOTAM || {}).generated || '') || 0, sup: Date.parse(A.SUPGEN || '') || 0, calc: Date.now() }, wx, wxNear, adNotams, enroute, general, obst, sups, zones, rtba, azbaKnown,
       mb, landMass, depInfo, arrInfo, altInfo, cams: { dep: cams(f.dep), arr: cams(f.arr) },
       profile, mids, depElev: elevOf(f.dep), wxRoute, conf, ens, aq, wxRes, directNm, avoided: [...new Set(routed.detours.map((d) => d.around))], crossedOk: kept,
-      vprofile: verticalProfile(profile, (ASP && ASP.data) || [], zones, f.ft),
+      vprofile: PV.verticalProfile(profile, (ASP && ASP.data) || [], zones, f.ft),
       generated: new Date(), notamGenerated: N.generated, vacCycle: VAC && VAC.cycle, aspSource: ASP && ASP.source,
     };
     // route facile en montagne : si la base des nuages passe sous l'altitude de sécurité, on cherche un passage plus bas par les vallées
@@ -2193,175 +2193,7 @@
     return c.bad.length ? `<div class="warn">🎲 <b>Prévision incertaine</b> : les modèles (${Object.values(MODELS).join(', ')}) ne sont pas d'accord sur ${c.bad.length} des ${c.pts.length} points comparés — ${esc(c.bad.slice(0, 3).map((x) => `vers ${x.along.toFixed(0)} NM (${utc(x.at)}) : ${x.why.join(' ; ')}`).join(' · '))}. Prévoir une marge, regarder les webcams et la TEMSI avant de partir.</div>`
       : `<p class="meta">🎲 Confiance : ${c.n} modèles (${Object.values(MODELS).join(', ')}) d'accord sur le plafond, le vent et la visibilité aux ${c.pts.length} points comparés.</p>`; };
 
-  // ================================================================== coupe verticale
-  // couleurs des espaces par classe, proches des cartes OACI / applications de navigation
-  const ASP_COL = { A: '#d32f2f', C: '#3949ab', D: '#1e88e5', E: '#43a047', G: '#9e9e9e', UNC: '#9e9e9e' };
-  function verticalProfile(profile, asp, zones, cruiseFt) {
-    if (!profile.length) return null;
-    const segs = [];
-    const add = (name, kind, lower, upper, color) => {
-      let cur = null;
-      profile.forEach((pp, i) => {
-        const inside = inPoly(pp.p, kind.poly);
-        if (inside && !cur) cur = { name, from: pp.along, to: pp.along, lower, upper, color, aglL: /ASFC|AGL/i.test(String(kind.lowerS)), aglU: /ASFC|AGL/i.test(String(kind.upperS)), ter: [], pts: [], lowerS: kind.lowerS, upperS: kind.upperS, freq: kind.freq };
-        if (inside) { cur.to = pp.along; cur.ter.push(pp.ft); cur.pts.push([pp.along, pp.ft]); }
-        if ((!inside || i === profile.length - 1) && cur) { segs.push(cur); cur = null; }
-      });
-    };
-    for (const s of asp) {
-      if (s.kind === 'SIV') continue;
-      const lo = parseAlt(s.lower), up = parseAlt(s.upper);
-      if (lo === null || lo > 12000) continue;
-      if (polyRouteDist(s.poly, profile.map((x) => x.p)) > 0) continue;
-      add(`${s.name} (${s.cls})`, { poly: s.poly, lowerS: s.lower, upperS: s.upper, freq: s.freq }, lo, Math.min(up ?? 12000, 12000), ASP_COL[s.cls] || '#9e9e9e');
-    }
-    for (const x of zones) {
-      if (!x.crossed) continue;
-      const lo = parseAlt(x.z.lower), up = parseAlt(x.z.upper);
-      if (lo === null || lo > 12000) continue;
-      add(`${x.z.id} ${x.z.name}`, { poly: x.z.poly, lowerS: x.z.lower, upperS: x.z.upper }, lo, Math.min(up ?? 12000, 12000), x.z.rtba ? '#ff3b30' : x.z.type === 'P' ? '#d81b60' : x.z.type === 'D' ? '#fb8c00' : x.z.type === 'ZRT' ? '#e65100' : '#8e24aa');
-    }
-    const maxTer = Math.max(...profile.map((x) => x.ft));
-    const total = profile[profile.length - 1].along;
-    const conflicts = segs.filter((sg) => {
-      if (sg.to <= 8 || sg.from >= total - 8) return false;   // CTR / zones au départ ou à l'arrivée : attendues
-      const tmax = Math.max(0, ...sg.ter);
-      const lo = sg.lower + (sg.aglL ? tmax : 0), up = sg.upper + (sg.aglU ? tmax : 0);
-      return cruiseFt >= lo && cruiseFt <= up;
-    });
-    return { profile, segs, maxTer, total: profile[profile.length - 1].along, conflicts };
-  }
-  // profil de vol : altitude par branche avec montée (~400 ft/NM) et descente (~300 ft/NM) jusqu'au tour de piste d'arrivée
-  function flightPath(b, alts) {
-    const arr = (b.arrInfo ? b.arrInfo.elev : 0) + 1000, out = [[0, b.depElev || 0]];
-    let cur = b.depElev || 0, acc = 0;
-    b.legs.forEach((lg, i) => {
-      const a = alts[i], x1 = acc + lg.dist, next = i < b.legs.length - 1 ? alts[i + 1] : arr;
-      if (a > cur) out.push([Math.min(x1, acc + (a - cur) / 400), a]);
-      if (next < a) { out.push([Math.max(out[out.length - 1][0], x1 - (a - next) / 300), a]); out.push([x1, next]); cur = next; } else { out.push([x1, a]); cur = a; }
-      acc = x1;
-    });
-    return out;
-  }
-  console.assert(flightPath({ depElev: 0, arrInfo: { elev: 0 }, legs: [{ dist: 30 }] }, [2000]).map(([x, f]) => `${Math.round(x)}/${f}`).join(' ') === '0/0 5/2000 27/2000 30/1000', 'flightPath');
-  // dessin de la coupe ; opts : light (impression), pos { nm, ft } (avion en mode GPS), id
-  const CUT = { W: 1000, H: 330, L: 44, R: 10, T: 14, B: 34 };
-  function cutGeom(v, b) {
-    const o = b.optAlt, opt = o && !o.plan.some((c) => c.hard.length) ? o.plan.map((c) => c.alt) : null;
-    const top = Math.min(12500, Math.max(4000, b.f.ft + 2500, ...b.legs.map((l) => (l.ft || 0) + 2500), v.maxTer + 2500, ...(opt || []).map((a) => a + 2000)));
-    const { W, H, L, R, T, B } = CUT;
-    return { opt, top, X: (nm) => L + nm / v.total * (W - L - R), Y: (ft) => H - B - Math.max(0, Math.min(ft, top)) / top * (H - B - T) };
-  }
-  // début de la nuit aéronautique le long de la route (NM), ou null si tout le vol est de jour
-  function nightAlong(b) {
-    const v = b.vprofile; if (!v || !b.night) return null;
-    const q = v.profile.find((p) => { const r = routePosAt(b, p.along), st = sunTimes(r.at, r.p[0], r.p[1]); return st && r.at > new Date(st.set.getTime() + 30 * 6e4); });
-    return q ? q.along : null;
-  }
-  function cutSvg(v, b, opts = {}) {
-    if (!v) return '';
-    const { W, H, L, R, T, B } = CUT, { opt, top, X, Y } = cutGeom(v, b), lt = opts.light;
-    const C = lt ? { bg: '#fff', txt: '#222', ax: '#456', grid: '#000' } : { bg: '#0d1b2a', txt: '#fff', ax: '#9bd', grid: '#fff' };
-    const pad = v.total / Math.max(1, v.profile.length - 1) / 2;
-    // espaces : polygone qui suit le relief quand la limite est en ASFC
-    const conf = new Set(v.conflicts);
-    const asp = v.segs.filter((sg) => sg.lower < top).map((sg) => {
-      const pts = sg.pts.length > 1 ? sg.pts : [[sg.from - pad, sg.pts[0][1]], [sg.from + pad, sg.pts[0][1]]];
-      const xs = pts.map(([a], k) => (k === 0 ? Math.max(0, a - pad) : k === pts.length - 1 ? Math.min(v.total, a + pad) : a));
-      const up = pts.map(([, g], k) => `${X(xs[k]).toFixed(1)},${Y(sg.upper + (sg.aglU ? g : 0)).toFixed(1)}`), lo = pts.map(([, g], k) => `${X(xs[k]).toFixed(1)},${Y(sg.lower + (sg.aglL ? g : 0)).toFixed(1)}`).reverse();
-      const x0 = X(xs[0]), x1 = X(xs[xs.length - 1]), lim = `${sg.lowerS || sg.lower} – ${sg.upperS || sg.upper}`;
-      const lbl = x1 - x0 > 60 ? `<text x="${(x0 + 3).toFixed(1)}" y="${(Y(Math.min(sg.upper + (sg.aglU ? Math.max(...sg.ter) : 0), top)) + 10).toFixed(1)}" font-size="9" fill="${sg.color}" font-weight="bold">${esc(sg.name.slice(0, Math.floor((x1 - x0) / 5.5)))}</text>`
-        + (x1 - x0 > 90 ? `<text x="${(x0 + 3).toFixed(1)}" y="${(Y(Math.min(sg.upper + (sg.aglU ? Math.max(...sg.ter) : 0), top)) + 20).toFixed(1)}" font-size="8" fill="${sg.color}">${esc(lim)}</text>` : '') : '';
-      return `<polygon points="${[...up, ...lo].join(' ')}" fill="${sg.color}" fill-opacity="${conf.has(sg) ? .3 : .14}" stroke="${conf.has(sg) ? '#ff3b30' : sg.color}" stroke-width="${conf.has(sg) ? 2 : 1}"><title>${esc(sg.name)} : ${esc(lim)}${sg.freq ? ' · ' + esc(sg.freq) : ''}</title></polygon>${lbl}`;
-    }).join('');
-    // nuages (GRAMET : couches à plus de 50 %, en rouge clair si entre 0 et -15 °C) et isotherme 0 °C
-    const g = b.gramet && !b.gramet.err ? b.gramet.cols : [];
-    const cw = g.length > 1 ? (g[1].along - g[0].along) / 2 : 4;
-    const clouds = g.map((c) => c.lv.slice(0, -1).map((x, k) => { const y2 = c.lv[k + 1], cc = (x.cc + y2.cc) / 2, t = (x.T + y2.T) / 2; if (cc < 50 || x.z > top) return '';
-      return `<rect x="${X(Math.max(0, c.along - cw)).toFixed(1)}" y="${Y(y2.z).toFixed(1)}" width="${(X(Math.min(v.total, c.along + cw)) - X(Math.max(0, c.along - cw))).toFixed(1)}" height="${Math.max(1, Y(x.z) - Y(y2.z)).toFixed(1)}" fill="${t <= 0 && t >= -15 ? '#ffb4b4' : lt ? '#90a4ae' : '#eceff1'}" fill-opacity="${(cc / 100 * .55).toFixed(2)}"><title>nuages ${Math.round(cc)} %, ${Math.round(t)} °C${t <= 0 && t >= -15 ? ' — givrage possible' : ''}</title></rect>`; }).join('')).join('');
-    const g0 = g.filter((c) => c.iso0 != null);
-    const iso = g0.length > 1 ? `<polyline points="${g0.map((c) => `${X(c.along).toFixed(1)},${Y(c.iso0).toFixed(1)}`).join(' ')}" fill="none" stroke="#4fc3f7" stroke-dasharray="5 4"><title>isotherme 0 °C</title></polyline>` : '';
-    const ter = `M${X(0)},${Y(0)} ` + v.profile.map((p) => `L${X(p.along).toFixed(1)},${Y(p.ft).toFixed(1)}`).join(' ') + ` L${X(v.total)},${Y(0)} Z`;
-    const line = (pts) => pts.map(([a, f]) => `${X(a).toFixed(1)},${Y(f).toFixed(1)}`).join(' ');
-    const planned = b.legs.map((l) => l.ft || b.f.ft);
-    const cruise = `<polyline points="${line(flightPath(b, planned))}" fill="none" stroke="#ff2bd6" stroke-width="2.5"><title>profil prévu ${[...new Set(planned)].join(' / ')} ft</title></polyline>`;
-    const best = opt && opt.some((a, i) => a !== planned[i]) ? `<polyline points="${line(flightPath(b, opt))}" fill="none" stroke="#2ecc40" stroke-width="2" stroke-dasharray="6 4"><title>profil conseillé ${opt.join(' → ')} ft</title></polyline>` : '';
-    const step = top > 8000 ? 2000 : 1000, grid = [];
-    for (let f = 0; f <= top; f += step) grid.push(`<line x1="${L}" x2="${W - R}" y1="${Y(f)}" y2="${Y(f)}" stroke="${C.grid}" stroke-opacity=".08"/><text x="${L - 4}" y="${Y(f) + 3}" font-size="9" fill="${C.ax}" text-anchor="end">${f}</text>`);
-    const nmStep = v.total > 120 ? 20 : v.total > 50 ? 10 : 5;
-    for (let n = 0; n <= v.total; n += nmStep) grid.push(`<text x="${X(n)}" y="${H - B + 11}" font-size="8" fill="${C.ax}" text-anchor="middle">${n}</text>`);
-    let acc = 0, lastX = -99; const mk = [];
-    // nom des points : sauté s'il chevauche le précédent ou l'arrivée (branches très courtes)
-    b.legs.forEach((lg, i) => { const x = X(acc), show = x - lastX > 45 && X(v.total) - x > 45; if (show) lastX = x;
-      mk.push(`<line x1="${x}" x2="${x}" y1="${T}" y2="${H - B}" stroke="${C.grid}" stroke-opacity="${i ? .3 : 0}"/>${show ? `<text x="${x + (i ? 0 : 2)}" y="${H - 6}" font-size="9" fill="${C.txt}" text-anchor="${i ? 'middle' : 'start'}">${esc(lg.from)}</text>` : ''}`); acc += lg.dist; });
-    mk.push(`<text x="${X(v.total) - 2}" y="${H - 6}" font-size="9" fill="${C.txt}" text-anchor="end">${esc(b.ids[b.ids.length - 1])}</text>`);
-    const wx = b.wxRoute && b.wxRoute.pts ? b.wxRoute.pts.map((p) => `<circle cx="${X(p.along).toFixed(1)}" cy="${H - B + 20}" r="3.5" fill="${WXCOL[p.level]}"><title>${esc(utc(p.at))} ${esc(WXTXT[p.level])} ${esc(p.why.join(', '))}</title></circle>`).join('') : '';
-    const calls = callPoints(b).map((c) => `<g><line x1="${X(c.nm).toFixed(1)}" x2="${X(c.nm).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="#ffd60a" stroke-dasharray="2 3" stroke-opacity=".7"/><text x="${(X(c.nm) + 2).toFixed(1)}" y="${T + 22}" font-size="10">📞</text><title>Appeler ${esc(c.sg.name)}${c.sg.freq ? ' ' + esc(c.sg.freq) : ''} vers ${c.nm.toFixed(0)} NM (${utc(c.at)}) pour la clairance</title></g>`).join('');
-    const tb = turnBacks(b).map((x) => `<g><line x1="${X(x.at).toFixed(1)}" x2="${X(x.at).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="#ff9f0a" stroke-width="2" stroke-dasharray="6 3"/><text x="${(X(x.at) + 3).toFixed(1)}" y="${T + 36}" font-size="11" fill="#ff9f0a">↩ ${esc(x.back.icao)}</text><title>Demi-tour au plus tard ici si la base est sous ${x.need} ft (prévu ~${x.bad.baseAmsl} ft plus loin) : repli ${esc(x.back.icao)}</title></g>`).join('');
-    const pp = pnrEtp(b), ppm = pp ? [[pp.etp, 'ETP', '#64d2ff', 'Point équitemps : au-delà, continuer est plus rapide que revenir au départ'], [pp.pnr, 'PNR', '#ff6b6b', 'Point de non-retour : au-delà, plus assez de carburant pour revenir au départ avec la réserve finale']]
-      .filter(([nm]) => nm > 0 && nm < v.total).map(([nm, l, c, t]) => `<g><line x1="${X(nm).toFixed(1)}" x2="${X(nm).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="${c}" stroke-width="1.5" stroke-dasharray="3 3"/><text x="${(X(nm) + 3).toFixed(1)}" y="${T + 50}" font-size="10" font-weight="bold" fill="${c}">${l}</text><title>${t} (${nm.toFixed(0)} NM)</title></g>`).join('') : '';
-    // nuit aéronautique : zone sombre à partir du point où l'on passerait après coucher + 30 min
-    const nA = nightAlong(b), night = nA != null ? `<rect x="${X(nA)}" y="${T}" width="${X(v.total) - X(nA)}" height="${H - B - T}" fill="#1a237e" fill-opacity=".35"><title>nuit aéronautique à partir de ${nA.toFixed(0)} NM</title></rect><text x="${X(nA) + 3}" y="${T + 10}" font-size="9" fill="#9fa8da">🌙 nuit aéro</text>` : '';
-    const ac = opts.pos ? `<g transform="translate(${X(opts.pos.nm).toFixed(1)},${Y(opts.pos.ft).toFixed(1)})"><circle r="6" fill="#00e5ff" stroke="#000"/><line x1="0" x2="0" y1="6" y2="${(H - B - Y(opts.pos.ft)).toFixed(1)}" stroke="#00e5ff" stroke-dasharray="2 2"/></g>` : '';
-    return `<svg ${opts.id ? `id="${opts.id}"` : ''} viewBox="0 0 ${W} ${H}" width="100%" xmlns="http://www.w3.org/2000/svg" style="background:${C.bg};border-radius:6px;display:block;touch-action:pan-y" font-family="Helvetica, Arial, sans-serif">
-      <rect width="${W}" height="${H}" fill="${C.bg}"/>${grid.join('')}${night}${clouds}${asp}${iso}<path d="${ter}" fill="#8d6e63"/>${cruise}${best}${calls}${tb}${ppm}${(b.fields || []).map((x) => `<path d="M${X(x.along).toFixed(1)},${H - B - 1} l-5,-9 h10 z" fill="#2ecc40"><title>Champ ${x.L} × ${x.W} m à ${x.along.toFixed(0)} NM</title></path>`).join('')}${glideGaps(b).map((g) => `<rect x="${X(g.from).toFixed(1)}" y="${H - B - 4}" width="${Math.max(2, X(g.to) - X(g.from)).toFixed(1)}" height="4" fill="#ff3b30"><title>Hors de portée de plané d'un terrain de ${g.from.toFixed(0)} à ${g.to.toFixed(0)} NM (il faudrait ${g.need} ft)</title></rect>`).join('')}${b.osmObst ? b.osmObst.turbines.filter((t) => t.top).map((t) => `<line x1="${X(t.along).toFixed(1)}" x2="${X(t.along).toFixed(1)}" y1="${Y(t.top - t.ft).toFixed(1)}" y2="${Y(t.top).toFixed(1)}" stroke="#00e5ff" stroke-width="2"><title>Éolienne ${t.ft} ft (sommet ~${t.top} ft)</title></line>`).join('') + b.osmObst.lines.map((l) => `<text x="${X(l.along).toFixed(1)}" y="${(Y(l.gnd) - 4).toFixed(1)}" font-size="13" text-anchor="middle">⚡<title>Ligne haute tension${l.kv ? ' ' + l.kv + ' kV' : ''} à ${l.along.toFixed(0)} NM</title></text>`).join('') : ''}${mk.join('')}${wx}${ac}
-      <line class="vp-cur" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="#ffd60a" stroke-width="1" visibility="hidden"/></svg>`;
-  }
-  function profileSvg(v, b, sfx = '') {
-    if (!v) return '';
-    const conf = new Set(v.conflicts), pad = v.total / Math.max(1, v.profile.length - 1) / 2, best = cutGeom(v, b).opt;
-    const nA = nightAlong(b), nt = b.night, marg = nt ? Math.round((nt.night - b.eta) / 6e4) : null;
-    return `<div class="vp-wrap">${cutSvg(v, b, { id: 'pf-vp' + sfx })}
-      <div class="meta" id="pf-vpinfo${sfx}" style="min-height:2.6em">Survole ou touche la coupe pour voir le relief et les espaces à cet endroit (le point s'affiche aussi sur la carte). <button class="btn" id="pf-vp-big${sfx}">Agrandir</button></div>
-      ${nt ? `<p class="meta">${nA != null ? `🌙 <b>Nuit aéronautique à partir de ${nA.toFixed(0)} NM</b>` : `☀️ Vol de jour : arrivée ${utc(b.eta)}, nuit aéro à ${esc(b.f.arr)} ${utc(nt.night)}`}${marg != null && marg > 0 ? ` — marge ${hhmm(marg)} : départ au plus tard ${utc(nt.latestDep)}` : ''}.</p>` : ''}
-      <p class="meta"><span style="color:#ff2bd6">━</span> profil prévu${best ? ` · <span style="color:#2ecc40">╌</span> profil conseillé` : ''} · <span style="color:#4fc3f7">╌</span> isotherme 0 °C · nuages en gris (rouge clair : givrage possible) ·
-        espaces : <span style="color:${ASP_COL.A}">A</span> <span style="color:${ASP_COL.C}">C</span> <span style="color:${ASP_COL.D}">D</span> <span style="color:${ASP_COL.E}">E</span>, zones <span style="color:#ff3b30">AZBA</span> <span style="color:#d81b60">P</span> <span style="color:#8e24aa">R</span> <span style="color:#fb8c00">D</span> · contour rouge = traversé à l'altitude prévue · 📞 = appeler pour la clairance (5 NM avant).</p></div>
-      ${v.segs.length ? `<details><summary><b>Espaces et zones traversés</b> (${v.segs.length})</summary><table class="legs"><tr><th>Espace</th><th>De – à (NM)</th><th>Limites</th><th>Fréquence</th></tr>
-        ${[...v.segs].sort((x, y) => x.from - y.from).map((sg) => `<tr${conf.has(sg) ? ' style="color:#ff6b6b;font-weight:bold"' : ''}><td style="text-align:left">${esc(sg.name)}</td><td>${Math.max(0, sg.from - pad).toFixed(0)} – ${Math.min(v.total, sg.to + pad).toFixed(0)}</td><td>${esc(sg.lowerS || sg.lower)} – ${esc(sg.upperS || sg.upper)}</td><td>${esc(sg.freq || '–')}</td></tr>`).join('')}</table></details>` : ''}`;
-  }
-  // curseur sur la coupe : relief et espaces à la position survolée
-  function bindProfile(b, sfx) {
-    const sv0 = $('#pf-vp' + sfx); if (!sv0 || !b.vprofile) return;
-    cursorOn(b, sv0, $('#pf-vpinfo' + sfx));
-    // en grand : bandeau en bas de l'écran, sur toute la largeur (comme les applications de navigation)
-    $('#pf-vp-big' + sfx).addEventListener('click', () => {
-      document.getElementById('vp-big')?.remove();
-      const d = document.createElement('div'); d.id = 'vp-big';
-      d.innerHTML = `<button class="btn" style="float:right">Fermer</button><b>✈️ Coupe ${esc(b.ids.join(' → '))}</b><div class="meta vp-info">Survole ou touche la coupe.</div>`;
-      const c = ($('#pf-vp' + sfx) || sv0).cloneNode(true); c.removeAttribute('id'); d.insertBefore(c, d.querySelector('.vp-info'));
-      d.querySelector('button').addEventListener('click', () => d.remove());
-      document.body.appendChild(d); cursorOn(b, c, d.querySelector('.vp-info'));
-    });
-  }
-  let cutMark = null;
-  function cursorOn(b, sv, info) {
-    const v = b.vprofile;
-    const cur = sv.querySelector('.vp-cur'), { W, L: Lm, R } = CUT;
-    const show = (e) => {
-      const pt = sv.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const x = pt.matrixTransform(sv.getScreenCTM().inverse()).x;
-      const nm = Math.max(0, Math.min(v.total, (x - Lm) / (W - Lm - R) * v.total));
-      const p = v.profile.reduce((m, q) => (Math.abs(q.along - nm) < Math.abs(m.along - nm) ? q : m), v.profile[0]);
-      const sp = v.segs.filter((sg) => nm >= sg.from - 1.5 && nm <= sg.to + 1.5).map((sg) => `${sg.name} ${sg.lower + (sg.aglL ? p.ft : 0)}–${sg.upper + (sg.aglU ? p.ft : 0)} ft`);
-      let acc = 0; const lg = b.legs.find((l) => (acc += l.dist) >= nm) || b.legs[b.legs.length - 1];
-      cur.setAttribute('x1', x); cur.setAttribute('x2', x); cur.setAttribute('visibility', 'visible');
-      info.innerHTML = `<b>${nm.toFixed(0)} NM</b> (${esc(lg.from)}→${esc(lg.to)}) · relief ${p.ft} ft · ${sp.length ? esc(sp.join(' · ')) : 'classe G (hors espaces et zones)'}`;
-    };
-    sv.addEventListener('pointermove', show); sv.addEventListener('pointerdown', show);
-    // lien avec la carte : le point survolé s'affiche sur la route ; un clic centre la carte dessus
-    const mk = (nm) => { const p = routePosAt(b, nm).p; if (!cutMark) cutMark = L.circleMarker(p, { radius: 7, color: '#000', weight: 2, fillColor: '#ffd60a', fillOpacity: 1, interactive: false }).addTo(map); else cutMark.setLatLng(p); return p; };
-    const nmOf = (e) => { const pt = sv.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return Math.max(0, Math.min(v.total, (pt.matrixTransform(sv.getScreenCTM().inverse()).x - Lm) / (W - Lm - R) * v.total)); };
-    sv.addEventListener('pointermove', (e) => mk(nmOf(e)));
-    sv.addEventListener('click', (e) => map.panTo(mk(nmOf(e))));
-    sv.addEventListener('pointerleave', () => { if (cutMark) { map.removeLayer(cutMark); cutMark = null; } });
-  }
-
-
-
-  // ================================================================== GRAMET (coupe météo le long de la route)
-  // Modèle Open-Meteo (AROME / ARPEGE / ECMWF selon disponibilité) par niveau de pression, à l'heure de passage :
-  // nuages par niveau, givrage probable (0 à -15 °C dans le nuage ou HR ≥ 85 %), isothermes 0 / -10 °C, vent, précipitations.
-  const GLV = [1000, 950, 900, 850, 800, 700, 600, 500];
-  const grametCache = new Map();
+  // position et heure le long de la route à une distance donnée (NM) depuis le départ
   function routePosAt(b, along) {
     let acc = 0, tmin = 0;
     for (const lg of b.legs) {
@@ -2371,149 +2203,6 @@
       }
       acc += lg.dist; tmin += lg.dist / lg.gs * 60;
     }
-  }
-  async function gramet(b) {
-    const horizon = (b.depT - Date.now()) / 864e5;
-    if (horizon < -1 || horizon > 15) return { err: 'prévisions disponibles à 16 jours' };
-    const total = b.totDist, n = Math.min(24, Math.max(8, Math.round(total / 8)));
-    const cols = [];
-    for (let k = 0; k <= n; k++) cols.push({ along: total * k / n, ...routePosAt(b, total * k / n) });
-    const days = [...new Set(cols.map((c) => c.at.toISOString().slice(0, 10)))].sort();
-    const vars = GLV.flatMap((l) => ['temperature', 'relative_humidity', 'cloud_cover', 'wind_speed', 'wind_direction', 'geopotential_height'].map((v) => `${v}_${l}hPa`));
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${cols.map((c) => c.p[0].toFixed(3)).join(',')}&longitude=${cols.map((c) => c.p[1].toFixed(3)).join(',')}`
-      + `&hourly=${vars.join(',')},freezing_level_height,precipitation,cape,weather_code`
-      + `&wind_speed_unit=kn&timezone=UTC&start_date=${days[0]}&end_date=${days[days.length - 1]}`;
-    let d = grametCache.get(url);
-    if (!d) {
-      d = await omFetch(url); if (!Array.isArray(d)) d = [d];
-      grametCache.set(url, d);
-    }
-    cols.forEach((c, i) => {
-      const h = d[i].hourly, key = new Date(Math.round(c.at / 36e5) * 36e5).toISOString().slice(0, 13) + ':00';
-      const idx = Math.max(0, h.time.indexOf(key)), g = (k) => (h[k] ? h[k][idx] : null);
-      c.lv = GLV.map((l) => {
-        const rh = g(`relative_humidity_${l}hPa`); let cc = g(`cloud_cover_${l}hPa`);
-        if (cc == null && rh != null) cc = Math.max(0, Math.min(100, (rh - 75) / 25 * 100));
-        return { l, z: g(`geopotential_height_${l}hPa`) * 3.281, T: g(`temperature_${l}hPa`), rh, cc: cc ?? 0, ws: g(`wind_speed_${l}hPa`), wd: g(`wind_direction_${l}hPa`) };
-      }).filter((x) => x.z != null && !isNaN(x.z) && x.T != null);
-      c.frz = g('freezing_level_height') != null ? g('freezing_level_height') * 3.281 : null;
-      c.rr = g('precipitation'); c.cape = g('cape'); c.wc = g('weather_code');
-      c.elev = (d[i].elevation || 0) * 3.281;
-      const iso = (t) => { for (let k = 0; k < c.lv.length - 1; k++) { const a = c.lv[k], z = c.lv[k + 1]; if (a.T >= t && z.T < t) return a.z + (z.z - a.z) * (a.T - t) / (a.T - z.T); } return c.lv.length && c.lv[0].T < t ? 0 : null; };
-      c.iso0 = iso(0) ?? c.frz; c.iso10 = iso(-10);
-      c.icing = c.lv.some((x) => x.T <= 0 && x.T >= -15 && (x.cc >= 50 || x.rh >= 90) && Math.abs(x.z - b.f.ft) < 1500);
-    });
-    const ex = cols.flatMap((c) => c.lv.filter((x) => Math.abs(x.z - b.f.ft) < 1200)).map((x) => x.cc);
-    return { cols, total, maxCcCruise: ex.length ? Math.max(...ex) : 0, icing: cols.some((c) => c.icing), storm: cols.some((c) => (c.wc ?? 0) >= 95 || (c.cape ?? 0) >= 800), minIso0: Math.min(...cols.map((c) => c.iso0 ?? 99999)) };
-  }
-  function ogimetUrl(b) {
-    const ids = b.ids.filter((x) => /^[A-Z]{4}$/.test(x) && A.aptByIcao[x]);
-    const fl = String(Math.max(10, Math.round(b.f.ft / 100))).padStart(3, '0');
-    return `https://www.ogimet.com/display_gramet.php?lang=fr&icao=${ids.join('_')}&hini=0&tref=${Math.floor(b.depT / 1000)}&hfin=${Math.max(1, Math.ceil(b.totMin / 60))}&fl=${fl}&submit=submit`;
-  }
-  function drawGramet(cv, g, b) {
-    const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, u = W / 1000;
-    const L0 = 52 * u, R0 = W - 14 * u, T0 = 34 * u, B0 = H - 62 * u;
-    const top = Math.min(18000, Math.max(10000, Math.ceil((b.f.ft + 5000) / 1000) * 1000));
-    const X = (nm) => L0 + nm / g.total * (R0 - L0), Y = (ft) => B0 - Math.max(0, Math.min(ft, top)) / top * (B0 - T0);
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
-    const sky = ctx.createLinearGradient(0, T0, 0, B0); sky.addColorStop(0, '#d9ecff'); sky.addColorStop(1, '#f4f9ff');
-    ctx.fillStyle = sky; ctx.fillRect(L0, T0, R0 - L0, B0 - T0);
-    ctx.save(); ctx.beginPath(); ctx.rect(L0, T0, R0 - L0, B0 - T0); ctx.clip();
-    // hachures givrage
-    const pc = document.createElement('canvas'); pc.width = pc.height = Math.round(10 * u);
-    const px = pc.getContext('2d'); px.strokeStyle = 'rgba(214,0,90,.8)'; px.lineWidth = 1.6 * u;
-    px.beginPath(); px.moveTo(0, pc.height); px.lineTo(pc.width, 0); px.stroke();
-    const hatch = ctx.createPattern(pc, 'repeat');
-    const cols = g.cols;
-    cols.forEach((c, i) => {
-      const xa = i ? (X(cols[i - 1].along) + X(c.along)) / 2 : L0, xb = i < cols.length - 1 ? (X(c.along) + X(cols[i + 1].along)) / 2 : R0;
-      const lv = [{ ...c.lv[0], z: Math.min(0, c.lv[0] ? c.lv[0].z : 0) }, ...c.lv];
-      for (let k = 0; k < lv.length - 1; k++) {
-        const a = lv[k], z = lv[k + 1], cc = (a.cc + z.cc) / 2, T = (a.T + z.T) / 2, rh = (a.rh + z.rh) / 2;
-        const ya = Y(a.z), yz = Y(z.z);
-        if (cc > 5) { ctx.fillStyle = `rgba(80,92,110,${Math.min(.85, cc / 100 * .85).toFixed(2)})`; ctx.fillRect(xa, yz, xb - xa + .6, ya - yz + .6); }
-        if (T <= 0 && T >= -15 && (cc >= 50 || rh >= 90)) { ctx.fillStyle = hatch; ctx.fillRect(xa, yz, xb - xa + .6, ya - yz + .6); }
-      }
-    });
-    // isothermes
-    const isoLine = (k, col, w, dash) => {
-      ctx.strokeStyle = col; ctx.lineWidth = w * u; ctx.setLineDash(dash.map((x) => x * u)); ctx.beginPath(); let on = false;
-      cols.forEach((c) => { const v = c[k]; if (v == null) { on = false; return; } const x = X(c.along), y = Y(v); if (on) ctx.lineTo(x, y); else { ctx.moveTo(x, y); on = true; } });
-      ctx.stroke(); ctx.setLineDash([]);
-    };
-    isoLine('iso0', '#0057d9', 3, [10, 6]); isoLine('iso10', '#00a2c7', 1.8, [4, 5]);
-    // relief
-    const prof = b.vprofile && b.vprofile.profile && b.vprofile.profile.length ? b.vprofile.profile.map((p) => [p.along, p.ft]) : cols.map((c) => [c.along, c.elev]);
-    ctx.fillStyle = '#8d6e63'; ctx.beginPath(); ctx.moveTo(X(0), B0);
-    prof.forEach(([a, f]) => ctx.lineTo(X(a), Y(f))); ctx.lineTo(X(g.total), B0); ctx.closePath(); ctx.fill();
-    // altitude de croisière
-    ctx.strokeStyle = '#ff2bd6'; ctx.lineWidth = 3 * u; ctx.beginPath(); ctx.moveTo(L0, Y(b.f.ft)); ctx.lineTo(R0, Y(b.f.ft)); ctx.stroke();
-    // vent (barbules)
-    const barb = (x, y, dir, spd) => {
-      if (spd == null || dir == null) return;
-      const L = 24 * u, th = rad(dir), dx = Math.sin(th), dy = -Math.cos(th);
-      ctx.strokeStyle = '#1b2a3a'; ctx.fillStyle = '#1b2a3a'; ctx.lineWidth = 1.4 * u;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dx * L, y + dy * L); ctx.stroke();
-      ctx.beginPath(); ctx.arc(x, y, 2 * u, 0, 7); ctx.fill();
-      let s = Math.round(spd / 5) * 5, pos = L;
-      const nx = -dy, ny = dx, fl = 10 * u;
-      const ex = (p) => [x + dx * p, y + dy * p];
-      while (s >= 50) { const [a1, b1] = ex(pos), [a2, b2] = ex(pos - 6 * u); ctx.beginPath(); ctx.moveTo(a1, b1); ctx.lineTo(a1 + nx * fl, b1 + ny * fl); ctx.lineTo(a2, b2); ctx.fill(); pos -= 8 * u; s -= 50; }
-      while (s >= 10) { const [a1, b1] = ex(pos); ctx.beginPath(); ctx.moveTo(a1, b1); ctx.lineTo(a1 + nx * fl + dx * 4 * u, b1 + ny * fl + dy * 4 * u); ctx.stroke(); pos -= 4.5 * u; s -= 10; }
-      if (s >= 5) { if (pos === L) pos -= 4.5 * u; const [a1, b1] = ex(pos); ctx.beginPath(); ctx.moveTo(a1, b1); ctx.lineTo(a1 + nx * fl / 2 + dx * 2 * u, b1 + ny * fl / 2 + dy * 2 * u); ctx.stroke(); }
-    };
-    const step = Math.max(1, Math.round(cols.length / 9));
-    cols.forEach((c, i) => { if (i % step) return; c.lv.forEach((x) => { if ([900, 850, 700, 600, 500].includes(x.l) && x.z > (c.elev || 0) + 300 && x.z < top - 400) barb(X(c.along), Y(x.z), x.wd, x.ws); }); });
-    ctx.restore();
-    // points tournants
-    ctx.font = `700 ${12 * u}px Helvetica, Arial`; ctx.fillStyle = '#1b2a3a'; ctx.strokeStyle = 'rgba(27,42,58,.35)'; ctx.lineWidth = 1 * u;
-    let acc = 0, lastR = -1e9;
-    const endName = b.legs[b.legs.length - 1].to, endL = R0 - ctx.measureText(endName).width - 8 * u;
-    ctx.textAlign = 'right'; ctx.fillText(endName, R0, T0 - 6 * u);
-    b.legs.forEach((lg, i) => {
-      const x = X(acc), w = ctx.measureText(lg.from).width;
-      if (i) { ctx.beginPath(); ctx.moveTo(x, T0); ctx.lineTo(x, B0); ctx.stroke(); }
-      const xl = i ? x - w / 2 : x;
-      if (xl > lastR + 6 * u && xl + w < endL) { ctx.textAlign = 'left'; ctx.fillText(lg.from, xl, T0 - 6 * u); lastR = xl + w; }
-      acc += lg.dist;
-    });
-    // axe vertical
-    ctx.font = `${11 * u}px Helvetica, Arial`; ctx.textAlign = 'right'; ctx.fillStyle = '#334';
-    for (let f = 0; f <= top; f += 2000) { ctx.fillText(f ? `${f / 1000}k ft` : 'MSL', L0 - 5 * u, Y(f) + 4 * u); ctx.strokeStyle = 'rgba(0,0,0,.07)'; ctx.beginPath(); ctx.moveTo(L0, Y(f)); ctx.lineTo(R0, Y(f)); ctx.stroke(); }
-    ctx.strokeStyle = '#334'; ctx.lineWidth = 1.2 * u; ctx.strokeRect(L0, T0, R0 - L0, B0 - T0);
-    // bandeau précipitations / orages + heures
-    const P0 = B0 + 6 * u, PH = 20 * u;
-    ctx.fillStyle = '#f0f4f8'; ctx.fillRect(L0, P0, R0 - L0, PH);
-    cols.forEach((c, i) => {
-      const xa = i ? (X(cols[i - 1].along) + X(c.along)) / 2 : L0, xb = i < cols.length - 1 ? (X(c.along) + X(cols[i + 1].along)) / 2 : R0;
-      if (c.rr > 0.05) { const h = Math.min(1, c.rr / 4) * PH; ctx.fillStyle = c.rr >= 1 ? '#1565c0' : '#64b5f6'; ctx.fillRect(xa, P0 + PH - h, xb - xa, h); }
-      if ((c.wc ?? 0) >= 95 || (c.cape ?? 0) >= 800) { ctx.fillStyle = '#e65100'; ctx.font = `700 ${14 * u}px Helvetica, Arial`; ctx.textAlign = 'center'; ctx.fillText('ϟ', (xa + xb) / 2, P0 + 15 * u); }
-    });
-    ctx.font = `${10 * u}px Helvetica, Arial`; ctx.fillStyle = '#334'; ctx.textAlign = 'right'; ctx.fillText('pluie', L0 - 5 * u, P0 + 14 * u);
-    ctx.textAlign = 'center';
-    let lastT = -1e9;
-    cols.forEach((c, i) => {
-      if (i % step && i !== cols.length - 1) return;
-      const t = `${utc(c.at)} · ${Math.round(c.along)} NM`, w = ctx.measureText(t).width;
-      const x = Math.min(R0 - w / 2, Math.max(L0 + w / 2, X(c.along)));
-      if (x - w / 2 < lastT + 8 * u) return;
-      ctx.fillText(t, x, P0 + PH + 14 * u); lastT = x + w / 2;
-    });
-    // légende
-    const lg = [['rgba(80,92,110,.7)', 'Nuages (par niveau)'], [null, 'Givrage probable'], ['#0057d9', 'Isotherme 0 °C'], ['#00a2c7', '-10 °C'], ['#ff2bd6', `Croisière ${b.f.ft} ft`], ['#8d6e63', 'Relief']];
-    let lx = L0; const ly = H - 12 * u; ctx.font = `${11 * u}px Helvetica, Arial`; ctx.textAlign = 'left';
-    lg.forEach(([col, t]) => { if (col) { ctx.fillStyle = col; ctx.fillRect(lx, ly - 9 * u, 16 * u, 10 * u); } else { ctx.fillStyle = hatch; ctx.fillRect(lx, ly - 9 * u, 16 * u, 10 * u); ctx.strokeStyle = '#d6005a'; ctx.strokeRect(lx, ly - 9 * u, 16 * u, 10 * u); } ctx.fillStyle = '#223'; ctx.fillText(t, lx + 20 * u, ly); lx += ctx.measureText(t).width + 38 * u; });
-    ctx.fillStyle = '#556'; ctx.fillText('Vent : barbules (kt) · ϟ orage / instabilité', lx, ly);
-  }
-  function grametSummary(g, b) {
-    if (!g || g.err) return `Indisponible (${esc((g && g.err) || '?')}).`;
-    const t = [];
-    t.push(`Nébulosité max à l'altitude de croisière ~${Math.round(g.maxCcCruise)} %`);
-    if (g.minIso0 < 99999) t.push(`isotherme 0 °C au plus bas ~${Math.round(g.minIso0 / 100) * 100} ft`);
-    if (g.icing) t.push('risque de givrage près de l\'altitude de croisière');
-    if (g.storm) t.push('instabilité / orages possibles');
-    return t.join(' · ') + '.';
   }
 
 
@@ -4532,12 +4221,12 @@
       ${confHtml(b)}
       <h4>GRAMET — coupe météo de la route</h4>
       ${b.gramet && !b.gramet.err ? `<canvas id="pf-gramet${sfx}" class="gramet-cv" width="1000" height="470"></canvas>` : ''}
-      <p class="meta">${grametSummary(b.gramet, b)} Modèle Open-Meteo à l'heure de passage.</p>
-      <div class="row">${b.gramet && !b.gramet.err ? `<button class="btn" id="pf-gramet-big${sfx}">Agrandir</button>` : ''}<a class="btn" href="${esc(ogimetUrl(b))}" target="_blank" rel="noopener">GRAMET Ogimet (GFS)</a><a class="btn" href="https://aviation.meteo.fr" target="_blank" rel="noopener">TEMSI / WINTEM (aviation.meteo.fr)</a></div>
+      <p class="meta">${PV.grametSummary(b.gramet, b)} Modèle Open-Meteo à l'heure de passage.</p>
+      <div class="row">${b.gramet && !b.gramet.err ? `<button class="btn" id="pf-gramet-big${sfx}">Agrandir</button>` : ''}<a class="btn" href="${esc(PV.ogimetUrl(b))}" target="_blank" rel="noopener">GRAMET Ogimet (GFS)</a><a class="btn" href="https://aviation.meteo.fr" target="_blank" rel="noopener">TEMSI / WINTEM (aviation.meteo.fr)</a></div>
       ${mountainHtml(b)}`,
       route: `
       <h4>Coupe verticale de la route</h4>
-      ${profileSvg(b.vprofile, b, sfx)}
+      ${PV.profileSvg(b.vprofile, b, sfx)}
       ${b.vprofile && b.vprofile.conflicts.length ? `<div class="warn">À ${b.f.ft} ft, la route entre dans : ${esc(b.vprofile.conflicts.map((c) => c.name).join(', '))}.</div>` : ''}
       ${crossHtml(b)}
       ${turnBackHtml(b)}
@@ -4572,126 +4261,6 @@
     }, { sec: al.length });
   }
 
-  // ================================================================== mode en vol (10) : position GPS de la tablette sur la route
-  let fm = null;
-  function flightMode(trip) {
-    if (fm) { stopFlight(); return; }
-    if (!navigator.geolocation) { alert('Géolocalisation non disponible sur cet appareil.'); return; }
-    const box = document.createElement('div'); box.id = 'inflight'; box.innerHTML = '<div class="if-wait">📡 Recherche du GPS…</div>';
-    document.body.appendChild(box);
-    const legs = trip.flatMap((b) => b.legs.map((lg, i) => ({ ...lg, brief: b, i })));
-    fm = { trip, legs, box, follow: true, prev: null, marker: null, t0: {}, divert: false, cockpit: false, trail: L.polyline([], { color: '#00e5ff', weight: 3, opacity: .8 }).addTo(map), lock: null };
-    map.on('dragstart', fmDrag);
-    if (navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => { if (fm) fm.lock = l; }).catch(() => {});
-    fm.watch = navigator.geolocation.watchPosition(onFix, (e) => { box.innerHTML = `<div class="if-wait">GPS indisponible : ${esc(e.message)} <button class="btn" id="if-stop">Quitter</button></div>`; box.querySelector('#if-stop').onclick = stopFlight; },
-      { enableHighAccuracy: true, maximumAge: 2000, timeout: 30000 });
-  }
-  function fmDrag() { if (fm) fm.follow = false; }
-  // espaces à la position (NM depuis le départ de l'étape) et à l'altitude, et le prochain espace rencontré à cette altitude
-  function aspAhead(v, nm, ft) {
-    const ter = (x) => (v.profile.reduce((m, q) => (Math.abs(q.along - x) < Math.abs(m.along - x) ? q : m), v.profile[0]) || { ft: 0 }).ft;
-    const inV = (sg, x) => { const g = ter(x); return ft >= sg.lower + (sg.aglL ? g : 0) && ft <= sg.upper + (sg.aglU ? g : 0); };
-    const cur = v.segs.filter((sg) => nm >= sg.from - 1.5 && nm <= sg.to + 1.5 && inV(sg, nm));
-    const next = v.segs.filter((sg) => sg.from - 1.5 > nm && !cur.includes(sg) && inV(sg, sg.from)).sort((x, y) => x.from - y.from)[0];
-    return { cur, next: next && { sg: next, d: Math.max(0, next.from - 1.5 - nm) } };
-  }
-  console.assert((() => { const v = { profile: [{ along: 0, ft: 0 }, { along: 20, ft: 0 }], segs: [{ name: 'TMA X (D)', from: 10, to: 20, lower: 3000, upper: 6000 }] }, r = aspAhead(v, 2, 4500);
-    return !r.cur.length && r.next && Math.round(r.next.d) === 7 && !aspAhead(v, 2, 2000).next; })(), 'aspAhead');
-  // mode en vol : petite coupe avec l'avion, espace actuel et suivant
-  function cutNowHtml(lg, best, altFt) {
-    const b = lg.brief, v = b.vprofile; if (!v) return '';
-    const nm = fm.legs.filter((x) => x.brief === b && x.i < lg.i).reduce((s, x) => s + x.dist, 0) + best.along, ft = altFt ?? lg.ft ?? b.f.ft;
-    const a = aspAhead(v, nm, ft);
-    return `<div class="if-cut">${cutSvg(v, b, { pos: { nm, ft } })}</div>
-      <div class="if-row"><small>${a.cur.length ? `Dans : <b>${esc(a.cur.map((s) => s.name).join(', '))}</b>` : 'Hors espace contrôlé (classe G)'}${a.next ? ` · ensuite <b>${esc(a.next.sg.name)}</b> dans ${a.next.d.toFixed(0)} NM (${esc(a.next.sg.lowerS || a.next.sg.lower)} – ${esc(a.next.sg.upperS || a.next.sg.upper)})${a.next.sg.freq ? ' · ' + esc(a.next.sg.freq) : ''}` : ''}${altFt == null ? ' — altitude prévue (pas d\'altitude GPS)' : ''}</small></div>`;
-  }
-  // écart par rapport au log : temps (heure de décollage détectée au GPS) et carburant estimé (conso du régime)
-  function devHtml(lg, best, p) {
-    const b = lg.brief, t0 = fm.t0[b.stage || 1]; if (!t0) return '<div class="if-row"><small>Écarts au log : en attente du décollage (Vs > 40 kt).</small></div>';
-    const legsB = fm.legs.filter((x) => x.brief === b), before = legsB.filter((x) => x.i < lg.i), frac = lg.dist ? best.along / lg.dist : 0;
-    const planMin = before.reduce((s, x) => s + x.min, 0) + lg.min * frac, planFuel = before.reduce((s, x) => s + x.fuel, 0) + lg.fuel * frac;
-    const realMin = (Date.now() - t0) / 6e4, dMin = Math.round(realMin - planMin);
-    const estLeft = Math.round(b.loaded - TAXI_L - (b.climb ? b.climb.fuel - TAXI_L : 0) - realMin * b.f.ff / 60), planLeft = Math.round(b.loaded - planFuel);
-    const endu = Math.max(0, (estLeft - b.resFuel) / b.f.ff * 60);
-    return `<div class="if-grid if-dev"><div><small>Écart temps</small><b class="${dMin > 5 ? 'warnc' : ''}">${dMin >= 0 ? '+' : ''}${dMin} min</b></div>
-      <div><small>Carbu. estimé</small><b class="${estLeft < planLeft - 5 ? 'warnc' : ''}">${estLeft} L</b><small>log ${planLeft} L</small></div>
-      <div><small>Autonomie avant réserve</small><b class="${endu < 20 ? 'warnc' : ''}">${hhmm(endu)}</b></div></div>`;
-  }
-  // déroutement : les 3 terrains les plus proches de la position, avec cap, distance, temps, carburant, piste et météo
-  function divertHtml(p, v, lg) {
-    const varDeg = lg.tc - lg.tm, ff = lg.brief.f.ff;
-    const near = A.APTS.map((a) => ({ a, d: distNm(p, [a.la, a.lo]) })).sort((x, y) => x.d - y.d).slice(0, 3);
-    return `<div class="if-div">${near.map(({ a, d }) => {
-      const m = A.metars[a.icao], vac = vacAt(a.icao) || {}, rw = (vac.rwy || [])[0], min = d / v * 60;
-      return `<div class="if-row"><b>${esc(a.icao)}</b> ${esc(a.name)} · Cm <b>${r3((bearing(p, [a.la, a.lo]) - varDeg + 360) % 360)}°</b> · ${d.toFixed(1)} NM · ${Math.round(min)} min · ${Math.max(1, Math.round(min * ff / 60))} L
-        <br><small>${rw ? 'piste ' + esc(rw) + (isGrass(vac) ? ' herbe' : '') + ' · ' : ''}${m ? `${esc(m.fltCat || '')} ${esc((m.rawOb || '').replace(/^METAR |^SPECI /, '').slice(0, 70))}` : 'pas de METAR'}${(vac.freqs || [])[0] ? ' · ' + esc(vac.freqs[0].slice(0, 40)) : ''}</small></div>`;
-    }).join('')}</div>`;
-  }
-  function stopFlight() {
-    if (!fm) return;
-    navigator.geolocation.clearWatch(fm.watch);
-    if (fm.lock) fm.lock.release().catch(() => {});
-    if (fm.marker) map.removeLayer(fm.marker);
-    map.removeLayer(fm.trail); map.off('dragstart', fmDrag);
-    fm.box.remove(); fm = null;
-  }
-  function onFix(pos) {
-    if (!fm) return;
-    const c = pos.coords, p = [c.latitude, c.longitude];
-    // route / vitesse sol : GPS, sinon calculés entre deux positions
-    let trk = c.heading, gs = c.speed != null ? c.speed * 1.94384 : null;
-    if (fm.prev) {
-      const d = distNm(fm.prev.p, p), dt = (pos.timestamp - fm.prev.t) / 3600e3;
-      if (d > 0.02) { if (trk == null || isNaN(trk)) trk = bearing(fm.prev.p, p); if (gs == null && dt > 0) gs = d / dt; }
-    }
-    if (!fm.prev || distNm(fm.prev.p, p) > 0.02) fm.prev = { p, t: pos.timestamp };
-    fm.trail.addLatLng(p);
-    // branche active : la plus proche (écart latéral), en privilégiant la suite logique
-    let best = null;
-    fm.legs.forEach((lg, k) => {
-      const r = routeDist(p, [lg.a, lg.b]);
-      const off = trk != null && !isNaN(trk) && gs > 30 ? Math.abs(((trk - lg.tc + 540) % 360) - 180) : 0;
-      const score = r.d + (off > 100 ? 8 : 0) + (fm.k != null && k < fm.k ? 3 : 0);
-      if (!best || score < best.score) best = { lg, k, d: r.d, along: Math.min(lg.dist, Math.max(0, r.along)), score };
-    });
-    fm.k = best.k;
-    if (gs != null && gs > 40 && !fm.t0[best.lg.brief.stage || 1]) fm.t0[best.lg.brief.stage || 1] = pos.timestamp;   // décollage détecté
-    const lg = best.lg, rem = lg.dist - best.along;
-    const v = gs && gs > 30 ? gs : lg.gs;
-    const restLegs = fm.legs.slice(best.k + 1).filter((x) => x.brief === lg.brief);
-    const remDest = rem + restLegs.reduce((s, x) => s + x.dist, 0);
-    const etaNext = new Date(Date.now() + rem / v * 3600e3), etaDest = new Date(Date.now() + remDest / v * 3600e3);
-    const brgNext = bearing(p, lg.b), varDeg = lg.tc - lg.tm;
-    const side = (() => { const t = bearing(lg.a, p) - lg.tc; return ((t + 540) % 360) - 180 > 0 ? 'droite' : 'gauche'; })();
-    const next = fm.legs[best.k + 1];
-    const freqs = (x) => (x ? x.airspaces.filter((s) => s.freq).map((s) => `${s.name} ${s.freq}`).slice(0, 3).join(' · ') : '');
-    const altFt = c.altitude != null ? Math.round(c.altitude * 3.281) : null;
-    const icon = L.divIcon({ className: 'own-ac', iconSize: [34, 34], iconAnchor: [17, 17], html: `<svg width="34" height="34" viewBox="-17 -17 34 34" style="transform:rotate(${trk ?? 0}deg)"><path d="M0-15 L4-3 L14 3 L14 6 L3 3 L2 11 L6 14 L6 16 L0 14 L-6 16 L-6 14 L-2 11 L-3 3 L-14 6 L-14 3 L-4-3Z" fill="#00e5ff" stroke="#003" stroke-width="1.5"/></svg>` });
-    if (!fm.marker) fm.marker = L.marker(p, { icon, zIndexOffset: 2000, interactive: false }).addTo(map); else { fm.marker.setLatLng(p); fm.marker.setIcon(icon); }
-    if (fm.follow) map.setView(p, Math.max(map.getZoom(), 10), { animate: true });
-    fm.box.innerHTML = `
-      <div class="if-row"><span class="if-big">${esc(lg.from)} → <b>${esc(lg.to)}</b></span><span>${lg.brief.nStages > 1 ? `étape ${lg.brief.stage}` : ''}</span></div>
-      <div class="if-grid">
-        <div><small>Cap direct</small><b>${r3((brgNext - varDeg + 360) % 360)}°</b></div>
-        <div><small>Reste</small><b>${rem.toFixed(1)} NM</b></div>
-        <div><small>Prochain point</small><b>${utc(etaNext)}</b></div>
-        <div><small>Vs</small><b>${gs != null ? Math.round(gs) : '–'} kt</b></div>
-        <div><small>Route</small><b>${trk != null && !isNaN(trk) ? r3((trk - varDeg + 360) % 360) + '°' : '–'}</b></div>
-        <div><small>Alt. GPS</small><b>${altFt != null ? altFt + ' ft' : '–'}</b></div>
-      </div>
-      <div class="if-row ${best.d > 2 ? 'if-off' : ''}">Écart ${best.d.toFixed(1)} NM ${best.d > 0.3 ? side : ''} · arrivée ${esc(lg.brief.f.arr)} ${utc(etaDest)} (${remDest.toFixed(0)} NM)</div>
-      <div class="if-row if-f">📻 ${esc(freqs(lg) || 'classe G — 123.500 / SIV')}${next ? `<br><small>Ensuite (${esc(next.from)}→${esc(next.to)}) : ${esc(freqs(next) || 'classe G')}</small>` : ''}</div>
-      ${cutNowHtml(lg, best, altFt)}
-      ${devHtml(lg, best, p)}
-      ${fm.divert ? divertHtml(p, v, lg) : ''}
-      <div class="if-row"><button class="btn" id="if-follow">${fm.follow ? '🔒 Suivi' : '🎯 Recentrer'}</button><button class="btn" id="if-div">${fm.divert ? '✕ Fermer déroutement' : '🛬 Dérouter'}</button><button class="btn" id="if-cock">${fm.cockpit ? '🗺️ Normal' : '🖥️ Cockpit'}</button><button class="btn" id="if-stop">Quitter</button></div>
-      <div class="if-note">Aide à la navigation de secours — ne remplace ni la carte, ni l'estime, ni les instruments.</div>`;
-    fm.box.querySelector('#if-stop').onclick = stopFlight;
-    fm.box.querySelector('#if-follow').onclick = () => { fm.follow = true; map.setView(p, Math.max(map.getZoom(), 10)); };
-    fm.box.querySelector('#if-div').onclick = () => { fm.divert = !fm.divert; onFix(pos); };
-    fm.box.querySelector('#if-cock').onclick = () => { fm.cockpit = !fm.cockpit; fm.box.classList.toggle('cockpit', fm.cockpit); onFix(pos); };
-    fm.box.classList.toggle('cockpit', !!fm.cockpit);
-  }
 
   // ================================================================== historique des préparations (12)
   const HIST_CACHE = 'aww-history';
@@ -4810,9 +4379,9 @@
   setTimeout(openShared, 300);
 
   A.prepCalc = { legsPlan, climbExtra, massBalance, fuelLines, outsideHours, fuelAt };   // pour le vol de référence de tests/test_site.js
-  // outils repris par prep-docs.js (chargé juste après) ; VAC est chargé plus tard, d'où une fonction
+  // outils repris par prep-coupes.js, prep-envol.js et prep-docs.js (chargés juste après) ; VAC est chargé plus tard, d'où une fonction
   Object.assign(PV, {
-    $, CHECK_ITEMS, MODELS, MOUNTAIN_RULES, WXTXT, airfieldPhoto, alertsOf, checkKey, cutGeom, cutSvg, deadReckoning, destPt, diversions, download, drawGramet, esc, fuelLines, grametSummary, hhmm, histSave, icaoRoute, landmarksOf, latin, loadMargins, nightAlong, ogimetUrl, pnrEtp, r3, rad, radioCard, resolvePt, routeDist, routeMarks, semiCircular, store, tripCost, utc, verdict, vfrOf,
+    $, airfieldPhoto, alertsOf, bearing, callPoints, CHECK_ITEMS, checkKey, deadReckoning, destPt, distNm, diversions, download, esc, fuelLines, glideGaps, hhmm, histSave, icaoRoute, inPoly, isGrass, landmarksOf, latin, loadMargins, MODELS, MOUNTAIN_RULES, omFetch, parseAlt, pnrEtp, polyRouteDist, r3, rad, radioCard, resolvePt, routeDist, routeMarks, routePosAt, semiCircular, store, sunTimes, TAXI_L, tripCost, turnBacks, utc, vacAt, verdict, vfrOf, WXCOL, WXTXT,
     vac: () => VAC,
   });
 })();

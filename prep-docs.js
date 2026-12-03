@@ -240,22 +240,31 @@
     const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
     let W = 297, H = 210, y = 0;
     const M = 10;
-    const title = latin(`${b.ids.filter((x) => !x.startsWith('DT')).join(' -> ')}${b.f.alt ? ` (dégt ${b.f.alt})` : ''} · ${b.f.ac.reg} ${b.f.T.label}`);
+    const title = latin(`${b.ids.filter((x) => !x.startsWith('DT')).join(' -> ')}${b.f.alt ? ` (dégagement ${b.f.alt})` : ''}`);
+    // texte raccourci au mot près (avec « ... ») pour tenir dans la largeur : plus de titre coupé au milieu
+    const fit = (t, w) => { t = latin(t); if (doc.getTextWidth(t) <= w) return t; const ws = t.split(' '); while (ws.length > 1 && doc.getTextWidth(ws.join(' ') + ' ...') > w) ws.pop(); return ws.join(' ') + ' ...'; };
+    // une couleur par partie du dossier (bandeau, sommaire) pour s'y retrouver d'un coup d'œil
+    const SECTIONS = [[/^LOG/, [0, 102, 153], 'Log de navigation'], [/^(CARTE|BANDE|TERRAIN D)/, [0, 128, 120], 'Cartes'], [/^GRAMET/, [92, 72, 160], 'Coupe météo (GRAMET)'],
+      [/^BRIEFING (DÉPART|ARRIVÉE|DÉGAGEMENT)/, [36, 124, 70], 'Terrains'], [/^BRIEFING ROUTE/, [196, 96, 0], 'Route : alertes, météo, NOTAM'], [/^COMPLÉMENTS/, [84, 96, 110], 'Compléments']];
+    const secOf = (sub) => SECTIONS.find(([re]) => re.test(sub)) || SECTIONS[0];
+    const toc = [];   // [titre de la page, n° de page] : sommaire de la page de garde
     const bar = (sub) => {
-      doc.setFillColor(0, 102, 153); doc.rect(0, 0, W, 14, 'F'); doc.setTextColor(255);
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.text(doc.splitTextToSize(latin(sub + ' - ' + title), W - 2 * M - 60)[0], M, 6.5);
+      doc.setFillColor(...secOf(sub)[1]); doc.rect(0, 0, W, 14, 'F'); doc.setTextColor(255);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.text(fit(`${sub}  ·  ${title}`, W - 2 * M - 50), M, 6.5);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5);
-      doc.text(latin(`Vol du ${b.depT.toLocaleDateString('fr-FR', { timeZone: 'UTC' })} · départ ${utc(b.depT)}${b.f.pil ? ' · pilote ' + b.f.pil : ''}`), M, 11.5);
+      doc.text(fit(`${b.f.ac.reg} ${b.f.T.label} · vol du ${b.depT.toLocaleDateString('fr-FR', { timeZone: 'UTC' })} · départ ${utc(b.depT)}${b.f.pil ? ' · pilote ' + b.f.pil : ''}`, W - 2 * M - 50), M, 11.5);
       doc.text(latin(`Généré le ${b.generated.toISOString().slice(0, 16).replace('T', ' ')}Z`), W - M, 11.5, { align: 'right' });
       doc.setTextColor(0); doc.setFont('helvetica', 'normal');
     };
     let curSub = 'LOG DE NAVIGATION';
     const newPage = (orient, sub) => {
       doc.addPage('a4', orient); W = orient === 'landscape' ? 297 : 210; H = orient === 'landscape' ? 210 : 297;
+      if (sub !== curSub || !toc.length) toc.push([sub, doc.getNumberOfPages()]);
       curSub = sub; bar(sub); y = 19;
     };
     const ensure = (h) => { if (y + h > H - 12) newPage(W > H ? 'landscape' : 'portrait', curSub); };
     const h2 = (t) => {
+      if (y > 24) y += 2.5;   // de l'air entre le texte précédent et le titre
       ensure(12); doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(0, 80, 130);
       doc.text(latin(t), M, y); y += 1.3; doc.setDrawColor(0, 102, 153); doc.setLineWidth(.35); doc.line(M, y, W - M, y);
       y += 4.5; doc.setTextColor(0); doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
@@ -291,8 +300,14 @@
       // verdict
       doc.setFillColor(...col); doc.roundedRect(M, 52, 128, 58, 4, 4, 'F'); doc.setTextColor(255);
       doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.text(latin(['On peut partir', 'À surveiller', 'Ne pas partir en l\'état'][V.lv]), M + 6, 64);
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
-      let yy = 72; (V.reasons.length ? V.reasons : ['Aucune alerte importante détectée.']).forEach((r) => { doc.splitTextToSize(latin('• ' + r), 116).slice(0, 2).forEach((l) => { doc.text(l, M + 6, yy); yy += 4.4; }); });
+      // toutes les raisons, sans phrase coupée : police réduite si elles sont nombreuses ; au-delà de la boîte, renvoi aux alertes
+      const reasons = V.reasons.length ? V.reasons : ['Aucune alerte importante détectée.'], room = e != null ? 28 : 33;
+      let fs = 9, lines = [];
+      for (; fs >= 7; fs -= 0.5) { doc.setFontSize(fs); lines = reasons.map((r) => doc.splitTextToSize(latin('- ' + r), 116)); if (lines.flat().length * fs * 0.45 <= room) break; }
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(fs);
+      let yy = 71, more = 0; const lh = fs * 0.45;
+      lines.forEach((ls) => { if (yy + ls.length * lh > 71 + room) { more++; return; } ls.forEach((l) => { doc.text(l, M + 6, yy); yy += lh; }); yy += 0.6; });
+      if (more) doc.text(latin(`+ ${more} autre(s) : voir « Points d'attention » (Briefing route).`), M + 6, 71 + room + 2);
       if (e != null) { doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text(latin(`Probabilité VFR : ${e} % (${b.ens.n} scénarios ECMWF)`), M + 6, 105); }
       // chiffres clés
       const F = fuelLines(b), tiles = [['Distance', `${b.totDist.toFixed(0)} NM`], ['Temps de vol', hhmm(b.totMin)], ['Arrivée', utc(b.eta)], ['Carburant requis', `${b.reqFuel} L`],
@@ -306,8 +321,11 @@
       const X = (p) => bx + bw / 2 + ((p[1] - (Math.min(...los) + Math.max(...los)) / 2) * k) * sc, Y = (p) => by + bh / 2 - (p[0] - (Math.min(...las) + Math.max(...las)) / 2) * sc;
       doc.setFillColor(246, 248, 250); doc.roundedRect(bx, by, bw, bh, 4, 4, 'F');
       doc.setDrawColor(255, 43, 214); doc.setLineWidth(1.2); for (let i = 1; i < pts.length; i++) doc.line(X(pts[i - 1]), Y(pts[i - 1]), X(pts[i]), Y(pts[i]));
-      doc.setFontSize(8); b.ids.forEach((id, i) => { const p = pts[i]; if (!p) return; doc.setFillColor(i === 0 || i === pts.length - 1 ? 0 : 255, 102, 153); doc.circle(X(p), Y(p), i === 0 || i === pts.length - 1 ? 1.8 : 1.1, 'F');
-        doc.setTextColor(30); doc.setFont('helvetica', i === 0 || i === pts.length - 1 ? 'bold' : 'normal'); doc.text(latin(id), X(p) + 2.5, Y(p) - 1.5); });
+      doc.setFontSize(8); const placed = [], ends = (i) => i === 0 || i === pts.length - 1;
+      b.ids.forEach((id, i) => { const p = pts[i]; if (!p) return; doc.setFillColor(ends(i) ? 0 : 255, 102, 153); doc.circle(X(p), Y(p), ends(i) ? 1.8 : 1.1, 'F'); });
+      [0, pts.length - 1, ...b.ids.map((_, i) => i).filter((i) => !ends(i))].forEach((i) => { const p = pts[i], id = b.ids[i]; if (!p || !id) return;
+        if (!ends(i) && placed.some(([x, yv]) => Math.abs(x - X(p)) < 14 && Math.abs(yv - Y(p)) < 5)) return;   // trop près d'un nom déjà écrit
+        placed.push([X(p), Y(p)]); doc.setTextColor(30); doc.setFont('helvetica', ends(i) ? 'bold' : 'normal'); doc.text(latin(id), X(p) + 2.5, Y(p) - 1.5); });
       doc.setTextColor(120); doc.setFontSize(7); doc.text(latin('Croquis de la route (nord en haut) - carte OACI pages suivantes'), bx + 4, by + bh - 4);
       doc.setTextColor(0);
       doc.addPage('a4', 'landscape');
@@ -315,7 +333,7 @@
 
     // ---------------------------------------------------------------- 1. LOG DE NAVIGATION (paysage, inspiré du log ACB)
     progress('PDF : log de navigation…');
-    bar('LOG DE NAVIGATION'); y = 18;
+    bar('LOG DE NAVIGATION'); y = 18; toc.push(['LOG DE NAVIGATION', doc.getNumberOfPages()]);
     const fmtMetar = (m) => m ? {
       vw: m.wdir != null ? `${m.wdir === 'VRB' ? 'VRB' : r3(m.wdir)}/${m.wspd ?? 0}${m.wgst ? 'G' + m.wgst : ''} kt` : '',
       visi: m.visib != null ? (String(m.visib).includes('+') ? '9999' : `${Math.round(parseFloat(m.visib) * 1609)} m`) : '',
@@ -344,10 +362,14 @@
     // tableau principal : points / branches
     const depFreqs = ((b.depInfo.v && b.depInfo.v.freqs) || []).join('\n');
     const arrFreqs = ((b.arrInfo.v && b.arrInfo.v.freqs) || []).join('\n');
+    // espaces de la branche : seulement ceux où l'on entre (ceux de la branche précédente ne sont pas répétés)
+    let prevAsp = new Set();
     const freqTxt = (lg) => {
-      const lines = lg.airspaces.map((s) => `${s.name} (${s.cls}) ${s.lower}-${s.upper} : ${s.call} ${s.freq}`);
+      const all = lg.airspaces.map((s) => `${s.name} (${s.cls}) ${s.lower}-${s.upper} : ${s.call} ${s.freq}`);
+      const lines = all.filter((l) => !prevAsp.has(l)), kept = all.length - lines.length;
       lg.ceilings.forEach((s) => lines.push(`plancher ${s.name} ${s.lower} (${s.call} ${s.freq})`));
-      return lines.join('\n') || 'Classe G - A/A 123.500 / SIV';
+      prevAsp = new Set(all);
+      return lines.length ? lines.join('\n') + (kept ? `\n(+ ${kept} déjà traversé(s) sur la branche précédente)` : '') : all.length ? 'Mêmes espaces que la branche précédente' : 'Classe G - A/A 123.500 / SIV';
     };
     let fuelLeft = b.reqFuel;
     const body = [];
@@ -404,7 +426,7 @@
     const envPts = env.map((p) => [X(p[0]), Y(p[1])]);
     for (let i = 0; i < envPts.length - 1; i++) doc.line(envPts[i][0], envPts[i][1], envPts[i + 1][0], envPts[i + 1][1]);
     const ptsMb = mb.cg == null ? [] : [[mb.cg, mb.mass, 'TO'], [mb.ldgCg, b.landMass, 'LDG']];
-    ptsMb.forEach(([a, m, l]) => { doc.setFillColor(l === 'TO' ? 220 : 30, l === 'TO' ? 30 : 140, 30); doc.circle(X(a), Y(m), 1.1, 'F'); doc.setFontSize(6.5); doc.text(l, X(a) + 1.5, Y(m) - 1); });
+    ptsMb.forEach(([a, m, l]) => { doc.setFillColor(l === 'TO' ? 220 : 30, l === 'TO' ? 30 : 140, 30); doc.circle(X(a), Y(m), 1.1, 'F'); doc.setFontSize(6.5); doc.text(l === 'TO' ? 'Décollage' : 'Atterr.', X(a) + 1.8, Y(m) + (l === 'TO' ? -1.2 : 3)); });
     if (ptsMb.length) doc.line(X(ptsMb[0][0]), Y(ptsMb[0][1]), X(ptsMb[1][0]), Y(ptsMb[1][1]));
     doc.setFontSize(6.5); doc.setTextColor(90);
     doc.text(latin(`Enveloppe de centrage ${b.f.T.label} (bras m / masse kg)`), gx, gy - 1.5);
@@ -668,6 +690,17 @@
       CHECK_ITEMS.forEach((t, i) => para(`[${st[i] ? 'X' : ' '}] ${t}`, { size: 8.5, gap: .6 }));
     }
 
+    // sommaire de la page de garde : une ligne par partie, à sa couleur, avec son numéro de page
+    {
+      doc.setPage(1); const parts = [];
+      toc.forEach(([sub, pg]) => { const sec = secOf(sub); if (!parts.some((x) => x[0] === sec)) parts.push([sec, pg, []]); parts.find((x) => x[0] === sec)[2].push(sub); });
+      const x0 = M, y0 = 168; doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(60); doc.text(latin('Sommaire'), x0, y0);
+      parts.forEach(([sec, pg], i) => { const x = x0 + (i % 2) * 64, yy = y0 + 5 + Math.floor(i / 2) * 6.2;
+        doc.setFillColor(...sec[1]); doc.roundedRect(x, yy - 3.4, 3, 4.4, .8, .8, 'F');
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(30); doc.text(latin(sec[2]), x + 5, yy);
+        doc.setTextColor(110); doc.text(`p. ${pg}`, x + 61, yy, { align: 'right' }); });
+      doc.setTextColor(0);
+    }
     // pied de page
     const n = doc.getNumberOfPages();
     for (let i = 1; i <= n; i++) {

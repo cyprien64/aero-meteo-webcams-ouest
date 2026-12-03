@@ -1,0 +1,283 @@
+<title>Aéro Météo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<style>
+/* Mise en page : bandeau d'outils en haut (terrains, route), puis une carte par terrain ; le texte brut des messages en police à chasse fixe, comme sur un terminal de briefing. */
+:root {
+  --bg: #f3f6f8; --panel: #ffffff; --ink: #14212b; --muted: #5c6b77; --line: #d6dee4;
+  --accent: #0a6c9a; --accent-ink: #ffffff; --raw: #eef3f6;
+  --ok: #1f8a4c; --warn: #b8670a; --bad: #c0352b; --bad-bg: #fdecea; --warn-bg: #fff4e2;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0d1620; --panel: #14202c; --ink: #e4edf3; --muted: #93a5b3; --line: #263646;
+  --accent: #4fb3e6; --accent-ink: #07131c; --raw: #0f1a24;
+  --ok: #4cc584; --warn: #f0a548; --bad: #ff7a70; --bad-bg: #3a1714; --warn-bg: #33240f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0d1620; --panel: #14202c; --ink: #e4edf3; --muted: #93a5b3; --line: #263646;
+  --accent: #4fb3e6; --accent-ink: #07131c; --raw: #0f1a24;
+  --ok: #4cc584; --warn: #f0a548; --bad: #ff7a70; --bad-bg: #3a1714; --warn-bg: #33240f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--sans); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
+header.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+h1 { font-size: 1.5rem; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+h1 small { font-weight: 500; color: var(--muted); font-size: .9rem; margin-left: 8px; }
+h2 { font-size: 1.05rem; margin: 0; }
+h3 { font-size: .72rem; margin: 0 0 4px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+.meta { color: var(--muted); font-size: .85rem; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.tools { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; }
+@media (max-width: 760px) { .tools { grid-template-columns: 1fr; } }
+form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+label { display: grid; gap: 3px; font-size: .78rem; color: var(--muted); font-weight: 500; }
+input { font: 600 1rem var(--mono); text-transform: uppercase; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--ink); width: 9.5em; }
+input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button { font: 600 .9rem var(--sans); padding: 8px 13px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; justify-self: start; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button:disabled { opacity: .55; cursor: default; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chip { font: 600 .8rem var(--mono); padding: 3px 9px; border-radius: 999px; background: var(--raw); border: 1px solid var(--line); color: var(--ink); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 16px; }
+.card { display: grid; gap: 12px; align-content: start; }
+.card header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.code { font: 700 1.15rem var(--mono); color: var(--accent); }
+.raw { font: .84rem/1.45 var(--mono); background: var(--raw); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: .88rem; margin: 0 0 6px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+ul.notams { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 320px; overflow: auto; }
+ul.notams li { font-size: .84rem; border-left: 3px solid var(--line); padding: 2px 0 2px 8px; overflow-wrap: anywhere; }
+ul.notams li.closed { border-left-color: var(--bad); background: var(--bad-bg); }
+.ref { font: 600 .78rem var(--mono); }
+.pill { font: 600 .72rem var(--sans); padding: 1px 8px; border-radius: 999px; letter-spacing: .02em; text-transform: none; }
+.pill.bad { color: var(--bad); border: 1px solid var(--bad); }
+.alert { border-radius: 8px; padding: 10px 12px; font-size: .9rem; display: grid; gap: 3px; }
+.alert.bad { background: var(--bad-bg); border: 1px solid var(--bad); }
+.alert.warn { background: var(--warn-bg); border: 1px solid var(--warn); }
+.route-out { display: grid; gap: 8px; margin-top: 10px; }
+.big { font: 700 1.35rem var(--mono); font-variant-numeric: tabular-nums; }
+.row { display: flex; flex-wrap: wrap; gap: 18px; align-items: baseline; }
+.foot { font-size: .8rem; color: var(--muted); margin: 0; }
+a { color: var(--accent); }
+.setup { display: grid; gap: 10px; }
+.setup p { margin: 0; max-width: 64ch; }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1>Aéro Météo <small>METAR · TAF · NOTAM · SIGMET</small></h1>
+    <div class="meta" id="fresh">Données du site Aéro Météo (collecte toutes les 15 min).</div>
+  </header>
+
+  <section class="panel setup" id="setup" hidden></section>
+
+  <div class="tools">
+    <div class="panel">
+      <h2>Terrains suivis</h2>
+      <form id="addForm">
+        <label for="addIcao">Code OACI<input id="addIcao" maxlength="4" placeholder="LFBP" autocomplete="off"></label>
+        <button class="primary" type="submit">Ajouter</button>
+        <button type="button" id="refresh">Actualiser</button>
+      </form>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="panel">
+      <h2>Résumé de route</h2>
+      <form id="routeForm">
+        <label for="dep">Départ<input id="dep" maxlength="4" value="LFBP" autocomplete="off"></label>
+        <label for="arr">Arrivée<input id="arr" maxlength="4" value="LFBZ" autocomplete="off"></label>
+        <button class="primary" type="submit">Calculer</button>
+      </form>
+      <div class="route-out" id="routeOut"></div>
+    </div>
+  </div>
+
+  <div id="sigmet"></div>
+  <div class="cards" id="cards"></div>
+
+  <p class="foot">Outil d'aide : vérifier sur SOFIA-Briefing, le SIA, aviation.meteo.fr et les VAC officielles avant le vol.
+    Carte, préparation de vol et log de navigation : <a href="https://cyprien64.github.io/aero-meteo-webcams-ouest/map.html" target="_blank" rel="noopener">site Aéro Météo</a>.</p>
+</div>
+
+<script>
+'use strict';
+const SITE = 'https://cyprien64.github.io/aero-meteo-webcams-ouest';
+const FILES = { metar: 'data/live/metar.json', taf: 'data/live/taf.json', notam: 'data/live/notam_ad.json', sigmet: 'data/live/sigmet.json', escale: 'data/live/escale.json', status: 'data/live/status.json', sources: 'data/sources.js' };
+const CACHE = '~/Library/Caches/AeroMeteoApp';
+const $ = (s) => document.querySelector(s);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const store = { get(k, d) { try { const v = localStorage.getItem('am.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('am.' + k, JSON.stringify(v)); } catch { /* stockage bloqué */ } } };
+const okIcao = (s) => /^[A-Z]{2}[A-Z0-9]{2}$/.test(s);
+let D = null, desktop = null, timer = null;
+
+// ---------- calculs (mêmes formules que le connecteur et le site)
+const rad = (d) => d * Math.PI / 180, deg = (r) => r * 180 / Math.PI;
+function distNm(a, b) { const [la1, lo1, la2, lo2] = [a[0], a[1], b[0], b[1]].map(rad); return 2 * 3440.065 * Math.asin(Math.sqrt(Math.sin((la2 - la1) / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin((lo2 - lo1) / 2) ** 2)); }
+function courseDeg(a, b) { const [la1, lo1, la2, lo2] = [a[0], a[1], b[0], b[1]].map(rad); return (deg(Math.atan2(Math.sin(lo2 - lo1) * Math.cos(la2), Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(lo2 - lo1))) + 360) % 360; }
+function inPoly(p, poly) { let ins = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [yi, xi] = poly[i], [yj, xj] = poly[j]; if ((yi > p[0]) !== (yj > p[0]) && p[1] < (xj - xi) * (p[0] - yi) / (yj - yi) + xi) ins = !ins; } return ins; }
+console.assert(Math.round(distNm([43.38, -0.4186], [43.4684, -1.5232])) === 48 && Math.abs(courseDeg([43.38, -0.4186], [43.4684, -1.5232]) - 276.5) < 2, 'Pau -> Biarritz');
+// fermeture de terrain ou de piste : même règle que le site (prepavol.js, isClosure)
+const closing = (n) => /^(FA|MR)LC$/.test(n.q || '') || (!/^MX/.test(n.q || '') && /\b(AD|RWY|AERODROME|PISTE)\b/i.test(n.e || '') && /\b(CLSD|CLOSED|FERMEE?|FERMÉE?)\b/i.test(n.e || ''));
+console.assert(closing({ q: 'MRLC' }) && !closing({ q: 'FAAH', e: 'AD HOURS' }) && closing({ q: 'XX', e: 'RWY 13/31 CLSD' }), 'closing');
+const ageMin = (iso) => Math.round((Date.now() - Date.parse(iso)) / 60000);
+const dayZ = (t) => (t ? new Date(t).toISOString().slice(5, 16).replace('T', ' ') + 'Z' : '?');
+const HZ = { TS: 'orages', ICE: 'givrage fort', TURB: 'turbulence forte', MTW: 'ondes orographiques fortes', VA: 'cendres volcaniques', TC: 'cyclone', DS: 'tempête de poussière', SS: 'tempête de sable', RDOACT: 'nuage radioactif' };
+
+// ---------- données : téléchargées par curl dans le dossier de cache de l'app, puis lues
+async function loadData() {
+  await desktop.fs.mkdir(CACHE, { recursive: true });
+  const args = Object.entries(FILES).map(([k, p]) => `-o ${k}.dat ${SITE}/${p}`).join(' ');
+  const r = await desktop.childProcess.exec(`cd "$HOME/Library/Caches/AeroMeteoApp" && /usr/bin/curl -sf --max-time 45 --retry 1 ${args}`, { timeout: 60000 });
+  const out = {};
+  for (const k of Object.keys(FILES)) {
+    try { const t = await desktop.fs.readFile(`${CACHE}/${k}.dat`, 'utf8'); out[k] = k === 'sources' ? { ad: JSON.parse(t.match(/window\.AERODROMES = (\[.*?\]);/s)[1]) } : JSON.parse(t); }
+    catch { out[k] = null; }
+  }
+  if (r.code !== 0 && !out.metar) throw new Error('téléchargement impossible (pas de réseau ?)');
+  out.offline = r.code !== 0;
+  return out;
+}
+const adOf = (id) => { const a = D && D.sources && D.sources.ad.find((x) => x[0] === id); return a ? { icao: a[0], name: a[1], p: [a[2], a[3]], elev: +a[4] } : null; };
+function nearest(id, list) {   // terrain sans METAR / TAF : station la plus proche à moins de 30 NM, comme le site
+  const a = adOf(id); if (!a || !list) return null;
+  return list.filter((x) => x.lat != null).map((x) => ({ x, d: distNm(a.p, [x.lat, x.lon]) })).filter((o) => o.d <= 30).sort((p, q) => p.d - q.d)[0] || null;
+}
+
+// ---------- affichage (textContent partout : les données ne sont jamais du HTML)
+function fact(dl, k, v) { if (!v) return; dl.append(el('dt', null, k), el('dd', null, v)); }
+function card(id) {
+  const c = el('article', 'panel card'), a = adOf(id), es = D.escale && D.escale.data && D.escale.data[id] ? D.escale.data[id].escale : null;
+  const h = el('header'), t = el('div');
+  t.append(el('span', 'code', id), document.createTextNode(' '), el('strong', null, a ? a.name : 'terrain inconnu du site'));
+  h.append(t, el('span', 'meta', a ? `${a.elev} ft` : '')); c.append(h);
+  const mm = D.metar && D.metar.data.find((x) => x.icaoId === id), nm = mm ? null : nearest(id, D.metar && D.metar.data);
+  const ms = el('section'); ms.append(el('h3', null, 'METAR'));
+  if (mm) ms.append(el('div', 'meta', `il y a ${ageMin(mm.reportTime)} min`), el('div', 'raw', mm.rawOb));
+  else if (nm) ms.append(el('div', 'meta', `Pas de METAR à ${id} : station la plus proche, ${nm.x.icaoId} à ${nm.d.toFixed(0)} NM (il y a ${ageMin(nm.x.reportTime)} min)`), el('div', 'raw', nm.x.rawOb));
+  else ms.append(el('div', 'meta', 'Aucun METAR au terrain ni à moins de 30 NM.'));
+  c.append(ms);
+  const tt = D.taf && D.taf.data.find((x) => x.icaoId === id), nt = tt ? null : nearest(id, D.taf && D.taf.data);
+  const ts = el('section'); ts.append(el('h3', null, 'TAF'));
+  if (tt) ts.append(el('div', 'raw', tt.rawTAF));
+  else if (nt) ts.append(el('div', 'meta', `Pas de TAF à ${id} : ${nt.x.icaoId} à ${nt.d.toFixed(0)} NM`), el('div', 'raw', nt.x.rawTAF));
+  else ts.append(el('div', 'meta', 'Aucun TAF au terrain ni à moins de 30 NM.'));
+  c.append(ts);
+  const ns = el('section'), list = ((D.notam && D.notam.ad[id]) || []).filter((x) => !x.to || Date.parse(x.to) > Date.now()).sort((p, q) => closing(q) - closing(p));
+  const nh = el('h3', null, `NOTAM (${list.length}) `); if (list.some(closing)) nh.append(el('span', 'pill bad', 'fermeture'));
+  ns.append(nh);
+  if (!list.length) ns.append(el('div', 'meta', D.notam ? 'Aucun NOTAM d\'aérodrome en vigueur.' : 'NOTAM indisponibles.'));
+  else { const ul = el('ul', 'notams'); list.forEach((n) => { const li = el('li', closing(n) ? 'closed' : ''); li.append(el('span', 'ref', n.ref), document.createTextNode(` · du ${dayZ(n.from)} au ${n.to ? dayZ(n.to) : 'PERM'}${n.d ? ` (créneaux ${n.d})` : ''} : ${(n.efr || n.e || '').replace(/\s+/g, ' ')}`)); ul.append(li); }); ns.append(ul); }
+  c.append(ns);
+  const fs = el('section'); fs.append(el('h3', null, 'Fiche (VAC du cycle en cours)'));
+  const dl = el('dl', 'facts');
+  if (es) {
+    fact(dl, 'Pistes (QFU)', (es.qfu || []).join(' / '));
+    fact(dl, 'Fréquences', (es.freqs || []).join(' · '));
+    fact(dl, 'Carburant', es.none ? 'aucun' : [(es.fuel || []).join(', '), (es.pay || []).length ? `paiement : ${es.pay.join(', ')}` : ''].filter(Boolean).join(' ; '));
+    fact(dl, 'Téléphone', [...new Set([...(es.tel_ad || []), ...(es.tel || [])])].join(', '));
+    fact(dl, 'E-mail d\'escale', es.mail_escale || '');
+  }
+  if (dl.children.length) fs.append(dl); else fs.append(el('div', 'meta', 'Pas de fiche VAC pour ce terrain.'));
+  const vac = el('a', null, 'Ouvrir la VAC'); vac.href = `${SITE}/data/vac/${id}.pdf`; vac.target = '_blank'; vac.rel = 'noopener';
+  fs.append(vac); c.append(fs);
+  const rm = el('button', null, `Retirer ${id}`); rm.type = 'button'; rm.addEventListener('click', () => setList(ids().filter((x) => x !== id)));
+  c.append(rm);
+  return c;
+}
+const ids = () => store.get('ads', ['LFBP', 'LFBZ']);
+function setList(l) { store.set('ads', l); render(); }
+function render() {
+  $('#chips').replaceChildren(...ids().map((id) => el('span', 'chip', id)));
+  if (!D) return;
+  $('#cards').replaceChildren(...ids().map(card));
+  const now = Date.now() / 1000, sg = ((D.sigmet && D.sigmet.data) || []).filter((x) => !x.to || x.to > now - 3600), box = $('#sigmet');
+  box.replaceChildren();
+  if (!D.sigmet) box.append(el('div', 'alert warn', 'SIGMET indisponibles : les lire sur aviation.meteo.fr.'));
+  else if (sg.length) { const a = el('div', 'alert bad'); a.append(el('strong', null, `${sg.length} SIGMET en cours ou à venir (France et voisins)`)); sg.forEach((x) => a.append(el('div', null, `${x.fir} : ${HZ[x.hz] || x.hz}${x.q ? ` (${x.q})` : ''}, ${x.base ? x.base + ' ft' : 'sol'} à ${x.top ? x.top + ' ft' : '?'}, du ${dayZ(x.from * 1000)} au ${dayZ(x.to * 1000)}`))); box.append(a); }
+  else box.append(el('div', 'meta', 'Aucun SIGMET reçu pour la France et ses voisins (source aviationweather.gov, à confirmer sur aviation.meteo.fr).'));
+  $('#fresh').textContent = `${D.offline ? 'Hors ligne : dernières données gardées. ' : ''}Collecte du site : ${D.status ? dayZ(D.status.run) : '?'} · actualisé à ${new Date().toTimeString().slice(0, 5)}`;
+}
+function routeSummary() {
+  const out = $('#routeOut'); out.replaceChildren();
+  const dep = $('#dep').value.trim().toUpperCase(), arr = $('#arr').value.trim().toUpperCase();
+  if (!okIcao(dep) || !okIcao(arr)) { out.append(el('div', 'meta', 'Deux codes OACI de 4 lettres, par exemple LFBP et LFBZ.')); return; }
+  if (!D) { out.append(el('div', 'meta', 'Les données ne sont pas encore chargées.')); return; }
+  const d = adOf(dep), a = adOf(arr);
+  if (!d || !a) { out.append(el('div', 'meta', `Terrain inconnu du site : ${[!d && dep, !a && arr].filter(Boolean).join(', ')}.`)); return; }
+  const dist = distNm(d.p, a.p), crs = courseDeg(d.p, a.p), t0 = Date.now() / 1000, t1 = t0 + dist / 100 * 3600;
+  const pts = Array.from({ length: 31 }, (_, i) => [d.p[0] + (a.p[0] - d.p[0]) * i / 30, d.p[1] + (a.p[1] - d.p[1]) * i / 30]);
+  const sig = ((D.sigmet && D.sigmet.data) || []).filter((x) => (x.polys || []).some((pl) => pts.some((p) => inPoly(p, pl))) && (!x.from || x.from <= t1) && (!x.to || x.to >= t0));
+  const row = el('div', 'row'); row.append(el('span', 'big', `${dist.toFixed(0)} NM`), el('span', 'big', `Rv ${String(Math.round(crs) % 360 || 360).padStart(3, '0')}°`), el('span', 'meta', `environ ${Math.round(dist / 100 * 60)} min à 100 kt sans vent`));
+  out.append(row);
+  out.append(sig.length ? el('div', 'alert bad', `SIGMET sur la route directe : ${sig.map((x) => `${x.fir} ${HZ[x.hz] || x.hz}`).join(', ')}.`) : el('div', 'meta', 'Aucun SIGMET reçu sur la route directe.'));
+  const cl = [dep, arr].filter((id) => ((D.notam && D.notam.ad[id]) || []).some((n) => closing(n) && (!n.to || Date.parse(n.to) > Date.now())));
+  if (cl.length) out.append(el('div', 'alert warn', `NOTAM de fermeture (piste ou terrain) à ${cl.join(' et ')} : détails dans la carte du terrain.`));
+  out.append(el('div', 'meta', 'Vent en altitude, carburant, zones P/R/D et RTBA, espaces traversés : préparation complète sur le site.'));
+  const add = [dep, arr].filter((x) => !ids().includes(x)); if (add.length) setList([...ids(), ...add]);
+}
+async function refresh() {
+  const b = $('#refresh'); b.disabled = true; b.textContent = 'Actualisation…';
+  try { D = await loadData(); render(); }
+  catch (e) { $('#fresh').textContent = `Données indisponibles : ${String(e.message || e).replace(/^E\w+: /, '')}.`; }
+  finally { b.disabled = false; b.textContent = 'Actualiser'; }
+}
+function startTimer() { clearInterval(timer); timer = setInterval(refresh, 15 * 60 * 1000); }
+
+// ---------- icône de l'app : manche à air sur fond bleu
+function drawIcon() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#0a6c9a'; g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = '#ffffff'; g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.moveTo(58, 220); g.lineTo(58, 50); g.stroke();
+  ['#ff7a1a', '#ffffff', '#ff7a1a', '#ffffff', '#ff7a1a'].forEach((col, i) => { const x0 = 64 + i * 28, h0 = 56 - i * 7, h1 = 56 - (i + 1) * 7; g.fillStyle = col; g.beginPath(); g.moveTo(x0, 82 - h0 / 2); g.lineTo(x0 + 28, 82 - h1 / 2 + 6); g.lineTo(x0 + 28, 82 + h1 / 2 + 6); g.lineTo(x0, 82 + h0 / 2); g.closePath(); g.fill(); });
+  g.fillStyle = '#ffffff'; g.font = '700 38px Menlo, monospace'; g.fillText('METAR', 78, 196);
+  return c.toDataURL('image/png');
+}
+
+function setupView(kind) {
+  const s = $('#setup'); s.hidden = false; s.replaceChildren();
+  if (kind === 'browser') {
+    s.append(el('h2', null, 'À installer dans l\'app Claude pour Mac'),
+      el('p', null, 'Cette app lit les METAR, TAF, NOTAM et SIGMET du site Aéro Météo. Pour aller chercher ces données sur Internet, elle doit tourner comme application dans l\'app Claude pour Mac : installe-la, puis ouvre-la depuis tes applications.'));
+    return;
+  }
+  s.append(el('h2', null, 'Autoriser l\'accès aux données'),
+    el('p', null, 'L\'app télécharge les fichiers publics du site Aéro Météo avec la commande curl de macOS, dans son propre dossier (Bibliothèque › Caches › AeroMeteoApp). Elle ne lit ni ne modifie aucun autre fichier. Claude te demande de l\'autoriser une fois, puis à chaque nouvelle version de l\'app.'));
+  const go = el('button', 'primary', 'Autoriser et charger les données'); go.type = 'button';
+  go.addEventListener('click', async () => {
+    try {
+      const st = await desktop.permissions.request(['full-access']);
+      if (st['full-access'] === 'granted') { s.hidden = true; await refresh(); startTimer(); }
+      else s.append(el('p', 'meta', st['full-access'] === 'denied' ? 'Accès refusé : l\'app ne peut pas charger les données. Tu peux le réactiver dans ses autorisations.' : 'Accès pas encore disponible : réessaie dans un instant.'));
+    } catch (e) { s.append(el('p', 'meta', `Impossible de demander l'accès : ${e.message}`)); }
+  });
+  s.append(go);
+}
+
+$('#addForm').addEventListener('submit', (e) => { e.preventDefault(); const v = $('#addIcao').value.trim().toUpperCase(); if (!okIcao(v)) { $('#addIcao').focus(); return; } if (!ids().includes(v)) setList([...ids(), v]); $('#addIcao').value = ''; });
+$('#routeForm').addEventListener('submit', (e) => { e.preventDefault(); routeSummary(); });
+$('#refresh').addEventListener('click', () => { if (desktop && desktop.childProcess) refresh(); });
+render();
+
+(async () => {
+  desktop = window.claude ? await window.claude.use('desktop') : null;
+  if (desktop && desktop.app) desktop.app.dock.setIcon(drawIcon()).catch(() => {});
+  if (!desktop || !desktop.childProcess) {
+    setupView('browser');
+    $('#refresh').disabled = true;
+    const s = $('#setup'), st = desktop && desktop.install ? await desktop.install.state().catch(() => 'unavailable') : 'unavailable';
+    if (st === 'available' || st === 'installed') {
+      const open = st === 'installed' && desktop.install.open;
+      const b = el('button', 'primary', open ? 'Ouvrir l\'app Aéro Météo' : 'Installer comme application'); b.type = 'button';
+      b.addEventListener('click', () => desktop.install[open ? 'open' : 'request']().then((r) => { if (r === 'failed' || r === 'unavailable') s.append(el('p', 'meta', 'Installation impossible ici : ouvre cette page dans l\'app Claude pour Mac.')); }, () => {}));
+      s.append(b);
+    } else s.append(el('p', 'meta', 'Ouvre cette page dans l\'app Claude pour Mac (à côté d\'une conversation ou depuis la galerie des artefacts) pour l\'installer.'));
+    return;
+  }
+  const st = await desktop.permissions.state('full-access').catch(() => 'unavailable');
+  if (st === 'granted') { await refresh(); startTimer(); } else setupView('app');
+})();
+</script>

@@ -20,20 +20,20 @@ Hébergement : Cloudflare Workers, offre gratuite (100 000 requêtes par jour).
 2. Dans un terminal, dans ce dossier `connector` :
 
    ```bash
-   npx wrangler login
+   npx wrangler@4.165.0 login
    ```
 
    (ouvre le navigateur pour autoriser wrangler sur le compte Cloudflare)
 
    ```bash
-   npx wrangler deploy
+   npx wrangler@4.165.0 deploy
    ```
 
    L'adresse du connecteur s'affiche à la fin, du type `https://aero-meteo-mcp.<votre-nom>.workers.dev`.
 3. Dans Claude (claude.ai ou l'app) : **Réglages > Connecteurs > Ajouter un connecteur personnalisé**,
    nom « Aéro Météo », adresse ci-dessus. Pas d'authentification.
 
-Après une modification de `worker.js` : relancer `npx wrangler deploy`.
+Après une modification de `worker.js` : relancer `npx wrangler@4.165.0 deploy`.
 
 ## Vérifier
 

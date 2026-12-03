@@ -104,7 +104,7 @@ jobs:
         if: github.event_name == 'push'
         timeout-minutes: 15
         run: |
-          (cd tests && npm i --silent --no-save --no-package-lock playwright@1.49.1 && npx playwright install --with-deps chromium webkit > /dev/null)
+          (cd tests && npm i --silent --no-save --no-package-lock playwright@1.65.1 && npx playwright install --with-deps chromium webkit > /dev/null)
           node tests/browser_test.mjs _site
 
       - uses: actions/upload-pages-artifact@v5

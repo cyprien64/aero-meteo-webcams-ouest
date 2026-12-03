@@ -139,6 +139,12 @@ La GitHub Action `.github/workflows/pages.yml` lance `scripts/collect.py` toutes
 2. **Charger l'extension non empaquetée** → choisir ce dossier
 3. Les NOTAM / SUP AIP à jour sont lus depuis le site GitHub Pages (adresse dans `config.js`).
 
+## Connecteur Claude
+
+Le dossier `connector/` contient un petit serveur MCP (Cloudflare Workers, gratuit) qui permet de demander à Claude
+METAR / TAF, NOTAM, SIGMET, fiche terrain et résumé de route à partir des données du site.
+Mise en ligne et ajout dans Claude : voir `connector/README.md`.
+
 ## Avertissement
 Outil d'aide uniquement. Les NOTAM et SUP AIP sont recopiés automatiquement et la localisation des SUP AIP est déduite de leur titre :
 la préparation réglementaire se fait sur SOFIA-Briefing, le site du SIA et aviation.meteo.fr. Vérifier la date et l'heure de chaque webcam.

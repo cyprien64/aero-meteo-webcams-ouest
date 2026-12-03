@@ -31,6 +31,10 @@ jobs:
       - name: Test de chargement du site
         run: node tests/test_site.js
 
+      # connecteur Claude (connector/) : protocole MCP et outils sur des données d'exemple, sans réseau
+      - name: Test du connecteur Claude
+        run: node connector/test.mjs
+
       - name: Syntaxe de tous les scripts (y compris sw.js, non chargé par le test)
         run: for f in *.js data/*.js; do node --check "$f"; done
 

@@ -1,0 +1,57 @@
+// Test du connecteur sans réseau : données d'exemple (inventées) à la place du site. Usage : node connector/test.mjs
+// LIVE=1 node connector/test.mjs : mêmes appels sur les vraies données du site publié (affichage seulement).
+import assert from 'node:assert/strict';
+
+const now = Date.now(), iso = (ms) => new Date(ms).toISOString();
+const FIX = {
+  'data/sources.js': `window.SOURCES = [];\nwindow.AERODROMES = [["LFBP","Pau Pyrénées",43.38,-0.4186,"616","m"],["LFBZ","Biarritz Pays Basque",43.4684,-1.5232,"245","m"]];\n`,
+  'data/live/metar.json': { generated: iso(now), data: [{ icaoId: 'LFBP', lat: 43.38, lon: -0.42, reportTime: iso(now - 20 * 6e4), rawOb: 'METAR LFBP 031630Z 27005KT CAVOK 10/04 Q1030' },
+    { icaoId: 'LFBY', lat: 43.69, lon: -1.07, reportTime: iso(now - 10 * 6e4), rawOb: 'METAR LFBY 031640Z 25004KT 9999 FEW030 11/05 Q1030' }] },
+  'data/live/taf.json': { data: [{ icaoId: 'LFBP', rawTAF: 'TAF LFBP 031400Z 0315/0415 27008KT CAVOK' }] },
+  'data/live/notam_ad.json': { generated: iso(now), ad: { LFBZ: [
+    { ref: 'A0001/26', q: 'FAAH', from: iso(now - 864e5), to: iso(now + 864e5), e: 'AD HOURS OF SERVICE' },
+    { ref: 'A0002/26', q: 'MRLC', from: iso(now - 864e5), to: iso(now + 864e5), e: 'RWY 09/27 CLSD', efr: 'PISTE 09/27 FERMEE' },
+    { ref: 'A0003/26', q: 'OBCE', from: iso(now - 9e8), to: iso(now - 864e5), e: 'expiré' }] } },
+  'data/live/sigmet.json': { data: [{ fir: 'LFBB', hz: 'TS', q: 'EMBD', base: null, top: 30000, from: now / 1000 - 3600, to: now / 1000 + 4 * 3600,
+    polys: [[[43.2, -1.2], [43.7, -1.2], [43.7, -0.8], [43.2, -0.8]]], raw: 'LFBB SIGMET 3 VALID ... EMBD TS' }] },
+  'data/live/escale.json': { cycle: '2026-11-26', data: { LFBZ: { escale: { qfu: ['088', '268'], freqs: ['TWR : 118.705'], fuel: ['100LL'], pay: ['carte bancaire'], none: false, tel_ad: ['05 00 00 00 00'] } } } },
+  'data/live/status.json': { run: iso(now), files: { 'metar.json': { state: 'ok', last_ok: iso(now) } } },
+};
+const live = process.env.LIVE === '1';
+if (!live) globalThis.fetch = async (u) => { const k = Object.keys(FIX).find((x) => String(u).endsWith(x)); return k ? new Response(typeof FIX[k] === 'string' ? FIX[k] : JSON.stringify(FIX[k])) : new Response('', { status: 404 }); };
+const { default: worker, distNm, courseDeg, inPoly } = await import('./worker.js');
+
+const call = async (body) => { const r = await worker.fetch(new Request('https://x/mcp', { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } })); return r.status === 202 ? null : r.json(); };
+const tool = async (name, args = {}) => (await call({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } })).result;
+
+if (live) {
+  for (const [n, a] of [['metar_taf', { icao: ['LFBP', 'LFBZ'] }], ['sigmet'], ['aerodrome', { icao: 'LFBZ' }], ['route', { depart: 'LFBP', arrivee: 'LFBZ' }], ['fraicheur']]) console.log(`\n===== ${n}\n${(await tool(n, a)).content[0].text}`);
+  process.exit(0);
+}
+
+// calculs : Pau -> Biarritz ≈ 49 NM, route ≈ 277° vraie
+assert.ok(Math.abs(distNm([43.38, -0.4186], [43.4684, -1.5232]) - 48.6) < 1);
+assert.ok(Math.abs(courseDeg([43.38, -0.4186], [43.4684, -1.5232]) - 276.5) < 2);
+assert.ok(inPoly([43.5, -1], [[43.2, -1.2], [43.7, -1.2], [43.7, -0.8], [43.2, -0.8]]) && !inPoly([44, -1], [[43.2, -1.2], [43.7, -1.2], [43.7, -0.8]]));
+
+// protocole
+const init = await call({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } });
+assert.equal(init.result.protocolVersion, '2025-06-18');
+assert.ok(init.result.capabilities.tools);
+assert.equal(await call({ jsonrpc: '2.0', method: 'notifications/initialized' }), null);
+const list = await call({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
+assert.deepEqual(list.result.tools.map((t) => t.name), ['metar_taf', 'notam_aerodrome', 'sigmet', 'aerodrome', 'route', 'fraicheur']);
+assert.equal((await call({ jsonrpc: '2.0', id: 3, method: 'nimporte' })).error.code, -32601);
+
+// outils
+const m = await tool('metar_taf', { icao: ['lfbp', 'LFBZ'] });
+assert.match(m.content[0].text, /METAR \(20 min\) METAR LFBP/);
+assert.match(m.content[0].text, /LFBZ :\n {2}METAR aucun pour LFBZ ; le plus proche, LFBY à 2\d NM \(10 min\)/, 'terrain sans METAR : station la plus proche (Dax, < 30 NM ; Pau à 48 NM écarté)');
+const n = (await tool('notam_aerodrome', { icao: 'LFBZ' })).content[0].text;
+assert.match(n, /2 NOTAM/); assert.ok(n.indexOf('⛔ A0002/26') < n.indexOf('A0001/26'), 'fermeture de piste en tête'); assert.match(n, /PISTE 09\/27 FERMEE/); assert.doesNotMatch(n, /A0003/);
+const r = (await tool('route', { depart: 'LFBP', arrivee: 'LFBZ' })).content[0].text;
+assert.match(r, /48 NM en direct, route vraie 27[67]°/); assert.match(r, /SIGMET sur la route directe : \n- LFBB : orages \(EMBD\)/);
+assert.match((await tool('aerodrome', { icao: 'LFBZ' })).content[0].text, /Pistes \(QFU\) : 088 \/ 268[\s\S]*Fréquences : TWR : 118.705[\s\S]*VAC \(copie du cycle 2026-11-26\)/);
+assert.equal((await tool('aerodrome', { icao: 'XX' })).isError, true);
+assert.match((await tool('fraicheur')).content[0].text, /metar.json : ok/);
+console.log('OK : connecteur (protocole MCP et 6 outils) vérifié sur les données d\'exemple.');

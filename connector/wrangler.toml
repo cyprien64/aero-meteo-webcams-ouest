@@ -1,0 +1,4 @@
+# Cloudflare Workers : déploiement du connecteur Claude « Aéro Météo » (voir connector/README.md)
+name = "aero-meteo-mcp"
+main = "worker.js"
+compatibility_date = "2026-11-01"

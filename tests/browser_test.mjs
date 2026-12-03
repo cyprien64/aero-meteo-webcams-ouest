@@ -1,0 +1,62 @@
+// Test dans de vrais navigateurs (moteurs de Chrome et de Safari) avant la mise en ligne.
+// Le site publié (_site) est servi en local ; Open-Meteo et tout site extérieur sont coupés (météo de secours, pas de fonds de carte).
+// Cas joués : démarrage avec TOUTES les couches cochées (réglage enregistré d'un utilisateur), puis une préparation Pau → Biarritz.
+// Échec (code 1) à la moindre erreur JavaScript, au bandeau « erreur au démarrage » ou si la carte / la préparation ne s'affichent pas.
+// Usage : node tests/browser_test.mjs <dossier du site> [port]   ·   BROWSERS=chromium,webkit (défaut) ou chrome (Chrome installé)
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+
+const ROOT = process.argv[2] || '_site', PORT = +(process.argv[3] || 8790);
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.pdf': 'application/pdf', '.xlsx': 'application/octet-stream' };
+const server = createServer(async (req, res) => {
+  const p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
+  try { const body = await readFile(join(ROOT, p.endsWith('/') ? p + 'index.html' : p)); res.writeHead(200, { 'Content-Type': TYPES[extname(p)] || 'application/octet-stream' }); res.end(body); }
+  catch { res.writeHead(404); res.end(); }
+}).listen(PORT);
+
+let pw;
+try { pw = await import('playwright'); } catch { pw = await import('playwright-core'); }
+const ALL_LAYERS = Object.fromEntries(['metar', 'apt', 'camAero', 'cam', 'obs', 'wind', 'radar', 'vig', 'foudre', 'notam', 'supaip', 'asp', 'siv', 'zones', 'rtba', 'vfr'].map((k) => [k, true]));
+const b64 = (s) => Buffer.from(s, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const problems = [];
+
+async function run(name) {
+  const browser = name === 'chrome' ? await pw.chromium.launch({ channel: 'chrome' }) : await pw[name].launch();
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
+  await ctx.addInitScript((layers) => { try { localStorage.setItem('aww.layers', JSON.stringify(layers)); localStorage.setItem('aww.base', JSON.stringify('oaci')); localStorage.setItem('aww.tourDone', '1'); } catch { /* stockage refusé */ } }, ALL_LAYERS);
+  // Open-Meteo : « limite atteinte » (jamais de vraie requête) ; tout autre site extérieur : coupé
+  await ctx.route((u) => !u.href.startsWith(`http://localhost:${PORT}/`), (r) => (/open-meteo\.com/.test(r.request().url())
+    ? r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true,"reason":"Daily API request limit exceeded (test)"}' }) : r.abort()));
+  const page = await ctx.newPage(), errs = [];
+  page.on('pageerror', (e) => errs.push(`erreur JavaScript : ${e.message}`));
+  const say = (m) => problems.push(`[${name}] ${m}`);
+
+  // 1. démarrage, toutes les couches cochées
+  await page.goto(`http://localhost:${PORT}/map.html`);
+  await page.waitForTimeout(6000);
+  const st = await page.evaluate(() => { let poly = 0; try { window.AWW.map.eachLayer((l) => { if (l instanceof L.Polygon) poly++; }); } catch { poly = -1; } return { poly, alert: !!document.querySelector('[role=alert]'), log: (window.AWW_LOG && window.AWW_LOG.lines || []).filter((l) => /\[ERREUR\]/.test(l) && !/fetch|Load failed|NetworkError|network|http \d/i.test(l)) }; });   // sites extérieurs coupés par le test : échecs réseau attendus
+  if (st.poly < 100) say(`carte : ${st.poly} zones dessinées (attendu > 100 : espaces aériens et zones)`);
+  if (st.alert) say('bandeau « erreur au démarrage » affiché');
+  st.log.forEach((l) => say(`journal : ${l}`));
+
+  // 2. préparation Pau → Biarritz par lien partagé (départ dans 2 h)
+  const t = new Date(Date.now() + 2 * 3600e3); t.setUTCMinutes(0, 0, 0);
+  await page.goto(`http://localhost:${PORT}/map.html?p=1#vol=${b64(JSON.stringify({ dep: 'LFBP', arr: 'LFBZ', ft: 2500, m1: 75, m2: 70, m3: 0, fuel: 80, time: t.toISOString() }))}`);
+  const ok = await page.waitForSelector('[role=tab][data-tab=res]', { timeout: 60000 }).then(() => true, () => false);
+  if (!ok) say('préparation Pau → Biarritz : pas de résultat en 60 s');
+  else {
+    const r = await page.evaluate(() => ({ legs: document.querySelectorAll('table.legs tr').length, txt: /Route LFBP\b[^\n]*LFBZ/i.test(document.body.innerText) }));
+    if (r.legs < 2 || !r.txt) say(`préparation Pau → Biarritz incomplète (${r.legs} lignes de log de nav)`);
+  }
+  errs.forEach(say);
+  console.log(`${name} : ${st.poly} zones, préparation ${ok ? 'affichée' : 'ABSENTE'}, ${errs.length} erreur(s) JavaScript`);
+  await browser.close();
+}
+
+for (const b of (process.env.BROWSERS || 'chromium,webkit').split(',')) {
+  try { await run(b.trim()); } catch (e) { problems.push(`[${b}] le test n'a pas pu tourner : ${e.message.split('\n')[0]}`); }
+}
+server.close();
+if (problems.length) { console.log(`\n${problems.length} problème(s) :\n - ${problems.join('\n - ')}\nÉCHEC du test dans les navigateurs.`); process.exit(1); }
+console.log('OK : le site démarre et prépare un vol sans erreur dans chaque navigateur.');

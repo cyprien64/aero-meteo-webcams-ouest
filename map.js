@@ -1579,10 +1579,12 @@
   setInterval(() => { T('Balises vent', loadPiouPiou); T('NOTAM / SUP AIP', loadNotamSup); if (radarFrames.length) loadRadar(); }, REFRESH_MS);
   $('#btn-log').addEventListener('click', () => {
     showList('Signaler un problème', `<p>Le <b>journal</b> est un petit fichier texte qui liste ce qui a chargé ou échoué sur cet appareil. Il aide à trouver la panne.</p>
-      <div class="row"><button class="btn${CFG.contact ? '' : ' primary'}" id="rep-log">Télécharger le journal</button>${CFG.contact ? '<button class="btn primary" id="rep-mail">Écrire un e-mail</button>' : ''}</div>
+      <p><b>Le plus simple :</b> copie le rapport (version, navigateur, erreurs) et colle-le dans ton message avec deux mots sur ce que tu faisais.</p>
+      <div class="row"><button class="btn primary" id="rep-copy">Copier le rapport</button><button class="btn" id="rep-log">Télécharger le journal complet</button>${CFG.contact ? '<button class="btn" id="rep-mail">Écrire un e-mail</button>' : ''}</div>
       <p class="meta">${esc(window.AWW_LOG.omText())}</p>
       <p class="meta">${CFG.contact ? 'L\'e-mail contient déjà les dernières erreurs. Décris ce que tu faisais et, si possible, joins le journal.' : 'Envoie ce fichier, avec deux mots sur ce que tu faisais, à la personne qui t\'a partagé le site.'}</p>`);
     $('#rep-log').addEventListener('click', () => window.AWW_LOG.download());
+    $('#rep-copy').addEventListener('click', (e) => window.AWW_LOG.copyReport(e.currentTarget));
     if (CFG.contact) $('#rep-mail').addEventListener('click', () => {
       const L = window.AWW_LOG, errs = L.lines.filter((l) => /\[(ERREUR|error|warn|http|réseau|lent)/.test(l)).slice(-12).join('\n');
       mailTo('Problème', `Ce que je faisais / ce qui ne marche pas :\n\n\n---\nNavigateur : ${navigator.userAgent}\nÉcran : ${innerWidth}×${innerHeight}\n${errs || 'aucune erreur notée'}`.slice(0, 1800));

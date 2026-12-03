@@ -19,8 +19,40 @@
     const orig = console[lvl].bind(console);
     console[lvl] = (...a) => { push(lvl, a); orig(...a); };
   }
-  addEventListener('error', (e) => push('ERREUR', [e.message, `${(e.filename || '').split('/').pop()}:${e.lineno}:${e.colno}`]));
+  addEventListener('error', (e) => { push('ERREUR', [e.message, `${(e.filename || '').split('/').pop()}:${e.lineno}:${e.colno}`]); crashBanner(); });
   addEventListener('unhandledrejection', (e) => push('ERREUR', ['promesse rejetée :', e.reason]));
+
+  // ---------- Rapport à copier (« Signaler un problème ») : court, lisible, à coller dans un message.
+  // Ici et pas dans map.js : il doit marcher même quand map.js plante au démarrage.
+  LOG.report = async () => {
+    let ver = '?';
+    try { ver = (await caches.keys()).find((k) => /^aww-v/.test(k)) || 'pas de copie hors ligne'; } catch { /* caches indisponible */ }
+    const ls = (k) => { try { return localStorage.getItem(k) || '—'; } catch { return '?'; } };
+    const errs = LOG.lines.filter((l) => /\[(ERREUR|error|http|réseau)/.test(l)).slice(-15);
+    const tasks = [...LOG.tasks.values()].filter((t) => t.state !== 'ok').map((t) => `${t.name} : ${t.state}${t.err ? ' — ' + t.err : ''}`);
+    return ['Aéro Météo — rapport de problème', `Date : ${new Date().toISOString().slice(0, 16)}Z`, `Version : ${ver}`, `Page : ${location.href.split(/[?#]/)[0]}`,
+      `Navigateur : ${navigator.userAgent}`, `Écran : ${innerWidth}×${innerHeight} · en ligne : ${navigator.onLine}`, `Fond de carte : ${ls('aww.base')}`, `Couches : ${ls('aww.layers')}`,
+      `Chargements en échec : ${tasks.join(' ; ') || 'aucun'}`, 'Erreurs :', ...(errs.length ? errs : ['aucune'])].join('\n');
+  };
+  // copie dans le presse-papiers ; si le navigateur refuse, le texte s'affiche à sélectionner
+  LOG.copyReport = async (btn) => {
+    const txt = await LOG.report();
+    try { await navigator.clipboard.writeText(txt); if (btn) btn.textContent = '✔ Rapport copié : colle-le dans ton message'; return; } catch { /* refusé : affichage */ }
+    const ta = document.createElement('textarea'); ta.value = txt; ta.readOnly = true;
+    ta.style.cssText = 'width:100%;height:160px;margin-top:6px;font:11px monospace';
+    (btn && btn.parentElement ? btn.parentElement : document.body).appendChild(ta); ta.select();
+  };
+  // erreur au démarrage : la carte peut ne pas répondre du tout ; bandeau autonome (styles en ligne) pour copier le rapport et recharger
+  let banner = null;
+  function crashBanner() {
+    if (banner || performance.now() - t0 > 20000 || !document.body) return;
+    banner = document.createElement('div'); banner.setAttribute('role', 'alert');
+    banner.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;max-width:calc(100% - 24px);background:#3a0d12;color:#fff;border:1px solid #ff6b6b;border-radius:10px;padding:10px 12px;font:14px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.4)';
+    banner.innerHTML = '⚠️ Le site a rencontré une erreur au démarrage : certaines fonctions peuvent ne pas marcher.<br>'
+      + '<button type="button" data-a="copy" style="margin:6px 6px 0 0">Copier le rapport</button><button type="button" data-a="reload" style="margin:6px 6px 0 0">Recharger</button><button type="button" data-a="x" style="margin-top:6px">Fermer</button>';
+    banner.addEventListener('click', (e) => { const a = e.target.dataset && e.target.dataset.a; if (a === 'copy') LOG.copyReport(e.target); else if (a === 'reload') location.reload(); else if (a === 'x') banner.remove(); });
+    document.body.appendChild(banner);
+  }
 
   // Requêtes : on note les échecs et celles qui prennent plus de 4 s
   // Appels Open-Meteo de cet appareil aujourd'hui (jour UTC), comptés comme le service : 1 par lieu,

@@ -98,6 +98,15 @@ jobs:
           grep -q "aww-v${{ steps.ver.outputs.v }}'" _site/sw.js
           (cd _site && zip -qr ../site.zip . -x 'data/vac/*') && mv site.zip _site/
 
+      # code modifié (push) : le site publié est ouvert dans les moteurs de Chrome et de Safari (toutes les couches cochées,
+      # préparation Pau → Biarritz, Open-Meteo coupé) ; une erreur bloque la mise en ligne. Pas aux collectes (code inchangé).
+      - name: Test dans de vrais navigateurs (Chrome, Safari / WebKit)
+        if: github.event_name == 'push'
+        timeout-minutes: 15
+        run: |
+          (cd tests && npm i --silent --no-save --no-package-lock playwright@1.49.1 && npx playwright install --with-deps chromium webkit > /dev/null)
+          node tests/browser_test.mjs _site
+
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

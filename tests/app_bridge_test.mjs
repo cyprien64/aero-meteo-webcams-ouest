@@ -1,0 +1,77 @@
+// Test du pont de l'app Claude (claude-app/bridge.js), sans réseau extérieur : vrai curl, faux « desktop » (fichiers et commandes
+// de ce poste), petit serveur local à la place des sites. Vérifie : routage des adresses, JSON, tuile de carte (et cache disque),
+// requête POST (OpenStreetMap), erreur réseau. Usage : node tests/app_bridge_test.mjs
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { exec as execCb } from 'node:child_process';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import vm from 'node:vm';
+
+import { fileURLToPath } from 'node:url';
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex');
+let tileHits = 0;
+const srv = createServer((req, res) => {
+  if (req.url.startsWith('/data.geopf.fr/wmts') && /GetTile/.test(req.url)) { tileHits++; res.writeHead(200, { 'Content-Type': 'image/png' }); return res.end(PNG); }
+  if (req.url === '/data/live/status.json') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{"run":"2026-12-03T20:00:00Z"}'); }
+  if (req.url === '/api/interpreter' && req.method === 'POST') { let b = ''; req.on('data', (c) => (b += c)); return req.on('end', () => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ got: b, type: req.headers['content-type'] })); }); }
+  res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('absent');
+});
+await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
+const BASE = `http://127.0.0.1:${srv.address().port}`;
+
+// faux « desktop » : même interface que l'app Claude (exec, fs) sur ce poste
+const HOME = await fs.mkdtemp(path.join(os.tmpdir(), 'aero-app-'));
+const ex = (cmd) => new Promise((ok) => execCb(cmd, { shell: '/bin/sh', timeout: 30000 }, (err, stdout, stderr) => ok({ stdout, stderr, code: err ? (err.code ?? 1) : 0, signal: null, truncated: false })));
+const desk = {
+  childProcess: { exec: ex },
+  fs: {
+    mkdir: (p, o) => fs.mkdir(p, o).then(() => {}), exists: (p) => fs.access(p).then(() => true, () => false), stat: (p) => fs.stat(p),
+    readFile: async (p, enc) => (enc ? fs.readFile(p, enc) : new Uint8Array(await fs.readFile(p))), writeFile: (p, d, enc) => fs.writeFile(p, d, enc === 'base64' ? 'base64' : 'utf8'), rm: (p, o) => fs.rm(p, o),
+  },
+};
+
+// le pont tourne dans un faux navigateur minimal
+class Img {} Object.defineProperty(Img.prototype, 'src', { configurable: true, get() { return this._s; }, set(v) { this._s = v; } });
+class A {} A.prototype.click = function () {};
+class S {} Object.defineProperty(S.prototype, 'src', { configurable: true, get() { return this._s; }, set(v) { this._s = v; } });
+const win = {
+  console, Promise, Date, Math, JSON, Uint8Array, TextEncoder, URL, Blob, String, Number, Object, Array, Map, Error, TypeError, setTimeout, clearTimeout,
+  location: { origin: 'https://artifact.example' }, HTMLImageElement: Img, HTMLAnchorElement: A, HTMLScriptElement: S, DOMException, TextDecoder,
+  document: { getElementById: (id) => (/^site-/.test(id) ? { textContent: '[]' } : null), documentElement: {}, body: { append() {} }, head: { append() {} }, createElement: () => ({}), addEventListener() {}, querySelectorAll: () => [] },
+  MutationObserver: class { observe() {} }, fetch: async () => { throw new Error('fetch natif non prévu dans ce test'); }, Response, btoa, open() {}, claude: undefined, AWW_APP_TEST: true,
+};
+win.window = win;
+vm.runInContext(await fs.readFile(path.join(ROOT, 'claude-app/bridge.js'), 'utf8'), vm.createContext(win), { filename: 'bridge.js' });
+const { target, curl } = win.AWW_APP;
+
+// routage : tout fichier du site (adresse relative) lu sur le site publié, autres sites tels quels
+assert.equal(target('data/live/metar.json'), 'https://cyprien64.github.io/aero-meteo-webcams-ouest/data/live/metar.json');
+assert.equal(target('https://artifact.example/data/vac/LFBP.pdf'), 'https://cyprien64.github.io/aero-meteo-webcams-ouest/data/vac/LFBP.pdf');
+assert.equal(target('lib/leaflet/leaflet.js'), 'https://cyprien64.github.io/aero-meteo-webcams-ouest/lib/leaflet/leaflet.js');
+assert.equal(target('blob:https://x/1'), null); assert.equal(target('#carte'), null);
+assert.equal(target('https://api.open-meteo.com/v1/forecast?a=1&b=2'), 'https://api.open-meteo.com/v1/forecast?a=1&b=2');
+
+const T = curl(desk, HOME);
+await fs.mkdir(path.join(HOME, 'Library/Caches/AeroMeteoSite/tiles'), { recursive: true });
+await fs.mkdir(path.join(HOME, 'Library/Caches/AeroMeteoSite/tmp'), { recursive: true });
+const j = await T({ url: `${BASE}/data/live/status.json` });
+assert.equal(j.status, 200); assert.match(j.type, /json/); assert.equal(JSON.parse(Buffer.from(j.bytes).toString()).run, '2026-12-03T20:00:00Z');
+// tuile au format IGN (« data.geopf.fr … GetTile », avec & et ' dans l'adresse) : téléchargée une fois, puis relue sur le disque
+const tileUrl = `${BASE}/data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&LAYER=it's&TILEMATRIX=8`;
+const t1 = await T({ url: tileUrl });
+assert.equal(t1.status, 200); assert.deepEqual(Buffer.from(t1.bytes), PNG); assert.equal(tileHits, 1);
+const t2 = await T({ url: tileUrl });
+assert.deepEqual(Buffer.from(t2.bytes), PNG); assert.equal(tileHits, 1, 'tuile relue sur le disque, sans nouvelle requête');
+// POST (requête OpenStreetMap / Overpass) : corps envoyé tel quel
+const p = await T({ url: `${BASE}/api/interpreter`, method: 'POST', body: 'data=[out:json];node(1);out;' });
+const pj = JSON.parse(Buffer.from(p.bytes).toString()); assert.equal(pj.got, 'data=[out:json];node(1);out;'); assert.match(pj.type, /x-www-form-urlencoded/);
+// 404 et réseau coupé
+assert.equal((await T({ url: `${BASE}/rien` })).status, 404);
+await assert.rejects(T({ url: 'http://127.0.0.1:9/' }), /Failed to fetch/);
+// fichiers temporaires effacés (le cache des tuiles reste)
+assert.deepEqual(await fs.readdir(path.join(HOME, 'Library/Caches/AeroMeteoSite/tmp')), []);
+srv.close(); await fs.rm(HOME, { recursive: true, force: true });
+console.log('OK : pont de l\'app Claude (routage, JSON, tuile et cache disque, POST, erreurs) vérifié avec curl.');

@@ -408,11 +408,11 @@
   };
   window.AWW_restore = () => {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
-    inp.onchange = () => inp.files[0] && inp.files[0].text().then((t) => {
+    inp.onchange = () => inp.files[0] && inp.files[0].text().then(async (t) => {
       const j = JSON.parse(t);
       if (!j || j.app !== 'aero-meteo' || typeof j.data !== 'object') throw new Error('ce fichier n\'est pas une sauvegarde Aéro Météo');
       const keys = Object.keys(j.data).filter((k) => /^aww\./.test(k) && typeof j.data[k] === 'string');
-      if (!confirm(`Restaurer ${keys.length} éléments du ${new Date(j.at).toLocaleDateString('fr-FR')} ? Les données actuelles du même nom seront remplacées.`)) return;
+      if (!(await window.AWW_confirm(`Restaurer ${keys.length} éléments du ${new Date(j.at).toLocaleDateString('fr-FR')} ? Les données actuelles du même nom seront remplacées.`))) return;
       keys.forEach((k) => localStorage.setItem(k, j.data[k]));
       alert('Données restaurées : la page va se recharger.'); location.reload();
     }).catch((e) => alert('Restauration impossible : ' + e.message));

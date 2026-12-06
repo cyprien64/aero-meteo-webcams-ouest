@@ -1013,8 +1013,8 @@
     ['#pf-dep', '#pf-arr', '#pf-alt', '#pf-stages', '#pf-wps', '#pf-reg'].forEach((x) => $(x) && $(x).addEventListener('change', adCheckHtml));
     loadAip().then(adCheckHtml).catch(() => {});
     // navs enregistrées (sur cet appareil) : tout le formulaire sauf l'heure
-    $('#pf-fav-save').addEventListener('click', () => {
-      const f = readForm(), name = prompt('Nom de la nav :', [f.dep, f.arr, ...(f.stages || '').split(/\s+/).filter(Boolean)].join(' → ') + (f.rt ? ' (A/R)' : ''));
+    $('#pf-fav-save').addEventListener('click', async () => {
+      const f = readForm(), name = await window.AWW_ask('Nom de la nav :', [f.dep, f.arr, ...(f.stages || '').split(/\s+/).filter(Boolean)].join(' → ') + (f.rt ? ' (A/R)' : ''));
       if (!name) return;
       const favs = store.get('favs', []).filter((x) => x.name !== name);
       favs.unshift({ name, form: Object.fromEntries(FORM_KEYS.filter((k) => k !== 'time').map((k) => [k, f[k]])) });
@@ -1022,7 +1022,7 @@
     });
     if ($('#pf-fav')) {
       $('#pf-fav').addEventListener('change', (e) => { const x = store.get('favs', [])[+e.target.value]; if (!x) return; const t = $('#pf-time').value; store.set('form', { ...store.get('form', {}), ...x.form }); openForm(); $('#pf-time').value = t; });
-      $('#pf-fav-del').addEventListener('click', () => { const i = $('#pf-fav').value; if (i === '') return; const favs = store.get('favs', []); if (!confirm(`Supprimer « ${favs[+i].name} » ?`)) return; favs.splice(+i, 1); store.set('favs', favs); openForm(); });
+      $('#pf-fav-del').addEventListener('click', async () => { const i = $('#pf-fav').value; if (i === '') return; const favs = store.get('favs', []); if (!(await window.AWW_confirm(`Supprimer « ${favs[+i].name} » ?`))) return; favs.splice(+i, 1); store.set('favs', favs); openForm(); });
     }
     $('#pf-cmp').addEventListener('click', compareTimes);
     ['#pf-dep', '#pf-arr', '#pf-alt', '#pf-wps', '#pf-stages', '#pf-stalts'].forEach((s) => $(s).addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase(); }));
@@ -1426,8 +1426,8 @@
     on('pf-update', () => run(false));
     on('pf-knee', () => kneeboard(b).catch((e) => { console.error(e); $('#pf-prog').textContent = 'Fiche de genou : ' + e.message; }));
     document.querySelectorAll('#pf-out [data-note]:not([data-b])').forEach((el) => (el.dataset.b = 1) && el.addEventListener('click', () => { const id = el.dataset.note, ta = document.getElementById('pf-note-' + id + sfx); const all = store.get('adnotes', {}); if (ta.value.trim()) all[id] = ta.value.trim().slice(0, 600); else delete all[id]; store.set('adnotes', all); el.textContent = 'Enregistré ✔'; }));
-    document.querySelectorAll('#pf-out [data-propose]:not([data-b])').forEach((el) => (el.dataset.b = 1) && el.addEventListener('click', () => { const id = el.dataset.propose, cfg = window.AWW_CONFIG || {}; if (!cfg.contact) return;
-      const tarif = prompt(`Taxe d'atterrissage à ${id} (ex. « 12 € TTC, gratuit FFA ») :`, ''); if (tarif === null) return; const info = prompt('Autre info utile (accueil, carburant, taxi, restaurant…) :', '') || '';
+    document.querySelectorAll('#pf-out [data-propose]:not([data-b])').forEach((el) => (el.dataset.b = 1) && el.addEventListener('click', async () => { const id = el.dataset.propose, cfg = window.AWW_CONFIG || {}; if (!cfg.contact) return;
+      const tarif = await window.AWW_ask(`Taxe d'atterrissage à ${id} (ex. « 12 € TTC, gratuit FFA ») :`, ''); if (tarif === null) return; const info = (await window.AWW_ask('Autre info utile (accueil, carburant, taxi, restaurant…) :', '')) || '';
       location.href = `mailto:${cfg.contact}?subject=${encodeURIComponent(`[Aéro Météo] Escale ${id}`)}&body=${encodeURIComponent(`Terrain : ${id}\nTaxe : ${tarif}\nInfo : ${info}\nRelevé : ${new Date().toISOString().slice(0, 10)}`)}`; }));
     ['pf-lmk1', 'pf-lmk2'].forEach((id) => on(id, (e) => { $('#pf-wps').value = e.target.dataset.wps; $('#pf-exit').value = 'none'; run(false); }));
     on('pf-routes', compareRoutes);

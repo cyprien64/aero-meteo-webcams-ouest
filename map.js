@@ -1061,7 +1061,7 @@
     }));
     el.querySelectorAll('[data-ppr-copy]').forEach((b) => b.addEventListener('click', async () => {
       const t = pprText(icao), txt = `${t.subject}\n\n${t.body}`;
-      try { await navigator.clipboard.writeText(txt); b.textContent = '✅ Demande copiée'; } catch { prompt('Copie ce texte :', txt); }
+      try { await navigator.clipboard.writeText(txt); b.textContent = '✅ Demande copiée'; } catch { window.AWW_ask('Copie ce texte :', txt); }
     }));
     el.querySelectorAll('[data-ext]').forEach((b) => b.addEventListener('click', () => openWin(b.dataset.ext, 1200, 0)));
     const save = el.querySelector('#fee-save');

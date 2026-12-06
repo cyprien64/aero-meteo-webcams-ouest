@@ -22,6 +22,29 @@
   addEventListener('error', (e) => { push('ERREUR', [e.message, `${(e.filename || '').split('/').pop()}:${e.lineno}:${e.colno}`]); crashBanner(); });
   addEventListener('unhandledrejection', (e) => push('ERREUR', ['promesse rejetée :', e.reason]));
 
+  // ---------- Boîtes de dialogue dans la page (prompt() et confirm() du navigateur ne s'affichent pas dans une app, ex. l'app Claude)
+  // AWW_ask(question, défaut) -> texte saisi ou null ; AWW_confirm(question) -> true / false
+  function dialogBox(text, def, withInput) {
+    return new Promise((done) => {
+      const bg = document.createElement('div'), box = document.createElement('div'), p = document.createElement('p'), inp = document.createElement('input'), ok = document.createElement('button'), no = document.createElement('button');
+      bg.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+      box.style.cssText = 'background:#16232f;color:#eef4f8;border:1px solid #39506a;border-radius:12px;padding:16px;max-width:460px;width:100%;font:15px system-ui;box-shadow:0 10px 40px rgba(0,0,0,.5)';
+      p.textContent = text; p.style.cssText = 'margin:0 0 10px;white-space:pre-wrap';
+      inp.value = def == null ? '' : def; inp.style.cssText = 'width:100%;box-sizing:border-box;padding:8px;border-radius:7px;border:1px solid #39506a;background:#0e1822;color:inherit;font:inherit;margin-bottom:12px';
+      ok.textContent = 'OK'; no.textContent = 'Annuler';
+      [ok, no].forEach((b) => { b.type = 'button'; b.style.cssText = 'padding:7px 14px;border-radius:7px;border:1px solid #39506a;background:#22364a;color:inherit;font:inherit;margin-right:8px;cursor:pointer'; });
+      ok.style.background = '#0a84c6';
+      const end = (v) => { bg.remove(); done(v); };
+      ok.onclick = () => end(withInput ? inp.value : true); no.onclick = () => end(withInput ? null : false);
+      box.addEventListener('keydown', (e) => { if (e.key === 'Escape') no.onclick(); if (e.key === 'Enter') ok.onclick(); });
+      box.append(p); if (withInput) box.append(inp); box.append(ok, no); bg.append(box); document.body.append(bg);
+      (withInput ? inp : ok).focus(); if (withInput) inp.select();
+    });
+  }
+  window.AWW_ask = (text, def = '') => dialogBox(text, def, true);
+  window.AWW_confirm = (text) => dialogBox(text, null, false);
+
   // ---------- Rapport à copier (« Signaler un problème ») : court, lisible, à coller dans un message.
   // Ici et pas dans map.js : il doit marcher même quand map.js plante au démarrage.
   LOG.report = async () => {

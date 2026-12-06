@@ -35,6 +35,10 @@ jobs:
       - name: Test du connecteur Claude
         run: node connector/test.mjs
 
+      # app Claude (claude-app/) : pont curl (adresses, tuiles et cache, POST, erreurs) avec un serveur local, sans réseau extérieur
+      - name: Test du pont de l'app Claude
+        run: node tests/app_bridge_test.mjs
+
       - name: Syntaxe de tous les scripts (y compris sw.js, non chargé par le test)
         run: for f in *.js data/*.js; do node --check "$f"; done
 
@@ -109,6 +113,7 @@ jobs:
         timeout-minutes: 15
         run: |
           (cd tests && npm i --silent --no-save --no-package-lock playwright@1.65.1 && npx playwright install --with-deps chromium webkit > /dev/null)
+          python3 claude-app/build.py   # page de l'app Claude, testée avec le site (le site complet derrière le pont)
           node tests/browser_test.mjs _site
 
       - uses: actions/upload-pages-artifact@v5

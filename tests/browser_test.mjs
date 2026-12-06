@@ -8,10 +8,12 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 
 const ROOT = process.argv[2] || '_site', PORT = +(process.argv[3] || 8790);
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.pdf': 'application/pdf', '.xlsx': 'application/octet-stream' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.pdf': 'application/pdf', '.xlsx': 'application/octet-stream' };
 const server = createServer(async (req, res) => {
   const p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
-  try { const body = await readFile(join(ROOT, p.endsWith('/') ? p + 'index.html' : p)); res.writeHead(200, { 'Content-Type': TYPES[extname(p)] || 'application/octet-stream' }); res.end(body); }
+  // page de l'app Claude et son pont : fabriqués dans claude-app/ (python3 claude-app/build.py), pas publiés sur le site
+  const file = /^\/(site-app\.html|bridge\.js)$/.test(p) ? join('claude-app', p) : join(ROOT, p.endsWith('/') ? p + 'index.html' : p);
+  try { const body = await readFile(file); res.writeHead(200, { 'Content-Type': TYPES[extname(p)] || 'application/octet-stream' }); res.end(body); }
   catch { res.writeHead(404); res.end(); }
 }).listen(PORT);
 
@@ -54,9 +56,47 @@ async function run(name) {
   await browser.close();
 }
 
+// app Claude (claude-app/site-app.html) : le site complet derrière le pont ; transport de test = fichiers locaux, Open-Meteo « limite atteinte »
+async function runApp(name) {
+  const browser = name === 'chrome' ? await pw.chromium.launch({ channel: 'chrome' }) : await pw[name === 'webkit' ? 'webkit' : 'chromium'].launch();
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
+  await ctx.addInitScript((layers) => { window.AWW_APP_TEST = true; try { localStorage.setItem('aww.layers', JSON.stringify(layers)); localStorage.setItem('aww.tourDone', '1'); } catch { /* stockage refusé */ } }, ALL_LAYERS);
+  await ctx.route((u) => !u.href.startsWith(`http://localhost:${PORT}/`), (r) => r.abort());
+  const page = await ctx.newPage(), errs = [];
+  page.on('pageerror', (e) => errs.push(`erreur JavaScript : ${e.message}`));
+  const say = (m) => problems.push(`[app ${name}] ${m}`);
+  const t = new Date(Date.now() + 2 * 3600e3); t.setUTCMinutes(0, 0, 0);
+  await page.goto(`http://localhost:${PORT}/site-app.html#vol=${b64(JSON.stringify({ dep: 'LFBP', arr: 'LFBZ', ft: 2500, m1: 75, m2: 70, m3: 0, fuel: 80, time: t.toISOString() }))}`);
+  await page.evaluate(() => {
+    const SITE = 'https://cyprien64.github.io/aero-meteo-webcams-ouest/', enc = (s) => new TextEncoder().encode(s);
+    window.AWW_APP.setTransport(({ url }) => new Promise((ok) => {
+      if (/open-meteo\.com/.test(url)) return ok({ status: 429, type: 'application/json', bytes: enc('{"error":true,"reason":"Daily API request limit exceeded (test)"}') });
+      if (!url.startsWith(SITE)) return ok({ status: 404, type: 'text/plain', bytes: enc('') });
+      const x = new XMLHttpRequest(); x.open('GET', '/' + url.slice(SITE.length)); x.responseType = 'arraybuffer';   // XHR : ne repasse pas par le fetch du pont
+      x.onload = () => ok({ status: x.status, type: x.getResponseHeader('Content-Type') || '', bytes: new Uint8Array(x.response) });
+      x.onerror = () => ok({ status: 502, type: 'text/plain', bytes: enc('') }); x.send();
+    }));
+    document.getElementById('app-gate').hidden = true;
+    return window.AWW_APP.startSite();
+  });
+  await page.waitForTimeout(6000);
+  const st = await page.evaluate(() => { let poly = 0; try { window.AWW.map.eachLayer((l) => { if (l instanceof L.Polygon) poly++; }); } catch { poly = -1; } return { poly, alert: !!document.querySelector('[role=alert]') }; });
+  if (st.poly < 100) say(`carte : ${st.poly} zones dessinées (attendu > 100)`);
+  if (st.alert) say('bandeau « erreur au démarrage » affiché');
+  const ok = await page.waitForSelector('[role=tab][data-tab=res]', { timeout: 60000 }).then(() => true, () => false);
+  if (!ok) say('préparation Pau → Biarritz : pas de résultat en 60 s');
+  errs.forEach(say);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });   // capture pour vérifier à l'œil (facultatif)
+  console.log(`app ${name} : ${st.poly} zones, préparation ${ok ? 'affichée' : 'ABSENTE'}, ${errs.length} erreur(s) JavaScript`);
+  await browser.close();
+}
+
 for (const b of (process.env.BROWSERS || 'chromium,webkit').split(',')) {
   try { await run(b.trim()); } catch (e) { problems.push(`[${b}] le test n'a pas pu tourner : ${e.message.split('\n')[0]}`); }
 }
+// l'app Claude pour Mac tourne sur le moteur de Chrome
+{ const b = (process.env.BROWSERS || 'chromium').split(',')[0].trim();
+  try { await runApp(b); } catch (e) { problems.push(`[app ${b}] le test n'a pas pu tourner : ${e.message.split('\n')[0]}`); } }
 server.close();
 if (problems.length) { console.log(`\n${problems.length} problème(s) :\n - ${problems.join('\n - ')}\nÉCHEC du test dans les navigateurs.`); process.exit(1); }
 console.log('OK : le site démarre et prépare un vol sans erreur dans chaque navigateur.');

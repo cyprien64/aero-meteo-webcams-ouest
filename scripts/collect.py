@@ -111,11 +111,42 @@ def aerodromes():
 
 
 # ---------------------------------------------------------------- METAR / TAF
+def awc_merge(lists, t):
+    """un message par terrain, le plus récent (obsTime pour un METAR, issueTime pour un TAF)"""
+    out = {}
+    for lst in lists:
+        for x in lst:
+            k = x.get('icaoId')
+            if k and (k not in out or str(x.get(t) or '').zfill(30) > str(out[k].get(t) or '').zfill(30)):
+                out[k] = x
+    return list(out.values())
+
+
+assert [x['v'] for x in awc_merge([[{'icaoId': 'A', 'obsTime': 5, 'v': 1}], [{'icaoId': 'A', 'obsTime': 7, 'v': 2}, {'icaoId': 'B', 'v': 3}]], 'obsTime')] == [2, 3]
+assert awc_merge([[{'icaoId': 'A', 'issueTime': '2026-12-16T18:00:00Z', 'v': 1}], [{'icaoId': 'A', 'issueTime': '2026-12-16T17:00:00Z'}]], 'issueTime')[0]['v'] == 1
+
+
+def awc_pack(kind):
+    """zone (France) + nos terrains par lots de 40 : la requête par zone en oublie une cinquantaine (Pau…) ;
+    la zone est obligatoire (sinon : repli sur la version publiée), un lot de terrains en échec est seulement signalé"""
+    lists = [json.loads(get(f'https://aviationweather.gov/api/data/{kind}?bbox={BBOX}&format=json'))]
+    ids = [a[0] for a in aerodromes()]
+    for i in range(0, len(ids), 40):
+        try:
+            lists.append(json.loads(get(f'https://aviationweather.gov/api/data/{kind}?ids={",".join(ids[i:i + 40])}&format=json') or '[]'))
+        except Exception as e:  # noqa: BLE001
+            print(f'  {kind} : lot de terrains {i // 40 + 1} en échec', e)
+        time.sleep(0.3)
+    d = awc_merge(lists, 'obsTime' if kind == 'metar' else 'issueTime')
+    print(f'  {kind} : {len(d)} messages ({len(lists[0])} par zone)')
+    return d
+
+
 def collect_metar_taf():
     print('METAR / TAF')
     for kind in ('metar', 'taf'):
         try:
-            d = json.loads(get(f'https://aviationweather.gov/api/data/{kind}?bbox={BBOX}&format=json'))
+            d = awc_pack(kind)
             keep = ('icaoId', 'obsTime', 'reportTime', 'temp', 'dewp', 'wdir', 'wspd', 'wgst', 'visib', 'altim',
                     'wxString', 'rawOb', 'lat', 'lon', 'elev', 'name', 'clouds', 'fltCat', 'metarType',
                     'issueTime', 'rawTAF', 'validTimeFrom', 'validTimeTo')

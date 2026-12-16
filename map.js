@@ -16,7 +16,11 @@
 
   // ---------- Fenêtres webcam (comme les window.open du site d'origine) ----------
   let winOffset = 0;
+  // adresses venues des données : web (ou adresse du site) seulement, jamais javascript: ni data:
+  const webUrl = (u) => { try { const p = new URL(u, location.href).protocol; return p === 'https:' || p === 'http:' || p === location.protocol; } catch (e) { return false; } };
+  console.assert(webUrl('https://a.fr/x') && webUrl('data/vac/LFBP.pdf') && !webUrl('javascript:alert(1)') && !webUrl('data:text/html,x'), 'openWin : adresses web seulement');
   function openWin(url, w = 1280, h = 800) {
+    if (!webUrl(url)) { console.warn('adresse refusée', String(url).slice(0, 40)); return; }
     const sw = screen.availWidth, sh = screen.availHeight;
     const width = Math.min(w > 0 ? w : sw - 70, sw);
     const height = Math.min(h > 0 ? h : sh - 100, sh);

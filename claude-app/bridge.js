@@ -176,7 +176,9 @@
         const out = tile ? cached : `${dir}/tmp/r${++seq}-${Date.now()}`;
         let data = '';
         if (body != null && method !== 'GET') { await D.fs.writeFile(`${out}.body`, String(body), 'utf8'); data = ` -H 'Content-Type: application/x-www-form-urlencoded' --data-binary @${q(out + '.body')}`; }
-        const r = await D.childProcess.exec(`/usr/bin/curl -sS -L --compressed --max-time 45 -A 'AeroMeteo-ClaudeApp/1.0' -X ${method}${data} -o ${q(out)} -w '%{http_code}\\t%{content_type}' ${q(url)}`, { timeout: 55000 });
+        // méthode filtrée (insérée telle quelle dans la commande) ; web seulement, redirections comprises
+        const m = /^[A-Z]{3,7}$/.test(method) ? method : 'GET';
+        const r = await D.childProcess.exec(`/usr/bin/curl -sS -L --proto =http,https --proto-redir =http,https --compressed --max-time 45 -A 'AeroMeteo-ClaudeApp/1.0' -X ${m}${data} -o ${q(out)} -w '%{http_code}\\t%{content_type}' ${q(url)}`, { timeout: 55000 });
         if (data) D.fs.rm(`${out}.body`, { force: true }).catch(() => {});
         if (r.code !== 0) { D.fs.rm(out, { force: true }).catch(() => {}); throw new TypeError(`Failed to fetch (${(r.stderr || '').trim().slice(0, 80) || 'réseau'})`); }
         const [st, type] = r.stdout.trim().split('\t');

@@ -469,7 +469,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 63, items: [
+  const NEWS = { v: 64, items: [
+    'Nouveau look « cockpit » : carte plein écran, barre d\'icônes à gauche, un seul panneau à la fois (bouton « Couches » pour l\'afficher ou le masquer). Clavier : « / » pour chercher un terrain, Échap pour fermer une fiche.',
     'Installer le site comme une application : aide « ? », rubrique 7 (bouton sur Android et ordinateur, explications sur iPhone). Appui long sur l\'icône : « Préparer un vol ».',
     'SIGMET (orages, givrage fort, turbulence forte) : alerte si l\'un d\'eux touche la route à l\'heure de passage et à l\'altitude prévue. Source aviationweather.gov, à confirmer sur aviation.meteo.fr.',
     'Webcams de la route en images, dans l\'ordre du trajet avec l\'heure de passage (onglet Météo).',

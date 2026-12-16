@@ -614,3 +614,51 @@ details.ad-sec[open] { padding-bottom: 10px; }
 /* âge des données du briefing : en orange si ancien ou si météo de secours */
 .data-age .old { color: #ff9f0a; font-weight: 600; }
 :root[data-theme="light"] .data-age .old { color: #b35c00; }
+
+/* ================================================================ v64 : refonte « cockpit »
+   Thème sombre : bleu nuit profond, ambre des instruments pour l'action et l'état actif, chiffres à chasse fixe.
+   Ordinateur : barre d'icônes à gauche, carte plein écran, un seul panneau à la fois (la fiche remplace les couches). */
+:root:not([data-theme="light"]) {
+  --text: #e8eef6; --muted: #8b9cb0; --accent: #ffb020; --blue: #ffb020; --ff-blue: #ffb020; --on: #ffb020; --link: #7cc8ff;
+  --card: rgba(255,255,255,.045); --card-h: rgba(255,255,255,.085); --line2: rgba(255,255,255,.08);
+  --glass: rgba(8,14,23,.97); --glass-solid: #080e17; --glass-line: rgba(255,255,255,.07); --sec-line: rgba(255,255,255,.07);
+}
+:root:not([data-theme="light"]) body, :root:not([data-theme="light"]) #map, :root:not([data-theme="light"]) .leaflet-container { background: #060b13; }
+/* ambre = fond clair : texte foncé sur tout ce qui prend la couleur d'action */
+:root:not([data-theme="light"]) :is(#topbar .tb-main, #topbar .tb.on, #topbar .tb.on span, .btn.primary, .prep-actions .primary, .step.on, .quick button.main, .btn.on, #panel .logo, #update-bar button, #remind-bar button) { color: #1a1100 !important; }
+:root:not([data-theme="light"]) :is(#update-bar button, #remind-bar button) { background: #ffb020; }
+:root:not([data-theme="light"]) .step.on i { background: #1a1100; color: #ffb020; }
+:root:not([data-theme="light"]) .help-ico .ico { color: #1a1100; stroke: #1a1100; }
+:root:not([data-theme="light"]) input[type=checkbox]:checked::after { background: #1a1100; }
+:root:not([data-theme="light"]) #topbar .tb:not(.on) .ico { color: #c9d6e4; }
+/* rubriques : titres d'instrument (petites capitales), séparées par un filet plutôt qu'encadrées */
+details.sec { background: transparent !important; border: 0 !important; border-top: 1px solid var(--sec-line) !important; border-radius: 0 !important; margin-top: 4px; padding: 2px 2px 10px; }
+details.sec > summary { font-size: 11.5px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted) !important; }
+details.sec[open] > summary { color: var(--text) !important; }
+#panel h1, #detail h3, #gocard h2 { letter-spacing: -.015em; }
+#clock, .ad-freqs span, .go-freq b, #inflight .if-grid b { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
+.box { border-radius: 18px; }
+
+@media (min-width: 701px) {
+  #topbar { top: 0; left: 0; bottom: 0; right: auto; width: 84px; flex-direction: column; align-items: stretch; gap: 3px; padding: 12px 8px;
+    border-radius: 0; overflow: hidden auto; border-width: 0 1px 0 0 !important; }
+  #topbar .tb, #topbar .tb-main { min-width: 0; width: 100%; }
+  #topbar .tb-main { flex-direction: column; height: auto; gap: 5px; padding: 12px 4px; margin: 0 0 10px; border-radius: 16px; font-size: 10.5px; line-height: 1.15; text-align: center; }
+  #topbar .tb-main span { display: block; }
+  #topbar .tb { padding: 9px 2px; gap: 4px; border-radius: 12px; }
+  #topbar .tb span { font-size: 10px; }
+  #topbar .presets { flex-direction: column; margin: auto 0 6px; padding: 4px; }
+  #topbar .presets button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px; font-size: 10.5px; }
+  #topbar .presets .ico { margin: 0; }
+  #clock { margin: 0; padding: 6px 2px; border-radius: 10px; text-align: center; font-size: 11px; white-space: normal; }
+  #panel, #detail { top: 12px; left: 96px; max-height: calc(100% - 24px); }
+  #panel { width: 340px; }
+  #detail { right: auto; width: min(460px, calc(100% - 108px)); }
+  #panel.collapsed, body:has(#detail:not([hidden])) #panel { display: none; }
+  .leaflet-top.leaflet-left { left: auto; right: 12px; top: 12px; }
+  #loadbar { top: 12px; left: calc(50% + 42px); }
+  #update-bar, #remind-bar, #pick-banner, #inflight { left: calc(50% + 42px); }
+  #tslider { left: 448px; width: min(560px, calc(100% - 470px)); }
+}
+:root:not([data-theme="light"]) .presets button.on { background: #ffb020; color: #1a1100; }
+@media (min-width: 701px) { body:has(#detail:not([hidden])) #tslider { left: 568px; width: min(560px, calc(100% - 590px)); } }

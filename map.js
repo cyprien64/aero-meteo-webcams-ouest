@@ -839,9 +839,17 @@
 
   // ---------- Panneau repliable ----------
   const panel = $('#panel');
-  const setCollapsed = (c) => { panel.classList.toggle('collapsed', c); $('#collapse').textContent = c ? '+' : '–'; store.set('collapsed', c); };
+  const setCollapsed = (c) => { panel.classList.toggle('collapsed', c); $('#collapse').textContent = c ? '+' : '–'; $('#btn-layers')?.classList.toggle('on', !c); store.set('collapsed', c); };
   $('#collapse').addEventListener('click', () => setCollapsed(!panel.classList.contains('collapsed')));
+  // barre de gauche : sur ordinateur, un seul panneau à la fois (la fiche ouverte cache les couches) ; « Couches » referme la fiche
+  $('#btn-layers')?.addEventListener('click', () => { if (!detail.hidden) { $('#detail-close').click(); setCollapsed(false); } else setCollapsed(!panel.classList.contains('collapsed')); });
   setCollapsed(store.get('collapsed', false));
+  // clavier : « / » cherche un terrain, Échap ferme la fiche (sauf pendant le choix d'un terrain sur la carte)
+  document.addEventListener('keydown', (e) => {
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Escape' && !detail.hidden && !map.getContainer().classList.contains('picking')) $('#detail-close').click();
+    else if (e.key === '/') { e.preventDefault(); if (!detail.hidden) $('#detail-close').click(); setCollapsed(false); $('#search').focus(); }
+  });
 
   // ---------- NOTAM (SOFIA) et SUP AIP (SIA) ----------
   let NOTAM = { fir: [], ad: {} }, SUP = [], SUPGEN = null;

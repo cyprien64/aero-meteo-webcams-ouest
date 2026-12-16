@@ -24,7 +24,9 @@ const BASE = `http://127.0.0.1:${srv.address().port}`;
 
 // faux « desktop » : même interface que l'app Claude (exec, fs) sur ce poste
 const HOME = await fs.mkdtemp(path.join(os.tmpdir(), 'aero-app-'));
-const ex = (cmd) => new Promise((ok) => execCb(cmd, { shell: '/bin/sh', timeout: 30000 }, (err, stdout, stderr) => ok({ stdout, stderr, code: err ? (err.code ?? 1) : 0, signal: null, truncated: false })));
+// l'app Claude lance les commandes avec zsh (shell du Mac) : « =mot » y est lu comme une commande (panne du 16/12/2026)
+const SHELL = await fs.access('/bin/zsh').then(() => '/bin/zsh', () => '/bin/sh');
+const ex = (cmd) => new Promise((ok) => execCb(cmd, { shell: SHELL, timeout: 30000 }, (err, stdout, stderr) => ok({ stdout, stderr, code: err ? (err.code ?? 1) : 0, signal: null, truncated: false })));
 const desk = {
   childProcess: { exec: ex },
   fs: {

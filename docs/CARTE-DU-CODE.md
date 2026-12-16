@@ -1,0 +1,116 @@
+# Carte du code — Aéro Météo Webcams Ouest
+
+But : permettre à une session Claude ou Copilot de **trouver le bon endroit sans lire 10 000 lignes**. Les numéros de ligne sont approximatifs (±10, état du 16/12/2026) : cherche le nom de la fonction avec `grep -n "function nom"`.
+Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `data/live/*` ni `data/template/log_nav_acb.xlsx`, ne pas lire `config.js`, pas de requête Open-Meteo pendant les tests).
+
+## 1. Fichiers et rôle
+
+| Fichier | Lignes | Rôle |
+|---|---|---|
+| `map.html` | — | Page unique. Charge les scripts dans cet ordre : `theme.js`, `log.js`, `config.js`, Leaflet + cluster, `data/basemap.js`, `data/sources.js`, `data/france.js`, `map.js`, `extras.js`, puis (ajoutés par `extras.js`/le chargeur) `data/aircraft.js`, `prepavol.js`, `prep-coupes.js`, `prep-envol.js`, `prep-docs.js`. L'ordre réel est affiché par `node tests/test_site.js`. |
+| `index.html` | — | Page d'accueil (redirige vers la carte). |
+| `map.js` | ~1800 | **La carte** : couches (METAR, webcams, balises, radar, vigilance, foudre, NOTAM, SUP AIP, espaces, SIV, RTBA, points VFR), fiche d'un terrain, décodage METAR/TAF. Expose `window.AWW` (ligne ~1680). |
+| `extras.js` | ~510 | Outils annexes : mesure d'un trajet avec vent, carte jour/nuit (`sunTimes`), `distNm`, `bearing`, écran d'accueil, aide, installation, nouveautés. |
+| `prepavol.js` | ~4400 | **La préparation de vol** (une grosse IIFE) : formulaire, route, météo le long de la route, performances, masse et centrage, carburant, alertes, verdict, « Où voler ? », altitudes optimales, aide-mémoire. |
+| `prep-coupes.js` | ~320 | Coupe verticale (relief, espaces, nuages) et GRAMET. Utilise `AWW.prep`. |
+| `prep-envol.js` | ~130 | Mode en vol : position GPS sur la route, écart, prochain point. |
+| `prep-docs.js` | ~1000 | Documents : log Excel (modèle ACB), briefing PDF, carte de navigation, GPX, plan de vol FPL. |
+| `log.js` | ~170 | Journal de fonctionnement, bandeau de chargement, bandeau de plantage, `omWeight` (poids des requêtes Open-Meteo). |
+| `theme.js` | 9 | Thème clair/sombre (appliqué avant le reste). |
+| `config.js` | 11 | Réglages locaux (**ne pas lire**). |
+| `sw.js` | ~50 | Service worker : coquille hors ligne + fichiers `data/live` (liste `LIVE`). `VERSION` remplacée à la publication. |
+| `background.js`, `manifest.json` | — | Extension Chrome : un clic ouvre `map.html`. |
+| `app.webmanifest` | — | Installation en application (PWA). |
+| `data/sources.js` | ~1030 | Sources fixes : aérodromes (`APTS`), webcams, observations, balises (`SOURCES`). |
+| `data/aircraft.js` | ~160 | Avions du club : tables de performances (`TYPES`, ex. `R3000-180`, `DR401-CDI`), masse et centrage. |
+| `data/france.js`, `basemap.js` | — | Contours des départements, fond de carte (une ligne chacun, ne pas éditer à la main). |
+| `data/*.json` | — | `contacts.json` (contacts saisis à la main), `fees.json`, `landmarks.json`, `vfr_points.json`. |
+| `data/live/*` | — | **Générés** par `collect.py` (ne jamais committer). Voir §2. |
+| `data/template/` | — | Modèle Excel du log + `log_meta.json` (cellules à remplir). |
+| `scripts/collect.py` | ~1660 | Collecte des données en direct (§2). |
+| `scripts/health.py` | 31 | Échoue si `status.json` montre des données trop vieilles (mail GitHub). |
+| `scripts/make_template.py` | ~80 | Prépare le modèle Excel (retire l'e-mail, produit `log_meta.json`). |
+| `scripts/gazetteer.json` | — | Noms de lieux pour géolocaliser les SUP AIP. |
+| `connector/` | — | Serveur MCP (`worker.js`, Cloudflare Worker) : METAR/TAF, NOTAM, SIGMET, fiche terrain, route. Test : `node connector/test.mjs`. |
+| `claude-app/` | — | App Claude pour Mac : `build.py` fabrique `site-app.html` depuis `map.html` ; `bridge.js` fait passer le réseau par curl. |
+| `.github/workflows/` | — | `pages.yml` (collecte + tests + publication, toutes les 15 min) et `tests.yml` (tests sur les pull requests). |
+
+## 2. Flux des données : `collect.py` → page
+
+```
+GitHub Actions (pages.yml, cron :04 :19 :34 :49 ; collecte complète à 3 h 07 UTC)
+  └─ node tests/test_site.js  (+ connecteur, pont, ESLint, node --check)   ← bloque la publication si échec
+  └─ python3 scripts/collect.py [fast]
+        __main__ (fin du fichier, ~l. 1615) appelle, selon le mode :
+        collect_metar_taf (~145)  → metar.json, taf.json, sigmet   (aviationweather.gov)
+        collect_notam (~245)      → notam.json, notam_ad.json      (SOFIA/SIA)
+        collect_supaip (~331)     → supaip.json                    (SIA, géolocalisé par titre)
+        collect_aip (~948)        → vac.json, zones.json, airspaces.json (cartes VAC, OpenAIR, SIV)  [lent]
+        collect_special (~1068)   → special.json                   (zones STAC)                      [lent]
+        collect_cams (~1105)      → cams_status.json                                                  [lent]
+        collect_fees / collect_pratique / collect_osm → fees, escale.json, osm_near.json
+        collect_vigilance (~1373), collect_fires (~1571), collect_adwx (~1542, prévision par terrain)
+        write_status (~1587)      → status.json (état de chaque fichier ; lu par health.py et la page)
+  └─ copie vers le site publié (GitHub Pages)
+```
+- Mode `fast` (toutes les 15 min) : reprend les fichiers lents (`SLOW_FILES`) de la version publiée via `keep()`/`fallback()`.
+- Si une source échoue : `fallback(name)` reprend la dernière version publiée (`FALLBACK_URL`). `suspect()` + `MIN_ITEMS` détectent un fichier anormalement vide.
+- Côté page : `getLive(nom)` (map.js ~334) lit `data/live/<nom>`, `getJSON` (~323) lit les autres. Les METAR/TAF arrivent par `loadMetarTaf` (~396) → `parseMetar` (~350) → dictionnaires `metars` / `tafs` → `showAerodrome` (~807). L'état de fraîcheur vient de `loadSourceStatus` (~1767) / `staleSources`.
+- Hors ligne : `sw.js` met en cache la coquille et `LIVE`.
+- Seules requêtes directes du navigateur vers un tiers : Open-Meteo (prévisions : `omFetch` prepavol ~464, `windsAloft` ~572, `surfaceForecast` ~598, GRAMET), met.no, OSM/Overpass, tuiles. **Ne jamais les lancer depuis un test ou une séance automatique** (le faux `fetch` de `test_site.js` ne répond jamais).
+
+## 3. Où trouver quoi (fonctions principales)
+
+### map.js
+| Sujet | Fonctions (ligne ~) |
+|---|---|
+| Fond de carte, infobulles | `setBase` 94, `tipHtml` 168, `pickNear` 191 |
+| Aérodromes | `drawAerodromes` 297, `aptIcon` 283 |
+| METAR / TAF | `parseMetar` 350, `loadMetarTaf` 396, `decodeMetar` 571, `tafPlain` 615, `tafHours` 648 (grille 24 h), `tafBarHtml` 698 |
+| Distance | `distKm` 565 |
+| Minimums des favoris | `minimaCheck` 780, `minsHtml` 798, `favAlerts` ~930 |
+| Fiche d'un terrain | `showAerodrome` 807, `rwyDiagram` 899, `rwyWindHtml` 911, `freqHtml` 722, `sunHtml` 740, `nowTiles` 749 |
+| NOTAM / SUP | `drawNotam` 1307, `drawSup` 1338, `notamHtml` 1094, `loadNotamSup` 1388 |
+| Espaces aériens | `drawAirLayers` 1455, `aspVolumes` 1544, `rtbaToday` 1437, `showStack` 1586, `showSection` 1612 |
+| Escale / pratique | `loadEscale` 1139, `escaleHtml` 1146, `pprHtml` 1218 |
+| Temps réel | `loadRadar` 471, `loadVig` 506, `setFoudre` 530, `loadPiouPiou` 446 |
+| API pour les autres scripts | `window.AWW = {…}` ~1680 |
+
+### prepavol.js (IIFE)
+| Sujet | Fonctions (ligne ~) |
+|---|---|
+| Géométrie | `destPt` 34, `segDist` 52, `routeDist` 53, `properX` 63, `inPolyXY` 67 (réutilise `distNm`, `bearing` d'`extras.js`) |
+| Performances | `perfDist` 79, `climbExtra` 100, `windTriangle` ~3420, `legMinutes` ~3425, `massBalance` 1768 |
+| TAF et horaires | `tafAt` 141, `hoursCheck` 257, `outsideHours` 270, `frHolidays` 197 |
+| Carburant / FPL | `fuelAt` 294, `nextFuel` 356, `fuelAvail` 373, `fplFields` 330 |
+| Météo prévue | `adwxHourly` 496, `metnoHourly` 545, `windsAloft` 572, `surfaceForecast` 598 |
+| Route et zones | `avoidRoute` 693 (contournement P/RTBA), `rtbaActivations` 646, `zoneStatus` 668, `valleyRoute` 787 |
+| Formulaire et calcul | `openForm` 864, `readForm` 1096, `buildTrip` 1193, `run` 1246, **`compute` 1817** (calcul central de l'étape), `drawRoute` 2307 |
+| Synthèse | `alertsOf` 2378, `verdict` 2716, `oneLine` 2731, `safetyAlerts` 3154, `whatIf` 2756 |
+| Risques | `waveRisk` 2263, `carbIce` 2864, `sigmetAlerts` 3283, `vfrMinima` 2812, `borderAlerts` 2853, `glideGaps` 2997 |
+| Où voler ? | `whereToFly` 3340, `whereScore` 3324, `whereMinima` 3331 |
+| Altitudes | `semiCircular` ~3435, `optimalAltitudes` ~3515, `altitudeCompare` ~3451 |
+| Enregistrement et suivi | `snapshotSave` 1633, `watchTick` 1691, `exportIcs` 1749 |
+
+Flux d'une préparation : `openForm` → `readForm` → `run` → `buildTrip` (étapes) → `compute` (route, météo, perfs, carburant, alertes) → `tripHtml` / `drawTrip` ; documents via `prep-docs.js`.
+`AWW.prep` (défini dans `prepavol.js`) expose les outils partagés à `prep-coupes.js`, `prep-envol.js` et `prep-docs.js`.
+
+## 4. Tests : où sont les `console.assert`
+
+- **Tous les `console.assert` sont dans le code de production, juste sous la fonction testée** (pas de fichier de tests séparé) : `prepavol.js` ~80, `map.js` ~22, `extras.js` 2, `log.js` 1, `prep-coupes.js` 1, `prep-envol.js` 1.
+- `node tests/test_site.js` charge tous les scripts de `map.html` dans un faux navigateur (Node, sans dépendance), exécute chaque assert et affiche « console.assert exécutés : N ». Échoue si un script plante au chargement ou si un assert est faux. (112 le 16/12/2026.)
+- **Piège** : un assert au chargement ne doit pas utiliser une `const` définie plus bas dans le même fichier (zone morte temporelle → plantage du test).
+- Autres tests : `node connector/test.mjs` (protocole MCP), `node tests/app_bridge_test.mjs` (pont de l'app Claude, nécessite curl), `tests/browser_test.mjs` (vrais navigateurs, lancé seulement par `pages.yml`).
+- Syntaxe : `for f in *.js data/*.js; do node --check "$f"; done` ; Python : `python3 -m py_compile scripts/*.py`.
+- ESLint (règles `no-undef`, `no-unused-vars`) :
+  `cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock eslint@9.39.5 globals@16.5.0` puis
+  `tests/node_modules/.bin/eslint -c tests/eslint.config.mjs *.js data/*.js`.
+- Avant tout commit : `node tests/test_site.js` et ESLint doivent passer. Sur une PR, le workflow « Tests » (`tests.yml`) refait les mêmes contrôles.
+
+## 5. Recettes rapides
+
+- **Ajouter une logique pure** : écrire la fonction, puis un `console.assert(…, 'nom')` juste dessous, avec des valeurs calculables à la main.
+- **Nouvelle donnée en direct** : fonction `collect_xxx` dans `collect.py` + entrée dans `FAST`/le `__main__` + `save('xxx.json', …)` ; ajouter le nom à `LIVE` dans `sw.js` ; lecture côté page avec `getLive('xxx.json')`.
+- **Nouvelle couche de carte** : case `data-layer` dans `map.html` ; le test de chargement les coche toutes.
+- **Modifier la fiche terrain** : `showAerodrome` (map.js ~807) ; ne pas toucher `minsHtml` sans coordination (une autre séance peut y travailler).
+- **Valeur aéronautique inconnue** : ne jamais l'inventer, écrire « à vérifier ».

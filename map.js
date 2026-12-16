@@ -566,6 +566,7 @@
     const x = toRad(d - b) * Math.cos(toRad((a + c) / 2)), y = toRad(c - a);
     return Math.sqrt(x * x + y * y) * 6371;
   }
+  console.assert(distKm(43, 0, 43, 0) === 0 && Math.abs(distKm(43, 0, 44, 0) - 111.2) < 0.5 && Math.abs(distKm(43.38, -0.42, 43.47, -1.52) - 89.3) < 1, 'distKm');
   const fmtCoord = (v, p, n) => `${Math.abs(v).toFixed(3)}${v >= 0 ? p : n}`;
 
   function decodeMetar(m) {

@@ -1,19 +1,37 @@
 # Aéro Météo — France métropolitaine
 
-Carte de préparation des vols inspirée de http://international.aero.free.fr/webcams/lfdt.html, étendue à tout l'Ouest :
-Pyrénées, Pays basque, Landes, Gironde, Charentes, Vendée, Pays de la Loire, Bretagne.
+[![Collecte et publication](https://github.com/cyprien64/aero-meteo-webcams-ouest/actions/workflows/pages.yml/badge.svg)](https://github.com/cyprien64/aero-meteo-webcams-ouest/actions/workflows/pages.yml)
+[![Tests](https://github.com/cyprien64/aero-meteo-webcams-ouest/actions/workflows/tests.yml/badge.svg)](https://github.com/cyprien64/aero-meteo-webcams-ouest/actions/workflows/tests.yml)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
+**➡️ Ouvrir le site : https://cyprien64.github.io/aero-meteo-webcams-ouest/**
+
+Préparation de vol VFR pour pilotes privés, faite par un pilote PPL de l'aéroclub du Béarn (Pau) :
+
+- **carte** des webcams d'aérodromes, METAR / TAF décodés, NOTAM, SUP AIP, radar pluie, vigilance, espaces aériens et zones P / R / D ;
+- **fiche terrain** : conditions en clair, frise TAF heure par heure, vent dans l'axe des pistes, altitude-densité, nuit aéronautique, minimums personnels ;
+- **préparation de vol** : route qui contourne les zones interdites et les RTBA actives, vent prévu, masse et centrage des avions du club, log de nav Excel et briefing PDF ;
+- **« Où voler ? »** : les terrains atteignables classés selon la météo prévue, les horaires et tes minimums.
+
+![Fiche du terrain de Pau (LFBP) sur la carte : conditions VFR, vent dans l axe des pistes, frise TAF heure par heure, webcams alentour](docs/capture.png)
+
+Carte inspirée de http://international.aero.free.fr/webcams/lfdt.html, d'abord pour l'Ouest
+(Pyrénées, Pays basque, Landes, Gironde, Charentes, Vendée, Pays de la Loire, Bretagne), puis toute la France métropolitaine.
 
 Utilisable de deux façons :
-- **Site web** (GitHub Pages) : https://cyprien64.github.io/aero-meteo-webcams-ouest/
+- **Site web** (GitHub Pages) : https://cyprien64.github.io/aero-meteo-webcams-ouest/ , installable comme une application ;
 - **Extension Chrome / Edge / Brave** : ce même dossier.
+
+Le code est vérifié à chaque modification : `node tests/test_site.js` (chargement de tous les scripts et plus de 100 `console.assert`),
+ESLint, test du connecteur et du pont de l'app Claude, puis ouverture du site dans Chrome et Safari (WebKit) avant chaque mise en ligne.
 
 ## Contenu
 | Calque | Source | Mise à jour |
 |---|---|---|
-| METAR / TAF (manche à air VFR/MVFR/IFR/LIFR) | aviationweather.gov | extension : direct · site : toutes les 30 min |
-| NOTAM en route (FIR Brest LFRR + Bordeaux LFBB, SFC–FL195, 24 h) | SOFIA-Briefing (SIA/DGAC) | toutes les 30 min |
-| NOTAM d'aérodrome (fiche aérodrome + pastille orange) | SOFIA-Briefing | toutes les 30 min |
-| SUP AIP Métropole (localisés d'après leur titre) | SIA | toutes les 30 min |
+| METAR / TAF (manche à air VFR/MVFR/IFR/LIFR) | aviationweather.gov | extension : direct · site : toutes les 15 min |
+| NOTAM en route (FIR Brest LFRR + Bordeaux LFBB, SFC–FL195, 24 h) | SOFIA-Briefing (SIA/DGAC) | toutes les 15 min |
+| NOTAM d'aérodrome (fiche aérodrome + pastille orange) | SOFIA-Briefing | toutes les 15 min |
+| SUP AIP Métropole (localisés d'après leur titre) | SIA | toutes les 15 min |
 | Aérodromes sans METAR | OurAirports | fixe |
 | Webcams d'aérodromes | cam-aero.eu + site Inter Aéro | liens |
 | Webcams côte / montagne / ville | Vision-Environnement, Viewsurf, Skaping… | liens + aperçu |
@@ -130,7 +148,7 @@ Exemple pour `data/fees.json` :
 ```
 
 ## Fonctionnement de la mise à jour
-La GitHub Action `.github/workflows/pages.yml` lance `scripts/collect.py` toutes les 30 min, qui écrit
+La GitHub Action `.github/workflows/pages.yml` lance `scripts/collect.py` toutes les 15 min, qui écrit
 `data/live/{metar,taf,notam,supaip}.json` (et, une fois par cycle AIRAC, `zones.json` et `vac.json`), puis publie le site sur GitHub Pages.
 (GitHub suspend les tâches planifiées d'un dépôt sans activité depuis 60 jours : il suffit alors de la relancer depuis l'onglet *Actions*.)
 
@@ -148,3 +166,7 @@ Mise en ligne et ajout dans Claude : voir `connector/README.md`.
 ## Avertissement
 Outil d'aide uniquement. Les NOTAM et SUP AIP sont recopiés automatiquement et la localisation des SUP AIP est déduite de leur titre :
 la préparation réglementaire se fait sur SOFIA-Briefing, le site du SIA et aviation.meteo.fr. Vérifier la date et l'heure de chaque webcam.
+
+## Licence
+Le code est sous licence MIT (fichier [LICENSE](LICENSE)). Les données, cartes et images reprises d'autres sources
+(SIA / DGAC, aviationweather.gov, Météo-France, OurAirports, OpenStreetMap, webcams…) restent à leurs auteurs, selon leurs propres conditions.

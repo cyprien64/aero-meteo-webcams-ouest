@@ -1,0 +1,38 @@
+name: Tests
+
+# pull request : mêmes contrôles que la publication (pages.yml), sans collecte ni mise en ligne
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Test de chargement du site (scripts et console.assert)
+        run: node tests/test_site.js
+
+      - name: Test du connecteur Claude
+        run: node connector/test.mjs
+
+      - name: Test du pont de l'app Claude
+        run: node tests/app_bridge_test.mjs
+
+      - name: Syntaxe de tous les scripts
+        run: for f in *.js data/*.js; do node --check "$f"; done
+
+      - name: Syntaxe des scripts Python de la collecte
+        run: python3 -m py_compile scripts/*.py
+
+      - name: Noms de variables et de fonctions (ESLint)
+        run: |
+          (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock eslint@9.39.5 globals@16.5.0)
+          tests/node_modules/.bin/eslint -c tests/eslint.config.mjs *.js data/*.js

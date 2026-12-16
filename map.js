@@ -643,6 +643,65 @@
     console.assert(p[2].v.join('|') === 'visibilité 4 km|averses pluie|nuages fragmentés à 1200 ft (cumulonimbus)', 'tafPlain tempo', p[2]);
     console.assert(p[3] && p[3].k === 'Probabilité 30 %, temporairement le 18 de 0 h à 6 h' && p[3].v.join('|') === 'visibilité 800 m|brouillard', 'tafPlain prob', p[3]);
   }
+  // frise TAF : catégorie de vol heure par heure (mêmes seuils que parseMetar) ; TEMPO / PROB en liseré au-dessus.
+  // Lecture simplifiée (BECMG compté dès le début de son créneau) : le TAF en clair et codé reste la référence.
+  function tafHours(raw, ref = Date.now()) {
+    const R = new Date(ref), at = (dd, hh) => {
+      let d = Date.UTC(R.getUTCFullYear(), R.getUTCMonth(), +dd, +hh);
+      if (d - ref > 15 * 864e5) d = Date.UTC(R.getUTCFullYear(), R.getUTCMonth() - 1, +dd, +hh);
+      else if (ref - d > 15 * 864e5) d = Date.UTC(R.getUTCFullYear(), R.getUTCMonth() + 1, +dd, +hh);
+      return d;
+    };
+    const span = (t) => { const r = /^(\d\d)(\d\d)\/(\d\d)(\d\d)$/.exec(t); return r && [at(r[1], r[2]), at(r[3], r[4])]; };
+    const read = (toks, s0) => {
+      const s = { ...s0 }; let cl = null;
+      for (const t of toks) {
+        let r;
+        if (t === 'CAVOK') { s.vis = 10; cl = cl ?? 99999; } else if (/^(NSC|SKC|NCD|CLR)$/.test(t)) cl = cl ?? 99999;
+        else if (/^\d{4}$/.test(t)) s.vis = +t / 1000;
+        else if ((r = /^P?(\d+)SM$/.exec(t))) s.vis = +r[1] * 1.6;   // 1 SM compté 1,6 km : 5 SM = MVFR comme dans parseMetar
+        else if ((r = /^M?(\d)\/(\d)SM$/.exec(t))) s.vis = (r[1] / r[2]) * 1.6;
+        else if ((r = /^(FEW|SCT|BKN|OVC|VV)(\d{3})/.exec(t))) cl = Math.min(cl ?? 99999, /^(BKN|OVC|VV)$/.test(r[1]) ? +r[2] * 100 : 99999);
+      }
+      if (cl != null) s.ceil = cl;
+      return s;
+    };
+    const cat = (s) => (s.ceil < 500 || s.vis < 1.6 ? 'LIFR' : s.ceil < 1000 || s.vis < 4.8 ? 'IFR' : s.ceil <= 3000 || s.vis <= 8 ? 'MVFR' : 'VFR');
+    const RANK = { VFR: 0, MVFR: 1, IFR: 2, LIFR: 3 }, toks = raw.replace(/=\s*$/, '').trim().split(/\s+/);
+    let i = toks.findIndex((t) => span(t)); if (i < 0 || toks.includes('CNL') || toks.includes('NIL')) return [];
+    const [v0, v1] = span(toks[i]), groups = [];
+    let g = { k: 'B', t: [v0, v1], toks: [] };
+    for (i++; i < toks.length && toks[i] !== 'RMK'; i++) {
+      const t = toks[i]; let r;
+      if (/^(BECMG|TEMPO|PROB\d\d)$/.test(t)) { if (t === 'TEMPO' && g.k === 'T' && !g.t) continue; groups.push(g); g = { k: t === 'BECMG' ? 'B' : 'T', toks: [] }; continue; }
+      if ((r = /^FM(\d\d)(\d\d)\d\d$/.exec(t))) { groups.push(g); g = { k: 'B', t: [at(r[1], r[2]), v1], toks: [] }; continue; }
+      if (!g.t && span(t)) { g.t = span(t); continue; }
+      g.toks.push(t);
+    }
+    groups.push(g);
+    const out = [];
+    for (let h = v0; h < v1 && out.length < 36; h += 36e5) {
+      let s = { vis: 10, ceil: 99999 }, w = null;
+      for (const x of groups) if (x.t && x.k === 'B' && h >= x.t[0]) s = read(x.toks, s);   // état de base à cette heure, puis TEMPO / PROB par-dessus
+      for (const x of groups) if (x.t && x.k === 'T' && h >= x.t[0] && h < x.t[1]) { const c = cat(read(x.toks, s)); if (!w || RANK[c] > RANK[w]) w = c; }
+      const c = cat(s); out.push({ h, c, t: w && RANK[w] > RANK[c] ? w : null });
+    }
+    return out;
+  }
+  {
+    const H = tafHours('TAF LFBP 171100Z 1712/1812 24010KT 9999 SCT030 BECMG 1714/1716 27015G25KT TEMPO 1718/1722 4000 SHRA BKN012CB PROB30 TEMPO 1800/1806 0800 FG=', Date.UTC(2026, 11, 17, 11));
+    console.assert(H.length === 24 && H[0].c === 'VFR' && !H[0].t && H[6].t === 'IFR' && !H[10].t && H[12].t === 'LIFR' && new Date(H[12].h).getUTCDate() === 18, 'tafHours', H);
+    console.assert(tafHours('TAF LFXX 171100Z 1712/1812 VRB03KT 3000 BR OVC004 FM171800 25010KT 9999 FEW040=', Date.UTC(2026, 11, 17, 11)).map((x) => x.c).join('').startsWith('LIFR'.repeat(6) + 'VFR'), 'tafHours FM');
+    console.assert(!tafHours('TAF LFXX 171100Z NIL=').length && !tafHours('TAF AMD LFXX 171500Z 1712/1812 CNL=').length, 'tafHours NIL / CNL');
+    console.assert(tafHours('TAF KXXX 171100Z 1712/1714 24010KT 5SM BR OVC050', Date.UTC(2026, 11, 17, 11))[0].c === 'MVFR', 'tafHours 5SM');
+  }
+  function tafBarHtml(raw) {
+    const H = tafHours(raw), now = Date.now(); if (!H.length) return '';
+    return `<div class="taf-bar" aria-hidden="true">${H.map((x) => {
+      const hh = new Date(x.h).getUTCHours();
+      return `<div class="c-${x.c}${x.h + 36e5 <= now ? ' past' : ''}" title="${hh} h UTC : ${x.c}${x.t ? ` (temporairement ${x.t})` : ''}">${x.t ? `<i class="c-${x.t}"></i>` : ''}${hh % 3 ? '' : `<small>${hh}</small>`}</div>`;
+    }).join('')}</div><p class="meta taf-leg">Heures UTC · liseré = TEMPO / PROB · lecture simplifiée, le TAF fait foi.</p>`;
+  }
   const tafHtml = (raw) => { const p = tafPlain(raw); return p.length ? `<ul class="taf-plain">${p.map((g) => `<li><b>${esc(g.k)}</b>${g.v.length ? ' : ' + esc(g.v.join(', ')) : ''}</li>`).join('')}</ul>` : `<p class="taf-plain">${esc(raw)}</p>`; };
 
   // Rubrique repliable de la fiche terrain : le titre <h4> du bloc devient la ligne cliquable
@@ -748,6 +807,7 @@
         <p>${a.elev !== '' && a.elev != null ? `Altitude ${esc(a.elev)} ft · ` : ''}${lat} ${lon}</p></div></div>
       <div class="ad-acts"><button class="btn" data-prep="dep">🛫 Partir d'ici</button><button class="btn" data-prep="arr">🛬 Y aller</button>${VACD[icao] ? `<button class="btn" data-doc="data/vac/${esc(icao)}.pdf">📄 Carte VAC</button>` : ''}</div>
       ${m ? nowHead(icao, m) + nowTiles(m) + rwyWindHtml(icao, m) : `<p class="meta">Pas de METAR pour cet aérodrome : voir les stations les plus proches.</p>${nearestMetarHtml(a)}`}
+      ${t && tafHours(t.rawTAF).length ? `<h4>Prévision TAF heure par heure</h4>${tafBarHtml(t.rawTAF)}` : ''}
       ${fq ? `<h4>Fréquences (VAC)</h4>${fq}` : ''}
       <nav class="ad-nav" aria-label="Rubriques de la fiche">${secs.map(([k, l]) => `<button type="button" data-jump="${k}">${esc(l)}</button>`).join('')}</nav>
       ${secs.map((s) => s[2]).join('')}
@@ -810,12 +870,23 @@
   }
   // Terrains favoris : boutons en haut du panneau (catégorie de vol + vent)
   const favs = () => store.get('favs', ['LFBP']);
+  // favoris en MVFR ou pire, ou avec des NOTAM nouveaux depuis la dernière visite : bandeau sous les favoris
+  const favAlerts = (list, M, AD) => list.flatMap((i) => {
+    const c = (M[i] || {}).fltCat, n = (AD[i] || []).filter((x) => x.isNew).length;
+    return [/^(MVFR|IFR|LIFR)$/.test(c) ? `${i} en ${c}` : '', n ? `${i} : ${n} NOTAM nouveau${n > 1 ? 'x' : ''}` : ''].filter(Boolean);
+  });
+  console.assert(favAlerts(['LFBP', 'LFBZ', 'LFXX'], { LFBP: { fltCat: 'IFR' }, LFBZ: { fltCat: 'VFR' } }, { LFBZ: [{ isNew: true }, { isNew: true }, {}] }).join('|') === 'LFBP en IFR|LFBZ : 2 NOTAM nouveaux', 'favAlerts');
+  function favAlertHtml() {
+    let ad = {}; try { ad = NOTAM.ad || {}; } catch { /* NOTAM pas encore déclaré au tout premier dessin */ }
+    const al = favAlerts(favs(), metars, ad);
+    return al.length ? `<div class="warn fav-alert">⚠️ ${esc(al.join(' · '))}</div>` : '';
+  }
   function drawFavs() {
     const el = $('#favs'); if (!el) return;
     el.innerHTML = favs().map((i) => {
       const m = metars[i];
       return `<button data-fav="${i}" title="${esc((aptByIcao[i] || {}).name || '')}${m ? ' — ' + esc(m.rawOb) : ''}"><i class="dot c-${m ? m.fltCat || 'UNK' : 'NONE'}"></i>${i}${m && m.wdir != null ? `<small>${m.wdir === 'VRB' ? 'VRB' : String(m.wdir).padStart(3, '0')}/${m.wspd}${m.wgst ? 'G' + m.wgst : ''}</small>` : ''}</button>`;
-    }).join('') + '<span class="meta fav-hint">★ dans une fiche pour ajouter</span>';
+    }).join('') + '<span class="meta fav-hint">★ dans une fiche pour ajouter</span>' + favAlertHtml();
     el.querySelectorAll('[data-fav]').forEach((b) => b.addEventListener('click', () => { highlight((aptByIcao[b.dataset.fav] || {}).la, (aptByIcao[b.dataset.fav] || {}).lo, b.dataset.fav); showAerodrome(b.dataset.fav); }));
   }
 
@@ -1254,14 +1325,14 @@
   let notamFullP = null;
   function loadNotamFull() {
     if (!NOTAM.partial) return Promise.resolve(NOTAM);
-    return notamFullP || (notamFullP = getLive('notam.json').then((d) => { NOTAM = d; markNewNotams(); drawNotam(); drawAerodromes(); return d; }).catch((e) => { notamFullP = null; throw e; }));
+    return notamFullP || (notamFullP = getLive('notam.json').then((d) => { NOTAM = d; markNewNotams(); drawFavs(); drawNotam(); drawAerodromes(); return d; }).catch((e) => { notamFullP = null; throw e; }));
   }
   async function loadNotamSup() {
     const st = [];
     try {
       NOTAM = await getLive('notam_ad.json').catch(() => getLive('notam.json'));   // léger : NOTAM d'aérodromes + RTBA ; le reste à la demande
       if (layerState.notam) loadNotamFull().catch(() => {});
-      markNewNotams();
+      markNewNotams(); drawFavs();
       drawNotam(); drawAerodromes();
       const nAd = Object.values(NOTAM.ad).reduce((s, l) => s + l.length, 0);
       st.push(`${(NOTAM.partial ? NOTAM.fir_count : NOTAM.fir.length) + nAd} NOTAM${newCount ? ` dont ${newCount} nouveaux depuis ta dernière visite` : ''}`);

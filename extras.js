@@ -469,7 +469,10 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 65, items: [
+  const NEWS = { v: 66, items: [
+    'Fiche terrain : frise TAF heure par heure (VFR / MVFR / IFR / LIFR, liseré pour les TEMPO et PROB) pour repérer le bon créneau d\'un coup d\'œil.',
+    'Favoris : bandeau d\'alerte quand un favori passe en MVFR ou pire, ou reçoit de nouveaux NOTAM.',
+    'NOTAM : un terrain que SOFIA n\'a pas servi est réessayé au bout de 3 h (au lieu de 24 h).',
     'Fiche terrain refaite : conditions en clair (catégorie expliquée, âge du METAR), tuiles vent / visibilité / plafond / QNH, vent dans l\'axe des pistes, fréquences, boutons « Partir d\'ici », « Y aller » et « Carte VAC », raccourcis vers chaque rubrique.',
     'NOTAM : un terrain que SOFIA n\'a pas pu interroger (ou hors France) affiche « NOTAM non récupérés, à vérifier », jamais « aucun NOTAM » (fiche, préparation et briefing PDF).',
     'Préparation : « Calculer la route » en grand, actions rangées. Téléphone : un seul panneau à la fois, comme sur ordinateur.',

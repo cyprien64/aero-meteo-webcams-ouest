@@ -694,3 +694,11 @@ details.ad-sec[data-sec] { scroll-margin-top: 48px; }
 }
 /* fiche ouverte : le panneau des couches est caché, donc « Couches » ne paraît pas actif */
 body:has(#detail:not([hidden])) #btn-layers.on, body:has(#detail:not([hidden])) #btn-layers.on span { background: transparent !important; color: inherit !important; box-shadow: none !important; }
+/* frise TAF heure par heure et alerte des favoris */
+.taf-bar { display: flex; align-items: flex-start; gap: 1px; margin: 6px 0 0; padding-bottom: 13px; }
+.taf-bar > div { position: relative; flex: 1 1 0; height: 22px; border-radius: 3px; }
+.taf-bar > div.past { opacity: .35; }
+.taf-bar i { position: absolute; left: 0; right: 0; top: 0; height: 7px; border-radius: 3px 3px 0 0; box-shadow: 0 1px 0 rgba(0,0,0,.45); }
+.taf-bar small { position: absolute; top: 24px; left: 0; font-size: 9.5px; color: var(--muted); }
+.taf-leg { margin: 2px 0 4px; font-size: 11px; }
+.fav-alert { flex-basis: 100%; margin: 6px 0 0; font-size: 12px; }

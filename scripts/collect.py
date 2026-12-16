@@ -230,18 +230,18 @@ def collect_notam():
         print(f'  FIR France : {len(fir_list)} NOTAM sur {horizon} h')
 
         ad = {}
-        # terrains qui n'ont pas répondu au passage précédent (délai, refus) : sautés 24 h ; un terrain muet coûte ~5 essais
+        # terrains qui n'ont pas répondu au passage précédent (délai, refus) : sautés 3 h puis réessayés ; un terrain muet coûte ~5 essais
         # (lot de 20 coupé en deux jusqu'à lui) : 40 s par essai au lieu de 120 s (un lot normal répond en quelques secondes)
         skip = {}
         if FALLBACK_URL:
             try:
                 skip = {k: v for k, v in (json.loads(get(f'{FALLBACK_URL}/data/live/notam.json', timeout=30)).get('skip') or {}).items()
-                        if (NOW - datetime.fromisoformat(v)).total_seconds() < 86400}
+                        if (NOW - datetime.fromisoformat(v)).total_seconds() < 3 * 3600}
             except Exception:  # noqa: BLE001
                 skip = {}
         icaos = [a[0] for a in aerodromes() if a[0].startswith('LF') and a[0] not in skip]
         if skip:
-            print(f'  {len(skip)} terrain(s) sauté(s) 24 h (sans réponse au passage précédent)')
+            print(f'  {len(skip)} terrain(s) sauté(s) 3 h (sans réponse au passage précédent)')
 
         def batch(lst):
             try:

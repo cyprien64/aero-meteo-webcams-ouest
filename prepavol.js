@@ -3320,8 +3320,23 @@
   }
 
   // ================================================================== « Où voler ? » : terrains atteignables, classés par météo (milieu de route + arrivée), horaires, piste, zones P
-  function whereScore(x) { return Math.max(x.wm.level, x.wa.level) * 10 + (x.closed ? 6 : 0) + (x.pz ? 5 : 0) + (x.rwy ? 3 : 0); }
-  console.assert(whereScore({ wm: { level: 0 }, wa: { level: 1 }, closed: true }) === 16 && whereScore({ wm: { level: 0 }, wa: { level: 0 } }) === 0, 'whereScore');
+  // hors de mes minimums : +40, toujours derrière les terrains dans les minimums (34 au plus sans eux)
+  function whereScore(x) { return Math.max(x.wm.level, x.wa.level) * 10 + (x.closed ? 6 : 0) + (x.pz ? 5 : 0) + (x.rwy ? 3 : 0) + (x.mins && x.mins.length ? 40 : 0); }
+  console.assert(whereScore({ wm: { level: 0 }, wa: { level: 1 }, closed: true }) === 16 && whereScore({ wm: { level: 0 }, wa: { level: 0 } }) === 0
+    && whereScore({ wm: { level: 0 }, wa: { level: 0 }, mins: ['arrivée : vent 25 kt > 20 kt'] }) > whereScore({ wm: { level: 2 }, wa: { level: 2 }, closed: true, pz: true, rwy: true }), 'whereScore');
+  // minimums personnels (réglés dans la fiche d'un terrain) comparés à la prévision, mis en forme de METAR pour minimaCheck (map.js) :
+  // plafond = base estimée (écart T / Td) des nuages bas ≥ 63 % (5/8, BKN), visibilité en milles, vent à 10 m ; plafond et visibilité aussi au milieu de la route
+  const fcMetar = (w) => ({ clouds: w.low >= 63 && w.baseAgl != null ? [{ cover: 'BKN', base: w.baseAgl }] : [], visib: w.vis == null ? null : w.vis / 1609.34,
+    wspd: Math.round(w.wspd || 0), wgst: Math.round(w.gust || 0), wdir: w.wdir });
+  function whereMinima(x, mins, qfus) {
+    if (!A.minimaCheck || x.wm.unknown || x.wa.unknown) return null;   // météo inconnue (ou map.js d'avant la v70 encore en cache) : non vérifié, jamais « dans les minimums »
+    const r = A.minimaCheck(fcMetar(x.wm), { ceil: mins.ceil, vis: mins.vis }), a = A.minimaCheck(fcMetar(x.wa), mins, qfus);
+    return [r.length && `route : ${r.join(', ')}`, a.length && `arrivée : ${a.join(', ')}`].filter(Boolean);
+  }
+  if (A.minimaCheck) console.assert(whereMinima({ wm: { low: 80, baseAgl: 1200, vis: 20000 }, wa: { low: 10, baseAgl: 600, vis: 3000, wspd: 12, gust: 22, wdir: 240 } }, { ceil: 1500, vis: 5, wind: 20, xw: 10 }, [270]).join('|')
+    === 'route : plafond 1200 ft < 1500 ft|arrivée : visibilité 3 km < 5 km, vent 22 kt > 20 kt, travers 11 kt > 10 kt (meilleure piste)'
+    && !whereMinima({ wm: { low: 80, baseAgl: 3000, vis: 5000 }, wa: { low: 90, baseAgl: 2000, vis: 30000, wspd: 8, gust: 12, wdir: 270 } }, { ceil: 1500, vis: 5, wind: 20, xw: 10 }, [270]).length
+    && whereMinima({ wm: { level: 1, unknown: true }, wa: { vis: 30000 } }, { vis: 5 }, []) === null, 'whereMinima');
   async function whereToFly(f, maxMin, say) {
     const a0 = A.aptByIcao[f.dep]; if (!a0) throw new Error('Indique un terrain de départ connu.');
     const depT = new Date(f.time); if (isNaN(depT)) throw new Error('Heure de départ invalide.');
@@ -3336,21 +3351,24 @@
     const near = (p) => { let best = null, bd = 20; for (const a of A.APTS) { if (!ADWX || !ADWX.data || !ADWX.data[a.icao]) continue; const d = distNm(p, [+a.la, +a.lo]); if (d < bd) { bd = d; best = a; } } return best; };
     const pts = cand.flatMap((x) => [{ p: x.mid, at: new Date((depT.getTime() + x.eta.getTime()) / 2), ad: near(x.mid) }, { p: [+x.a.la, +x.a.lo], at: x.eta, ad: x.a }]);
     const W = new Array(pts.length), rest = [];
-    const lvl = (h, k, elevFt) => wxLevel({ T: h.temperature_2m[k], Td: h.dew_point_2m[k], low: h.cloud_cover_low[k], vis: h.visibility[k], rr: h.precipitation[k], wc: h.weather_code[k], gust: h.wind_gusts_10m[k], elevFt }, f.ft);
+    const lvl = (h, k, elevFt) => wxLevel({ T: h.temperature_2m[k], Td: h.dew_point_2m[k], low: h.cloud_cover_low[k], vis: h.visibility[k], rr: h.precipitation[k], wc: h.weather_code[k], gust: h.wind_gusts_10m[k], wspd: (h.wind_speed_10m || [])[k], wdir: (h.wind_direction_10m || [])[k], elevFt }, f.ft);
     pts.forEach((x, i) => { const h = x.ad && adH(x.ad.icao, x.at); if (h) W[i] = lvl(h, h.time.indexOf(roundHour(x.at)), +x.ad.elev || 0); else rest.push(i); });
     const days = [...new Set(pts.map((x) => x.at.toISOString().slice(0, 10)))].sort();
     for (let i = 0; i < rest.length; i += 100) {
       const ch = rest.slice(i, i + 100).map((k) => pts[k]);
       let d = await omFetch(`https://api.open-meteo.com/v1/forecast?latitude=${ch.map((x) => x.p[0].toFixed(3)).join(',')}&longitude=${ch.map((x) => x.p[1].toFixed(3)).join(',')}`
-        + `&hourly=temperature_2m,dew_point_2m,cloud_cover_low,visibility,precipitation,weather_code,wind_gusts_10m&wind_speed_unit=kn&timezone=UTC&start_date=${days[0]}&end_date=${days[days.length - 1]}`).catch(() => null);
+        + `&hourly=temperature_2m,dew_point_2m,cloud_cover_low,visibility,precipitation,weather_code,wind_gusts_10m,wind_speed_10m,wind_direction_10m&wind_speed_unit=kn&timezone=UTC&start_date=${days[0]}&end_date=${days[days.length - 1]}`).catch(() => null);
       // secours : terrain publié le plus proche (40 NM), sinon « météo inconnue » comptée comme marginale
-      if (!d) { ch.forEach((x, j) => { const n = adNear(x.p, x.at, 40); W[rest[i + j]] = n ? lvl(n.h, n.k, n.elevFt) : { level: 1, why: ['météo inconnue (service météo indisponible)'] }; }); continue; }
+      if (!d) { ch.forEach((x, j) => { const n = adNear(x.p, x.at, 40); W[rest[i + j]] = n ? lvl(n.h, n.k, n.elevFt) : { level: 1, unknown: true, why: ['météo inconnue (service météo indisponible)'] }; }); continue; }
       if (!Array.isArray(d)) d = [d];
       ch.forEach((x, j) => { const h = d[j].hourly; W[rest[i + j]] = lvl(h, h.time.indexOf(roundHour(x.at)), Math.round((d[j].elevation || 0) * 3.281)); });
     }
     const pz = ((ZONES && ZONES.data) || []).filter((z) => z.type === 'P' && (parseAlt(z.lower) ?? 0) < f.ft);
+    const mins = A.store.get('minima', {}), minsSet = ['ceil', 'vis', 'wind', 'xw'].some((k) => mins[k] !== '' && mins[k] != null);
     cand.forEach((x, i) => {
       x.wm = W[2 * i]; x.wa = W[2 * i + 1];
+      const e = (A.escaleOf && A.escaleOf(x.a.icao)) || {};
+      x.mins = minsSet ? whereMinima(x, mins, (e.qfu || []).map(Number).filter((q) => q > 0)) : [];
       const line = Array.from({ length: Math.ceil(x.d / 2) + 1 }, (_, k) => destPt(P0, bearing(P0, [+x.a.la, +x.a.lo]), Math.min(x.d, k * 2)));
       x.pz = pz.find((z) => line.some((p) => inPoly(p, z.poly)));
       x.closed = outsideHours(vacAt(x.a.icao), x.eta); x.rwy = adCheck(x.a.icao, f.T); x.fee = A.feeFor ? A.feeFor(x.a.icao) : null;
@@ -3360,10 +3378,10 @@
     const dot = (l) => `<span style="color:${WXCOL[l.level]}">●</span>`;
     return `<h4>Où voler au départ de ${esc(f.dep)} (${utc(depT)}, ${maxMin} min aller au plus, ${Math.round(f.tas)} kt)</h4>
       <table class="legs"><tr><th>Terrain</th><th>NM</th><th>Aller</th><th>Route</th><th>Arrivée</th><th style="text-align:left">À savoir</th><th></th></tr>
-      ${cand.slice(0, 25).map((x) => { const why = [...new Set([...x.wm.why, ...x.wa.why])], note = [x.closed && `fermé à ${utc(x.eta)} (${x.closed.win})`, x.pz && `zone P ${x.pz.id} sur la ligne directe`, x.rwy && x.rwy.why[0], x.fee && x.fee.tarif && `taxe ${x.fee.tarif}`].filter(Boolean);
+      ${cand.slice(0, 25).map((x) => { const why = [...new Set([...x.wm.why, ...x.wa.why])], note = [x.mins === null ? 'minimums non vérifiés (météo inconnue), à vérifier' : x.mins.length && `⚠️ hors de mes minimums (prévision) : ${x.mins.join(' ; ')}`, x.closed && `fermé à ${utc(x.eta)} (${x.closed.win})`, x.pz && `zone P ${x.pz.id} sur la ligne directe`, x.rwy && x.rwy.why[0], x.fee && x.fee.tarif && `taxe ${x.fee.tarif}`].filter(Boolean);
         return `<tr><td style="text-align:left"><b>${esc(x.a.icao)}</b> ${esc(x.a.name)}</td><td>${x.d.toFixed(0)}</td><td>${Math.round(x.min)}′</td><td title="${esc(x.wm.why.join(', '))}">${dot(x.wm)}</td><td title="${esc(x.wa.why.join(', '))}">${dot(x.wa)}</td>
           <td style="text-align:left">${esc([...why, ...note].join(' · ') || 'rien de signalé')}</td><td><button class="btn" data-goto="${esc(x.a.icao)}">Préparer</button></td></tr>`; }).join('')}</table>
-      <p class="meta">Ligne directe, vent non compté, 10 min ajoutées pour le départ et l'arrivée. Météo : prévision Open-Meteo au milieu de la route et à l'arrivée (● vert favorable, orange marginal, rouge défavorable). Zones R / D, AZBA et NOTAM sont vérifiés en cliquant « Préparer ».</p>`;
+      <p class="meta">Ligne directe, vent non compté, 10 min ajoutées pour le départ et l'arrivée. Météo : prévision Open-Meteo au milieu de la route et à l'arrivée (● vert favorable, orange marginal, rouge défavorable). Zones R / D, AZBA et NOTAM sont vérifiés en cliquant « Préparer ».${minsSet ? ' Mes minimums personnels sont comparés à cette prévision (plafond estimé d\'après l\'écart température / point de rosée, vent à 10 m), pas au TAF : à vérifier. Hors minimums = classé en dernier.' : ''}</p>`;
   }
 
   // ================================================================== mode entraînement : nav tirée au hasard, à préparer seul puis à comparer

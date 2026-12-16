@@ -1678,7 +1678,7 @@
   // ---------- API interne pour le module de préparation de vol (flightprep.js) ----------
   window.AWW = {
     map, L, esc, openWin, getLive, getJSON, distKm, IS_EXT, fmtT, fl, isActive, notamColor, altFt,
-    metars, tafs, aptByIcao, APTS, SOURCES,
+    metars, tafs, aptByIcao, APTS, SOURCES, minimaCheck,
     showStack: (la, lo, t) => showStack(la, lo, t),
     get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, feeFor, pprText,
     showPanel(title, html) { showList(title, html); },

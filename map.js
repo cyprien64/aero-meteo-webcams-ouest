@@ -579,8 +579,8 @@
       const v = String(m.visib).includes('+') ? '≥ 10 km' : `${Math.round(parseFloat(m.visib) * 1.609 * 10) / 10} km`;
       rows.push(['Visibilité', v]);
     }
-    if (m.wxString) rows.push(['Temps', m.wxString]);
-    if (m.clouds && m.clouds.length) rows.push(['Nuages', m.clouds.map((c) => c.cover + (c.base != null ? ' ' + c.base + ' ft' : '')).join(', ')]);
+    if (m.wxString) rows.push(['Temps', m.wxString.split(' ').map(tafToken).join(', ')]);
+    if (m.clouds && m.clouds.length) rows.push(['Nuages', m.clouds.map((c) => (c.cover === 'OVX' ? 'ciel invisible' : SKY_FR[c.cover] || c.cover) + (c.base != null ? ` à ${c.base} ft` : ' (hauteur inconnue)')).join(', ')]);
     if (m.temp != null) rows.push(['Temp / Rosée', `${m.temp} °C / ${m.dewp ?? '?'} °C`]);
     if (m.altim != null) rows.push(['QNH', `${Math.round(m.altim)} hPa`]);
     return `<dl class="decoded">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
@@ -664,6 +664,42 @@
     const f = freqList((escaleOf(icao) || {}).freqs);
     return f.length ? `<div class="ad-freqs">${f.slice(0, 6).map(([k, v]) => `<span><small>${esc(k)}</small>${esc(v)}</span>`).join('')}</div>` : '';
   }
+  // ---------- Fiche terrain : l'essentiel d'abord (conditions en clair, pistes, fréquences), puis les rubriques dans l'ordre d'usage ----------
+  const CAT_TXT = {   // seuils de parseMetar ci-dessus
+    VFR: ['Bonnes conditions', 'plafond au-dessus de 3000 ft et visibilité de plus de 8 km'],
+    MVFR: ['VFR marginal', 'plafond à 3000 ft ou moins, ou visibilité de 8 km ou moins'],
+    IFR: ['Mauvaises conditions', 'plafond sous 1000 ft ou visibilité sous 4,8 km'],
+    LIFR: ['Très mauvaises conditions', 'plafond sous 500 ft ou visibilité sous 1,6 km'],
+    UNK: ['Catégorie inconnue', 'un capteur ne répond pas (////) : lire le METAR'],
+  };
+  const CARD = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'];
+  // tuiles « maintenant » : valeurs du METAR en clair ; ce que le METAR ne donne pas reste absent (ou « non indiqué »)
+  function nowTiles(m) {
+    const t = [], cl = m.clouds || [];
+    if (m.wdir != null) {
+      t.push(['Vent', m.wdir === 'VRB' ? `variable ${m.wspd ?? 0} kt` : m.wspd ? `${String(m.wdir).padStart(3, '0')}° ${m.wspd} kt` : 'calme',
+        m.wgst ? `rafales ${m.wgst} kt` : m.wdir !== 'VRB' && m.wspd ? `secteur ${CARD[Math.round(m.wdir / 22.5) % 16]}` : '']);
+    }
+    if (m.visib != null) t.push(['Visibilité', String(m.visib).includes('+') ? '≥ 10 km' : `${(Math.round(parseFloat(m.visib) * 16.09) / 10).toLocaleString('fr')} km`, '']);
+    const ceil = cl.filter((c) => ['BKN', 'OVC', 'OVX'].includes(c.cover)).sort((x, y) => (x.base ?? -1) - (y.base ?? -1))[0];
+    t.push(['Plafond', ceil ? (ceil.base != null ? `${ceil.base} ft` : 'inconnu') : cl.length || /\b(CAVOK|NSC|SKC|CLR|NCD)\b/.test(m.rawOb) ? 'aucun' : 'non indiqué',
+      ceil ? (ceil.cover === 'OVX' ? 'ciel invisible' : SKY_FR[ceil.cover]) : '']);
+    if (m.altim != null) t.push(['QNH', String(Math.round(m.altim)), 'hPa']);
+    if (m.temp != null) t.push(['Température', `${m.temp} °C`, m.dewp != null ? `rosée ${m.dewp} °C` : '']);
+    if (m.wxString) t.push(['Temps', m.wxString.split(' ').map(tafToken).join(', '), '']);
+    return `<div class="ad-tiles">${t.map(([k, v, s]) => `<div><small>${k}</small><b>${esc(v)}</b>${s ? `<span>${esc(s)}</span>` : ''}</div>`).join('')}</div>`;
+  }
+  console.assert((() => {
+    const h = nowTiles(parseMetar('LFBP 171200Z 24010G20KT 9999 -RA BKN012 12/10 Q1012')), c = nowTiles(parseMetar('LFBP 171200Z 24010KT CAVOK 12/10 Q1012'));
+    return /240° 10 kt/.test(h) && /rafales 20 kt/.test(h) && /≥ 10 km/.test(h) && /1200 ft/.test(h) && /faible pluie/.test(h) && /1012/.test(h) && /<b>aucun<\/b>/.test(c) && /secteur OSO/.test(c);
+  })(), 'nowTiles : METAR en clair');
+  // catégorie expliquée et âge du METAR (« ancien » au-delà de 90 min)
+  function nowHead(icao, m) {
+    const cat = CAT_TXT[m.fltCat] ? m.fltCat : 'UNK', age = m.obsTime ? Math.max(0, Math.round((Date.now() / 1000 - m.obsTime) / 60)) : null;
+    const ago = age == null ? '' : age < 60 ? `${age} min` : `${(age / 60).toFixed(1).replace('.', ',')} h`;
+    return `<div class="ad-now"><span class="ad-cat c-${cat}">${cat === 'UNK' ? '?' : cat}</span><div><b>${CAT_TXT[cat][0]}</b><small>${CAT_TXT[cat][1]}</small>
+      ${age == null ? '' : `<small${age > 90 ? ' class="old"' : ''}>METAR de ${new Date(m.obsTime * 1000).toISOString().slice(11, 16)} UTC, il y a ${ago}${age > 90 ? ' : ancien, à vérifier' : ''}</small>`}</div>${rwyDiagram(icao, m)}</div>`;
+  }
   function showAerodrome(icao, fly = true) {
     const a = aptByIcao[icao]; if (!a) return;
     openedIcao = icao;
@@ -686,29 +722,35 @@
       ['Trafic SafeSky', `https://live.safesky.app/map?lat=${a.la}&lng=${a.lo}&zoom=10`, 1400, 0],
     ];
     if (fcstByIcao[icao]) links.unshift(['Prévisions Inter Aéro', fcstByIcao[icao].u, 1174, 984]);
+    const nN = (NOTAM.ad[icao] || []).length, fq = freqHtml(icao);
+    // rubriques repliables dans l'ordre d'usage : [clé, raccourci, contenu] ; une rubrique vide n'apparaît pas
+    const secs = [
+      ['notam', nN ? `NOTAM ${nN}` : notamAsked(icao) ? 'NOTAM 0' : 'NOTAM ⚠', fold('notam', notamAdHtml(icao))],
+      ['taf', 'TAF', t ? fold('taf', `<h4>Prévisions (TAF)</h4><span class="seg" id="taf-mode"><button data-m="clair">En clair</button><button data-m="code">Codé</button></span>
+        <div class="taf-box" data-m="${store.get('tafMode', 'clair')}">${tafHtml(t.rawTAF)}<pre>${esc(t.rawTAF.replace(/\s(?=(BECMG|TEMPO|PROB\d\d|FM\d{6}))/g, '\n  '))}</pre></div>`) : ''],
+      ['metar', 'METAR', m ? fold('metar', `<h4>METAR complet et décodé</h4><pre>${esc(m.rawOb)}</pre>${decodeMetar(m)}`) : ''],
+      ['escale', 'Escale', fold('escale', escaleHtml(icao))],
+      ['sup', 'SUP AIP', fold('sup', supNearHtml(a))],
+      ['stack', 'Espaces', fold('stack', '<h4>Espaces aériens au-dessus du terrain</h4><button class="btn" id="ad-stack">Coupe des espaces (règles, fréquences)</button>')],
+      ['cams', `Webcams ${cams.length}`, fold('cams', `<h4>Webcams à moins de 25 km (${cams.length})</h4>
+        ${cams.length ? `<div class="cams">${cams.map((x, i) => `
+          <div class="cam" data-cam="${i}" title="${esc(x.s.n)}">
+            ${x.s.img && !x.s.oldPreview ? `<img src="${esc(x.s.img)}" loading="lazy" alt="">` : '<div class="noimg">📷</div>'}
+            <span>${x.s.dead ? '⛔ ' : x.s.frozen ? '⚠️ figée · ' : ''}${esc(x.s.n)} · ${x.d.toFixed(0)} km</span>
+          </div>`).join('')}</div>` : '<p class="meta">Aucune webcam référencée à proximité.</p>'}`)],
+      ['obs', 'Balises', others.length ? fold('obs', `<h4>Balises et observations à proximité (${others.length})</h4><div class="row">${others.map((x, i) => `<button class="btn" data-other="${i}">${x.s.t === 'obs' ? '🚩' : '💨'} ${esc(x.s.n.replace(/\s*\(.*$/, ''))} · ${x.d.toFixed(0)} km</button>`).join('')}</div>`) : ''],
+      ['pratique', 'Pratique', pratiqueHtml(icao, a)],
+      ['liens', 'Liens', fold('liens', `<h4>Autres sites météo</h4><div class="row">${links.map((l, i) => `<button class="btn" data-link="${i}">${esc(l[0])}</button>`).join('')}</div>`)],
+    ].filter((s) => s[2]);
     const html = `
       <div class="ad-hero${hero ? '' : ' noimg'}"${hero ? ` style="background-image:url('${esc(hero)}')"` : ''}>
         <div class="ad-hero-txt"><h3><span class="icao">${icao}</span> ${esc(a.name)} <button class="fav-star${favs().includes(icao) ? ' on' : ''}" id="fav-star" title="Ajouter / retirer des favoris">${favs().includes(icao) ? '★' : '☆'}</button></h3>
-        <p>${lat} ${lon}${a.elev !== '' && a.elev != null ? ` · ${a.elev} ft` : ''}</p></div></div>
-      ${m ? `<div class="ad-now"><span class="ad-cat c-${m.fltCat || 'UNK'}">${m.fltCat || '?'}</span><div>${[m.wdir != null ? `vent ${m.wdir === 'VRB' ? 'variable' : String(m.wdir).padStart(3, '0') + '°'} ${m.wspd} kt${m.wgst ? ` rafales ${m.wgst}` : ''}` : '', m.temp != null ? `${Math.round(m.temp)} °C` : '', m.altim ? `QNH ${Math.round(m.altim)}` : ''].filter(Boolean).map(esc).join(' · ')}<small>METAR ${esc((m.rawOb.match(/\b\d{6}Z\b/) || [''])[0])}</small></div>${rwyDiagram(icao, m)}</div>
-        ${rwyWindHtml(icao, m)}` : '<p class="meta">Pas de METAR pour cet aérodrome — voir la station la plus proche.</p>'}
-      ${freqHtml(icao)}
-      ${m ? fold('metar', `<h4>METAR complet</h4><pre>${esc(m.rawOb)}</pre>${decodeMetar(m)}`) : ''}
-      ${t ? fold('taf', `<h4>TAF</h4><span class="seg" id="taf-mode"><button data-m="clair">En clair</button><button data-m="code">Codé</button></span>
-        <div class="taf-box" data-m="${store.get('tafMode', 'clair')}">${tafHtml(t.rawTAF)}<pre>${esc(t.rawTAF.replace(/\s(?=(BECMG|TEMPO|PROB\d\d|FM\d{6}))/g, '\n  '))}</pre></div>`) : ''}
-      ${!m ? nearestMetarHtml(a) : ''}
-      ${fold('notam', notamAdHtml(icao))}
-      ${fold('escale', escaleHtml(icao))}
-      ${pratiqueHtml(icao, a)}
-      ${fold('sup', supNearHtml(a))}
-      ${fold('liens', `<h4>Liens météo</h4><div class="row">${links.map((l, i) => `<button class="btn" data-link="${i}">${esc(l[0])}</button>`).join('')}</div>`)}
-      ${fold('cams', `<h4>Webcams à moins de 25 km (${cams.length})</h4>
-      ${cams.length ? `<div class="cams">${cams.map((x, i) => `
-        <div class="cam" data-cam="${i}" title="${esc(x.s.n)}">
-          ${x.s.img && !x.s.oldPreview ? `<img src="${esc(x.s.img)}" loading="lazy" alt="">` : '<div class="noimg">📷</div>'}
-          <span>${x.s.dead ? '⛔ ' : x.s.frozen ? '⚠️ figée · ' : ''}${esc(x.s.n)} · ${x.d.toFixed(0)} km</span>
-        </div>`).join('')}</div>` : '<p class="meta">Aucune webcam référencée à proximité.</p>'}`)}
-      ${others.length ? `<h4>Observations & vent à proximité</h4><div class="row">${others.map((x, i) => `<button class="btn" data-other="${i}">${x.s.t === 'obs' ? '🚩' : '💨'} ${esc(x.s.n.replace(/\s*\(.*$/, ''))} · ${x.d.toFixed(0)} km</button>`).join('')}</div>` : ''}
+        <p>${a.elev !== '' && a.elev != null ? `Altitude ${esc(a.elev)} ft · ` : ''}${lat} ${lon}</p></div></div>
+      <div class="ad-acts"><button class="btn" data-prep="pf-dep">🛫 Partir d'ici</button><button class="btn" data-prep="pf-arr">🛬 Y aller</button>${VACD[icao] ? `<button class="btn" data-doc="data/vac/${esc(icao)}.pdf">📄 Carte VAC</button>` : ''}</div>
+      ${m ? nowHead(icao, m) + nowTiles(m) + rwyWindHtml(icao, m) : `<p class="meta">Pas de METAR pour cet aérodrome : voir les stations les plus proches.</p>${nearestMetarHtml(a)}`}
+      ${fq ? `<h4>Fréquences (VAC)</h4>${fq}` : ''}
+      <nav class="ad-nav" aria-label="Rubriques de la fiche">${secs.map(([k, l]) => `<button type="button" data-jump="${k}">${esc(l)}</button>`).join('')}</nav>
+      ${secs.map((s) => s[2]).join('')}
     `;
     detailBody.innerHTML = html;
     detailBody.querySelectorAll('details[data-sec]').forEach((d) => d.addEventListener('toggle', () => {   // rubriques ouvertes : retenues d'une fiche à l'autre
@@ -725,8 +767,19 @@
     bindDocLinks(detailBody);
     const tafBox = detailBody.querySelector('.taf-box');
     if (tafBox) detailBody.querySelectorAll('#taf-mode button').forEach((b) => b.addEventListener('click', () => { tafBox.dataset.m = b.dataset.m; store.set('tafMode', b.dataset.m); }));
-    detailBody.insertAdjacentHTML('beforeend', '<h4>Espaces aériens</h4><button class="btn" id="ad-stack">Coupe des espaces au-dessus du terrain (règles, fréquences)</button>');
     $('#ad-stack').addEventListener('click', () => showStack(a.la, a.lo, `Espaces au-dessus de ${icao}`));
+    // raccourcis : ouvrent la rubrique et l'amènent en haut de la fiche
+    detailBody.querySelectorAll('[data-jump]').forEach((b) => b.addEventListener('click', () => {
+      const d = detailBody.querySelector(`details[data-sec="${b.dataset.jump}"]`); if (!d) return;
+      d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
+    // « Partir d'ici » / « Y aller » : ouvre la préparation de vol avec ce terrain
+    detailBody.querySelectorAll('[data-prep]').forEach((b) => b.addEventListener('click', () => {
+      const bp = $('#btn-prep'); if (!bp) return;
+      bp.click();
+      const i = document.getElementById(b.dataset.prep);
+      if (i) { i.value = icao; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); }
+    }));
     detail.hidden = false;
     if (fly) map.flyTo([a.la, a.lo], Math.max(map.getZoom(), 9), { duration: .6 });
   }
@@ -753,7 +806,7 @@
       const gx = m.wgst ? Math.abs(Math.round(m.wgst * Math.sin(r))) : null;
       return { h, hw, xw, gx };
     }).sort((x, y) => y.hw - x.hw);
-    return `<table class="rwy-w">${rows.map((x, i) => `<tr${i === 0 ? ' class="best"' : ''}><td>QFU ${String(x.h).padStart(3, '0')}</td><td>${x.hw >= 0 ? 'face' : '<b style="color:#ff6b6b">arrière</b>'} ${Math.abs(x.hw)} kt</td><td>travers ${Math.abs(x.xw)} kt ${x.xw ? (x.xw > 0 ? 'de droite' : 'de gauche') : ''}${x.gx ? ` (rafales ${x.gx})` : ''}</td></tr>`).join('')}</table>`;
+    return `<table class="rwy-w"><caption>Vent dans l'axe des pistes (la plus face au vent en premier)</caption>${rows.map((x, i) => `<tr${i === 0 ? ' class="best"' : ''}><td>QFU ${String(x.h).padStart(3, '0')}</td><td>${x.hw >= 0 ? 'face' : '<b style="color:#ff6b6b">arrière</b>'} ${Math.abs(x.hw)} kt</td><td>travers ${Math.abs(x.xw)} kt ${x.xw ? (x.xw > 0 ? 'de droite' : 'de gauche') : ''}${x.gx ? ` (rafales ${x.gx})` : ''}</td></tr>`).join('')}</table>`;
   }
   // Terrains favoris : boutons en haut du panneau (catégorie de vol + vent)
   const favs = () => store.get('favs', ['LFBP']);
@@ -968,7 +1021,7 @@
         : (e.fuel && e.fuel.length ? e.fuel.map((f) => `<span class="fuel">${esc(f)}</span>`).join(' ') : '<span class="meta">voir VAC</span>');
     const pay = e && e.pay && e.pay.length ? e.pay.map(esc).join(' · ') : '<span class="meta">non précisé</span>';
     const tels = [...((e && e.tel) || []), ...((e && e.tel_ad) || [])];
-    return `<h4>Escale</h4>
+    return `<h4>Escale : carburant, paiement, taxe, PPR</h4>
       <dl class="decoded">
         <dt>Carburant</dt><dd>${fuel}</dd>
         <dt>Paiement</dt><dd>${pay}</dd>
@@ -1001,7 +1054,7 @@
       ['Hébergement', `https://www.google.com/maps/search/h%C3%B4tel/@${a.la},${a.lo},13z`], ['Restaurants', `https://www.google.com/maps/search/restaurant/@${a.la},${a.lo},14z`],
     ];
     const vac = [['Situation', p.situation], ['Transports', p.transports], ['Hôtels, restaurants', p.hotels], ['ℹ️ Divers', p.divers]].filter((x) => x[1]);
-    return `<details class="pratique ad-sec"><summary>Vie pratique : taxis, transports, restos</summary>
+    return `<details class="pratique ad-sec" data-sec="pratique"${store.get('adOpen', []).includes('pratique') ? ' open' : ''}><summary>Vie pratique : taxis, transports, restos</summary>
       ${vac.length ? `<dl class="decoded">${vac.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><p class="meta small-print">D'après la VAC.</p>` : ''}
       ${(PRAT[icao] || []).map((x) => `<div class="okk">👥 ${esc(x.txt)} <span class="meta">(club, ${esc(x.maj)})</span></div>`).join('')}
       <div class="row">${links.map(([l, u]) => `<button class="btn" data-ext="${esc(u)}">${esc(l)}</button>`).join('')}</div>

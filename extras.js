@@ -469,7 +469,10 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 64, items: [
+  const NEWS = { v: 65, items: [
+    'Fiche terrain refaite : conditions en clair (catégorie expliquée, âge du METAR), tuiles vent / visibilité / plafond / QNH, vent dans l\'axe des pistes, fréquences, boutons « Partir d\'ici », « Y aller » et « Carte VAC », raccourcis vers chaque rubrique.',
+    'NOTAM : un terrain que SOFIA n\'a pas pu interroger (ou hors France) affiche « NOTAM non récupérés, à vérifier », jamais « aucun NOTAM » (fiche, préparation et briefing PDF).',
+    'Préparation : « Calculer la route » en grand, actions rangées. Téléphone : un seul panneau à la fois, comme sur ordinateur.',
     'Nouveau look « cockpit » : carte plein écran, barre d\'icônes à gauche, un seul panneau à la fois (bouton « Couches » pour l\'afficher ou le masquer). Clavier : « / » pour chercher un terrain, Échap pour fermer une fiche.',
     'Installer le site comme une application : aide « ? », rubrique 7 (bouton sur Android et ordinateur, explications sur iPhone). Appui long sur l\'icône : « Préparer un vol ».',
     'SIGMET (orages, givrage fort, turbulence forte) : alerte si l\'un d\'eux touche la route à l\'heure de passage et à l\'altitude prévue. Source aviationweather.gov, à confirmer sur aviation.meteo.fr.',

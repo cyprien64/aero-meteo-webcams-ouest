@@ -663,3 +663,34 @@ details.sec[open] > summary { color: var(--text) !important; }
 }
 :root:not([data-theme="light"]) .presets button.on { background: #ffb020; color: #1a1100; }
 @media (min-width: 701px) { body:has(#detail:not([hidden])) #tslider { left: 568px; width: min(560px, calc(100% - 590px)); } }
+
+/* ===== v65 : fiche terrain plus claire et plus pratique (actions, tuiles en clair, raccourcis) ===== */
+.ad-acts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.ad-acts .btn { flex: 1 1 0; min-width: 96px; justify-content: center; text-align: center; }
+.ad-now b { display: block; font-size: 15px; line-height: 1.25; font-weight: 700; }
+.ad-now small.old { color: #ff9f0a; font-weight: 600; }
+.ad-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0 4px; }
+.ad-tiles > div { padding: 7px 9px; border-radius: 12px; background: var(--card); border: 1px solid var(--sec-line); }
+.ad-tiles small { display: block; font: 600 10px/1.2 -apple-system, system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ad-tiles b { display: block; margin-top: 3px; font: 650 15px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.ad-tiles span { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
+.rwy-w caption { caption-side: top; text-align: left; padding: 6px 0 3px; font-size: 11px; color: var(--muted); }
+.ad-nav { position: sticky; top: -18px; z-index: 2; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 12px -20px 0; padding: 8px 20px; background: var(--glass-solid); border-bottom: 1px solid var(--sec-line); }
+.ad-nav::-webkit-scrollbar { display: none; }
+.ad-nav button { flex: none; font: 600 11.5px/1 -apple-system, system-ui, sans-serif; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--sec-line); background: var(--card); color: inherit; cursor: pointer; }
+.ad-nav button:hover, .ad-nav button:focus-visible { border-color: var(--accent); color: var(--accent); }
+details.ad-sec[data-sec] { scroll-margin-top: 48px; }
+/* préparation : action principale en grand, actions secondaires en grille, outils annexes (où voler, comparer) en encadrés */
+#detail .prep-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 12px 0 8px; }
+#detail .prep-actions .btn { justify-content: center; text-align: center; margin: 0; border-radius: 12px; }
+#detail .prep-actions #pf-calc { grid-column: 1 / -1; padding: 12px; font-size: 15px; font-weight: 700; }
+#detail .prep-actions ~ .row { padding: 8px 10px; border-radius: 12px; background: var(--card); border: 1px solid var(--sec-line); margin: 6px 0 !important; align-items: center; gap: 8px; }
+#detail .prep-actions ~ .row .btn { margin-left: auto; }
+/* téléphone : un seul panneau à la fois (la fiche cache le panneau des couches, « Couches » le rouvre), en-tête de fiche moins serré */
+@media (max-width: 700px) {
+  body:has(#detail:not([hidden])) #panel { display: none; }
+  .ad-now .rwy-box small { display: none; }
+  .ad-tiles b { font-size: 14px; }
+}
+/* fiche ouverte : le panneau des couches est caché, donc « Couches » ne paraît pas actif */
+body:has(#detail:not([hidden])) #btn-layers.on, body:has(#detail:not([hidden])) #btn-layers.on span { background: transparent !important; color: inherit !important; box-shadow: none !important; }

@@ -7,7 +7,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 
 | Fichier | Lignes | Rôle |
 |---|---|---|
-| `map.html` | — | Page unique. Charge les scripts dans cet ordre : `theme.js`, `log.js`, `config.js`, Leaflet + cluster, `data/basemap.js`, `data/sources.js`, `data/france.js`, `map.js`, `extras.js`, puis (ajoutés par `extras.js`/le chargeur) `data/aircraft.js`, `prepavol.js`, `prep-coupes.js`, `prep-envol.js`, `prep-docs.js`. L'ordre réel est affiché par `node tests/test_site.js`. |
+| `map.html` | — | Page unique. Charge les scripts dans cet ordre : `theme.js`, `log.js`, `config.js`, Leaflet + cluster, `data/basemap.js`, `data/sources.js`, `data/france.js`, `map.js`, `extras.js`, puis `extras.js`. La préparation de vol (`data/aircraft.js`, `prepavol.js`, `prep-coupes.js`, `prep-envol.js`, `prep-docs.js`, ~500 ko) n'est **pas** lue à l'ouverture : `loadPrep` / `AWW_loadPrep` (`extras.js` ~l. 30) la charge au premier clic, puis `prep-docs.js` pose `window.AWW_PREP = true`. `node tests/test_site.js` charge toute la liste dans l'ordre. |
 | `index.html` | — | Page d'accueil (redirige vers la carte). |
 | `map.js` | ~1800 | **La carte** : couches (METAR, webcams, balises, radar, vigilance, foudre, NOTAM, SUP AIP, espaces, SIV, RTBA, points VFR), fiche d'un terrain, décodage METAR/TAF. Expose `window.AWW` (ligne ~1680). |
 | `extras.js` | ~510 | Outils annexes : mesure d'un trajet avec vent, carte jour/nuit (`sunTimes`), `distNm`, `bearing`, écran d'accueil, aide, installation, nouveautés. |

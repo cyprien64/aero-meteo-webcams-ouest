@@ -702,3 +702,6 @@ body:has(#detail:not([hidden])) #btn-layers.on, body:has(#detail:not([hidden])) 
 .taf-bar small { position: absolute; top: 24px; left: 0; font-size: 9.5px; color: var(--muted); }
 .taf-leg { margin: 2px 0 4px; font-size: 11px; }
 .fav-alert { flex-basis: 100%; margin: 6px 0 0; font-size: 12px; }
+/* altitude-densité élevée, lever / coucher au terrain */
+.ad-tiles > div.hot { border-color: #ff9f0a; } .ad-tiles > div.hot span { color: #ff9f0a; font-weight: 600; }
+.ad-sun { margin: 0 0 8px; font-size: 12px; } .ad-sun .warn-txt { color: #ff9f0a; }

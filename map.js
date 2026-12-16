@@ -733,7 +733,20 @@
   };
   const CARD = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'];
   // tuiles « maintenant » : valeurs du METAR en clair ; ce que le METAR ne donne pas reste absent (ou « non indiqué »)
-  function nowTiles(m) {
+  // altitude-densité, règles du manuel PPL : 1 hPa ≈ 28 ft, 120 ft par °C d'écart à l'atmosphère standard (ordre de grandeur, le manuel de vol fait foi)
+  const densAlt = (elev, qnh, t) => { const pa = elev + (1013 - qnh) * 28; return { pa: Math.round(pa / 10) * 10, da: Math.round((pa + 120 * (t - (15 - 2 * pa / 1000))) / 50) * 50 }; };
+  console.assert(densAlt(0, 1013, 15).da === 0 && densAlt(616, 1013, 35).da === 3150 && densAlt(616, 1003, 15).pa === 900, 'densAlt');
+  // lever, coucher et nuit aéronautique (coucher + 30 min jusqu'à lever − 30 min) au terrain, en heure de Paris
+  function sunHtml(la, lo, now = Date.now(), st = window.AWW && window.AWW.sunTimes) {
+    const s = st && st(new Date(now), la, lo); if (!s) return '';
+    const hm = (d) => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
+    const night = now > +s.set + 18e5 || now < +s.rise - 18e5;
+    return `<p class="meta ad-sun">☀️ Lever ${hm(s.rise)} · coucher ${hm(s.set)} · nuit aéronautique dès ${hm(+s.set + 18e5)} (heure de Paris)${night ? ' · <b class="warn-txt">nuit aéronautique en cours : VFR de nuit = qualification requise</b>' : ''}</p>`;
+  }
+  console.assert((() => { const st = () => ({ rise: new Date(Date.UTC(2026, 11, 17, 7, 27)), set: new Date(Date.UTC(2026, 11, 17, 16, 26)) });
+    const d = sunHtml(43, 0, Date.UTC(2026, 11, 17, 12), st), n = sunHtml(43, 0, Date.UTC(2026, 11, 17, 17), st);
+    return /Lever 08:27/.test(d) && /nuit aéronautique dès 17:56/.test(d) && !/en cours/.test(d) && /en cours/.test(n); })(), 'sunHtml');
+  function nowTiles(m, elev) {
     const t = [], cl = m.clouds || [];
     if (m.wdir != null) {
       t.push(['Vent', m.wdir === 'VRB' ? `variable ${m.wspd ?? 0} kt` : m.wspd ? `${String(m.wdir).padStart(3, '0')}° ${m.wspd} kt` : 'calme',
@@ -746,7 +759,11 @@
     if (m.altim != null) t.push(['QNH', String(Math.round(m.altim)), 'hPa']);
     if (m.temp != null) t.push(['Température', `${m.temp} °C`, m.dewp != null ? `rosée ${m.dewp} °C` : '']);
     if (m.wxString) t.push(['Temps', m.wxString.split(' ').map(tafToken).join(', '), '']);
-    return `<div class="ad-tiles">${t.map(([k, v, s]) => `<div><small>${k}</small><b>${esc(v)}</b>${s ? `<span>${esc(s)}</span>` : ''}</div>`).join('')}</div>`;
+    if (elev != null && elev !== '' && Number.isFinite(+elev) && m.altim != null && m.temp != null) {
+      const d = densAlt(+elev, m.altim, m.temp), hot = d.da - elev >= 1500;
+      t.push(['Alt. densité', `≈ ${d.da} ft`, hot ? 'performances réduites : vérifier les distances' : `pression ${d.pa} ft`, hot]);
+    }
+    return `<div class="ad-tiles">${t.map(([k, v, s, hot]) => `<div${hot ? ' class="hot"' : ''}><small>${k}</small><b>${esc(v)}</b>${s ? `<span>${esc(s)}</span>` : ''}</div>`).join('')}</div>`;
   }
   console.assert((() => {
     const h = nowTiles(parseMetar('LFBP 171200Z 24010G20KT 9999 -RA BKN012 12/10 Q1012')), c = nowTiles(parseMetar('LFBP 171200Z 24010KT CAVOK 12/10 Q1012'));
@@ -806,7 +823,8 @@
         <div class="ad-hero-txt"><h3><span class="icao">${icao}</span> ${esc(a.name)} <button class="fav-star${favs().includes(icao) ? ' on' : ''}" id="fav-star" title="Ajouter / retirer des favoris">${favs().includes(icao) ? '★' : '☆'}</button></h3>
         <p>${a.elev !== '' && a.elev != null ? `Altitude ${esc(a.elev)} ft · ` : ''}${lat} ${lon}</p></div></div>
       <div class="ad-acts"><button class="btn" data-prep="dep">🛫 Partir d'ici</button><button class="btn" data-prep="arr">🛬 Y aller</button>${VACD[icao] ? `<button class="btn" data-doc="data/vac/${esc(icao)}.pdf">📄 Carte VAC</button>` : ''}</div>
-      ${m ? nowHead(icao, m) + nowTiles(m) + rwyWindHtml(icao, m) : `<p class="meta">Pas de METAR pour cet aérodrome : voir les stations les plus proches.</p>${nearestMetarHtml(a)}`}
+      ${sunHtml(a.la, a.lo)}
+      ${m ? nowHead(icao, m) + nowTiles(m, a.elev) + rwyWindHtml(icao, m) : `<p class="meta">Pas de METAR pour cet aérodrome : voir les stations les plus proches.</p>${nearestMetarHtml(a)}`}
       ${t && tafHours(t.rawTAF).length ? `<h4>Prévision TAF heure par heure</h4>${tafBarHtml(t.rawTAF)}` : ''}
       ${fq ? `<h4>Fréquences (VAC)</h4>${fq}` : ''}
       <nav class="ad-nav" aria-label="Rubriques de la fiche">${secs.map(([k, l]) => `<button type="button" data-jump="${k}">${esc(l)}</button>`).join('')}</nav>
@@ -870,15 +888,20 @@
   }
   // Terrains favoris : boutons en haut du panneau (catégorie de vol + vent)
   const favs = () => store.get('favs', ['LFBP']);
-  // favoris en MVFR ou pire, ou avec des NOTAM nouveaux depuis la dernière visite : bandeau sous les favoris
-  const favAlerts = (list, M, AD) => list.flatMap((i) => {
-    const c = (M[i] || {}).fltCat, n = (AD[i] || []).filter((x) => x.isNew).length;
-    return [/^(MVFR|IFR|LIFR)$/.test(c) ? `${i} en ${c}` : '', n ? `${i} : ${n} NOTAM nouveau${n > 1 ? 'x' : ''}` : ''].filter(Boolean);
+  // favoris en MVFR ou pire, avec des NOTAM nouveaux depuis la dernière visite, ou que le TAF dégrade dans les 6 h : bandeau sous les favoris
+  const favAlerts = (list, M, AD, T = {}, now = Date.now()) => list.flatMap((i) => {
+    const R = { VFR: 0, MVFR: 1, IFR: 2, LIFR: 3 }, c = (M[i] || {}).fltCat, n = (AD[i] || []).filter((x) => x.isNew).length;
+    const w = (T[i] ? tafHours(T[i], now) : []).filter((x) => x.h + 36e5 > now && x.h < now + 6 * 36e5)
+      .flatMap((x) => [x.c, x.t]).reduce((a, y) => (R[y] > R[a] ? y : a), 'VFR');
+    return [/^(MVFR|IFR|LIFR)$/.test(c) ? `${i} en ${c}` : '', R[w] > (R[c] ?? 0) ? `${i} : ${w} prévu d'ici 6 h (TAF)` : '',
+      n ? `${i} : ${n} NOTAM nouveau${n > 1 ? 'x' : ''}` : ''].filter(Boolean);
   });
   console.assert(favAlerts(['LFBP', 'LFBZ', 'LFXX'], { LFBP: { fltCat: 'IFR' }, LFBZ: { fltCat: 'VFR' } }, { LFBZ: [{ isNew: true }, { isNew: true }, {}] }).join('|') === 'LFBP en IFR|LFBZ : 2 NOTAM nouveaux', 'favAlerts');
+  console.assert(favAlerts(['LFBP'], { LFBP: { fltCat: 'VFR' } }, {}, { LFBP: 'TAF LFBP 171100Z 1712/1812 24010KT 9999 SCT030 TEMPO 1714/1716 3000 BR' }, Date.UTC(2026, 11, 17, 12)).join('|') === 'LFBP : IFR prévu d\'ici 6 h (TAF)'
+    && !favAlerts(['LFBP'], { LFBP: { fltCat: 'VFR' } }, {}, { LFBP: 'TAF LFBP 171100Z 1712/1812 24010KT 9999 SCT030 TEMPO 1720/1722 3000 BR' }, Date.UTC(2026, 11, 17, 12)).length, 'favAlerts TAF 6 h');
   function favAlertHtml() {
     let ad = {}; try { ad = NOTAM.ad || {}; } catch { /* NOTAM pas encore déclaré au tout premier dessin */ }
-    const al = favAlerts(favs(), metars, ad);
+    const al = favAlerts(favs(), metars, ad, Object.fromEntries(favs().filter((i) => tafs[i]).map((i) => [i, tafs[i].rawTAF])));
     return al.length ? `<div class="warn fav-alert">⚠️ ${esc(al.join(' · '))}</div>` : '';
   }
   function drawFavs() {

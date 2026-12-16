@@ -469,7 +469,9 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 66, items: [
+  const NEWS = { v: 67, items: [
+    'Fiche terrain : altitude-densité (règles du manuel PPL, en orange quand les performances baissent nettement), lever, coucher et début de la nuit aéronautique au terrain, avec un avertissement quand la nuit aéronautique est en cours.',
+    'Favoris : l\'alerte signale aussi une dégradation prévue par le TAF dans les 6 h.',
     'Fiche terrain : frise TAF heure par heure (VFR / MVFR / IFR / LIFR, liseré pour les TEMPO et PROB) pour repérer le bon créneau d\'un coup d\'œil.',
     'Favoris : bandeau d\'alerte quand un favori passe en MVFR ou pire, ou reçoit de nouveaux NOTAM.',
     'NOTAM : un terrain que SOFIA n\'a pas servi est réessayé au bout de 3 h (au lieu de 24 h).',

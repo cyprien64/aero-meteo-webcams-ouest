@@ -166,12 +166,12 @@ def parse_coord(s):
     return round(la * (1 if m.group(3) == 'N' else -1), 4), round(lo * (1 if m.group(6) == 'E' else -1), 4)
 
 
-def sofia_post(params):
+def sofia_post(params, timeout=120):
     # SOFIA refuse une heure de début passée, même de quelques secondes : heure du moment + 1 min
     valid_from = (datetime.now(timezone.utc) + timedelta(minutes=1)).strftime('%Y-%m-%dT%H:%M:00Z')
     data = {'valid_from': valid_from, 'uuid': '', 'isFromSofia': 'true'}
     data.update(params)
-    txt = get(SOFIA + '/sofia', data, timeout=120, headers={'X-Requested-With': 'XMLHttpRequest',
+    txt = get(SOFIA + '/sofia', data, timeout=timeout, headers={'X-Requested-With': 'XMLHttpRequest',
                                                              'Referer': SOFIA + '/sofia/pages/prepavol.html'})
     st = re.search(r'<div id="Status">(\d+)</div>', txt)
     msg = re.search(r'<div id="Message">(.*?)</div>', txt, re.S)
@@ -230,7 +230,8 @@ def collect_notam():
         print(f'  FIR France : {len(fir_list)} NOTAM sur {horizon} h')
 
         ad = {}
-        # terrains qui n'ont pas répondu au passage précédent (délai, refus) : sautés 24 h, sinon chaque essai attend 120 s
+        # terrains qui n'ont pas répondu au passage précédent (délai, refus) : sautés 24 h ; un terrain muet coûte ~5 essais
+        # (lot de 20 coupé en deux jusqu'à lui) : 40 s par essai au lieu de 120 s (un lot normal répond en quelques secondes)
         skip = {}
         if FALLBACK_URL:
             try:
@@ -244,7 +245,7 @@ def collect_notam():
 
         def batch(lst):
             try:
-                d = sofia_post({':operation': 'postAeroPibRequest', 'duration': dur, 'traffic': 'VI', 'aero[]': lst})
+                d = sofia_post({':operation': 'postAeroPibRequest', 'duration': dur, 'traffic': 'VI', 'aero[]': lst}, timeout=40)
                 for blk in (d.get('listnotams') or {}).get('AD', []) or []:
                     code = blk.get('code')
                     items = [slim_notam(n) for n in walk_notams(blk)]
@@ -261,10 +262,11 @@ def collect_notam():
                     skip[lst[0]] = NOW.isoformat()
             time.sleep(0.5)
 
+        t0 = time.time()
         for i in range(0, len(icaos), 20):
             batch(icaos[i:i + 20])
         ad = {k: sorted(v.values(), key=lambda x: x['from'] or '') for k, v in ad.items()}
-        print(f'  Aérodromes avec NOTAM : {len(ad)} ({sum(len(v) for v in ad.values())} NOTAM)')
+        print(f'  Aérodromes avec NOTAM : {len(ad)} ({sum(len(v) for v in ad.values())} NOTAM), {len(icaos)} interrogés en {time.time() - t0:.0f} s')
         if not fir_list or not ad:   # NOTAM d'aérodromes absents = fermetures de piste invisibles : on garde la version publiée
             raise RuntimeError(f'NOTAM incomplets (FIR : {len(fir_list)}, aérodromes : {len(ad)})')
         fir_sorted = sorted(fir_list.values(), key=lambda x: x['from'] or '')

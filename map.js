@@ -746,7 +746,7 @@
       <div class="ad-hero${hero ? '' : ' noimg'}"${hero ? ` style="background-image:url('${esc(hero)}')"` : ''}>
         <div class="ad-hero-txt"><h3><span class="icao">${icao}</span> ${esc(a.name)} <button class="fav-star${favs().includes(icao) ? ' on' : ''}" id="fav-star" title="Ajouter / retirer des favoris">${favs().includes(icao) ? '★' : '☆'}</button></h3>
         <p>${a.elev !== '' && a.elev != null ? `Altitude ${esc(a.elev)} ft · ` : ''}${lat} ${lon}</p></div></div>
-      <div class="ad-acts"><button class="btn" data-prep="pf-dep">🛫 Partir d'ici</button><button class="btn" data-prep="pf-arr">🛬 Y aller</button>${VACD[icao] ? `<button class="btn" data-doc="data/vac/${esc(icao)}.pdf">📄 Carte VAC</button>` : ''}</div>
+      <div class="ad-acts"><button class="btn" data-prep="dep">🛫 Partir d'ici</button><button class="btn" data-prep="arr">🛬 Y aller</button>${VACD[icao] ? `<button class="btn" data-doc="data/vac/${esc(icao)}.pdf">📄 Carte VAC</button>` : ''}</div>
       ${m ? nowHead(icao, m) + nowTiles(m) + rwyWindHtml(icao, m) : `<p class="meta">Pas de METAR pour cet aérodrome : voir les stations les plus proches.</p>${nearestMetarHtml(a)}`}
       ${fq ? `<h4>Fréquences (VAC)</h4>${fq}` : ''}
       <nav class="ad-nav" aria-label="Rubriques de la fiche">${secs.map(([k, l]) => `<button type="button" data-jump="${k}">${esc(l)}</button>`).join('')}</nav>
@@ -773,12 +773,12 @@
       const d = detailBody.querySelector(`details[data-sec="${b.dataset.jump}"]`); if (!d) return;
       d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }));
-    // « Partir d'ici » / « Y aller » : ouvre la préparation de vol avec ce terrain
+    // « Partir d'ici » / « Y aller » : le terrain va dans le formulaire enregistré (point de sortie / d'entrée remis à « auto »),
+    // puis la préparation s'ouvre ; marche aussi au premier clic, quand prepavol.js n'est pas encore chargé (même façon que l'outil Mesurer)
     detailBody.querySelectorAll('[data-prep]').forEach((b) => b.addEventListener('click', () => {
-      const bp = $('#btn-prep'); if (!bp) return;
-      bp.click();
-      const i = document.getElementById(b.dataset.prep);
-      if (i) { i.value = icao; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); }
+      const k = b.dataset.prep;
+      store.set('prep2.form', { ...store.get('prep2.form', {}), [k]: icao, [k === 'dep' ? 'exit' : 'entry']: undefined });
+      $('#btn-prep').click();
     }));
     detail.hidden = false;
     if (fly) map.flyTo([a.la, a.lo], Math.max(map.getZoom(), 9), { duration: .6 });

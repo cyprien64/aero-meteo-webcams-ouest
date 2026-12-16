@@ -469,7 +469,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 67, items: [
+  const NEWS = { v: 68, items: [
+    'Minimums personnels : règle une fois ton plafond mini, ta visibilité mini, ton vent maxi et ton travers maxi (dans la fiche d\'un terrain). Chaque fiche dit alors si le terrain est dans tes minimums, et les favoris hors minimums sont signalés.',
     'Fiche terrain : altitude-densité (règles du manuel PPL, en orange quand les performances baissent nettement), lever, coucher et début de la nuit aéronautique au terrain, avec un avertissement quand la nuit aéronautique est en cours.',
     'Favoris : l\'alerte signale aussi une dégradation prévue par le TAF dans les 6 h.',
     'Fiche terrain : frise TAF heure par heure (VFR / MVFR / IFR / LIFR, liseré pour les TEMPO et PROB) pour repérer le bon créneau d\'un coup d\'œil.',

@@ -776,6 +776,34 @@
     return `<div class="ad-now"><span class="ad-cat c-${cat}">${cat === 'UNK' ? '?' : cat}</span><div><b>${CAT_TXT[cat][0]}</b><small>${CAT_TXT[cat][1]}</small>
       ${age == null ? '' : `<small${age > 90 ? ' class="old"' : ''}>METAR de ${new Date(m.obsTime * 1000).toISOString().slice(11, 16)} UTC, il y a ${ago}${age > 90 ? ' : ancien, à vérifier' : ''}</small>`}</div>${rwyDiagram(icao, m)}</div>`;
   }
+  // minimums personnels du pilote (plafond, visibilité, vent, travers sur la meilleure piste) : ce qui dépasse, en clair
+  function minimaCheck(m, mins, qfus = []) {
+    const out = [], n = (v) => (v === '' || v == null || !Number.isFinite(+v) ? null : +v);
+    const c = (m.clouds || []).filter((x) => ['BKN', 'OVC', 'OVX'].includes(x.cover) && x.base != null).sort((x, y) => x.base - y.base)[0];
+    if (n(mins.ceil) != null && c && c.base < n(mins.ceil)) out.push(`plafond ${c.base} ft < ${n(mins.ceil)} ft`);
+    const vis = m.visib == null ? null : String(m.visib).includes('+') ? 10 : Math.round(parseFloat(m.visib) * 16.09) / 10;
+    if (n(mins.vis) != null && vis != null && vis < n(mins.vis)) out.push(`visibilité ${String(vis).replace('.', ',')} km < ${n(mins.vis)} km`);
+    const w = Math.max(m.wspd || 0, m.wgst || 0);
+    if (n(mins.wind) != null && w > n(mins.wind)) out.push(`vent ${w} kt > ${n(mins.wind)} kt`);
+    if (n(mins.xw) != null && qfus.length && (Number.isFinite(m.wdir) || m.wdir === 'VRB')) {   // vent variable : compté entièrement de travers
+      const x = m.wdir === 'VRB' ? w : Math.min(...qfus.map((h) => Math.round(Math.abs(w * Math.sin((m.wdir - h) * Math.PI / 180)))));
+      if (x > n(mins.xw)) out.push(`travers ${x} kt > ${n(mins.xw)} kt (meilleure piste)`);
+    }
+    return out;
+  }
+  console.assert(minimaCheck(parseMetar('LFBP 171200Z 24015G25KT 9999 BKN012 12/10 Q1012'), { ceil: 1500, vis: 5, wind: 20, xw: 10 }, [270, 90]).join('|') === 'plafond 1200 ft < 1500 ft|vent 25 kt > 20 kt|travers 12 kt > 10 kt (meilleure piste)'
+    && !minimaCheck(parseMetar('LFBP 171200Z 24005KT CAVOK 12/10 Q1012'), { ceil: 1500, vis: 5, wind: 20, xw: 10 }, [270]).length
+    && !minimaCheck(parseMetar('LFBP 171200Z 24030KT 2000 OVC003 12/10 Q1012'), {}, [270]).length
+    && minimaCheck(parseMetar('LFBP 171200Z VRB08KT CAVOK 12/10 Q1012'), { xw: 5 }, [270]).join() === 'travers 8 kt > 5 kt (meilleure piste)', 'minimaCheck');
+  function minsHtml(m, icao) {
+    const mins = store.get('minima', {}), set = ['ceil', 'vis', 'wind', 'xw'].some((k) => mins[k] !== '' && mins[k] != null);
+    const e = escaleOf(icao), bad = set ? minimaCheck(m, mins, ((e && e.qfu) || []).map(Number).filter((x) => x > 0)) : [];
+    const f = (k, lab, unit) => `<label>${lab}<span><input type="number" min="0" step="${k === 'vis' ? 'any' : '1'}" inputmode="decimal" data-min="${k}" value="${esc(mins[k] ?? '')}"> ${unit}</span></label>`;
+    return `<details class="ad-mins${bad.length ? ' bad' : ''}" data-sec="mins"${store.get('adOpen', []).includes('mins') ? ' open' : ''}><summary>${!set ? '🎯 Définir mes minimums personnels'
+      : bad.length ? `⚠️ Hors de mes minimums : ${esc(bad.join(', '))}` : '✅ Dans mes minimums personnels (METAR actuel)'}</summary>
+      <div class="ad-mins-f">${f('ceil', 'Plafond mini', 'ft')}${f('vis', 'Visibilité mini', 'km')}${f('wind', 'Vent maxi (rafales)', 'kt')}${f('xw', 'Travers maxi', 'kt')}</div>
+      <p class="meta">Tes limites à toi, souvent plus prudentes que la réglementation et que le manuel de vol. Laisser vide = pas de limite. Comparées au METAR seulement : regarde aussi le TAF.</p></details>`;
+  }
   function showAerodrome(icao, fly = true) {
     const a = aptByIcao[icao]; if (!a) return;
     openedIcao = icao;
@@ -824,7 +852,7 @@
         <p>${a.elev !== '' && a.elev != null ? `Altitude ${esc(a.elev)} ft · ` : ''}${lat} ${lon}</p></div></div>
       <div class="ad-acts"><button class="btn" data-prep="dep">🛫 Partir d'ici</button><button class="btn" data-prep="arr">🛬 Y aller</button>${VACD[icao] ? `<button class="btn" data-doc="data/vac/${esc(icao)}.pdf">📄 Carte VAC</button>` : ''}</div>
       ${sunHtml(a.la, a.lo)}
-      ${m ? nowHead(icao, m) + nowTiles(m, a.elev) + rwyWindHtml(icao, m) : `<p class="meta">Pas de METAR pour cet aérodrome : voir les stations les plus proches.</p>${nearestMetarHtml(a)}`}
+      ${m ? nowHead(icao, m) + nowTiles(m, a.elev) + minsHtml(m, icao) + rwyWindHtml(icao, m) : `<p class="meta">Pas de METAR pour cet aérodrome : voir les stations les plus proches.</p>${nearestMetarHtml(a)}`}
       ${t && tafHours(t.rawTAF).length ? `<h4>Prévision TAF heure par heure</h4>${tafBarHtml(t.rawTAF)}` : ''}
       ${fq ? `<h4>Fréquences (VAC)</h4>${fq}` : ''}
       <nav class="ad-nav" aria-label="Rubriques de la fiche">${secs.map(([k, l]) => `<button type="button" data-jump="${k}">${esc(l)}</button>`).join('')}</nav>
@@ -843,6 +871,11 @@
     bindPratique(detailBody, icao, a);
     $('#fav-star').addEventListener('click', () => { const f = favs(); store.set('favs', f.includes(icao) ? f.filter((x) => x !== icao) : [...f, icao]); drawFavs(); showAerodrome(icao, false); });
     bindDocLinks(detailBody);
+    detailBody.querySelectorAll('[data-min]').forEach((i) => i.addEventListener('change', () => {   // minimums : enregistrés puis fiche recalculée
+      store.set('minima', { ...store.get('minima', {}), [i.dataset.min]: i.value === '' ? '' : Math.max(0, +i.value) || 0 });
+      const d = i.closest('details'), t = document.createElement('div'); t.innerHTML = minsHtml(metars[icao], icao);   // seul l'en-tête change : le curseur reste dans le formulaire
+      d.className = t.firstElementChild.className; d.querySelector('summary').innerHTML = t.querySelector('summary').innerHTML; drawFavs();
+    }));
     const tafBox = detailBody.querySelector('.taf-box');
     if (tafBox) detailBody.querySelectorAll('#taf-mode button').forEach((b) => b.addEventListener('click', () => { tafBox.dataset.m = b.dataset.m; store.set('tafMode', b.dataset.m); }));
     $('#ad-stack').addEventListener('click', () => showStack(a.la, a.lo, `Espaces au-dessus de ${icao}`));
@@ -902,6 +935,8 @@
   function favAlertHtml() {
     let ad = {}; try { ad = NOTAM.ad || {}; } catch { /* NOTAM pas encore déclaré au tout premier dessin */ }
     const al = favAlerts(favs(), metars, ad, Object.fromEntries(favs().filter((i) => tafs[i]).map((i) => [i, tafs[i].rawTAF])));
+    const mins = store.get('minima', {}), qfu = (i) => (((escaleOf(i) || {}).qfu) || []).map(Number).filter((x) => x > 0);
+    al.push(...favs().filter((i) => metars[i] && minimaCheck(metars[i], mins, qfu(i)).length).map((i) => `${i} hors de mes minimums`));
     return al.length ? `<div class="warn fav-alert">⚠️ ${esc(al.join(' · '))}</div>` : '';
   }
   function drawFavs() {

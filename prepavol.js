@@ -1029,7 +1029,7 @@
     const fillVfr = (sel, ad, keep) => {
       const pts = vfrOf(ad);
       $(sel).innerHTML = `<option value="auto">${pts.length ? 'Auto (le plus direct)' : 'Aucun point publié'}</option><option value="none">Aucun (direct)</option>`
-        + pts.map((p) => `<option value="${ad.slice(2)}-${p.id}">${esc(p.id)} — ${esc(p.desc.slice(0, 50))}</option>`).join('');
+        + pts.map((p) => `<option value="${esc(`${ad.slice(2)}-${p.id}`)}">${esc(p.id)} — ${esc(p.desc.slice(0, 50))}</option>`).join('');
       if (keep && [...$(sel).options].some((o) => o.value === keep)) $(sel).value = keep;
     };
     loadVfr().then(() => { fillVfr('#pf-exit', $('#pf-dep').value, f.exit); fillVfr('#pf-entry', $('#pf-arr').value, f.entry); });

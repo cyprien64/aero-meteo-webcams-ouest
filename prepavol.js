@@ -3030,8 +3030,11 @@
   function notamsHtml(b) {
     const L0 = [...b.adNotams.flatMap((x) => x.list.map((n) => ({ n, where: x.id }))), ...b.enroute.concat(b.obst).map((x) => ({ n: x.n, where: `en route, ${x.along.toFixed(0)} NM` })), ...b.general.map((n) => ({ n, where: 'FIR' }))]
       .filter((x) => x.n && x.n.ref).map((x) => ({ ...x, k: notamKind(x.n) })).sort((x, y) => x.k - y.k);
-    if (!L0.length) return '';
-    return `<details><summary><b>NOTAM de la nav en français simple</b> (${L0.length}, triés : fermetures, zones actives, obstacles, informations)</summary>
+    // terrains dont les NOTAM n'ont pas été interrogés (SOFIA sans réponse, hors France) : jamais présentés comme « sans NOTAM »
+    const miss = b.adNotams.map((x) => x.id).filter((id) => !(A.notamAsked && A.notamAsked(id)));
+    const warnMiss = miss.length ? `<div class="warn">NOTAM non récupérés pour ${esc(miss.join(', '))} : à vérifier sur SOFIA avant le vol.</div>` : '';
+    if (!L0.length) return warnMiss;
+    return `${warnMiss}<details><summary><b>NOTAM de la nav en français simple</b> (${L0.length}, triés : fermetures, zones actives, obstacles, informations)</summary>
       ${L0.map((x) => `<p class="meta" style="margin:3px 0" title="${esc(x.n.e || '')}">${NOTAM_KIND[x.k]} · <b>${esc(x.n.ref)}</b> (${esc(x.where)}, ${fmtNotamT(x.n)}) : ${esc(notamPlain(x.n.efr || x.n.e).slice(0, 300))}</p>`).join('')}
       <p class="meta">Abréviations traduites automatiquement (texte d'origine au survol) : le NOTAM officiel fait foi (SOFIA).</p></details>`;
   }

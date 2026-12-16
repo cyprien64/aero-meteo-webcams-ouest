@@ -518,7 +518,7 @@
       if (t.notams.length) {
         h2(`NOTAM ${t.id} (${t.notams.length})`);
         table(['Réf.', 'Validité', 'Texte'], t.notams.map((n) => [n.ref, `${A.fmtT(n.from)}\n${A.fmtT(n.to)}`, n.efr || n.e || '']), { size: 7, at: { columnStyles: { 0: { cellWidth: 18 }, 1: { cellWidth: 24 } } } });
-      } else para(`Aucun NOTAM ${t.id} sur la période du vol.`, { size: 8 });
+      } else para(A.notamAsked && A.notamAsked(t.id) ? `Aucun NOTAM ${t.id} sur la période du vol.` : `NOTAM ${t.id} non récupérés : à vérifier sur SOFIA avant le vol.`, { size: 8 });
       const cams = kind === 'DÉPART' ? b.cams.dep : b.cams.arr;
       if (cams.length) { h2('Webcams à proximité'); cams.forEach((c) => para(`- ${c.s.n} (${c.d.toFixed(0)} km) : ${c.s.u}`, { size: 7.5, gap: .3 })); }
       if (t.v) para(`VAC officielle (cycle ${b.vacCycle || '?'}) : ${t.v.url}`, { size: 7.5, color: [0, 80, 160] });

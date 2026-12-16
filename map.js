@@ -1093,9 +1093,16 @@
     });
   }
 
+  // « aucun NOTAM » seulement si la collecte a bien interrogé ce terrain (liste « ok ») ; sinon on ne sait pas : « à vérifier »
+  const notamAsked = (icao, N = NOTAM) => Array.isArray(N.ok) && N.ok.includes(icao);
+  const notamNoneHtml = (icao, N = NOTAM) => (!N.generated ? '<div class="warn">NOTAM pas encore chargés : à vérifier sur SOFIA avant le vol.</div>'
+    : notamAsked(icao, N) ? `<p class="meta">Aucun NOTAM pour les prochaines ${N.horizon || 24} h.</p>`
+      : `<div class="warn">NOTAM non récupérés pour ce terrain${!/^LF/.test(icao) ? ' (hors France : non collectés)' : (N.skip || {})[icao] ? ' (SOFIA n\'a pas répondu)' : ''} : à vérifier avant le vol.</div>`);
+  console.assert(/Aucun/.test(notamNoneHtml('LFBP', { generated: 'x', ok: ['LFBP'] })) && /SOFIA n'a pas/.test(notamNoneHtml('LFPC', { generated: 'x', ok: ['LFBP'], skip: { LFPC: 1 } }))
+    && /hors France/.test(notamNoneHtml('LEBB', { generated: 'x', ok: [] })) && /non récupérés/.test(notamNoneHtml('LFBP', { generated: 'x' })) && /pas encore/.test(notamNoneHtml('LFBP', {})), 'NOTAM : « aucun » seulement si interrogés');
   function notamAdHtml(icao) {
     const list = NOTAM.ad[icao] || [];
-    if (!list.length) return NOTAM.generated ? `<h4>NOTAM aérodrome</h4><p class="meta">Aucun NOTAM pour les prochaines ${NOTAM.horizon || 24} h.</p>` : '';
+    if (!list.length) return `<h4>NOTAM aérodrome</h4>${notamNoneHtml(icao)}`;
     return `<h4>NOTAM aérodrome (${list.length})</h4>${list.map((n) => notamHtml(n)).join('')}
       <p class="meta small-print">Source SOFIA-Briefing (SIA) · collecte ${fmtT(NOTAM.generated)} · vérifier sur SOFIA avant le vol.</p>`;
   }
@@ -1491,7 +1498,7 @@
     map, L, esc, openWin, getLive, getJSON, distKm, IS_EXT, fmtT, fl, isActive, notamColor, altFt,
     metars, tafs, aptByIcao, APTS, SOURCES,
     showStack: (la, lo, t) => showStack(la, lo, t),
-    get NOTAM() { return NOTAM; }, loadNotamFull, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, feeFor, pprText,
+    get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, feeFor, pprText,
     showPanel(title, html) { showList(title, html); },
     detailBody, detail, store, highlight,
     setPickOff(v) { pickOff = v; },

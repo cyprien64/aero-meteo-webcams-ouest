@@ -116,17 +116,40 @@ jobs:
           python3 claude-app/build.py   # page de l'app Claude, testée avec le site (le site complet derrière le pont)
           node tests/browser_test.mjs _site
 
-      - uses: actions/upload-pages-artifact@v5
+      - id: upload
+        uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
+      # GitHub Pages exige une version unique par mise en ligne (pages_build_version). actions/deploy-pages envoie
+      # l'empreinte du commit, la même à chaque collecte : GitHub ignorait la nouvelle version tout en répondant
+      # « succès » (site figé sur des données de la veille, 15-16/12/2026). Ici : commit + passage + essai.
       - id: deployment
-        uses: actions/deploy-pages@v5
-        continue-on-error: true   # raté passager de GitHub : nouvel essai ci-dessous
-
-      - name: Nouvel essai de mise en ligne (après 30 s)
-        if: steps.deployment.outcome == 'failure'
-        run: sleep 30
+        name: Mise en ligne (version unique à chaque passage)
+        continue-on-error: true   # refus de GitHub : l'outil officiel prend le relais ci-dessous
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ART: ${{ steps.upload.outputs.artifact_id }}
+        run: |
+          R="repos/$GITHUB_REPOSITORY/pages/deployments"
+          for try in 1 2; do   # 2e essai après 30 s : raté passager de GitHub
+            ver="$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$try"
+            oidc=$(curl -sfS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -r .value) || true
+            if gh api -X POST "$R" -F artifact_id="$ART" -f pages_build_version="$ver" -f oidc_token="$oidc" --silent; then
+              for i in $(seq 120); do   # 10 min au plus
+                s=$(gh api "$R/$ver" -q .status || echo inconnu)
+                case "$s" in
+                  succeed) echo "Mise en ligne réussie (version $ver)"
+                    echo "page_url=https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/" >> "$GITHUB_OUTPUT"; exit 0 ;;
+                  deployment_failed|deployment_content_failed|deployment_cancelled|deployment_lost) echo "::warning::mise en ligne : $s"; break ;;
+                esac
+                sleep 5
+              done
+              gh api -X POST "$R/$ver/cancel" --silent || true
+            fi
+            sleep 30
+          done
+          echo "::error::mise en ligne refusée par GitHub Pages"; exit 1
 
       - id: deployment2
         if: steps.deployment.outcome == 'failure'

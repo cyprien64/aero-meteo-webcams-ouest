@@ -18,6 +18,13 @@ for name, hours in LIMITS.items():
     prev_age = age - (now - datetime.fromisoformat(st['prev_run'])).total_seconds() / 3600 if st.get('prev_run') else age - 0.5   # sans passage précédent connu : fenêtre de 30 min
     if age > hours and prev_age <= hours:
         bad.append(f'{name} non mis à jour depuis {age:.0f} h ({f.get("state")})')
+# site publié figé (mise en ligne ignorée par GitHub alors que la collecte réussit) : 'prev_run' = passage lu sur le site
+# publié au début de la collecte ; passages toutes les 15 min, alerte une fois par panne (fenêtre de 30 min)
+if st.get('prev_run'):
+    lag = (datetime.fromisoformat(st['run']) - datetime.fromisoformat(st['prev_run'])).total_seconds() / 3600
+    print(f'site publié : version en ligne de {lag:.1f} h avant ce passage')
+    if 1.5 <= lag < 2:
+        bad.append(f'le site publié ne se met plus à jour (version en ligne vieille de {lag:.1f} h)')
 if bad:
     print('::error::' + ' | '.join(bad))
     sys.exit(1)

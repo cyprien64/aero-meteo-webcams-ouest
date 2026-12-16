@@ -654,7 +654,8 @@ details.sec[open] > summary { color: var(--text) !important; }
   #panel, #detail { top: 12px; left: 96px; max-height: calc(100% - 24px); }
   #panel { width: 340px; }
   #detail { right: auto; width: min(460px, calc(100% - 108px)); }
-  #panel.collapsed, body:has(#detail:not([hidden])) #panel { display: none; }
+  /* panneau replié caché en entier seulement si le bouton « Couches » existe (sinon : en-tête avec « + », ex. page de l'app Claude pas encore mise à jour) */
+  body:has(#btn-layers) #panel.collapsed, body:has(#detail:not([hidden])) #panel { display: none; }
   .leaflet-top.leaflet-left { left: auto; right: 12px; top: 12px; }
   #loadbar { top: 12px; left: calc(50% + 42px); }
   #update-bar, #remind-bar, #pick-banner, #inflight { left: calc(50% + 42px); }

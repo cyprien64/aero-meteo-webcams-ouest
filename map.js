@@ -16,9 +16,9 @@
 
   // ---------- Fenêtres webcam (comme les window.open du site d'origine) ----------
   let winOffset = 0;
-  // adresses venues des données : web (ou adresse du site) seulement, jamais javascript: ni data:
-  const webUrl = (u) => { try { const p = new URL(u, location.href).protocol; return p === 'https:' || p === 'http:' || p === location.protocol; } catch (e) { return false; } };
-  console.assert(webUrl('https://a.fr/x') && webUrl('data/vac/LFBP.pdf') && !webUrl('javascript:alert(1)') && !webUrl('data:text/html,x'), 'openWin : adresses web seulement');
+  // adresses venues des données : web seulement (adresse relative du site comprise ; base fixe : marche aussi dans l'app Claude), jamais javascript: ni data:
+  const webUrl = (u) => { try { return /^https?:$/.test(new URL(u, 'https://site.invalid/').protocol); } catch (e) { return false; } };
+  console.assert(webUrl('https://a.fr/x') && webUrl('data/vac/LFBP.pdf') && !webUrl('javascript:alert(1)') && !webUrl(' javascript:alert(1)') && !webUrl('data:text/html,x'), 'openWin : adresses web seulement');
   function openWin(url, w = 1280, h = 800) {
     if (!webUrl(url)) { console.warn('adresse refusée', String(url).slice(0, 40)); return; }
     const sw = screen.availWidth, sh = screen.availHeight;
@@ -448,12 +448,13 @@
       const d = (await getJSON('https://api.pioupiou.fr/v1/live/all')).data || [];
       windLive.forEach((m) => layers.wind.removeLayer(m)); windLive = [];
       const now = Date.now();
+      const num = (v) => (Number.isFinite(v) ? v : undefined);   // service tiers : nombres seulement (du texte passerait en HTML dans l'infobulle et la flèche)
       for (const p of d) {
         const loc = p.location || {}, me = p.measurements || {};
         if (loc.latitude == null || loc.longitude == null) continue;
         if (loc.latitude < BBOX.s || loc.latitude > BBOX.n || loc.longitude < BBOX.w || loc.longitude > BBOX.e) continue;
         if (!me.date || now - Date.parse(me.date) > 3 * 3600e3 || (p.status && p.status.state !== 'on')) continue;
-        const avg = me.wind_speed_avg, max = me.wind_speed_max, hd = me.wind_heading;
+        const avg = num(me.wind_speed_avg), max = num(me.wind_speed_max), hd = num(me.wind_heading);
         const icon = divIcon(svgArrow((hd ?? 0) + 180, windColor(avg)), [26, 26], [13, 13]);
         const name = (p.meta && p.meta.name) || 'PiouPiou ' + p.id;
         const age = Math.round((now - Date.parse(me.date)) / 60000);

@@ -816,7 +816,7 @@
   // tendance du METAR : le plus ancien des 3 dernières heures comparé au plus récent (met.no donne ~24 h de METAR ; sans historique : rien)
   // seuils choisis par le site (pas une règle) : plafond ±500 ft sous 5000 ft, visibilité ±2 km sous 8 km, vent (rafales comprises) ±8 kt dès 15 kt
   function metarTrend(list) {
-    const obs = (list || []).filter((m) => m && m.obsTime).sort((x, y) => x.obsTime - y.obsTime), b = obs[obs.length - 1];
+    const obs = (list || []).filter((m, i, l) => m && m.obsTime && l.findIndex((z) => z && z.obsTime === m.obsTime) === i).sort((x, y) => x.obsTime - y.obsTime), b = obs[obs.length - 1];
     const a = b && obs.find((m) => m.obsTime >= b.obsTime - 3 * 3600);
     if (!a || b.obsTime - a.obsTime < 3600) return null;   // moins d'une heure d'écart : pas de tendance
     const R = { VFR: 0, MVFR: 1, IFR: 2, LIFR: 3 }, items = [], s = new Set();
@@ -836,6 +836,7 @@
     const st = metarTrend(['LFBP 171200Z 24010KT CAVOK 15/05 Q1012', 'LFBP 171400Z 25012KT CAVOK 16/05 Q1011'].map(parseMetar));
     return up.v === 'amélioration' && up.h === 3 && up.n === 3 && up.items.join('|') === 'LIFR → VFR|plus de plafond (200 ft avant)|visibilité 0,8 → ≥ 10 km'
       && dn.v === 'dégradation' && dn.items.join('|') === 'VFR → MVFR|plafond apparu à 1200 ft|visibilité ≥ 10 → 6 km|vent 10 → 30 kt'
+      && metarTrend([...[ 'LFBP 171200Z 24010KT CAVOK 15/05 Q1012', 'LFBP 171400Z 24010KT CAVOK 15/05 Q1012'].map(parseMetar), parseMetar('LFBP 171400Z 24010KT CAVOK 15/05 Q1012')]).n === 2
       && st.v === 'stable' && !st.items.length && !metarTrend([]) && !metarTrend(['LFBP 171200Z 24010KT CAVOK 15/05 Q1012', 'LFBP 171230Z 24010KT CAVOK 15/05 Q1012'].map(parseMetar));
   })(), 'metarTrend');
   function trendHtml(t) {
@@ -880,7 +881,7 @@
   function cmpHtml(ids) {
     if (!ids.length) return '<p class="meta">Tape 2 ou 3 codes OACI (ex. LFBP, LFBT, LFBZ).</p>';
     const mins = store.get('minima', {}), cols = ids.map((i) => aptByIcao[i] && cmpCells(metars[i], (tafs[i] || {}).rawTAF, (((escaleOf(i) || {}).qfu) || []).map(Number).filter((x) => x > 0), mins, metarTrend([...(metHist[i] || []), metars[i]])));
-    const rows = [['METAR', 'age'], ['Vent', 'wind'], ['Visibilité', 'vis'], ['Plafond', 'ceil'], ['Meilleure piste', 'rwy'], ['TAF 6 h', 'taf'], ['Mes minimums', 'mins'], ['Tendance 3 h', 'trend']];
+    const rows = [['METAR', 'age'], ['Vent', 'wind'], ['Visibilité', 'vis'], ['Plafond', 'ceil'], ['Meilleure piste', 'rwy'], ['TAF 6 h', 'taf'], ['Mes minimums', 'mins'], ['Tendance', 'trend']];
     return `<table class="rwy-w cmp"><tr><td></td>${ids.map((i, k) => `<th scope="col">${esc(i)}${cols[k] ? ` <span class="cat c-${cols[k].cat || 'NONE'}">${esc(cols[k].cat || '—')}</span><br><small>${esc(aptByIcao[i].name)}</small>` : '<br><small>terrain inconnu</small>'}</th>`).join('')}</tr>
       ${rows.map(([lab, k]) => `<tr><th scope="row">${lab}</th>${cols.map((c) => `<td${c && k === 'mins' && c.bad ? ' style="color:var(--warn-text)"' : ''}>${c ? esc(c[k]) : ''}</td>`).join('')}</tr>`).join('')}</table>`;
   }

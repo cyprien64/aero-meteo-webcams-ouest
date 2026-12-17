@@ -294,22 +294,30 @@
     const esc2 = e ? `<br>⛽ ${e.none ? 'pas de carburant' : (e.fuel && e.fuel.length ? e.fuel.join(' · ') : '?')}${fee ? ` · taxe ${esc(fee.tarif)}` : ''}` : (fee ? `<br>Taxe ${esc(fee.tarif)}` : '');
     return `<b>${a.icao}</b> ${esc(a.name)}${m ? `<br><span class="cat c-${m.fltCat || 'UNK'}">${m.fltCat || '?'}</span> <code style="font-size:11px">${esc(m.rawOb)}</code>` : ''}${esc2}`;
   }
+  // Redessin incrémental : au démarrage la fonction est appelée 4 fois (base, METAR, NOTAM, fiches escale) ;
+  // seuls les marqueurs dont l'icône, l'infobulle ou la couche ont changé sont mis à jour (avant : tout supprimé puis recréé à chaque appel)
+  function aptSig(a) { return `${metars[a.icao] ? 1 : 0}|${aptIcon(a).options.html}|${aptTip(a)}`; }
   function drawAerodromes() {
-    layers.metar.clearLayers(); layers.apt.clearLayers();
-    for (const a of APTS) {
-      const mk = bindPick(L.marker([a.la, a.lo], { icon: aptIcon(a), zIndexOffset: metars[a.icao] ? 500 : 0 })
-        .bindTooltip(aptTip(a), { className: 'tip', direction: 'top', offset: [0, -12] }), `✈️ ${a.icao} ${a.name}`, () => showAerodrome(a.icao));
-      mk.addTo(metars[a.icao] ? layers.metar : layers.apt);
-      aptMarkers[a.icao] = mk;
-    }
-    // Stations METAR absentes de la base (ex. Espagne) : ajout direct
+    // Stations METAR absentes de la base (ex. Espagne) : ajout à la liste des aérodromes
     for (const m of Object.values(metars)) {
       if (aptByIcao[m.icaoId]) continue;
       const a = { icao: m.icaoId, name: (m.name || '').replace(/,.*$/, ''), la: m.lat, lo: m.lon, elev: Math.round((m.elev || 0) * 3.281) };
       APTS.push(a); aptByIcao[a.icao] = a;
-      bindPick(L.marker([a.la, a.lo], { icon: aptIcon(a), zIndexOffset: 500 })
-        .bindTooltip(aptTip(a), { className: 'tip', direction: 'top', offset: [0, -12] }), `✈️ ${a.icao} ${a.name}`, () => showAerodrome(a.icao)).addTo(layers.metar);
       searchIndex.push({ label: `${a.icao} ${a.name}`, sub: 'Aérodrome', lat: a.la, lon: a.lo, action: () => showAerodrome(a.icao) });
+    }
+    for (const a of APTS) {
+      const sig = aptSig(a), onMetar = !!metars[a.icao];
+      let mk = aptMarkers[a.icao];
+      if (mk && mk._sig === sig) continue;
+      if (!mk) {
+        mk = aptMarkers[a.icao] = bindPick(L.marker([a.la, a.lo], { icon: aptIcon(a), zIndexOffset: onMetar ? 500 : 0 })
+          .bindTooltip(aptTip(a), { className: 'tip', direction: 'top', offset: [0, -12] }), `✈️ ${a.icao} ${a.name}`, () => showAerodrome(a.icao));
+        mk._onMetar = onMetar; mk.addTo(onMetar ? layers.metar : layers.apt);
+      } else {
+        mk.setIcon(aptIcon(a)); mk.setTooltipContent(aptTip(a)); mk.setZIndexOffset(onMetar ? 500 : 0);
+        if (mk._onMetar !== onMetar) { (mk._onMetar ? layers.metar : layers.apt).removeLayer(mk); mk._onMetar = onMetar; mk.addTo(onMetar ? layers.metar : layers.apt); }
+      }
+      mk._sig = sig;
     }
     drawHalos(); drawFavs();
   }
@@ -542,7 +550,9 @@
     const apply = (ev) => {   // ev absent : appel de démarrage, avant la déclaration de NOTAM (chargés ensuite par loadNotamSup)
       if (cb.checked) layers[k].addTo(map); else map.removeLayer(layers[k]);
       drawHalos();
-      if (cb.checked && ['asp', 'siv', 'zones', 'rtba', 'vfr'].includes(k)) loadAirLayers().catch(() => {});
+      if (cb.checked && ['asp', 'siv', 'zones', 'rtba', 'vfr'].includes(k)) {   // au démarrage (ev absent) : après METAR / NOTAM, pour ne pas leur disputer le réseau (RTBA cochée par défaut)
+        if (ev) loadAirLayers().catch(() => {}); else (window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 2500 }) : (f) => setTimeout(f, 1500))(() => loadAirLayers().catch(() => {}));
+      }
       if (ev && cb.checked && k === 'notam' && NOTAM.partial) loadNotamFull().catch((e) => console.warn('notam', e));
       layerState[k] = cb.checked; store.set('layers', layerState);
       if (k === 'foudre') setFoudre(cb.checked);
@@ -1784,6 +1794,7 @@
   }
   const T = window.AWW_LOG.task;
   drawAerodromes();
+  console.assert((() => { const a = APTS[0], s1 = aptSig(a); return s1 === aptSig(a) && /^[01]\|/.test(s1) && s1.includes(a.icao); })(), 'aptSig stable et contient l\'OACI');
   T('METAR / TAF', loadMetarTaf);
   T('NOTAM / SUP AIP', loadNotamSup); T('Sources de données', loadSourceStatus);
   T('Balises vent', loadPiouPiou);

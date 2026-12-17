@@ -15,6 +15,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `prep-coupes.js` | ~320 | Coupe verticale (relief, espaces, nuages) et GRAMET. Utilise `AWW.prep`. |
 | `prep-envol.js` | ~130 | Mode en vol : position GPS sur la route, écart, prochain point. |
 | `prep-docs.js` | ~1000 | Documents : log Excel (modèle ACB), briefing PDF, carte de navigation, GPX, plan de vol FPL. |
+| `carnet.js`, `supabase-config.js` | ~150 | Carnet de vol **en ligne** (Supabase, pilotes invités) : bouton « Mon carnet » visible seulement si `supabase-config.js` est rempli ; `carnet.js` et `lib/supabase/` chargés au clic (`loadCarnet`, extras.js). Base : `supabase/migrations/`, tests `tests/test_supabase_rls.sh` et `tests/carnet_browser_test.mjs`, mise en place `docs/SUPABASE.md`. |
 | `log.js` | ~170 | Journal de fonctionnement, bandeau de chargement, bandeau de plantage, `omWeight` (poids des requêtes Open-Meteo). |
 | `theme.js` | 9 | Thème clair/sombre (appliqué avant le reste). |
 | `config.js` | 11 | Réglages locaux (**ne pas lire**). |

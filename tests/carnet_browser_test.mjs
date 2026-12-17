@@ -49,7 +49,7 @@ const run = async (withCfg) => {
     return j({ msg: 'inconnu' }, 404);
   });
   await page.goto(B); await page.waitForTimeout(1500);
-  const hidden = await page.$eval('#btn-carnet', (e) => e.hidden);
+  const hidden = !(await page.isVisible('#btn-carnet'));
   return { page, errs, hidden };
 };
 const fails = []; const ok = (c, m) => { console.log((c ? 'ok   ' : 'ÉCHEC ') + m); if (!c) fails.push(m); };

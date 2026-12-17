@@ -38,7 +38,7 @@
   function open() {
     const cfg = window.AWW_SUPABASE || {};
     if (!window.supabase || !cfg.url || !cfg.key) return;
-    if (!sb) sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { flowType: 'pkce', persistSession: true, storageKey: 'aww.carnet.auth' } });
+    if (!sb) sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { flowType: 'pkce', persistSession: true, storageKey: 'sb-carnet-auth' } });
     if (!dlg) {
       body = h('div'); msg = h('p', { className: 'carnet-msg', role: 'status' });
       dlg = h('dialog', { id: 'carnet-dlg', className: 'box glass' },

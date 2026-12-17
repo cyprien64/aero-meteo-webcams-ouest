@@ -1575,7 +1575,9 @@
     const draw = () => {
       const m = +$('#ts-r').value, R = at(m); tsLayer.eachLayer((l) => { if (l !== gLayer) tsLayer.removeLayer(l); }); drawGrid(m);
       for (let i = 1; i < R.length; i++) { const lv = Math.max(R[i - 1].w ? R[i - 1].w.lv : 0, R[i].w ? R[i].w.lv : 0);
-        L.polyline([R[i - 1].pt.p, R[i].pt.p], { color: WXCOL[lv], weight: 14, opacity: .45, interactive: false }).addTo(tsLayer); }
+        // bande météo SOUS la route (calque à part, plus bas que les tracés) : par-dessus, elle délavait le trait magenta
+        if (!map.getPane('wxband')) map.createPane('wxband').style.zIndex = 390;
+        L.polyline([R[i - 1].pt.p, R[i].pt.p], { color: WXCOL[lv], weight: 18, opacity: .5, interactive: false, pane: 'wxband' }).addTo(tsLayer); }
       R.forEach((x) => { if (!x.w) return; const w = x.w, d = w.ws >= 3 ? w.wd : null, len = Math.min(12, 4 + w.ws / 2.5);
         L.marker(x.pt.p, { icon: L.divIcon({ className: 'ts-mk', iconSize: [34, 34], iconAnchor: [17, 17],
           html: `<svg width="34" height="34" viewBox="0 0 34 34">${d != null ? `<g transform="rotate(${d} 17 17)"><path d="M17 11V${(11 - len).toFixed(1)}" stroke="#0b2a44" stroke-width="3.4" stroke-linecap="round"/><path d="M17 11V${(11 - len).toFixed(1)}" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></g>` : ''}<circle cx="17" cy="17" r="6.5" fill="${WXCOL[w.lv]}" stroke="#fff" stroke-width="2"/>${w.storm ? '<text x="17" y="21" text-anchor="middle" font-size="9">⚡</text>' : ''}</svg>` }) })
@@ -1618,7 +1620,12 @@
     trip.forEach((b) => activeZones(b).forEach((z) => L.polygon(z.poly, { color: z.col, weight: 2, fillColor: z.col, fillOpacity: .22, dashArray: z.sure ? null : '6 4' })
       .bindTooltip(`${esc(z.name)}<br>${esc(z.lim)}<br>${esc(z.why)}`, { sticky: true }).addTo(routeLayer)));
     const phone = innerWidth <= 700;   // route visible entre le panneau (gauche), la fiche (droite), la barre (haut) et le curseur horaire (bas)
-    map.fitBounds(L.latLngBounds(trip.flatMap((b) => b.pts)).pad(0.1), { paddingTopLeft: phone ? [20, 170] : [360, 80], paddingBottomRight: phone ? [20, 220] : [480, 170], maxZoom: 10 });
+    // marges = place réellement prise par le panneau et la fiche ouverts (360 px fixes laissaient la route sous le panneau de préparation)
+    const box = (sel) => { const e = document.querySelector(sel), r = e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect() : null; return r && r.width ? r : null; };
+    const side = ['#panel', '#detail'].map(box).filter(Boolean), mid = innerWidth / 2;   // la fiche (#detail) peut être à gauche ou à droite selon l'écran
+    const left = Math.max(120, ...side.filter((r) => r.left + r.width / 2 < mid).map((r) => r.right + 30)), right = Math.max(60, ...side.filter((r) => r.left + r.width / 2 >= mid).map((r) => innerWidth - r.left + 30));
+    const fit = innerWidth - left - right >= 260 ? [[left, 80], [right, 170]] : [[360, 80], [480, 170]];
+    map.fitBounds(L.latLngBounds(trip.flatMap((b) => b.pts)).pad(0.1), { paddingTopLeft: phone ? [20, 170] : fit[0], paddingBottomRight: phone ? [20, 220] : fit[1], maxZoom: 10 });
   }
 
   // ---------------------------------------------------------------- mise à jour J-1 / J : comparaison avec le briefing précédent (3)
@@ -2336,26 +2343,29 @@
     glideGaps(b).forEach((g) => { const q = []; for (let a = g.from; a <= g.to + 0.01; a += 1) q.push(routePosAt(b, a).p);
       if (q.length > 1) L.polyline(q, { color: '#ff3b30', weight: 10, opacity: .4 }).bindTooltip(`Hors de portée de plané d'un terrain (${g.from.toFixed(0)}-${g.to.toFixed(0)} NM) : il faudrait ${g.need} ft`, { className: 'tip', sticky: true }).addTo(routeLayer); });
     firesNear(b).forEach((x) => L.circleMarker(x.p, { radius: 6, color: '#fff', weight: 1, fillColor: '#ff6d00', fillOpacity: .95 }).bindTooltip(`🔥 Feu détecté par satellite (${esc(x.t)} UTC, ${x.frp} MW)`, { className: 'tip' }).addTo(routeLayer));
-    L.polyline(b.pts, { color: '#ff2bd6', weight: 4, opacity: .95 }).addTo(routeLayer);
+    // trait cerclé (sombre, puis blanc, puis magenta) : lisible sur la carte OACI, déjà pleine de magenta et de bleu, comme sur fond sombre
+    [['#000', 12, .45], ['#fff', 9, 1], ['#ff2bd6', 5, 1]].forEach(([color, weight, opacity]) => L.polyline(b.pts, { color, weight, opacity, interactive: false }).addTo(routeLayer));
     const mk = routeMarks(b);
     mk.ticks.forEach((t) => {
       const half = t.major ? 1.6 : 1;
-      L.polyline([destPt(t.p, t.tc - 90, half), destPt(t.p, t.tc + 90, half)], { color: '#ff2bd6', weight: t.major ? 3 : 2, interactive: false }).addTo(routeLayer);
+      const tk = [destPt(t.p, t.tc - 90, half), destPt(t.p, t.tc + 90, half)];
+      [['#fff', t.major ? 6 : 5], ['#ff2bd6', t.major ? 3 : 2]].forEach(([color, weight]) => L.polyline(tk, { color, weight, interactive: false }).addTo(routeLayer));
       if (t.major) L.marker(destPt(t.p, t.tc + 90, 2.6), { interactive: false, icon: L.divIcon({ className: 'tick-label', html: `${t.min}'`, iconSize: [26, 12], iconAnchor: [13, 6] }) }).addTo(routeLayer);
     });
     mk.boxes.forEach((x) => L.marker(destPt(x.p, x.tc + 90, 4), { icon: L.divIcon({ className: 'leg-box', html: `<b>${esc(x.l2)}</b><br>${esc(x.l3)}`, iconSize: null }) })
       .bindTooltip(esc(x.l1), { className: 'tip', direction: 'top' }).addTo(routeLayer));
-    if (b.altLeg) { const a = A.aptByIcao[b.altLeg.to]; L.polyline([b.pts[b.pts.length - 1], [a.la, a.lo]], { color: '#ff2bd6', weight: 2, dashArray: '6 6' }).addTo(routeLayer); }
+    if (b.altLeg) { const a = A.aptByIcao[b.altLeg.to]; [['#fff', 6, .9, null], ['#ff2bd6', 3, 1, '8 6']].forEach(([color, weight, opacity, dashArray]) => L.polyline([b.pts[b.pts.length - 1], [a.la, a.lo]], { color, weight, opacity, dashArray, interactive: false }).addTo(routeLayer)); }
     const last = b.pts.length - 1;
     b.pts.forEach((p, i) => {
       const dt = b.ids[i].startsWith('DT'), fixed = i === 0 || i === last;
       if (editable && !fixed) {
-        L.marker(p, { draggable: true, icon: L.divIcon({ className: 'wp-drag', html: '', iconSize: [16, 16], iconAnchor: [8, 8] }), zIndexOffset: 500 })
-          .bindTooltip(`${esc(ptLabel(b, b.ids[i]))} <span style="opacity:.7">(glisser pour déplacer)</span>`, { permanent: true, direction: 'right', className: 'tip' })
+        // étiquettes courtes au-dessus du point : les bulles de 240 px à droite recouvraient le trait de la route
+        L.marker(p, { draggable: true, title: 'Glisser pour déplacer ce point', icon: L.divIcon({ className: 'wp-drag', html: '', iconSize: [16, 16], iconAnchor: [8, 8] }), zIndexOffset: 500 })
+          .bindTooltip(esc(ptLabel(b, b.ids[i])), { permanent: true, direction: 'top', offset: [0, -8], className: 'tip wp-lbl' })
           .on('dragend', (e) => editRoute(b, i, e.target.getLatLng(), false)).addTo(routeLayer);
       } else {
         L.circleMarker(p, { radius: dt ? 4 : 6, color: '#fff', weight: 2, fillColor: dt ? '#ffd34d' : '#ff2bd6', fillOpacity: 1 })
-          .bindTooltip(esc(ptLabel(b, b.ids[i])), { permanent: true, direction: 'right', className: 'tip' }).addTo(routeLayer);
+          .bindTooltip(esc(ptLabel(b, b.ids[i])), { permanent: true, direction: 'top', offset: [0, -6], className: 'tip wp-lbl' }).addTo(routeLayer);
       }
     });
     if (editable) b.legs.forEach((lg, i) => {   // poignées au milieu des branches : glisser pour ajouter un point

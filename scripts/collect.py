@@ -1035,6 +1035,7 @@ def collect_aip():
             print('  VAC', icao, 'erreur', e)
         time.sleep(0.2)
     print(f'  {len(vac)} cartes VAC analysées')
+    ensure_vac_pdfs(folder, cycle, [i for i in vac if i in (old.get('data') or {})])   # VAC reprises sans téléchargement : leur PDF doit rester publié
     if vac:
         save('vac.json', {'generated': NOW.isoformat(), 'cycle': cycle, 'v': VAC_PARSER, 'source': 'SIA eAIP — Atlas VAC', 'data': vac,
                           'ids': sorted(tried)})

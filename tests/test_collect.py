@@ -64,3 +64,36 @@ collect.fallback = lambda n: fb.append(n)
 collect.collect_vigilance()
 assert not saved and fb == ['vigilance.json']
 print('OK : correctifs audit')
+
+# 7. VAC : un échec temporaire (HTTP 503) est réessayé au passage suivant ; les terrains déjà réglés du même cycle ne sont pas redemandés
+import urllib.error
+collect.FALLBACK_URL = 'https://exemple.invalid'
+collect.VACDIR = os.path.join(tmp, 'vac')
+cycle = '2026-12-25'
+pubs = {'vac.json': {'cycle': cycle, 'v': collect.VAC_PARSER, 'ids': ['LFAA', 'LFCC'], 'data': {'LFAA': {'nom': 'A'}}},
+        'zones.json': {'cycle': cycle}, 'airspaces.json': {'cycle': cycle}}
+collect.get = lambda url, **k: json.dumps(next(v for n, v in pubs.items() if url.endswith(n)))
+collect.current_cycle = lambda: ('eAIP_X', cycle)
+collect.aerodromes = lambda: [['LFAA'], ['LFBB'], ['LFCC'], ['EGLL']]
+collect.collect_airspaces = lambda *a: None
+collect.collect_zones = lambda *a: []
+asked, kept = [], []
+
+
+class Occupe:
+    def open(self, req, timeout=0):
+        asked.append(req.full_url[-8:-4])
+        raise urllib.error.HTTPError(req.full_url, 503, 'occupé', {}, None)
+
+
+collect.opener = Occupe()
+collect.ensure_vac_pdfs = lambda folder, cyc, icaos: kept.extend(icaos)
+collect.time.sleep = lambda s: None
+saved.clear()
+collect.save = lambda n, o, r=False: saved.append((n, o))
+collect.collect_aip()
+vac = dict(saved)['vac.json']
+assert asked == ['LFBB'], asked   # seul le terrain jamais réglé est redemandé
+assert vac['ids'] == ['LFAA', 'LFCC'] and list(vac['data']) == ['LFAA'], vac   # LFBB (503) reste à réessayer la nuit suivante
+assert kept == ['LFAA'], kept   # le PDF de la VAC reprise reste publié
+print('OK : VAC en échec réessayées, VAC déjà lues reprises')

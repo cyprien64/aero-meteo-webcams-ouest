@@ -74,8 +74,9 @@ assert.equal(runs, 1, 'même terrain, mêmes messages : une seule question au mo
 const none = await ex({ icao: 'ZZZZ' }, aiCount2, '5.5.5.5'); assert.equal(none.status, 404); assert.match(none.error, /Aucun METAR/); assert.equal(runs, 1, 'terrain sans données : modèle non appelé');
 aiCache.clear(); const quota = await ex({ icao: 'LFBP' }, { AI: { run: async () => { throw new Error('3036: You have used up your daily free allocation of 10,000 neurons.'); } } }, '7.7.7.7');
 assert.equal(quota.status, 429); assert.match(quota.error, /Quota gratuit d'IA du jour atteint[\s\S]*minuit UTC/); assert.doesNotMatch(quota.error, /3036|neurons/);
-for (let i = 0; i < 20; i++) assert.equal((await ex({ icao: 'LFBZ' }, aiOk, '9.9.9.9')).status, 200);
-const lim = await ex({ icao: 'LFBZ' }, aiOk, '9.9.9.9'); assert.equal(lim.status, 429); assert.match(lim.error, /20 questions/);
+for (let i = 0; i < 20; i++) { aiCache.clear(); assert.equal((await ex({ icao: 'LFBZ' }, aiOk, '9.9.9.9')).status, 200); }
+assert.equal((await ex({ icao: 'LFBZ' }, aiOk, '9.9.9.9')).status, 200, 'réponse du cache : ne compte pas');
+aiCache.clear(); const lim = await ex({ icao: 'LFBZ' }, aiOk, '9.9.9.9'); assert.equal(lim.status, 429); assert.match(lim.error, /20 questions/);
 aiCache.clear(); const ko = await ex({ icao: 'LFBP' }, { AI: { run: async () => { throw new Error('5016 secret interne'); } } }, '2.2.2.2');
 assert.equal(ko.status, 503); assert.doesNotMatch(ko.error, /5016|secret/); assert.match(ko.error, /indisponible/);
 assert.equal((await ex({ icao: 'LFBP' }, {}, '3.3.3.3')).status, 503, 'liaison AI absente');

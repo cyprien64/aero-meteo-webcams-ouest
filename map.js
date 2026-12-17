@@ -96,7 +96,7 @@
   };
   let currentBase = null;
   function setBase(k, temp) {   // temp : repli automatique, non retenu pour la visite suivante
-    if (!bases[k]) k = 'schema';
+    if (!Object.hasOwn(bases, k)) k = 'schema';   // « constructor » ou « __proto__ » venus d'une sauvegarde : fond par défaut, jamais d'erreur au démarrage
     if (currentBase) map.removeLayer(currentBase);
     currentBase = bases[k].addTo(map);
     $('#basemap').value = k;

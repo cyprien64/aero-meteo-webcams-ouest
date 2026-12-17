@@ -212,9 +212,7 @@ async function explain(req, env, H) {
   // shortcut: compteur en mémoire, propre à chaque instance du Worker et perdu au redémarrage ; passer à KV ou à un Durable Object (à vérifier dans la doc Cloudflare)
   const day = new Date().toISOString().slice(0, 10);
   if (day !== aiDay || aiCount.size > 5000) { aiDay = day; aiCount.clear(); }   // veille effacée ; flot d'adresses différentes : la mémoire reste bornée   // compteurs de la veille effacés : la mémoire ne grossit pas
-  const key = `${req.headers.get('CF-Connecting-IP') || '?'} ${day}`, used = aiCount.get(key) || 0;
-  if (used >= AI_LIMIT) return out({ error: `Limite de ${AI_LIMIT} questions par jour atteinte : réessaie demain.` }, 429);
-  aiCount.set(key, used + 1);
+  const key = `${req.headers.get('CF-Connecting-IP') || '?'} ${day}`;
   try {
     const p = await explainPrompt(id);
     if (!p.known) return out({ error: `Aucun METAR, TAF ni NOTAM pour ${id} dans les données du site : rien à expliquer.` }, 404);
@@ -224,6 +222,10 @@ async function explain(req, env, H) {
     const cf = globalThis.caches && caches.default, ck = new Request(new URL(`/explain-cache/${h}`, req.url));
     const hit = cf && await cf.match(ck).catch(() => null);
     if (hit) { const text = (await hit.json()).text; aiCache.set(h, { t: Date.now(), text }); return out({ text, cached: 'cloudflare' }); }
+    // seules les vraies questions au modèle comptent (réponse du cache et terrain inconnu : gratuits)
+    const used = aiCount.get(key) || 0;
+    if (used >= AI_LIMIT) return out({ error: `Limite de ${AI_LIMIT} questions par jour atteinte : réessaie demain.` }, 429);
+    aiCount.set(key, used + 1);
     if (!env || !env.AI) throw new Error('liaison AI absente');
     const r = await env.AI.run(AI_MODEL, { messages: [{ role: 'system', content: AI_SYS }, { role: 'user', content: p.text }], max_tokens: 400,
       chat_template_kwargs: { enable_thinking: false } });   // sans cela, Gemma 4 passe ses 400 jetons à « réfléchir » et la réponse est vide

@@ -21,6 +21,7 @@ Les noms de menus et d'options de Supabase changent souvent : chaque détail d'i
 5. **TOTP** : Authentication → Multi-Factor → activer TOTP *(à vérifier dans la doc officielle ; activé par défaut sur les projets récents)*. Le site impose le TOTP à chaque pilote à la première connexion (QR code), et la base refuse tout accès sans lui.
 6. **URL de redirection** : Authentication → URL Configuration *(à vérifier dans la doc officielle)* : « Site URL » = `https://cyprien64.github.io/aero-meteo-webcams-ouest/map.html` (adresse publiée du site, à vérifier), et la même dans « Redirect URLs ». Aucune autre adresse (pas de joker).
 7. **Créer la table** : SQL Editor → coller tout `supabase/migrations/20261217_carnet.sql` → Run. Le relancer ne casse rien.
+   Puis, de la même façon, `supabase/migrations/20261218_carnet_limite.sql` (plafond de 5000 vols par pilote).
 8. **Security Advisor** : Database → Advisors → Security Advisor *(emplacement à vérifier dans la doc officielle)* : aucune alerte ne doit rester sur `flights` ni sur `flights_touch`.
 9. **Brancher le site** : Project Settings → API Keys *(à vérifier dans la doc officielle)* : copier l'URL du projet et la clé **publishable** (`sb_publishable_…`), les coller dans `supabase-config.js` (`url` et `key`), committer. Le bouton « Mon carnet » apparaît alors.
 10. **Essai** : se connecter soi-même, scanner le QR code, ajouter un vol, exporter le CSV, supprimer le vol, se déconnecter.

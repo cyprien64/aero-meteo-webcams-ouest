@@ -97,3 +97,51 @@ assert asked == ['LFBB'], asked   # seul le terrain jamais réglé est redemand�
 assert vac['ids'] == ['LFAA', 'LFCC'] and list(vac['data']) == ['LFAA'], vac   # LFBB (503) reste à réessayer la nuit suivante
 assert kept == ['LFAA'], kept   # le PDF de la VAC reprise reste publié
 print('OK : VAC en échec réessayées, VAC déjà lues reprises')
+
+# 8. SUP AIP : zones de la version en cours reprises sans téléchargement ; zones d'une ancienne lecture gardées si le PDF ne peut pas être relu ;
+#    « Horaires d'été -01h00 » noté sur la zone
+import types
+ligne = '<tr class="tr_ligne_document x"><a href="/{0}"><b>{1}</b> <span>Création ZRT {0} (64)<i></i></span><strong>2027-01-01</strong><strong>2027-12-31</strong></tr>'
+page = ''.join(ligne.format(c, n) for c, n in (('A', '1/2027'), ('B', '2/2027'), ('C', '3/2027')))
+page += '<tr class="tr_ligne_document x"><a href="/D"><b>090/2026</b> <span>Modification AIP France AD 3 LFWF : Création d\'une seconde FATO<i></i></span></tr>'
+publie = {'data': [{'num': '1/2027', 'zones': [{'name': 'ZA'}], 'zv': collect.SUP_ZONES_V}, {'num': '2/2027', 'zones': [{'name': 'ZB ancienne'}], 'zv': 1}]}
+collect.get = lambda url, **k: json.dumps(publie) if url.endswith('supaip.json') else page
+collect.aerodromes = lambda: [['LFBP', 'Pau Pyrénées', 43.38, -0.418]]
+pdf_c = ("LIMITES LATÉRALES ET VERTICALES\nZRT C\nLIMITES LATÉRALES\nCercle de 3 NM centré sur 43°20'00\"N 000°25'00\"W\nLIMITES VERTICALES\nSFC / 1000 ft\n"
+         "DATES ET HEURES D'ACTIVITÉ\nHoraires d'été -01h00\n - Du 04 janvier 2027 au 31 décembre 2027 de 0800 à 1800\n")
+sys.modules['pypdf'] = types.SimpleNamespace(PdfReader=lambda f: types.SimpleNamespace(pages=[types.SimpleNamespace(extract_text=lambda: pdf_c)]))
+asked.clear()
+
+
+class Ctx:   # gestionnaire de contexte minimal pour « with opener.open(...) as r »
+    def __enter__(self): return types.SimpleNamespace(read=lambda: b'%PDF')
+    def __exit__(self, *a): return False
+
+
+class Sia:
+    def open(self, req, timeout=0):
+        asked.append(req.full_url[-1])
+        if req.full_url.endswith('B'):
+            raise OSError('SIA occupé')
+        return Ctx()
+
+
+collect.opener = Sia()
+saved.clear()
+collect.collect_supaip()
+sups = {x['num']: x for x in dict(saved)['supaip.json']['data']}
+assert asked == ['B', 'C'], asked   # A (version en cours) n'est pas retéléchargé
+assert sups['1/2027']['zones'] == [{'name': 'ZA'}] and sups['1/2027']['zv'] == collect.SUP_ZONES_V
+assert sups['2/2027']['zones'] == [{'name': 'ZB ancienne'}] and 'zv' not in sups['2/2027'], sups['2/2027']   # gardée, relue au prochain passage
+zc = sups['3/2027']['zones']
+assert len(zc) == 1 and zc[0]['hours'] == [['0800', '1800']] and zc[0]['ete'] == -60, zc
+assert sups['090/2026']['outside'] is False, sups['090/2026']   # hélistation de Brest (LFWF, absente de la liste des terrains) : listée, plus masquée
+print('OK : zones SUP AIP (cache, relecture, horaires d\'été, SUP non localisé gardé)')
+
+# 9. fiche escale : une VAC qui fait planter la lecture des contacts donne une fiche réduite, pas une collecte en échec
+vrai = collect.ppr_contacts
+collect.ppr_contacts = lambda v: 1 / 0
+assert collect.escale_of('LFXX', {'escale': {'fuel': ['100LL']}, 'qfu': ['09']}, {}) == {'fuel': ['100LL'], 'qfu': ['09']}
+collect.ppr_contacts = vrai
+assert collect.escale_of('LFXX', {'escale': {'fuel': ['100LL']}, 'qfu': ['09'], 'infos': ''}, {})['fuel'] == ['100LL']
+print('OK : fiche escale protégée')

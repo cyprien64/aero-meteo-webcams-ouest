@@ -7,6 +7,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MIG="$ROOT/supabase/migrations/20261217_carnet.sql"
+MIG2="$ROOT/supabase/migrations/20261218_carnet_limite.sql"
 TMP="$(mktemp -d)"
 RUN=""
 if [ -z "${PGURL:-}" ]; then
@@ -40,6 +41,7 @@ grant usage on schema auth, public to anon, authenticated;
 insert into auth.users values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'), ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
 SQL
 psql_q -f "$MIG"
+psql_q -f "$MIG2"
 psql_q <<'SQL'
 -- outils de test : t.rows (nombre de lignes lues ou touchées attendu), t.err (code d'erreur attendu)
 create schema t;
@@ -122,6 +124,10 @@ bad "remarque de 501 caractères" "'2026-12-10', 'F-HAFF', 'LFBP', 'LFBZ', '09:0
 bad "date future"           "current_date + 5, 'F-HAFF', 'LFBP', 'LFBZ', '09:00', '10:00', 1, false, ''"
 bad "date avant 1990"       "'1989-12-31', 'F-HAFF', 'LFBP', 'LFBZ', '09:00', '10:00', 1, false, ''"
 check "remarque de 500 caractères acceptée" authenticated "$jA2" "$(q "rows('insert into public.flights ($COLS) values (''2026-12-10'', ''F-HAFF'', ''LFBP'', ''LFBZ'', ''09:00'', ''10:00'', 0, true, repeat(''x'', 500))', 1)")"
+# plafond : A a 2 vols ; 4997 de plus écrits en superutilisateur (plafond coupé le temps du remplissage), puis le 5000e passe et le 5001e est refusé
+FILL="reset role; alter table public.flights disable trigger flights_limit; insert into public.flights (user_id, flight_date, registration, dep, arr, block_off, block_on) select '$A', '2026-12-01', 'F-HAFF', 'LFBP', 'LFBZ', '09:00', '10:00' from generate_series(1, 4997); alter table public.flights enable trigger flights_limit; set local role authenticated;"
+check "plafond : 5000e vol accepté, 5001e refusé" authenticated "$jA2" "$FILL $(q "rows('insert into public.flights ($COLS) values ($(dq "$OKV"))', 1)") $(q "err('insert into public.flights ($COLS) values ($(dq "$OKV"))', '23514')")"
+check "plafond : B n'est pas gêné par les vols de A" authenticated "$jB2" "$FILL $(q "rows('insert into public.flights ($COLS) values ($(dq "$OKV"))', 1)")"
 # structure : RLS activée et forcée, aucune fonction SECURITY DEFINER, 4 politiques réservées à authenticated
 check "RLS activée et forcée"   postgres '' "do \$\$ begin if not (select relrowsecurity and relforcerowsecurity from pg_class where oid = 'public.flights'::regclass) then raise exception 'RLS non forcée'; end if; end \$\$;"
 check "aucune SECURITY DEFINER" postgres '' "do \$\$ begin if exists (select from pg_proc where prosecdef and pronamespace = 'public'::regnamespace) then raise exception 'SECURITY DEFINER présente'; end if; end \$\$;"

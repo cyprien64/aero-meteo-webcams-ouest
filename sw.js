@@ -32,11 +32,12 @@ self.addEventListener('fetch', (e) => {
     const key = url.pathname.replace(/^.*?\/data\//, 'data/'), cached = () => caches.match(key, { ignoreSearch: true });
     const net = fetch(e.request).then((r) => {
       if (!r.ok) return cached().then((h) => h || r);   // erreur passagère du serveur (503 pendant une publication) : copie locale si on en a une
-      if (!url.pathname.includes('/data/vac/')) { const cp = r.clone(); caches.open(VERSION).then((c) => c.put(key, cp)); }   // VAC : déjà gardées par la page (aww-offline-vac)
+      if (!url.pathname.includes('/data/vac/')) { const cp = r.clone(); caches.open(VERSION).then((c) => c.put(key, cp)).catch(() => {}); }   // VAC : déjà gardées par la page (aww-offline-vac)
       return r;
     });
     const slow = new Promise((ok) => setTimeout(ok, 8000)).then(() => cached()).then((h) => h || net);
-    e.respondWith(Promise.race([net, slow]).catch(() => cached()));
+    // ni réseau ni copie : erreur réseau propre, comme pour les fichiers de l'application (plus jamais une réponse vide)
+    e.respondWith(Promise.race([net, slow]).catch(() => cached().then((h) => h || Response.error())));
     return;
   }
   // application et fichiers fixes de data/ : réseau d'abord, pour toujours avoir la dernière version publiée
@@ -45,7 +46,7 @@ self.addEventListener('fetch', (e) => {
   const cached = () => caches.match(e.request, { ignoreSearch: true });
   const net = fetch(e.request, { cache: 'no-cache' }).then((r) => {
     if (!r.ok) return cached().then((h) => h || r);
-    const cp = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, cp));
+    const cp = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, cp)).catch(() => {});   // cache plein ou réponse coupée : sans conséquence
     return r;
   });
   const slow = new Promise((ok) => setTimeout(ok, 4000)).then(() => cached()).then((h) => h || net);

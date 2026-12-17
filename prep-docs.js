@@ -170,11 +170,12 @@
       let lg = legs[k];
       if (k === nUse - 1 && legs.length > nUse) {
         const rest = legs.slice(k);
-        lg = { ...lg, dist: rest.reduce((s, l) => s + l.dist, 0), airspaces: [...new Set(rest.flatMap((l) => l.airspaces))], ceilings: [], safe: { alt: Math.max(...rest.map((l) => (l.safe ? l.safe.alt : 0))) } };
+        lg = { ...lg, dist: rest.reduce((s, l) => s + l.dist, 0), min: rest.reduce((s, l) => s + l.min, 0), airspaces: [...new Set(rest.flatMap((l) => l.airspaces))], ceilings: [], safe: { alt: Math.max(...rest.map((l) => (l.safe ? l.safe.alt : 0))) } };
       }
       sh.set(`M${lr}`, lg.safe ? lg.safe.alt : null);
       sh.set(`N${lr}`, Math.round(lg.tm) % 360 || 360);
       sh.set(`O${lr}`, Math.round(lg.dist));
+      sh.set(`P${lr}`, Math.round(lg.min));   // temps avec le vent et la montée, comme le PDF (la formule du modèle comptait sans vent)
       const fr = k === 0 ? vacFreqShort(b.depInfo.v).concat(legFreqs(lg)) : legFreqs(lg);
       putFreqs([pr, pr + 1, lr, lr + 1], fr.length ? fr : ['A/A 123.500']);
     }
@@ -705,7 +706,7 @@
     {
       doc.setPage(1); const parts = [];
       toc.forEach(([sub, pg]) => { const sec = secOf(sub); if (!parts.some((x) => x[0] === sec)) parts.push([sec, pg, []]); parts.find((x) => x[0] === sec)[2].push(sub); });
-      const x0 = M, y0 = 168; doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(60); doc.text(latin('Sommaire'), x0, y0);
+      const x0 = M, y0 = 168; doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(60); doc.text(latin(opts.raw ? `Sommaire de l'étape ${b.stage}` : 'Sommaire'), x0, y0);
       parts.forEach(([sec, pg], i) => { const x = x0 + (i % 2) * 64, yy = y0 + 5 + Math.floor(i / 2) * 6.2;
         doc.setFillColor(...sec[1]); doc.roundedRect(x, yy - 3.4, 3, 4.4, .8, .8, 'F');
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(30); doc.text(latin(sec[2]), x + 5, yy);
@@ -718,7 +719,7 @@
       doc.setPage(i); const pw = doc.internal.pageSize.getWidth(), ph = doc.internal.pageSize.getHeight();
       doc.setFontSize(6.5); doc.setTextColor(110);
       doc.text(latin('Outil d\'aide - ne remplace pas la préparation réglementaire (SOFIA, SIA, aviation.meteo.fr, VAC officielles, manuel de vol).'), M, ph - 5);
-      doc.text(`${i}/${n}`, pw - M, ph - 5, { align: 'right' });
+      doc.text(opts.raw ? latin(`Étape ${b.stage} · ${i}/${n}`) : `${i}/${n}`, pw - M, ph - 5, { align: 'right' });   // voyage : pages numérotées dans l'étape
     }
     // première page vide créée par jsPDF ? (non : la 1re page est le log)
 
@@ -930,10 +931,13 @@
     const rte = P.map((p) => `    <rtept lat="${p.la.toFixed(6)}" lon="${p.lo.toFixed(6)}"><name>${xmlEsc(p.id)}</name><desc>${xmlEsc(p.name)}</desc></rtept>`).join('\n');
     downloadText(`route_${nm}.gpx`, `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Aero Meteo Webcams Ouest" xmlns="http://www.topografix.com/GPX/1/1">\n${wpt}\n  <rte><name>${xmlEsc(nm)}</name>\n${rte}\n  </rte>\n</gpx>\n`, 'application/gpx+xml');
   }
+  // table des points du plan de vol Garmin : un point une seule fois (A -> B -> A : la route rejoint deux fois la même entrée de la table)
+  const fplTable = (P, ident) => { const seen = new Set(); return P.map((p, i) => [p, i]).filter(([p, i]) => { const k = `${ident(p, i)}|${p.type}`; return !seen.has(k) && !!seen.add(k); }); };
+  console.assert(fplTable([{ id: 'LFBP', type: 'AIRPORT' }, { id: 'LFBZ', type: 'AIRPORT' }, { id: 'LFBP', type: 'AIRPORT' }], (p) => p.id).map(([, i]) => i).join() === '0,1', 'fplTable');
   function exportFpl(b) {
     const P = routePoints(b), nm = `${b.userIds[0]}-${b.userIds[b.userIds.length - 1]}`;
     const ident = (p, i) => (p.type === 'AIRPORT' ? p.id : (p.id.replace(/-/g, '') || `WP${i}`)).slice(0, 12);
-    const wps = P.map((p, i) => `    <waypoint>\n      <identifier>${xmlEsc(ident(p, i))}</identifier>\n      <type>${p.type}</type>\n      <country-code>${p.type === 'AIRPORT' ? 'LF' : ''}</country-code>\n      <lat>${p.la.toFixed(6)}</lat>\n      <lon>${p.lo.toFixed(6)}</lon>\n      <comment>${xmlEsc(p.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 /]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 25))}</comment>\n      <elevation>${p.alt}</elevation>\n    </waypoint>`).join('\n');
+    const wps = fplTable(P, ident).map(([p, i]) => `    <waypoint>\n      <identifier>${xmlEsc(ident(p, i))}</identifier>\n      <type>${p.type}</type>\n      <country-code>${p.type === 'AIRPORT' ? 'LF' : ''}</country-code>\n      <lat>${p.la.toFixed(6)}</lat>\n      <lon>${p.lo.toFixed(6)}</lon>\n      <comment>${xmlEsc(p.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 /]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 25))}</comment>\n${p.type === 'AIRPORT' && p.alt ? `\n      <elevation>${Math.round(p.alt * 0.3048)}</elevation>` : ''}\n    </waypoint>`).join('\n');   // format Garmin : altitude du terrain en mètres
     const rp = P.map((p, i) => `    <route-point>\n      <waypoint-identifier>${xmlEsc(ident(p, i))}</waypoint-identifier>\n      <waypoint-type>${p.type}</waypoint-type>\n      <waypoint-country-code>${p.type === 'AIRPORT' ? 'LF' : ''}</waypoint-country-code>\n    </route-point>`).join('\n');
     downloadText(`route_${nm}.fpl`, `<?xml version="1.0" encoding="utf-8"?>\n<flight-plan xmlns="http://www8.garmin.com/xmlschemas/FlightPlan/v1">\n  <created>${new Date().toISOString().slice(0, 19)}Z</created>\n  <waypoint-table>\n${wps}\n  </waypoint-table>\n  <route>\n    <route-name>${xmlEsc(nm)}</route-name>\n    <flight-plan-index>1</flight-plan-index>\n${rp}\n  </route>\n</flight-plan>\n`, 'application/xml');
   }

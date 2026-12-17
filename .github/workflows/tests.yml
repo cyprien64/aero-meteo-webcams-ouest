@@ -33,9 +33,20 @@ jobs:
         run: python3 -m py_compile scripts/*.py
 
       - name: Test de la collecte (repli, sans réseau)
-        run: python3 tests/test_collect.py
+        run: python3 tests/test_collect.py && python3 tests/test_health.py
 
       - name: Noms de variables et de fonctions (ESLint)
         run: |
           (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock eslint@9.39.5 globals@16.5.0)
           tests/node_modules/.bin/eslint -c tests/eslint.config.mjs *.js data/*.js
+
+      # même test que la publication (pages.yml), sur les données de data/live du dépôt (sans collecte) : Open-Meteo coupé
+      - name: Préparation du site pour le test navigateur
+        run: mkdir _site && cp -r index.html map.html *.js *.css *.json app.webmanifest icons lib data _site/
+
+      - name: Test dans de vrais navigateurs (Chrome, Safari / WebKit)
+        timeout-minutes: 15
+        run: |
+          (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock playwright@1.65.1 && npx playwright install --with-deps chromium webkit > /dev/null)
+          python3 claude-app/build.py
+          LIVE_PARTIAL=1 node tests/browser_test.mjs _site   # data/live du dépôt : sans status.json ni vigilance.json (pas de collecte)

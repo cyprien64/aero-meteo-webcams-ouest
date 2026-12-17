@@ -478,7 +478,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 81, items: [
+  const NEWS = { v: 82, items: [
+    'Ouverture encore plus légère : les informations d\'escale (carburant, contacts, vie pratique) arrivent à l\'ouverture d\'une fiche (3 Ko au démarrage au lieu de 160 Ko). Zones P / R / D ou espaces aériens non chargés : signalés sur la carte (« Réessayer ») et en tête du dossier de vol, au lieu d\'une carte silencieusement vide.',
     'Ouverture plus rapide en 4G : la carte ne télécharge plus que les références des NOTAM (8 Ko au lieu de 180 Ko), leur texte arrive à l\'ouverture d\'une fiche ; un téléchargement bloqué abandonne après 25 s et réessaie une fois au lieu d\'attendre sans fin ; « Mon carnet » explique quand la base ne répond pas.',
     'Fiabilité : vent variable (VRB) jamais compté comme vent de face dans les distances de décollage ; METAR et TAF en direct sans rafales ni heures de validité héritées des anciens messages ; plafond ou visibilité inconnus signalés dans les minimums ; « Où voler ? » compte le vent et les 10 min de marge ; variation magnétique inconnue signalée ; « Mon carnet » : connexion par lien e-mail.',
     'Carte plus lisible en vue large (halos et noms des petits terrains au zoom proche) ; fiche terrain plus nette sur iPhone (piste sous la catégorie VFR, boutons deux par ligne, icônes dessinées).',

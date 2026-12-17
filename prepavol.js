@@ -411,9 +411,11 @@
   let ZONES = null, VAC = null, ASP = null, SPECIAL = null, LANDM = null, FIRES = null, ADWX = null, SIGMET = null;
   async function loadAip() {
     if (A.loadNotamFull) await A.loadNotamFull().catch((e) => console.warn('NOTAM complets', e));   // en route : absents du fichier léger d'ouverture
-    if (!ZONES) ZONES = await A.getLive('zones.json').catch(() => ({ data: [] }));
+    if (A.loadEscaleFull) await A.loadEscaleFull().catch((e) => console.warn('escale', e));   // ouverture de la carte : index seulement
+    // échec réseau : liste vide marquée « failed » (alerte dans le dossier), nouvel essai à la préparation suivante
+    if (!ZONES || ZONES.failed) ZONES = await A.getLive('zones.json').catch(() => ({ data: [], failed: true }));
     if (!VAC) VAC = await A.getLive('vac.json').catch(() => ({ data: {} }));
-    if (!ASP) ASP = await A.getLive('airspaces.json').catch(() => ({ data: [] }));
+    if (!ASP || ASP.failed) ASP = await A.getLive('airspaces.json').catch(() => ({ data: [], failed: true }));
     if (!SPECIAL) SPECIAL = await A.getLive('special.json').catch(() => ({ act: [], zsm: [] }));
     if (!LANDM) LANDM = await A.getJSON('data/landmarks.json', 'default').catch(() => ({ towns: [], mw: {}, rv: {}, lk: [] }));
     if (!FIRES) FIRES = await A.getLive('fires.json').catch(() => ({ data: [] }));
@@ -2386,6 +2388,8 @@
 
   function alertsOf(b) {
     const al = [];
+    if (ZONES && ZONES.failed) al.push('⛔ Zones P / R / D non chargées (réseau) : contournement et traversées NON vérifiés. Relancer la préparation, ou vérifier sur la carte OACI.');
+    if (ASP && ASP.failed) al.push('⛔ Espaces aériens non chargés (réseau) : classes, fréquences et plafonds de la route NON vérifiés. Relancer la préparation.');
     // terrains fermés par NOTAM, TAF et horaires à l'heure de passage
     for (const t of [b.depInfo, b.arrInfo, b.altInfo].filter(Boolean)) {
       t.notams.filter((n) => isClosure(n) && notamAt(n, t.when)).forEach((n) => al.unshift(`⛔ NOTAM ${n.ref} ${t.id} : ${/^MR/.test(n.q || '') ? 'piste fermée' : /^FA/.test(n.q || '') ? 'terrain fermé' : 'fermeture'} à l'heure ${t.role === 'DÉPART' ? 'du départ' : "d'arrivée"} (${utc(t.when)})${n.d ? `, créneaux ${n.d}` : ''} — ${(n.efr || n.e || '').slice(0, 140)}`));

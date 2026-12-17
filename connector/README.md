@@ -48,3 +48,14 @@ LIVE=1 node connector/test.mjs
 ```
 
 (mêmes outils sur les vraies données du site, pour voir les réponses)
+
+## Assistant IA du site (route `/explain`, gratuit)
+
+Le même Worker répond aussi à `POST /explain` avec `{"icao":"LFBP"}` : il lit lui-même le METAR, le TAF et les NOTAM
+du terrain (PERM compris) et demande à un petit modèle Cloudflare Workers AI (offre gratuite, liaison `[ai]` de `wrangler.toml`)
+une explication en français simple, 8 lignes au plus, sans rien inventer ni décider à la place du pilote.
+`GET /explain` répond `{"ok":true}` : la page s'en sert pour afficher ou non le bouton « Expliquer (IA) ».
+Limite : 20 questions par jour et par IP (compteur en mémoire, à rendre durable). Erreur ou quota : message JSON clair.
+
+Sur le site, le bouton reste caché tant que `IA_URL` (en haut de la partie « fiche » de `map.js`) est vide :
+y mettre l'adresse du Worker déployé.

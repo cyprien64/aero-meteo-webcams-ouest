@@ -570,6 +570,13 @@
   // ---------- Fiche aérodrome ----------
   const detail = $('#detail'), detailBody = $('#detail-body');
   let openedIcao = null;
+  // Assistant IA gratuit (connector/worker.js, route /explain) : adresse du Worker déployé ; vide = bouton caché, aucune requête
+  const IA_URL = '';
+  const iaEndpoint = (u) => (u ? u.replace(/\/+$/, '') + '/explain' : '');
+  const iaMsg = (j) => (j && (j.text || j.error)) || 'Réponse vide : lis les messages d\'origine.';
+  console.assert(iaEndpoint('') === '' && iaEndpoint('https://a.workers.dev/') === 'https://a.workers.dev/explain' && iaMsg({ error: 'x' }) === 'x' && iaMsg(null).startsWith('Réponse vide'), 'iaEndpoint / iaMsg');
+  let iaOk = false;   // devient vrai si GET /explain répond { ok: true }
+  if (iaEndpoint(IA_URL)) fetch(iaEndpoint(IA_URL)).then((r) => r.ok && r.json()).then((j) => { iaOk = !!(j && j.ok); if (iaOk && openedIcao) showAerodrome(openedIcao, false); }).catch(() => {});
   $('#detail-close').addEventListener('click', () => { detail.hidden = true; openedIcao = null; });
 
   const toRad = (d) => d * Math.PI / 180;
@@ -949,7 +956,8 @@
       <div class="ad-hero${hero ? '' : ' noimg'}"${hero ? ` style="background-image:url('${esc(hero)}')"` : ''}>
         <div class="ad-hero-txt"><h3><span class="icao">${icao}</span> ${esc(a.name)} <button class="fav-star${favs().includes(icao) ? ' on' : ''}" id="fav-star" title="Ajouter / retirer des favoris">${favs().includes(icao) ? '★' : '☆'}</button></h3>
         <p>${a.elev !== '' && a.elev != null ? `Altitude ${esc(a.elev)} ft · ` : ''}${lat} ${lon}</p></div></div>
-      <div class="ad-acts"><button class="btn" data-prep="dep">🛫 Partir d'ici</button><button class="btn" data-prep="arr">🛬 Y aller</button><button class="btn" id="ad-cmp">⇆ Comparer</button>${VACD[icao] ? `<button class="btn" data-doc="data/vac/${esc(icao)}.pdf">📄 Carte VAC</button>` : ''}</div>
+      <div class="ad-acts"><button class="btn" data-prep="dep">🛫 Partir d'ici</button><button class="btn" data-prep="arr">🛬 Y aller</button><button class="btn" id="ad-cmp">⇆ Comparer</button>${VACD[icao] ? `<button class="btn" data-doc="data/vac/${esc(icao)}.pdf">📄 Carte VAC</button>` : ''}${iaOk && /^[A-Z]{4}$/.test(icao) ? '<button class="btn" id="ad-ia">🤖 Expliquer (IA)</button>' : ''}</div>
+      <div id="ad-ia-out" hidden><p class="meta">Aide IA, pas une source officielle : vérifie les messages d'origine ci-dessous</p><div style="white-space:pre-line"></div></div>
       ${sunHtml(a.la, a.lo)}
       ${m ? nowHead(icao, m) + nowTiles(m, a.elev) + trendHtml(metarTrend([...(metHist[icao] || []), m])) + minsHtml(m, icao) + rwyWindHtml(icao, m) : `<p class="meta">Pas de METAR pour cet aérodrome : voir les stations les plus proches.</p>${minsHtml(null, icao)}${nearestMetarHtml(a)}`}
       ${t && tafHours(t.rawTAF).length ? `<h4>Prévision TAF heure par heure</h4>${tafBarHtml(t.rawTAF)}` : ''}
@@ -979,6 +987,16 @@
     if (tafBox) detailBody.querySelectorAll('#taf-mode button').forEach((b) => b.addEventListener('click', () => { tafBox.dataset.m = b.dataset.m; store.set('tafMode', b.dataset.m); }));
     $('#ad-stack').addEventListener('click', () => showStack(a.la, a.lo, `Espaces au-dessus de ${icao}`));
     $('#ad-cmp').addEventListener('click', () => showCompare([icao, ...favs().filter((x) => x !== icao)]));   // ce terrain + les favoris
+    const iaB = $('#ad-ia', detailBody);
+    if (iaB) iaB.addEventListener('click', async () => {   // réponse du modèle affichée en texte brut (textContent), jamais en HTML
+      const box = $('#ad-ia-out', detailBody), out = box.lastElementChild;
+      box.hidden = false; out.textContent = 'Réponse en cours…'; iaB.disabled = true;
+      try {
+        const r = await fetch(iaEndpoint(IA_URL), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ icao }) });
+        out.textContent = iaMsg(await r.json());
+      } catch (e) { out.textContent = 'Assistant IA injoignable : lis les messages d\'origine.'; }
+      iaB.disabled = false;
+    });
     // raccourcis : ouvrent la rubrique et l'amènent en haut de la fiche
     detailBody.querySelectorAll('[data-jump]').forEach((b) => b.addEventListener('click', () => {
       const d = detailBody.querySelector(`details[data-sec="${b.dataset.jump}"]`); if (!d) return;

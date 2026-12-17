@@ -178,10 +178,48 @@ export async function rpc(msg) {
   }
 }
 
+// ---------- assistant IA gratuit (Cloudflare Workers AI) : POST /explain {"icao":"LFBP"} -> { text } ; GET /explain -> { ok: true } (sonde du site)
+export const AI_MODEL = '@cf/meta/llama-3.1-8b-instruct';   // petit modèle d'instructions : à vérifier dans le catalogue officiel (developers.cloudflare.com/workers-ai/models)
+const AI_LIMIT = 20;   // questions par jour et par IP
+const aiCount = new Map();
+const AI_SYS = 'Tu aides un pilote VFR à lire les messages aéronautiques fournis. Règles : utilise UNIQUEMENT les données fournies, n\'invente rien ; '
+  + 'si une information manque, écris « donnée absente » ; ne décide jamais à la place du pilote (pas de « tu peux partir » ni « vol déconseillé ») ; '
+  + 'aucun calcul de carburant, de masse ou de centrage ; compare l\'heure de chaque message (groupe JJHHMMZ) à l\'heure actuelle donnée '
+  + 'et écris en première ligne « ATTENTION : METAR ancien » s\'il a plus d\'une heure. Réponds en français simple, 8 lignes au plus.';
+// NOTAM en vigueur du terrain, PERM compris (sa date de fin n'est pas une date)
+export const notamLive = (list, now = Date.now()) => (list || []).filter((x) => !x.to || Number.isNaN(Date.parse(x.to)) || Date.parse(x.to) > now);
+export async function explainPrompt(id, now = Date.now()) {
+  const [m, t, n] = await Promise.all([data('metar'), data('taf'), data('notam_ad')]);
+  const all = notamLive(n.ad[id], now), nl = all.slice(0, 15);
+  const mm = m.data.find((x) => x.icaoId === id), tt = t.data.find((x) => x.icaoId === id);
+  return [`Heure actuelle : ${new Date(now).toISOString().slice(0, 16)}Z.`, `Terrain ${id}.`, `METAR : ${mm ? mm.rawOb : 'donnée absente'}`, `TAF : ${tt ? tt.rawTAF : 'donnée absente'}`,
+    `NOTAM${all.length > nl.length ? ` (${nl.length} premiers sur ${all.length} : dis qu'il en manque)` : ''} :` + (nl.length ? '\n' + nl.map((x) => `- ${x.ref} jusqu'à ${x.to || 'PERM'} : ${(x.efr || x.e || '').replace(/\s+/g, ' ').slice(0, 400)}`).join('\n') : ' aucun en vigueur'),
+    'Explique simplement ce que disent ces messages pour ce terrain.'].join('\n');
+}
+async function explain(req, env, H) {
+  const out = (o, status = 200) => Response.json(o, { status, headers: H });
+  if (req.method === 'GET') return out({ ok: true });
+  let id;
+  try { id = (await req.json()).icao; } catch { return out({ error: 'JSON illisible.' }, 400); }
+  if (typeof id !== 'string' || !/^[A-Z]{4}$/.test(id)) return out({ error: 'Code OACI attendu (4 lettres majuscules, ex. LFBP).' }, 400);
+  // shortcut: compteur en mémoire, propre à chaque instance du Worker et perdu au redémarrage ; passer à KV ou à un Durable Object (à vérifier dans la doc Cloudflare)
+  const key = `${req.headers.get('CF-Connecting-IP') || '?'} ${new Date().toISOString().slice(0, 10)}`, used = aiCount.get(key) || 0;
+  if (used >= AI_LIMIT) return out({ error: `Limite de ${AI_LIMIT} questions par jour atteinte : réessaie demain.` }, 429);
+  aiCount.set(key, used + 1);
+  try {
+    if (!env || !env.AI) throw new Error('liaison AI absente');
+    const r = await env.AI.run(AI_MODEL, { messages: [{ role: 'system', content: AI_SYS }, { role: 'user', content: await explainPrompt(id) }], max_tokens: 400 });
+    const text = String((r && r.response) || '').split('\n').filter((l) => l.trim()).slice(0, 8).join('\n');
+    if (!text) throw new Error('réponse vide');
+    return out({ text });
+  } catch { return out({ error: 'Assistant IA indisponible pour le moment (quota gratuit atteint ou service en panne). Lis les messages d\'origine.' }, 503); }
+}
+
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version' };
 export default {
-  async fetch(req) {
+  async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    if (new URL(req.url).pathname === '/explain') return explain(req, env, CORS);
     if (req.method === 'GET') return new Response('Connecteur MCP Aéro Météo : à ajouter dans Claude (Réglages > Connecteurs) avec cette adresse.', { status: 405, headers: { ...CORS, Allow: 'POST', 'Content-Type': 'text/plain; charset=utf-8' } });
     if (req.method !== 'POST') return new Response(null, { status: 405, headers: CORS });
     let body;

@@ -8,7 +8,7 @@ const FIX = {
   'data/live/metar.json': { generated: iso(now), data: [{ icaoId: 'LFBP', lat: 43.38, lon: -0.42, reportTime: iso(now - 20 * 6e4), rawOb: 'METAR LFBP 031630Z 27005KT CAVOK 10/04 Q1030' },
     { icaoId: 'LFBY', lat: 43.69, lon: -1.07, reportTime: iso(now - 10 * 6e4), rawOb: 'METAR LFBY 031640Z 25004KT 9999 FEW030 11/05 Q1030' }] },
   'data/live/taf.json': { data: [{ icaoId: 'LFBP', rawTAF: 'TAF LFBP 031400Z 0315/0415 27008KT CAVOK' }] },
-  'data/live/notam_ad.json': { generated: iso(now), ad: { LFBZ: [
+  'data/live/notam_ad.json': { generated: iso(now), ad: { LFBP: [{ ref: 'A0009/26', q: 'OBCE', from: iso(now - 9e8), to: 'PERM', e: 'GRUE PERMANENTE' }], LFBZ: [
     { ref: 'A0001/26', q: 'FAAH', from: iso(now - 864e5), to: iso(now + 864e5), e: 'AD HOURS OF SERVICE' },
     { ref: 'A0002/26', q: 'MRLC', from: iso(now - 864e5), to: iso(now + 864e5), e: 'RWY 09/27 CLSD', efr: 'PISTE 09/27 FERMEE' },
     { ref: 'A0003/26', q: 'OBCE', from: iso(now - 9e8), to: iso(now - 864e5), e: 'expiré' },
@@ -55,4 +55,22 @@ assert.match(r, /48 NM en direct, route vraie 27[67]°/); assert.match(r, /SIGME
 assert.match((await tool('aerodrome', { icao: 'LFBZ' })).content[0].text, /Pistes \(QFU\) : 088 \/ 268[\s\S]*Fréquences : TWR : 118.705[\s\S]*VAC \(copie du cycle 2026-11-26\)/);
 assert.equal((await tool('aerodrome', { icao: 'XX' })).isError, true);
 assert.match((await tool('fraicheur')).content[0].text, /metar.json : ok/);
-console.log('OK : connecteur (protocole MCP et 6 outils) vérifié sur les données d\'exemple.');
+
+// assistant IA /explain (modèle simulé, aucun appel réseau)
+let seen = null;
+const aiOk = { AI: { run: async (model, inp) => { seen = inp; return { response: 'ligne\n'.repeat(12) }; } } };
+const ex = async (body, env = aiOk, ip = '1.1.1.1') => { const r = await worker.fetch(new Request('https://x/explain', { method: 'POST', body: JSON.stringify(body), headers: { 'CF-Connecting-IP': ip } }), env); return { status: r.status, cors: r.headers.get('Access-Control-Allow-Origin'), ...(await r.json()) }; };
+assert.equal((await worker.fetch(new Request('https://x/explain'), aiOk)).status, 200, 'sonde GET /explain');
+for (const bad of ['../x', 'LFB', 'lfbp', 'LFB1']) { const r = await ex({ icao: bad }); assert.equal(r.status, 400, bad); assert.ok(r.error); }
+const ok = await ex({ icao: 'LFBP' });
+assert.equal(ok.status, 200); assert.equal(ok.text.split('\n').length, 8, '8 lignes au plus'); assert.equal(ok.cors, '*');
+const sent = seen.messages.map((x) => x.content).join('\n');
+assert.match(sent, /METAR LFBP 031630Z/); assert.match(sent, /A0009\/26 jusqu'à PERM : GRUE PERMANENTE/, 'NOTAM PERM transmis'); assert.match(sent, /donnée absente|TAF LFBP/);
+assert.match(seen.messages[0].content, /UNIQUEMENT les données fournies[\s\S]*donnée absente[\s\S]*carburant[\s\S]*METAR ancien/);
+assert.match(sent, /^Heure actuelle : \d{4}-\d\d-\d\dT\d\d:\d\dZ\./m, 'heure actuelle transmise (METAR périmé repérable)');
+for (let i = 0; i < 20; i++) assert.equal((await ex({ icao: 'LFBZ' }, aiOk, '9.9.9.9')).status, 200);
+const lim = await ex({ icao: 'LFBZ' }, aiOk, '9.9.9.9'); assert.equal(lim.status, 429); assert.match(lim.error, /20 questions/);
+const ko = await ex({ icao: 'LFBP' }, { AI: { run: async () => { throw new Error('5016 secret interne'); } } }, '2.2.2.2');
+assert.equal(ko.status, 503); assert.doesNotMatch(ko.error, /5016|secret/); assert.match(ko.error, /indisponible/);
+assert.equal((await ex({ icao: 'LFBP' }, {}, '3.3.3.3')).status, 503, 'liaison AI absente');
+console.log('OK : connecteur (protocole MCP, 6 outils et /explain) vérifié sur les données d\'exemple.');

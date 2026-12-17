@@ -410,10 +410,13 @@ def collect_supaip():
                         'places': zone, 'outside': bool(places) and not zone})
         # zones temporaires : PDF lu une fois (repris du fichier précédent tant que le numéro ne change pas)
         # zones déjà lues : version publiée (la collecte ne réécrit pas le dépôt), sinon fichier local
-        prev = {}
+        # lecture d'une version précédente de sup_zones (stale) : gardée tant que le PDF n'est pas relu, pour que la zone ne disparaisse pas de la carte
+        prev, stale = {}, {}
         for src in (lambda: json.loads(get(f'{FALLBACK_URL}/data/live/supaip.json', timeout=30)), lambda: json.load(open(os.path.join(OUT, 'supaip.json'), encoding='utf-8'))):
             try:
-                prev.update({x['num']: x.get('zones') for x in src().get('data', []) if x.get('zones') is not None and x.get('zv') == SUP_ZONES_V and x['num'] not in prev})
+                for x in src().get('data', []):
+                    if x.get('zones') is not None and x['num'] not in prev:
+                        (prev if x.get('zv') == SUP_ZONES_V else stale).setdefault(x['num'], x['zones'])
             except Exception:  # noqa: BLE001
                 pass
         import io
@@ -426,7 +429,9 @@ def collect_supaip():
                 x['zones'] = prev[x['num']]
                 x['zv'] = SUP_ZONES_V
                 continue
-            if n_dl >= 40:
+            if n_dl >= 40:   # sans zv : relue à un prochain passage
+                if x['num'] in stale:
+                    x['zones'] = stale[x['num']]
                 continue
             try:
                 n_dl += 1
@@ -438,6 +443,8 @@ def collect_supaip():
                 x['zv'] = SUP_ZONES_V
             except Exception as e:  # noqa: BLE001
                 print('  SUP', x['num'], ': PDF illisible', e)
+                if x['num'] in stale:
+                    x['zones'] = stale[x['num']]
         print(f'  zones temporaires lues : {sum(len(x.get("zones") or []) for x in out)} ({n_dl} PDF téléchargés)')
         print(f'  {len(out)} SUP AIP, {sum(1 for x in out if x["places"])} localisés dans la zone')
         if not out:
@@ -449,7 +456,7 @@ def collect_supaip():
 
 
 # ---------------------------------------------------------------- SUP AIP : zones temporaires (ZRT, ZDT, ZIT) lues dans le PDF
-SUP_ZONES_V = 2   # à incrémenter quand sup_zones() change : les zones déjà lues (cache) sont alors relues dans le PDF
+SUP_ZONES_V = 3   # à incrémenter quand sup_zones() change : les zones déjà lues (cache) sont alors relues dans le PDF
 SUP_ZONE_RE = re.compile(r'\bZ[RDI]T\b|zones? (?:r[ée]glement[ée]e|dangereuse|interdite)', re.I)
 _DMS = r"(\d{2})°\s?(\d{2})['’]\s?(\d{2}(?:[.,]\d+)?)(?:\"|''|’’)?\s?([NS])\s*[,\-–]?\s*(\d{3})°\s?(\d{2})['’]\s?(\d{2}(?:[.,]\d+)?)(?:\"|''|’’)?\s?([EW])"
 
@@ -489,13 +496,15 @@ def sup_zones(text):
     act = re.split(r'INFORMATION DES USAGERS|GESTIONNAIRE', (re.split(r'DATES ET HEURES D.ACTIVIT[ÉE]', t, flags=re.I) + [''])[1])[0]
     hours = sorted({(a, b) for a, b in re.findall(r'\bde (\d{4}) [àa] (\d{4})', act)})
     h24 = bool(re.search(r'H\s?24', act))
+    # « Horaires d'été -01h00 » : heures publiées en UTC pour l'hiver, une heure plus tôt en UTC pendant l'heure d'été
+    ete = {'ete': -60} if re.search(r"horaires? d.[ée]t[ée]\s*:?\s*-\s*0?1\s*h", act, re.I) else {}
     out = []
     for i, poly in enumerate(polys):
         if poly is None:
             continue
         lo, up = vert[i] if len(vert) == len(polys) else vert[0] if len(vert) == 1 else ('?', '?')
         out.append({'name': names[i] if len(names) == len(polys) else (names[0] + (f' ({i + 1})' if len(polys) > 1 else '') if names else f'zone {i + 1}'),
-                    'lower': lo, 'upper': up, 'poly': poly, 'hours': [list(h) for h in hours], 'h24': h24 and not hours})
+                    'lower': lo, 'upper': up, 'poly': poly, 'hours': [list(h) for h in hours], 'h24': h24 and not hours, **ete})
     return out
 
 
@@ -1347,6 +1356,16 @@ def ppr_contacts(v):
 MANUAL_CONTACTS = os.path.join(ROOT, 'data', 'contacts.json')
 
 
+def escale_of(icao, v, osm):
+    """Fiche escale d'un terrain ; une VAC mal lue ne fait pas échouer toute la collecte (fiche réduite à ce que la VAC donne sûrement)."""
+    try:
+        return with_manual(icao, {**(v.get('escale') or {}), **ppr_contacts(v), 'qfu': v.get('qfu') or [], 'freqs': v.get('freqs') or [],
+                                  'pratique': vie_pratique(v), 'osm': osm.get(icao, {})})
+    except Exception as e:  # noqa: BLE001
+        print('  escale', icao, ': fiche réduite', e)
+        return {**(v.get('escale') or {}), 'qfu': v.get('qfu') or []}
+
+
 def with_manual(icao, es):
     """Terrains sans e-mail dans la VAC : contact public relevé à la main (data/contacts.json, avec sa source)."""
     if es.get('mail_escale') or not os.path.exists(MANUAL_CONTACTS):
@@ -1698,7 +1717,7 @@ if __name__ == '__main__':
         if pts:
             save('vfr_points.json', {'source': f"SIA - VAC du cycle {vac.get('cycle')} (+ export XML SIA du {old.get('effDate')} pour {len(kept)} terrains)",
                                      'effDate': vac.get('cycle'), 'data': {**kept, **pts}})
-        esc = {k: {'escale': with_manual(k, {**(v.get('escale') or {}), **ppr_contacts(v), 'qfu': v.get('qfu') or [], 'freqs': v.get('freqs') or [], 'pratique': vie_pratique(v), 'osm': osm.get(k, {})})} for k, v in (vac.get('data') or {}).items()}
+        esc = {k: {'escale': escale_of(k, v, osm)} for k, v in (vac.get('data') or {}).items()}
         save('escale.json', {'generated': vac.get('generated'), 'cycle': vac.get('cycle'), 'data': esc})
         # ouverture de la carte : ce que la carte et les minimums lisent (carburant, QFU) ; le reste à l'ouverture d'une fiche
         save('escale_idx.json', {'generated': vac.get('generated'), 'cycle': vac.get('cycle'), 'lite': True,

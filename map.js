@@ -435,6 +435,7 @@
       for (const m of mt) {
         const keep = aptByIcao[m.icaoId] || /^LE/.test(m.icaoId);
         if (!keep) continue;
+        if (!/^(VFR|MVFR|IFR|LIFR|UNK)$/.test(m.fltCat)) delete m.fltCat;   // catégorie inconnue : jamais insérée telle quelle dans le HTML (classe, texte)
         if (!metars[m.icaoId] || metars[m.icaoId].obsTime < m.obsTime) metars[m.icaoId] = m;
       }
       for (const t of tf) if (!tafs[t.icaoId] || tafs[t.icaoId].issueTime < t.issueTime) tafs[t.icaoId] = t;

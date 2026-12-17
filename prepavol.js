@@ -343,7 +343,7 @@
       ['13 Départ / heure (EOBT UTC)', `${f.dep} / ${hm(z.getUTCHours() * 60 + z.getUTCMinutes())}`],
       ['15 Vitesse / niveau / route', `N${String(Math.round(f.tas)).padStart(4, '0')} / ${lvl} / ${rte || 'DCT'}`],
       ['16 Destination / durée / dégagement', `${f.arr} / ${hm(b.totMin)}${f.alt ? ' / ' + f.alt : ''}`],
-      ['18 Renseignements divers', [`DOF/${dof}`, des ? '' : `TYP/${f.T.label.replace(/[^A-Za-z0-9 /-]/g, '').toUpperCase()}`, 'RMK/VFR'].filter(Boolean).join(' ')],
+      ['18 Renseignements divers', [`DOF/${dof}`, des ? '' : `TYP/${f.T.label.replace(/[^A-Za-z0-9 /-]+/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase()}`, 'RMK/VFR'].filter(Boolean).join(' ')],
       ['19 Autonomie / personnes', `E/${hm(endu)} · P/${pob}${f.m3 > 0 ? ' (passagers arrière estimés à 75 kg chacun : à corriger)' : ''}`],
       ['19 Équipement de survie, gilets, couleur', 'à compléter'], ['19 Pilote', f.pil || 'à compléter'],
     ];
@@ -662,6 +662,14 @@
   }  console.assert((() => { const r = rtbaActivations([{ e: 'ZONES AIRFORCE RTBA ACT ZONE R45A PYRENEES 0900-1100:ACTIVE 1300-1500:ACTIVE ZONE R 46 E CORBIERES 0800-0930:ACTIVE' }]);
     return r.length === 2 && r[0].zone === 'R45A' && r[0].slots.join() === '0900-1100,1300-1500' && r[1].zone === 'R46E' && r[1].slots.join() === '0800-0930'; })(), 'rtbaActivations');
 
+  // heure d'été de l'Union européenne : du dernier dimanche de mars au dernier dimanche d'octobre, à 01:00 UTC
+  function euSummer(ms) {
+    const y = new Date(ms).getUTCFullYear(), last = (m) => { const d = new Date(Date.UTC(y, m + 1, 0, 1)); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return d.getTime(); };
+    return ms >= last(2) && ms < last(9);
+  }
+  const shiftHhmm = (x, min) => { const t = (+x.slice(0, 2) * 60 + +x.slice(2, 4) + min + 1440) % 1440; return String(Math.floor(t / 60)).padStart(2, '0') + String(t % 60).padStart(2, '0'); };
+  console.assert(euSummer(Date.UTC(2027, 6, 1)) && !euSummer(Date.UTC(2027, 0, 15)) && !euSummer(Date.UTC(2027, 2, 28, 0, 59)) && euSummer(Date.UTC(2027, 2, 28, 1)) && !euSummer(Date.UTC(2027, 9, 31, 1))
+    && shiftHhmm('0800', -60) === '0700' && shiftHhmm('0030', -60) === '2330', 'heure d\'été européenne');
   function slotOverlap(slot, dayStartMs, t0, t1) {
     const s = +slot.slice(0, 2) * 60 + +slot.slice(2, 4), e = +slot.slice(5, 7) * 60 + +slot.slice(7, 9);
     const a = dayStartMs + s * 6e4, b = dayStartMs + (e <= s ? e + 1440 : e) * 6e4;
@@ -1871,10 +1879,12 @@
     };
     // zones temporaires des SUP AIP en vigueur le jour du vol (contour et limites lus dans le PDF) ; créneaux en UTC, réunis sur toute la période
     const supDay = depT.toISOString().slice(0, 10);
+    // « Horaires d'été -01h00 » dans le SUP (z.ete) : créneaux décalés pendant l'heure d'été
+    const summer = euSummer(depT.getTime()), supHours = (z) => (z.ete && summer ? z.hours.map((h) => h.map((x) => shiftHhmm(x, z.ete))) : z.hours);
     const supZones = (A.SUP || []).filter((s) => s.zones && s.zones.length && (!s.from || s.from <= supDay) && (!s.to || s.to >= supDay)).flatMap((s) => s.zones.map((z) => ({
       id: `SUP ${s.num}`, type: 'ZRT', name: z.name, lower: z.lower, upper: z.upper, poly: z.poly, rtba: false,
-      rmk: `${s.title} — ${z.hours.length ? 'activable ' + z.hours.map((h) => h.join('-')).join(', ') + ' UTC' : z.h24 ? 'activable H24' : 'horaires : voir le SUP'}`,
-      sup: { num: s.num, url: s.url, active: z.hours.length ? z.hours.some((h) => slotOverlap(h.join('-'), dayStart, t0, t1)) : null } })));
+      rmk: `${s.title} — ${z.hours.length ? 'activable ' + supHours(z).map((h) => h.join('-')).join(', ') + ` UTC${z.ete && summer ? ' (horaires d\'été)' : ''}` : z.h24 ? 'activable H24' : 'horaires : voir le SUP'}`,
+      sup: { num: s.num, url: s.url, active: z.hours.length ? supHours(z).some((h) => slotOverlap(h.join('-'), dayStart, t0, t1)) : null } })));
     const allZones = [...((ZONES && ZONES.data) || []), ...supZones];
     // sommet réel des zones limitées « au-dessus du sol » : relief le plus haut sous la zone (points du contour + centre), une requête pour toutes ;
     // relief illisible -> sommet inconnu, la zone est considérée comme gênante
@@ -2066,11 +2076,13 @@
       const elev = elevOf(id);
       const tIsa = 15 - 2 * elev / 1000, temp = useFc && p.temp != null ? p.temp : m && m.temp != null ? m.temp : tIsa;
       const pa = elev + (!useFc && m && m.altim ? (1013.25 - m.altim) * 27 : 0), da = Math.round((pa + 118.8 * (temp - (15 - 2 * pa / 1000))) / 100) * 100;
-      const factor = (1 + 0.10 * elev / 1000) * (1 + 0.10 * Math.max(0, temp - tIsa) / 10);
+      // tableaux du manuel en altitude-pression (à vérifier dans le manuel de vol) : on garde la plus haute des deux, jamais une distance raccourcie par un QNH fort
+      const zp = Math.max(elev, Math.round(pa));
+      const factor = (1 + 0.10 * zp / 1000) * (1 + 0.10 * Math.max(0, temp - tIsa) / 10);
       const base = f.T.takeoff ? (grass ? (f.T.takeoff.grass || f.T.takeoff.hard * 1.15) : f.T.takeoff.hard) : null;
       // vent : rien si VRB ; vent de face compté seulement avec le METAR d'un vol dans les 2 h (prévision : seule la pénalité de vent arrière reste)
       const head0 = wdir != null && rw ? rw.best.head || 0 : 0;
-      const pc = { elev, temp, grass, head: soon && !useFc ? head0 : Math.min(0, head0), mass: role === 'DÉPART' ? mb.mass : landMass };
+      const pc = { elev: zp, temp, grass, head: soon && !useFc ? head0 : Math.min(0, head0), mass: role === 'DÉPART' ? mb.mass : landMass };
       const tod = f.T.takeoff && f.T.takeoff.table ? perfDist(f.T.takeoff.table, pc) : base ? Math.round(base * factor / 10) * 10 : null;
       const ldg = f.T.landing && f.T.landing.table ? perfDist(f.T.landing.table, pc) : null;
       const cons = classifyConsignes(v);

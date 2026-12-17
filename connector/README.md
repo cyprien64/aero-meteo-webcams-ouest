@@ -30,6 +30,7 @@ Hébergement : Cloudflare Workers, offre gratuite (100 000 requêtes par jour).
    ```
 
    L'adresse du connecteur s'affiche à la fin, du type `https://aero-meteo-mcp.<votre-nom>.workers.dev`.
+   Déployé le 17/12/2026 : `https://aero-meteo-mcp.aero-meteo-ouest.workers.dev` (offre gratuite : au-delà du quota d'IA du jour, `/explain` répond par une erreur, rien n'est facturé).
 3. Dans Claude (claude.ai ou l'app) : **Réglages > Connecteurs > Ajouter un connecteur personnalisé**,
    nom « Aéro Météo », adresse ci-dessus. Pas d'authentification.
 

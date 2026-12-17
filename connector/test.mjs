@@ -73,4 +73,5 @@ const lim = await ex({ icao: 'LFBZ' }, aiOk, '9.9.9.9'); assert.equal(lim.status
 const ko = await ex({ icao: 'LFBP' }, { AI: { run: async () => { throw new Error('5016 secret interne'); } } }, '2.2.2.2');
 assert.equal(ko.status, 503); assert.doesNotMatch(ko.error, /5016|secret/); assert.match(ko.error, /indisponible/);
 assert.equal((await ex({ icao: 'LFBP' }, {}, '3.3.3.3')).status, 503, 'liaison AI absente');
+assert.equal((await ex({ icao: 'LFBP' }, { AI: { run: async () => ({ choices: [{ message: { content: 'format OpenAI' } }] }) } }, '4.4.4.4')).text, 'format OpenAI', 'réponse au format OpenAI');
 console.log('OK : connecteur (protocole MCP, 6 outils et /explain) vérifié sur les données d\'exemple.');

@@ -589,7 +589,7 @@
   const detail = $('#detail'), detailBody = $('#detail-body');
   let openedIcao = null;
   // Assistant IA gratuit (connector/worker.js, route /explain) : adresse du Worker déployé ; vide = bouton caché, aucune requête
-  const IA_URL = '';
+  const IA_URL = 'https://aero-meteo-mcp.aero-meteo-ouest.workers.dev';   // offre gratuite : au-delà du quota du jour, l'IA répond par une erreur (jamais facturé)
   const iaEndpoint = (u) => (u ? u.replace(/\/+$/, '') + '/explain' : '');
   const iaMsg = (j) => (j && (j.text || j.error)) || 'Réponse vide : lis les messages d\'origine.';
   console.assert(iaEndpoint('') === '' && iaEndpoint('https://a.workers.dev/') === 'https://a.workers.dev/explain' && iaMsg({ error: 'x' }) === 'x' && iaMsg(null).startsWith('Réponse vide'), 'iaEndpoint / iaMsg');

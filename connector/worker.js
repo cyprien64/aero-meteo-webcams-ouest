@@ -179,11 +179,11 @@ export async function rpc(msg) {
 }
 
 // ---------- assistant IA gratuit (Cloudflare Workers AI) : POST /explain {"icao":"LFBP"} -> { text } ; GET /explain -> { ok: true } (sonde du site)
-export const AI_MODEL = '@cf/meta/llama-3.1-8b-instruct';   // petit modèle d'instructions : à vérifier dans le catalogue officiel (developers.cloudflare.com/workers-ai/models)
+export const AI_MODEL = '@cf/google/gemma-4-26b-a4b-it';   // catalogue Workers AI du 17/12/2026 (llama-3.1-8b retiré le 30/05/2026) ; s'il est retiré à son tour, le journal du Worker (wrangler tail) l'indique
 const AI_LIMIT = 20;   // questions par jour et par IP
 const aiCount = new Map();
 const AI_SYS = 'Tu aides un pilote VFR à lire les messages aéronautiques fournis. Règles : utilise UNIQUEMENT les données fournies, n\'invente rien ; '
-  + 'si une information manque, écris « donnée absente » ; ne décide jamais à la place du pilote (pas de « tu peux partir » ni « vol déconseillé ») ; '
+  + 'désigne le terrain par son seul code OACI (jamais un nom de ville ou d\'aéroport deviné) ; si une information manque, écris « donnée absente » ; ne décide jamais à la place du pilote (pas de « tu peux partir » ni « vol déconseillé ») ; '
   + 'aucun calcul de carburant, de masse ou de centrage ; compare l\'heure de chaque message (groupe JJHHMMZ) à l\'heure actuelle donnée '
   + 'et écris en première ligne « ATTENTION : METAR ancien » s\'il a plus d\'une heure. Réponds en français simple, 8 lignes au plus.';
 // NOTAM en vigueur du terrain, PERM compris (sa date de fin n'est pas une date)
@@ -208,11 +208,13 @@ async function explain(req, env, H) {
   aiCount.set(key, used + 1);
   try {
     if (!env || !env.AI) throw new Error('liaison AI absente');
-    const r = await env.AI.run(AI_MODEL, { messages: [{ role: 'system', content: AI_SYS }, { role: 'user', content: await explainPrompt(id) }], max_tokens: 400 });
-    const text = String((r && r.response) || '').split('\n').filter((l) => l.trim()).slice(0, 8).join('\n');
+    const r = await env.AI.run(AI_MODEL, { messages: [{ role: 'system', content: AI_SYS }, { role: 'user', content: await explainPrompt(id) }], max_tokens: 400,
+      chat_template_kwargs: { enable_thinking: false } });   // sans cela, Gemma 4 passe ses 400 jetons à « réfléchir » et la réponse est vide
+    // ancien format { response } ou format OpenAI { choices: [{ message: { content } }] } (constaté le 17/12/2026 sur llama-3.1-8b-instruct)
+    const text = String((r && (r.response || (((r.choices || [])[0] || {}).message || {}).content)) || '').split('\n').filter((l) => l.trim()).slice(0, 8).join('\n');
     if (!text) throw new Error('réponse vide');
     return out({ text });
-  } catch { return out({ error: 'Assistant IA indisponible pour le moment (quota gratuit atteint ou service en panne). Lis les messages d\'origine.' }, 503); }
+  } catch (e) { console.error('explain', e && e.message); return out({ error: 'Assistant IA indisponible pour le moment (quota gratuit atteint ou service en panne). Lis les messages d\'origine.' }, 503); }
 }
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version' };

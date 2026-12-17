@@ -45,13 +45,16 @@
         h('div', { className: 'row' }, h('h3', { textContent: 'Mon carnet de vol en ligne' }), h('button', { className: 'btn', textContent: 'Fermer', onclick: () => dlg.close() })), msg, body);
       dlg.style.cssText = 'max-width:min(96vw,900px);max-height:90vh;overflow:auto';
       document.body.append(dlg);
-      sb.auth.onAuthStateChange(() => setTimeout(render, 0));
     }
     if (!dlg.open) dlg.showModal();
     render();
   }
 
-  async function render() {
+  // un seul affichage à la fois : deux appels rapprochés créeraient deux facteurs TOTP (QR code différent de celui validé).
+  // Pas d'écoute de onAuthStateChange : le rafraîchissement du jeton effacerait la saisie ; getSession attend le retour du lien e-mail.
+  let busy = null;
+  const render = () => busy || (busy = draw().catch(fail).finally(() => { busy = null; }));
+  async function draw() {
     say('');
     const { data: { session } } = await sb.auth.getSession();
     if (!session) return body.replaceChildren(...loginView());

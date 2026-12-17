@@ -939,11 +939,16 @@
   console.assert(favAlerts(['LFBP', 'LFBZ', 'LFXX'], { LFBP: { fltCat: 'IFR' }, LFBZ: { fltCat: 'VFR' } }, { LFBZ: [{ isNew: true }, { isNew: true }, {}] }).join('|') === 'LFBP en IFR|LFBZ : 2 NOTAM nouveaux', 'favAlerts');
   console.assert(favAlerts(['LFBP'], { LFBP: { fltCat: 'VFR' } }, {}, { LFBP: 'TAF LFBP 171100Z 1712/1812 24010KT 9999 SCT030 TEMPO 1714/1716 3000 BR' }, Date.UTC(2026, 11, 17, 12)).join('|') === 'LFBP : IFR prévu d\'ici 6 h (TAF)'
     && !favAlerts(['LFBP'], { LFBP: { fltCat: 'VFR' } }, {}, { LFBP: 'TAF LFBP 171100Z 1712/1812 24010KT 9999 SCT030 TEMPO 1720/1722 3000 BR' }, Date.UTC(2026, 11, 17, 12)).length, 'favAlerts TAF 6 h');
+  // favoris sans METAR quand des minimums personnels sont réglés : on ne peut rien vérifier, on le dit
+  const favsNoMetar = (list, M, mins) => ['ceil', 'vis', 'wind', 'xw'].some((k) => mins && mins[k] !== '' && mins[k] != null) ? list.filter((i) => !M[i]) : [];
+  console.assert(favsNoMetar(['LFBP', 'LFXX'], { LFBP: {} }, { ceil: 1500 }).join() === 'LFXX' && !favsNoMetar(['LFXX'], {}, {}).length
+    && !favsNoMetar(['LFXX'], {}, { ceil: '' }).length && !favsNoMetar(['LFXX'], {}, null).length, 'favsNoMetar');
   function favAlertHtml() {
     let ad = {}; try { ad = NOTAM.ad || {}; } catch { /* NOTAM pas encore déclaré au tout premier dessin */ }
     const al = favAlerts(favs(), metars, ad, Object.fromEntries(favs().filter((i) => tafs[i]).map((i) => [i, tafs[i].rawTAF])));
     const mins = store.get('minima', {}), qfu = (i) => (((escaleOf(i) || {}).qfu) || []).map(Number).filter((x) => x > 0);
     al.push(...favs().filter((i) => metars[i] && minimaCheck(metars[i], mins, qfu(i)).length).map((i) => `${i} hors de mes minimums`));
+    al.push(...favsNoMetar(favs(), metars, mins).map((i) => `${i} : pas de METAR, minimums non vérifiés`));
     return al.length ? `<div class="warn fav-alert">⚠️ ${esc(al.join(' · '))}</div>` : '';
   }
   function drawFavs() {

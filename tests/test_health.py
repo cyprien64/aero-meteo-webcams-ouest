@@ -26,4 +26,9 @@ assert len(health.check(f, now)) == 1
 # seuil franchi à ce passage : une alerte ; déjà franchi au passage précédent : aucune
 assert len(health.check(st(**{'metar.json': {'state': 'échec', 'last_ok': iso(3.1)}}), now)) == 1
 assert health.check(st(**{'metar.json': {'state': 'échec', 'last_ok': iso(5)}}), now) == []
+# site figé : passages sautés (lag 1,4 h puis 2,1 h) -> alerte quand même ; pas d'alerte à 1,4 h ; réalerte ~12 h plus tard
+lag = lambda h: {**st(), 'prev_run': iso(h)}
+assert health.check(lag(1.4), now) == [] and len(health.check(lag(2.1), now)) == 1
+assert health.check(lag(5), now) == [] and len(health.check(lag(13.7), now)) == 1
+assert {'taf.json', 'vigilance.json', 'notam_ad.json'} <= set(health.LIMITS)
 print('OK : health.py')

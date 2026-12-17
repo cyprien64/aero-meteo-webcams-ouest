@@ -48,3 +48,19 @@ collect.FALLBACK_URL = ''
 ecrire('metar.json')
 assert collect.fallback('metar.json') is False and existe('metar.json')
 print('OK : collect.fallback()')
+
+# 6. correctifs de l'audit
+assert collect.suspect('notam_ad.json', {'ad': {'LFRN': [1]}}) and not collect.suspect('notam_idx.json', {'ad': {str(i): 1 for i in range(40)}})
+assert collect.slim_notam({'ref': 'A1/26'})['id'] == 'A1/26' and collect.slim_notam({'id': 'x', 'ref': 'y'})['id'] == 'x'
+assert collect.FUEL_SEASON_RE.search("100 LL. Pas d'avitaillement entre le 15/11 et le 01/03") and not collect.FUEL_SEASON_RE.search('100LL disponible, PPR')
+txt = "LIMITES LATÉRALES ET VERTICALES\nZRT TEST\nLIMITES LATÉRALES\n{} 48°00'00\"N 001°00'00\"W\nLIMITES VERTICALES\nSFC / 1000 ft\nDATES ET HEURES D'ACTIVITÉ\n"
+assert collect.sup_zones(txt.format("Arc de cercle de 5 NM de rayon centré sur")) == []
+assert len(collect.sup_zones(txt.format("Cercle de 5 NM centré sur"))) == 1
+# vigilance : page d'erreur en 200 -> repli, pas de « aucune vigilance »
+saved, fb = [], []
+collect.get = lambda *a, **k: '<html>erreur</html>'
+collect.save = lambda *a, **k: saved.append(a)
+collect.fallback = lambda n: fb.append(n)
+collect.collect_vigilance()
+assert not saved and fb == ['vigilance.json']
+print('OK : correctifs audit')

@@ -54,6 +54,7 @@ assert.equal(target('data/live/metar.json'), 'https://cyprien64.github.io/aero-m
 assert.equal(target('https://artifact.example/data/vac/LFBP.pdf'), 'https://cyprien64.github.io/aero-meteo-webcams-ouest/data/vac/LFBP.pdf');
 assert.equal(target('lib/leaflet/leaflet.js'), 'https://cyprien64.github.io/aero-meteo-webcams-ouest/lib/leaflet/leaflet.js');
 assert.equal(target('blob:https://x/1'), null); assert.equal(target('#carte'), null);
+for (const lan of ['http://192.168.1.1/admin', 'http://127.0.0.1:631/', 'http://a@10.0.0.1/', '//localhost/x', 'http://[::1]/']) assert.equal(target(lan), null, `réseau local refusé : ${lan}`);
 assert.equal(target('https://api.open-meteo.com/v1/forecast?a=1&b=2'), 'https://api.open-meteo.com/v1/forecast?a=1&b=2');
 
 const T = curl(desk, HOME);

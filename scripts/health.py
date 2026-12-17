@@ -4,7 +4,8 @@ au propriétaire du dépôt (échec d'un workflow planifié)."""
 import json, os, sys
 from datetime import datetime, timezone
 
-LIMITS = {'notam.json': 6, 'metar.json': 3, 'supaip.json': 48, 'vac.json': 24 * 35}   # heures sans succès tolérées
+LIMITS = {'notam.json': 6, 'metar.json': 3, 'supaip.json': 48, 'vac.json': 24 * 35,
+          'taf.json': 8, 'vigilance.json': 6, 'notam_ad.json': 6}   # heures sans succès tolérées (taf : comme map.js ; vigilance et notam_ad : collectés avec notam, toutes les 15 min)
 
 
 def check(st, now):
@@ -26,11 +27,12 @@ def check(st, now):
         elif age > hours and prev_age <= hours:
             bad.append(f'{name} non mis à jour depuis {age:.0f} h ({f.get("state")})')
     # site publié figé (mise en ligne ignorée par GitHub alors que la collecte réussit) : 'prev_run' = passage lu sur le site
-    # publié au début de la collecte ; passages toutes les 15 min, alerte une fois par panne (fenêtre de 30 min)
+    # publié au début de la collecte ; passages toutes les 15 min, alertes à 1,5 h puis toutes les 12 h
     if st.get('prev_run'):
         lag = (datetime.fromisoformat(st['run']) - datetime.fromisoformat(st['prev_run'])).total_seconds() / 3600
         print(f'site publié : version en ligne de {lag:.1f} h avant ce passage')
-        if 1.5 <= lag < 2:
+        # fenêtre large (0,75 h) : des passages sautés (1,4 h puis 2,1 h) ne doivent pas laisser passer l'alerte ; réalerte toutes les 12 h
+        if lag >= 1.5 and (lag - 1.5) % 12 < 0.75:
             bad.append(f'le site publié ne se met plus à jour (version en ligne vieille de {lag:.1f} h)')
     return bad
 

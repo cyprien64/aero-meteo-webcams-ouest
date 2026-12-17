@@ -161,7 +161,7 @@ async function callTool(name, args = {}) {
 // ---------- protocole MCP (JSON-RPC 2.0)
 const SUPPORTED = ['2025-11-25', '2025-06-18', '2025-03-26'];
 export async function rpc(msg) {
-  const { id, method, params = {} } = msg || {};
+  const { id, method } = msg || {}, params = (msg && msg.params) || {};   // params: null ne fait plus planter le Worker
   const ok = (result) => ({ jsonrpc: '2.0', id, result }), err = (code, message) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
   if (!msg || msg.jsonrpc !== '2.0' || typeof method !== 'string') return err(-32600, 'Requête JSON-RPC invalide');
   if (id === undefined) return null;   // notification (ex. notifications/initialized) : pas de réponse
@@ -172,7 +172,7 @@ export async function rpc(msg) {
     case 'ping': return ok({});
     case 'tools/list': return ok({ tools: TOOLS });
     case 'tools/call':
-      try { return ok({ content: [{ type: 'text', text: `${await callTool(params.name, params.arguments)}\n\n${NOTE}` }] }); }
+      try { return ok({ content: [{ type: 'text', text: `${await callTool(params.name, params.arguments || {})}\n\n${NOTE}` }] }); }
       catch (e) { return ok({ content: [{ type: 'text', text: `Erreur : ${e.message}` }], isError: true }); }
     default: return err(-32601, `Méthode inconnue : ${method}`);
   }
@@ -182,6 +182,11 @@ export async function rpc(msg) {
 export const AI_MODEL = '@cf/google/gemma-4-26b-a4b-it';   // catalogue Workers AI du 17/12/2026 (llama-3.1-8b retiré le 30/05/2026) ; s'il est retiré à son tour, le journal du Worker (wrangler tail) l'indique
 const AI_LIMIT = 20;   // questions par jour et par IP
 const aiCount = new Map();
+let aiDay = '';
+const AI_TTL = 30 * 60;   // s : même terrain et mêmes messages -> même explication pendant 30 min (réponse immédiate, quota gratuit préservé)
+// shortcut: mémoire propre à chaque instance du Worker ; caches.default la complète (partagé dans un centre de données ; effet sur workers.dev à vérifier en ligne)
+export const aiCache = new Map();
+const QUOTA = /\b3036\b|daily free allocation/i;   // erreur « Account limited » de Workers AI (doc Cloudflare, 17/12/2026)
 const AI_SYS = 'Tu aides un pilote VFR à lire les messages aéronautiques fournis. Règles : utilise UNIQUEMENT les données fournies, n\'invente rien ; '
   + 'désigne le terrain par son seul code OACI (jamais un nom de ville ou d\'aéroport deviné) ; si une information manque, écris « donnée absente » ; ne décide jamais à la place du pilote (pas de « tu peux partir » ni « vol déconseillé ») ; '
   + 'aucun calcul de carburant, de masse ou de centrage ; compare l\'heure de chaque message (groupe JJHHMMZ) à l\'heure actuelle donnée '
@@ -191,11 +196,13 @@ export const notamLive = (list, now = Date.now()) => (list || []).filter((x) => 
 export async function explainPrompt(id, now = Date.now()) {
   const [m, t, n] = await Promise.all([data('metar'), data('taf'), data('notam_ad')]);
   const all = notamLive(n.ad[id], now), nl = all.slice(0, 15);
-  const mm = m.data.find((x) => x.icaoId === id), tt = t.data.find((x) => x.icaoId === id);
-  return [`Heure actuelle : ${new Date(now).toISOString().slice(0, 16)}Z.`, `Terrain ${id}.`, `METAR : ${mm ? mm.rawOb : 'donnée absente'}`, `TAF : ${tt ? tt.rawTAF : 'donnée absente'}`,
+  const mm = m.data.find((x) => x.icaoId === id), tt = t.data.find((x) => x.icaoId === id), obs = mm && (mm.obsTime * 1000 || Date.parse(mm.reportTime));
+  // known : au moins un message pour ce terrain ; old : METAR absent ou de plus d'une heure (la clé du cache en dépend)
+  return { known: !!(mm || tt || all.length), old: !(now - obs < 36e5), text: [`Heure actuelle : ${new Date(now).toISOString().slice(0, 16)}Z.`, `Terrain ${id}.`, `METAR : ${mm ? mm.rawOb : 'donnée absente'}`, `TAF : ${tt ? tt.rawTAF : 'donnée absente'}`,
     `NOTAM${all.length > nl.length ? ` (${nl.length} premiers sur ${all.length} : dis qu'il en manque)` : ''} :` + (nl.length ? '\n' + nl.map((x) => `- ${x.ref} jusqu'à ${x.to || 'PERM'} : ${(x.efr || x.e || '').replace(/\s+/g, ' ').slice(0, 400)}`).join('\n') : ' aucun en vigueur'),
-    'Explique simplement ce que disent ces messages pour ce terrain.'].join('\n');
+    'Explique simplement ce que disent ces messages pour ce terrain.'].join('\n') };
 }
+const sha = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 async function explain(req, env, H) {
   const out = (o, status = 200) => Response.json(o, { status, headers: H });
   if (req.method === 'GET') return out({ ok: true });
@@ -203,18 +210,34 @@ async function explain(req, env, H) {
   try { id = (await req.json()).icao; } catch { return out({ error: 'JSON illisible.' }, 400); }
   if (typeof id !== 'string' || !/^[A-Z]{4}$/.test(id)) return out({ error: 'Code OACI attendu (4 lettres majuscules, ex. LFBP).' }, 400);
   // shortcut: compteur en mémoire, propre à chaque instance du Worker et perdu au redémarrage ; passer à KV ou à un Durable Object (à vérifier dans la doc Cloudflare)
-  const key = `${req.headers.get('CF-Connecting-IP') || '?'} ${new Date().toISOString().slice(0, 10)}`, used = aiCount.get(key) || 0;
+  const day = new Date().toISOString().slice(0, 10);
+  if (day !== aiDay || aiCount.size > 5000) { aiDay = day; aiCount.clear(); }   // veille effacée ; flot d'adresses différentes : la mémoire reste bornée   // compteurs de la veille effacés : la mémoire ne grossit pas
+  const key = `${req.headers.get('CF-Connecting-IP') || '?'} ${day}`, used = aiCount.get(key) || 0;
   if (used >= AI_LIMIT) return out({ error: `Limite de ${AI_LIMIT} questions par jour atteinte : réessaie demain.` }, 429);
   aiCount.set(key, used + 1);
   try {
+    const p = await explainPrompt(id);
+    if (!p.known) return out({ error: `Aucun METAR, TAF ni NOTAM pour ${id} dans les données du site : rien à expliquer.` }, 404);
+    // clé : les messages envoyés (sans la ligne d'heure) + METAR frais ou ancien ; nouveau METAR, TAF ou NOTAM -> nouvelle explication
+    const h = await sha(p.text.slice(p.text.indexOf('\n') + 1) + (p.old ? '|ancien' : '|frais')), mem = aiCache.get(h);
+    if (mem && Date.now() - mem.t < AI_TTL * 1000) return out({ text: mem.text, cached: 'memoire' });
+    const cf = globalThis.caches && caches.default, ck = new Request(new URL(`/explain-cache/${h}`, req.url));
+    const hit = cf && await cf.match(ck).catch(() => null);
+    if (hit) { const text = (await hit.json()).text; aiCache.set(h, { t: Date.now(), text }); return out({ text, cached: 'cloudflare' }); }
     if (!env || !env.AI) throw new Error('liaison AI absente');
-    const r = await env.AI.run(AI_MODEL, { messages: [{ role: 'system', content: AI_SYS }, { role: 'user', content: await explainPrompt(id) }], max_tokens: 400,
+    const r = await env.AI.run(AI_MODEL, { messages: [{ role: 'system', content: AI_SYS }, { role: 'user', content: p.text }], max_tokens: 400,
       chat_template_kwargs: { enable_thinking: false } });   // sans cela, Gemma 4 passe ses 400 jetons à « réfléchir » et la réponse est vide
     // ancien format { response } ou format OpenAI { choices: [{ message: { content } }] } (constaté le 17/12/2026 sur llama-3.1-8b-instruct)
     const text = String((r && (r.response || (((r.choices || [])[0] || {}).message || {}).content)) || '').split('\n').filter((l) => l.trim()).slice(0, 8).join('\n');
     if (!text) throw new Error('réponse vide');
+    if (aiCache.size >= 300) aiCache.delete(aiCache.keys().next().value);   // la plus ancienne part
+    aiCache.set(h, { t: Date.now(), text });
+    if (cf) await cf.put(ck, Response.json({ text }, { headers: { 'Cache-Control': `max-age=${AI_TTL}` } })).catch(() => {});
     return out({ text });
-  } catch (e) { console.error('explain', e && e.message); return out({ error: 'Assistant IA indisponible pour le moment (quota gratuit atteint ou service en panne). Lis les messages d\'origine.' }, 503); }
+  } catch (e) {
+    console.error('explain', e && e.message);
+    if (QUOTA.test(String(e && e.message))) return out({ error: 'Quota gratuit d\'IA du jour atteint : l\'assistant revient après minuit UTC (1 h du matin à Paris l\'hiver, 2 h l\'été). Lis les messages d\'origine.' }, 429);
+    return out({ error: 'Assistant IA indisponible pour le moment (quota gratuit atteint ou service en panne). Lis les messages d\'origine.' }, 503); }
 }
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version' };
@@ -226,6 +249,7 @@ export default {
     if (req.method !== 'POST') return new Response(null, { status: 405, headers: CORS });
     let body;
     try { body = await req.json(); } catch { return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON illisible' } }, { status: 400, headers: CORS }); }
+    if (Array.isArray(body) && body.length > 10) return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Lot limité à 10 requêtes' } }, { status: 400, headers: CORS });
     const out = Array.isArray(body) ? (await Promise.all(body.map(rpc))).filter(Boolean) : await rpc(body);
     if (!out || (Array.isArray(out) && !out.length)) return new Response(null, { status: 202, headers: CORS });
     return Response.json(out, { headers: CORS });

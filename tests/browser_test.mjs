@@ -32,6 +32,7 @@ async function run(name) {
     ? r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true,"reason":"Daily API request limit exceeded (test)"}' }) : r.abort()));
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', (e) => errs.push(`erreur JavaScript : ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error' && /Content Security Policy|Content-Security-Policy/i.test(m.text())) errs.push(`bloqué par la règle de sécurité (CSP) : ${m.text().slice(0, 160)}`); });
   const say = (m) => problems.push(`[${name}] ${m}`);
 
   // 1. démarrage, toutes les couches cochées
@@ -74,6 +75,7 @@ async function runApp(name) {
   await ctx.route((u) => !u.href.startsWith(`http://localhost:${PORT}/`), (r) => r.abort());
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', (e) => errs.push(`erreur JavaScript : ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error' && /Content Security Policy|Content-Security-Policy/i.test(m.text())) errs.push(`bloqué par la règle de sécurité (CSP) : ${m.text().slice(0, 160)}`); });
   const say = (m) => problems.push(`[app ${name}] ${m}`);
   const t = new Date(Date.now() + 2 * 3600e3); t.setUTCMinutes(0, 0, 0);
   await page.goto(`http://localhost:${PORT}/site-app.html#vol=${b64(JSON.stringify({ dep: 'LFBP', arr: 'LFBZ', ft: 2500, m1: 75, m2: 70, m3: 0, fuel: 80, time: t.toISOString() }))}`);

@@ -149,8 +149,9 @@
     }
     bar.hidden = false;
     const runTxt = run.length ? `<span class="spin"></span> Chargement : ${run.map((t) => `${t.name} <i>${Math.round((now - t.start) / 1000)} s</i>`).join(' · ')}` : '';
-    const badTxt = bad.map((t) => `<div class="lb-bad">⚠️ ${t.state === 'erreur' ? `${t.name} : échec (${t.err || 'erreur'})` : `${t.name} ne répond pas depuis ${Math.round((now - t.start) / 1000)} s`}
-      ${t.retry ? `<button data-retry="${t.name}">Réessayer</button>` : ''}</div>`).join('');
+    const h = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);   // messages d'erreur : jamais lus comme du HTML
+    const badTxt = bad.map((t) => `<div class="lb-bad">⚠️ ${t.state === 'erreur' ? `${h(t.name)} : échec (${h(t.err || 'erreur')})` : `${h(t.name)} ne répond pas depuis ${Math.round((now - t.start) / 1000)} s`}
+      ${t.retry ? `<button data-retry="${h(t.name)}">Réessayer</button>` : ''}</div>`).join('');
     bar.innerHTML = `${runTxt}${badTxt}${bad.length ? '<div class="lb-act"><button data-log="1">📋 Télécharger le journal</button><button data-close="1">Fermer</button></div>' : ''}`;
     bar.classList.toggle('has-bad', !!bad.length);
   }

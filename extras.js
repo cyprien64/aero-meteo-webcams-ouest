@@ -420,7 +420,8 @@
     inp.onchange = () => inp.files[0] && inp.files[0].text().then(async (t) => {
       const j = JSON.parse(t);
       if (!j || j.app !== 'aero-meteo' || typeof j.data !== 'object') throw new Error('ce fichier n\'est pas une sauvegarde Aéro Météo');
-      const keys = Object.keys(j.data).filter((k) => /^aww\./.test(k) && typeof j.data[k] === 'string');
+      const json = (v) => { try { JSON.parse(v); return true; } catch { return false; } };   // le site n'écrit que du JSON : le reste est refusé
+      const keys = Object.keys(j.data).filter((k) => /^aww\./.test(k) && typeof j.data[k] === 'string' && json(j.data[k]));
       if (!(await window.AWW_confirm(`Restaurer ${keys.length} éléments du ${new Date(j.at).toLocaleDateString('fr-FR')} ? Les données actuelles du même nom seront remplacées.`))) return;
       keys.forEach((k) => localStorage.setItem(k, j.data[k]));
       alert('Données restaurées : la page va se recharger.'); location.reload();
@@ -478,7 +479,10 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 83, items: [
+  const NEWS = { v: 84, items: [
+    'Audit de sécurité et de fiabilité : un lien de vol partagé garde le « vol local », les charges par escale et ses valeurs (plus de masse négative) ; une arrivée après minuit UTC est bien signalée de nuit ; le vol local a ses alertes (nuit, réserve, masse) ; piste ou tableau de performances inconnus signalés.',
+    'Documents : centrage « enveloppe inconnue » au lieu de « OK », réserve météo dans tous les totaux, pages absentes du PDF signalées, classeur Excel valide quelle que soit l\'immatriculation. Carte : « pas d\'avitaillement une partie de l\'année » quand la VAC le dit.',
+    'Sécurité : seuls les scripts du site peuvent s\'exécuter, favoris et sauvegardes contrôlés, fenêtres externes coupées du site. Assistant IA : réponse resservie 30 min pour les mêmes messages et message clair quand le quota gratuit du jour est atteint.',
     'Assistant IA en ligne : bouton « Expliquer (IA) » dans les fiches terrain, qui met METAR, TAF et NOTAM en clair. Gratuit, avec un quota par jour ; toujours relire les messages d\'origine.',
     'Trait de la nav plus lisible : magenta cerclé de blanc et de noir (même sur la carte OACI), étiquettes des points courtes et au-dessus du trait, bande météo sous la route, et la route n\'est plus cachée sous le panneau de préparation.',
     'Ouverture encore plus légère : les informations d\'escale (carburant, contacts, vie pratique) arrivent à l\'ouverture d\'une fiche (3 Ko au démarrage au lieu de 160 Ko). Zones P / R / D ou espaces aériens non chargés : signalés sur la carte (« Réessayer ») et en tête du dossier de vol, au lieu d\'une carte silencieusement vide.',

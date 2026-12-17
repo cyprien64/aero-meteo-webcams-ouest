@@ -52,7 +52,7 @@ STATUS = {}   # état de chaque fichier pour la surveillance (status.json)
 # Contenu minimal attendu (clé, nombre d'éléments) : en dessous, la source a sans doute renvoyé une page vide ou
 # tronquée ; on garde alors la version publiée plutôt que d'écraser de bonnes données par un fichier presque vide.
 MIN_ITEMS = {'metar.json': ('data', 5), 'taf.json': ('data', 3), 'notam.json': ('fir', 10), 'supaip.json': ('data', 10),
-             'vac.json': ('data', 100), 'zones.json': ('data', 100), 'airspaces.json': ('data', 100), 'escale.json': ('data', 100),
+             'vac.json': ('data', 100), 'zones.json': ('data', 100), 'airspaces.json': ('data', 100), 'escale.json': ('data', 100), 'escale_idx.json': ('data', 100),
              'special.json': ('act', 20), 'adwx.json': ('data', 200)}
 
 
@@ -1669,6 +1669,9 @@ if __name__ == '__main__':
         if pts:
             save('vfr_points.json', {'source': f"SIA - VAC du cycle {vac.get('cycle')} (+ export XML SIA du {old.get('effDate')} pour {len(kept)} terrains)",
                                      'effDate': vac.get('cycle'), 'data': {**kept, **pts}})
-        save('escale.json', {'generated': vac.get('generated'), 'cycle': vac.get('cycle'),
-                             'data': {k: {'escale': with_manual(k, {**(v.get('escale') or {}), **ppr_contacts(v), 'qfu': v.get('qfu') or [], 'freqs': v.get('freqs') or [], 'pratique': vie_pratique(v), 'osm': osm.get(k, {})})} for k, v in (vac.get('data') or {}).items()}})
+        esc = {k: {'escale': with_manual(k, {**(v.get('escale') or {}), **ppr_contacts(v), 'qfu': v.get('qfu') or [], 'freqs': v.get('freqs') or [], 'pratique': vie_pratique(v), 'osm': osm.get(k, {})})} for k, v in (vac.get('data') or {}).items()}
+        save('escale.json', {'generated': vac.get('generated'), 'cycle': vac.get('cycle'), 'data': esc})
+        # ouverture de la carte : ce que la carte et les minimums lisent (carburant, QFU) ; le reste à l'ouverture d'une fiche
+        save('escale_idx.json', {'generated': vac.get('generated'), 'cycle': vac.get('cycle'), 'lite': True,
+                                 'data': {k: {'escale': {f: v['escale'][f] for f in ('fuel', 'none', 'qfu') if f in v['escale']}} for k, v in esc.items()}})
     write_status()

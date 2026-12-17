@@ -344,7 +344,7 @@
   // rafraîchis automatiquement par la GitHub Action (les API officielles bloquent le CORS).
   const IS_EXT = !!(window.chrome && chrome.runtime && chrome.runtime.id);
   const CFG = window.AWW_CONFIG || {};
-  const STATIC_LIVE = ['zones.json', 'airspaces.json', 'vac.json', 'escale.json', 'cams_status.json', 'vfr_points.json'];
+  const STATIC_LIVE = ['zones.json', 'airspaces.json', 'vac.json', 'escale.json', 'escale_idx.json', 'cams_status.json', 'vfr_points.json'];
   async function getLive(name) {
     const bases = IS_EXT && CFG.liveUrl ? [CFG.liveUrl.replace(/\/$/, '') + '/', ''] : [''];
     let last;
@@ -938,6 +938,7 @@
   function showAerodrome(icao, fly = true) {
     const a = aptByIcao[icao]; if (!a) return;
     openedIcao = icao;
+    if (escLite) loadEscaleFull().catch((e) => console.warn('escale', e));   // la fiche se redessine à l'arrivée du détail
     const m = metars[icao], t = tafs[icao];
     const near = SOURCES.filter((s) => s.t !== 'fcst').map((s) => ({ s, d: distKm(a.la, a.lo, s.la, s.lo) }))
       .filter((x) => x.d <= 25).sort((x, y) => x.d - y.d);
@@ -1245,7 +1246,7 @@
       <pre>${esc(txt)}</pre></div>`;
   }
   // ---------- Escale : carburant, paiement, taxe d'atterrissage ----------
-  let VACD = {}, FEES = {};
+  let VACD = {}, FEES = {}, escLite = false, escFullP = null;
   const escaleOf = (icao) => (VACD[icao] && VACD[icao].escale) || null;
   function feeFor(icao) {
     try { const loc = JSON.parse(localStorage.getItem('aww.fee.' + icao) || 'null'); if (loc && loc.tarif) return { ...loc, source: 'saisie personnelle' }; } catch { /* ignore */ }
@@ -1281,13 +1282,20 @@
     } catch (e) { /* pas encore de contrôle */ }
   }
   async function loadEscale() {
-    try { VACD = (await getLive('escale.json').catch(() => getLive('vac.json'))).data || {}; } catch (e) { console.warn('vac', e); drawAerodromes(); throw e; }
+    // démarrage : index (carburant, QFU : ~3 Ko au lieu de ~160 Ko compressés) ; le détail à l'ouverture d'une fiche ou d'une préparation
+    try { const d = await getLive('escale_idx.json').catch(() => getLive('escale.json')).catch(() => getLive('vac.json')); VACD = d.data || {}; escLite = !!d.lite; } catch (e) { console.warn('vac', e); drawAerodromes(); throw e; }
     try { const r = await fetch('data/fees.json', { cache: 'no-store' }); FEES = (await r.json()).aerodromes || {}; } catch (e) { console.warn('fees', e); }
     try { const club = (await getLive('fees_club.json')).aerodromes || {}; FEES = { ...FEES, ...club }; } catch (e) { /* pas encore de tarif partagé */ }
     try { PRAT = (await getLive('pratique_club.json')).aerodromes || {}; } catch (e) { /* pas encore d'info partagée */ }
     drawAerodromes();
   }
+  function loadEscaleFull() {
+    if (!escLite) return Promise.resolve();
+    return escFullP || (escFullP = getLive('escale.json').then((d) => { VACD = d.data || {}; escLite = false; drawAerodromes(); if (openedIcao) showAerodrome(openedIcao, false); })
+      .catch((e) => { escFullP = null; throw e; }));
+  }
   function escaleHtml(icao) {
+    if (escLite) return '<h4>Escale</h4><p class="meta">Chargement des informations d\'escale…</p>';
     const e = escaleOf(icao), fee = feeFor(icao);
     const fuel = !e ? '<span class="meta">non renseigné (pas de VAC)</span>'
       : e.none ? '<b>Pas de carburant</b>'
@@ -1581,14 +1589,17 @@
   // ---------- Calques espaces aériens, zones, RTBA du jour, points VFR ----------
   function loadAirLayers() {
     if (!airLoading) airLoading = window.AWW_LOG.task('Espaces aériens et zones', async () => {
+      const miss = [];
       const [asp, zones, vfr] = await Promise.all([
-        getLive('airspaces.json').catch(() => ({ data: [] })),
-        getLive('zones.json').catch(() => ({ data: [] })),
+        getLive('airspaces.json').catch(() => { miss.push('espaces aériens non chargés'); return { data: [] }; }),
+        getLive('zones.json').catch(() => { miss.push('zones P / R / D non chargées'); return { data: [] }; }),
         getLive('vfr_points.json').catch(() => fetch('data/vfr_points.json').then((r) => r.json())).catch(() => ({ data: {} })),
       ]);
       AIR = { asp: asp.data || [], zones: zones.data || [], vfr: vfr.data || {}, vfrDate: vfr.effDate };
       drawAirLayers();
-      if (!AIR.asp.length && !AIR.zones.length) throw new Error('fichiers espaces / zones vides');
+      if (!AIR.asp.length && !AIR.zones.length && !miss.length) throw new Error('fichiers espaces / zones vides');
+      // carte incomplète : le journal l'affiche avec « Réessayer » (sinon on croirait qu'il n'y a aucune zone)
+      if (miss.length) throw new Error(`${miss.join(' ; ')} : manquent sur la carte, à vérifier`);
     }).catch((e) => { airLoading = null; throw e; });   // échec (réseau) : nouvel essai à la prochaine coche
     return airLoading;
   }
@@ -1838,7 +1849,7 @@
     map, L, esc, openWin, getLive, getJSON, distKm, IS_EXT, fmtT, fl, isActive, notamColor, altFt,
     metars, tafs, aptByIcao, APTS, SOURCES, minimaCheck,
     showStack: (la, lo, t) => showStack(la, lo, t),
-    get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, feeFor, pprText,
+    get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,
     showPanel(title, html) { showList(title, html); },
     detailBody, detail, store, highlight,
     setPickOff(v) { pickOff = v; },

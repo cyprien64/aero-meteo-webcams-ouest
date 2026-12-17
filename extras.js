@@ -480,7 +480,7 @@
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
   const NEWS = { v: 85, items: [
-    'Zones temporaires des SUP AIP : les horaires « Horaires d\'été -01h00 » sont décalés d\'une heure pendant l\'heure d\'été (la zone n\'est plus annoncée libre alors qu\'elle est active). Décollage et atterrissage : distances calculées avec l\'altitude-pression quand le QNH est bas (tableaux du manuel à vérifier).',
+    'Zones temporaires des SUP AIP : les horaires « Horaires d\'été -01h00 » sont décalés d\'une heure pendant l\'heure d\'été (la zone n\'est plus annoncée libre alors qu\'elle est active). Les SUP sans lieu reconnu (hélistation de Brest, ZRT drone de Coubert) ne sont plus masqués : ils sont listés. Décollage et atterrissage : distances calculées avec l\'altitude-pression quand le QNH est bas (tableaux du manuel à vérifier).',
     'Documents : le log Excel reprend les temps du PDF (avec le vent), le fichier .fpl donne l\'altitude des terrains en mètres et chaque point une seule fois, et le PDF d\'un voyage numérote ses pages par étape.',
     'Audit de sécurité et de fiabilité : un lien de vol partagé garde le « vol local », les charges par escale et ses valeurs (plus de masse négative) ; une arrivée après minuit UTC est bien signalée de nuit ; le vol local a ses alertes (nuit, réserve, masse) ; piste ou tableau de performances inconnus signalés.',
     'Documents : centrage « enveloppe inconnue » au lieu de « OK », réserve météo dans tous les totaux, pages absentes du PDF signalées, classeur Excel valide quelle que soit l\'immatriculation. Carte : « pas d\'avitaillement une partie de l\'année » quand la VAC le dit.',

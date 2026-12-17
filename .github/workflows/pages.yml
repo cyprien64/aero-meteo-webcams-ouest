@@ -41,6 +41,10 @@ jobs:
       - name: Test du pont de l'app Claude
         run: node tests/app_bridge_test.mjs
 
+      # collecte (scripts/collect.py) : repli sur la version publiée, sans réseau
+      - name: Test de la collecte (repli)
+        run: python3 tests/test_collect.py
+
       - name: Syntaxe de tous les scripts (y compris sw.js, non chargé par le test)
         run: for f in *.js data/*.js; do node --check "$f"; done
 

@@ -32,6 +32,9 @@ jobs:
       - name: Syntaxe des scripts Python de la collecte
         run: python3 -m py_compile scripts/*.py
 
+      - name: Test de la collecte (repli, sans réseau)
+        run: python3 tests/test_collect.py
+
       - name: Noms de variables et de fonctions (ESLint)
         run: |
           (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock eslint@9.39.5 globals@16.5.0)

@@ -33,7 +33,10 @@
   const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   let sb = null, dlg = null, body = null, msg = null, email = '';
   const say = (t) => { msg.textContent = t || ''; };
-  const fail = (e) => say(`Erreur : ${(e && e.message) || e}`);
+  // pas de réponse de Supabase (réseau, ou projet gratuit mis en pause après une semaine sans activité) : message clair plutôt que « Failed to fetch »
+  const offline = (t) => /failed to fetch|load failed|networkerror|network request failed|timed? ?out|\b5\d\d\b/i.test(t);
+  console.assert(offline('TypeError: Load failed') && offline('Failed to fetch') && !offline('Invalid TOTP code entered'), 'carnet : erreur réseau reconnue');
+  const fail = (e) => { const t = String((e && e.message) || e); say(offline(t) ? 'Le carnet ne répond pas. Vérifie ta connexion. Si elle marche, la base est peut-être en pause (sans activité pendant une semaine) : préviens l\'administrateur du club, qui la relance depuis supabase.com sans perte de données.' : `Erreur : ${t}`); };
 
   function open() {
     const cfg = window.AWW_SUPABASE || {};

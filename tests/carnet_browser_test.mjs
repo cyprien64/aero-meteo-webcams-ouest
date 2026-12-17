@@ -29,7 +29,8 @@ const run = async (withCfg) => {
   const errs = []; page.on('pageerror', (e) => errs.push(e.message));
   page.on('dialog', (d) => d.accept(d.type() === 'prompt' ? 'SUPPRIMER' : undefined));
   await page.route(/^https?:\/\/(?!127\.0\.0\.1|fake\.supabase)/, (r) => (/open-meteo/.test(r.request().url()) ? r.fulfill({ status: 429, body: '' }) : r.abort()));
-  if (withCfg) await page.route('**/supabase-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.AWW_SUPABASE = { url: '${F}', key: 'sb_publishable_test' };` }));
+  // le vrai supabase-config.js est rempli depuis la mise en service : config de test, ou config vide (bouton caché)
+  await page.route('**/supabase-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: withCfg ? `window.AWW_SUPABASE = { url: '${F}', key: 'sb_publishable_test' };` : "window.AWW_SUPABASE = { url: '', key: '' };" }));
   await page.route(`${F}/**`, async (r) => {
     const u = new URL(r.request().url()), m = r.request().method();
     const j = (o, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o), headers: CORS });

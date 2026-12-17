@@ -20,6 +20,9 @@ jobs:
       - name: Test de chargement du site (scripts et console.assert)
         run: node tests/test_site.js
 
+      - name: Poids de démarrage de la carte (budget)
+        run: node tests/size_budget.mjs
+
       - name: Test du connecteur Claude
         run: node connector/test.mjs
 

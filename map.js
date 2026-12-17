@@ -328,10 +328,16 @@
   const setStatus = (t) => { status.textContent = t; };
   const bboxParam = `${BBOX.s},${BBOX.w},${BBOX.n},${BBOX.e}`;
 
-  async function getJSON(url, cache = 'no-store') {
-    const r = await fetch(url, { cache });
-    if (!r.ok) throw new Error(r.status + ' ' + url);
-    return r.json();
+  // délai maximum : une requête bloquée (réseau mobile, GitHub lent) ne laisse plus le chargement tourner sans fin
+  async function getJSON(url, cache = 'no-store', ms = 25000) {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+    try {
+      const r = await fetch(url, { cache, signal: c.signal });
+      if (!r.ok) throw Object.assign(new Error(r.status + ' ' + url), { http: true });
+      return await r.json();
+    } catch (e) {
+      throw e.name === 'AbortError' ? new Error(`délai dépassé (${ms / 1000} s) : ${url}`) : e;
+    } finally { clearTimeout(t); }
   }
 
   // Extension : appels directs (permissions d'hôte). Site web (GitHub Pages) : fichiers data/live/
@@ -344,7 +350,9 @@
     let last;
     for (const b of bases) {
       const fresh = !STATIC_LIVE.includes(name);
-      try { return await getJSON(`${b}data/live/${name}${fresh ? `?t=${Date.now()}` : ''}`, fresh ? 'no-store' : 'default'); } catch (e) { last = e; }
+      const get = () => getJSON(`${b}data/live/${name}${fresh ? `?t=${Date.now()}` : ''}`, fresh ? 'no-store' : 'default');
+      // réseau coupé ou délai dépassé : un nouvel essai ; fichier absent (404) : pas la peine
+      try { return await get().catch((e) => { if (e.http) throw e; return get(); }); } catch (e) { last = e; }
     }
     throw last;
   }
@@ -1421,6 +1429,12 @@
   function notamAdHtml(icao) {
     const list = NOTAM.ad[icao] || [];
     if (!list.length) return `<h4>NOTAM aérodrome</h4>${notamNoneHtml(icao)}`;
+    if (NOTAM.lite) {   // seulement les références : le texte arrive, puis la section se remplit (ouverte ou non)
+      const fill = (html) => { const d = openedIcao === icao && detailBody.querySelector('details[data-sec="notam"]'); if (!d) return; const t = document.createElement('div'); t.innerHTML = html; d.innerHTML = t.firstElementChild.innerHTML; };
+      loadNotamAd().then(() => fill(fold('notam', notamAdHtml(icao))),
+        () => fill(fold('notam', `<h4>NOTAM aérodrome (${list.length})</h4><div class="warn">Texte des NOTAM non chargé (réseau) : vérifier sur SOFIA avant le vol.</div>`)));
+      return `<h4>NOTAM aérodrome (${list.length})</h4><p class="meta">Chargement du texte des NOTAM…</p>`;
+    }
     return `<h4>NOTAM aérodrome (${list.length})</h4>${list.map((n) => notamHtml(n)).join('')}
       <p class="meta small-print">Source SOFIA-Briefing (SIA) · collecte ${fmtT(NOTAM.generated)} · vérifier sur SOFIA avant le vol.</p>`;
   }
@@ -1521,10 +1535,18 @@
     if (!NOTAM.partial) return Promise.resolve(NOTAM);
     return notamFullP || (notamFullP = getLive('notam.json').then((d) => { NOTAM = d; markNewNotams(); drawFavs(); drawNotam(); drawAerodromes(); return d; }).catch((e) => { notamFullP = null; throw e; }));
   }
+  // texte des NOTAM d'aérodromes (fiche terrain) quand seul l'index est chargé ; notam.json complet le remplace s'il arrive avant
+  let notamAdP = null;
+  function loadNotamAd() {
+    if (!NOTAM.lite) return Promise.resolve(NOTAM);
+    return notamAdP || (notamAdP = getLive('notam_ad.json').then((d) => { if (NOTAM.lite) { NOTAM = d; markNewNotams(); drawFavs(); drawAerodromes(); } return NOTAM; })
+      .catch((e) => { notamAdP = null; throw e; }));
+  }
   async function loadNotamSup() {
     const st = [];
     try {
-      NOTAM = await getLive('notam_ad.json').catch(() => getLive('notam.json'));   // léger : NOTAM d'aérodromes + RTBA ; le reste à la demande
+      // démarrage : références des NOTAM d'aérodromes (badges, « nouveaux ») + RTBA ; le texte à l'ouverture d'une fiche, le reste à la demande
+      NOTAM = await getLive('notam_idx.json').catch(() => getLive('notam_ad.json')).catch(() => getLive('notam.json'));
       if (layerState.notam) loadNotamFull().catch(() => {});
       markNewNotams(); drawFavs();
       drawNotam(); drawAerodromes();

@@ -745,3 +745,12 @@ details.ad-mins summary { cursor: pointer; font-weight: 600; font-size: 13px; }
   .prep-form { grid-template-columns: minmax(0, 1fr); }
   .prep-form label { min-width: 0; }
 }
+
+/* carnet de vol en ligne (carnet.js) ; champs en 16 px pour que Safari iPhone ne zoome pas à la saisie */
+#carnet-dlg { max-width: min(96vw, 900px); max-height: 90vh; overflow: auto; }
+#carnet-dlg input { font-size: 16px; }
+#carnet-dlg .carnet-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; align-items: end; }
+#carnet-dlg .carnet-form label { display: flex; flex-direction: column; font-size: 12px; }
+#carnet-dlg .carnet-wrap { overflow-x: auto; margin: 8px 0; }
+#carnet-dlg table { border-collapse: collapse; font-size: 13px; }
+#carnet-dlg th, #carnet-dlg td { padding: 2px 6px; text-align: left; white-space: nowrap; }

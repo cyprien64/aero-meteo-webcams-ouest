@@ -50,3 +50,15 @@ jobs:
           (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock playwright@1.65.1 && npx playwright install --with-deps chromium webkit > /dev/null)
           python3 claude-app/build.py
           LIVE_PARTIAL=1 node tests/browser_test.mjs _site   # data/live du dépôt : sans status.json ni vigilance.json (pas de collecte)
+
+      - name: Test des règles de sécurité du carnet (PostgreSQL, 39 cas)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql
+          bash tests/test_supabase_rls.sh
+
+      - name: Aucune clé secrète Supabase dans le site
+        run: |
+          if grep -rEn 'service_role|sb_secret_' . --exclude-dir=.git --exclude-dir=docs --exclude-dir=tests --exclude-dir=lib --exclude-dir=node_modules --exclude-dir=.github; then
+            echo "Clé secrète Supabase trouvée : à retirer"; exit 1
+          fi

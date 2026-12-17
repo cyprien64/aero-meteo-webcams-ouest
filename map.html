@@ -26,6 +26,7 @@
     <button id="btn-layers" class="tb" title="Afficher ou masquer le panneau des couches (touche /  : rechercher)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5zM2 13l10 5 10-5M2 17.5l10 5 10-5"/></svg><span>Couches</span></button>
     <button id="btn-measure" class="tb"title="Cliquer des points sur la carte : distance, cap et temps de vol selon le vent prévu par plusieurs modèles"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17 17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2"/></svg><span>Mesurer</span></button>
     <button id="btn-hist" class="tb" title="Historique des préparations"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2"/></svg><span>Historique</span></button>
+    <button id="btn-carnet" class="tb" hidden title="Mon carnet de vol en ligne (pilotes invités)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6zM6 3v18M10 8h5M10 12h5"/></svg><span>Mon carnet</span></button>
     <button id="btn-clear" class="tb" title="Effacer la route, les mesures et les coupes tracées sur la carte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>Effacer</span></button>
     <div class="presets" id="presets" title="Affichages préréglés">
       <button data-preset="meteo" title="METAR, webcams, observations, vent, vigilance"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.8 8.2 4.9 4.9 0 0 1 17 18Z"/></svg>Météo</button>
@@ -176,6 +177,7 @@
   </aside>
 
   <script src="config.js"></script>
+  <script src="supabase-config.js"></script>
   <script src="lib/leaflet/leaflet.js"></script>
   <script src="lib/cluster/leaflet.markercluster.js"></script>
   <script src="lib/cluster/leaflet.featuregroup.subgroup.js"></script>

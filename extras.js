@@ -37,6 +37,15 @@
   const SW = navigator.serviceWorker, hadCtrl = !!(SW && SW.controller);
   let swNew = false;
   if (SW) SW.addEventListener('controllerchange', () => { swNew = hadCtrl; });
+  // carnet de vol en ligne (Supabase) : bouton visible seulement si supabase-config.js est rempli ; rien n'est chargé ni envoyé avant le clic
+  const SB = window.AWW_SUPABASE || {}, carnetBtn = $('#btn-carnet');
+  let carnetP = null;
+  const loadCarnet = () => carnetP || (carnetP = addScript('lib/supabase/supabase-2.110.4.js').then(() => addScript('carnet.js')).catch((e) => { carnetP = null; throw e; }));
+  if (SB.url && SB.key && carnetBtn) {
+    carnetBtn.hidden = false;
+    carnetBtn.addEventListener('click', () => loadCarnet().then(() => window.AWW_CARNET.open(), () => alert('Le carnet en ligne n\'a pas pu se charger (réseau ?).')));
+    if (/[?&]code=|[#&]access_token=|[?#&]error_description=/.test(location.href)) loadCarnet().then(() => window.AWW_CARNET.open(), () => {});   // retour du lien reçu par e-mail
+  }
   const reloadFirst = (sel) => { try { sessionStorage.setItem('aww.reopen', sel); } catch { /* ignore */ } location.reload(); };
   ['#btn-prep', '#btn-hist'].forEach((s) => $(s) && $(s).addEventListener('click', (e) => {
     if (window.AWW_PREP) return;

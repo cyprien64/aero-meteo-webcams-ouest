@@ -1604,6 +1604,8 @@ def write_status():
         st = STATUS.get(name, 'non exécuté')
         last_ok = NOW.isoformat() if st.startswith('ok') or st.startswith('repris') else (prev.get(name) or {}).get('last_ok')
         files[name] = {'state': st, 'last_ok': last_ok}
+        if not last_ok:   # jamais réussi : 'prev_missing' = le passage précédent le savait déjà (health.py n'alerte qu'une fois)
+            files[name]['prev_missing'] = name in prev and not (prev[name] or {}).get('last_ok')
     with open(os.path.join(OUT, 'status.json'), 'w', encoding='utf-8') as f:
         json.dump({'run': NOW.isoformat(), 'prev_run': prev_run, 'files': files}, f, ensure_ascii=False, indent=1)
     print('État :', {k: v['state'] for k, v in files.items()})

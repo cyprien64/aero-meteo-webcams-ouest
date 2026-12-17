@@ -43,7 +43,6 @@
       body = h('div'); msg = h('p', { className: 'carnet-msg', role: 'status' });
       dlg = h('dialog', { id: 'carnet-dlg', className: 'box glass' },
         h('div', { className: 'row' }, h('h3', { textContent: 'Mon carnet de vol en ligne' }), h('button', { className: 'btn', textContent: 'Fermer', onclick: () => dlg.close() })), msg, body);
-      dlg.style.cssText = 'max-width:min(96vw,900px);max-height:90vh;overflow:auto';
       document.body.append(dlg);
     }
     if (!dlg.open) dlg.showModal();
@@ -129,8 +128,8 @@
       h('tbody', {}, ...rows.map((r) => h('tr', {}, ...COLS.map((c) => h('td', { textContent: c === 'night' ? (r[c] ? 'oui' : '') : String(r[c] ?? '').slice(0, c === 'block_off' || c === 'block_on' ? 5 : 500) })),
         h('td', {}, h('button', { className: 'btn', textContent: 'Supprimer', onclick: del(r.id) }))))));
     return [h('p', { textContent: `Connecté : ${session.user.email || ''} — ${rows.length} vol(s).` }),
-      h('div', { className: 'row' }, ...COLS.map((c, i) => h('label', {}, `${HEAD[i]} `, inp[c])), h('button', { className: 'btn', textContent: 'Ajouter le vol', onclick: add })),
-      table,
+      h('div', { className: 'row carnet-form' }, ...COLS.map((c, i) => h('label', {}, `${HEAD[i]} `, inp[c])), h('button', { className: 'btn', textContent: 'Ajouter le vol', onclick: add })),
+      h('div', { className: 'carnet-wrap' }, table),
       h('div', { className: 'row' }, h('button', { className: 'btn', textContent: 'Exporter en CSV', onclick: csv }), h('button', { className: 'btn', textContent: 'Supprimer toutes mes données', onclick: wipe }), logout())];
   }
 

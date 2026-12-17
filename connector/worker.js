@@ -184,14 +184,16 @@ const AI_LIMIT = 20;   // questions par jour et par IP
 const aiCount = new Map();
 const AI_SYS = 'Tu aides un pilote VFR à lire les messages aéronautiques fournis. Règles : utilise UNIQUEMENT les données fournies, n\'invente rien ; '
   + 'si une information manque, écris « donnée absente » ; ne décide jamais à la place du pilote (pas de « tu peux partir » ni « vol déconseillé ») ; '
-  + 'aucun calcul de carburant, de masse ou de centrage. Réponds en français simple, 8 lignes au plus.';
+  + 'aucun calcul de carburant, de masse ou de centrage ; compare l\'heure de chaque message (groupe JJHHMMZ) à l\'heure actuelle donnée '
+  + 'et écris en première ligne « ATTENTION : METAR ancien » s\'il a plus d\'une heure. Réponds en français simple, 8 lignes au plus.';
 // NOTAM en vigueur du terrain, PERM compris (sa date de fin n'est pas une date)
 export const notamLive = (list, now = Date.now()) => (list || []).filter((x) => !x.to || Number.isNaN(Date.parse(x.to)) || Date.parse(x.to) > now);
-async function explainPrompt(id) {
+export async function explainPrompt(id, now = Date.now()) {
   const [m, t, n] = await Promise.all([data('metar'), data('taf'), data('notam_ad')]);
-  const mm = m.data.find((x) => x.icaoId === id), tt = t.data.find((x) => x.icaoId === id), nl = notamLive(n.ad[id]).slice(0, 15);
-  return [`Terrain ${id}.`, `METAR : ${mm ? mm.rawOb : 'donnée absente'}`, `TAF : ${tt ? tt.rawTAF : 'donnée absente'}`,
-    'NOTAM :' + (nl.length ? '\n' + nl.map((x) => `- ${x.ref} jusqu'à ${x.to || 'PERM'} : ${(x.efr || x.e || '').replace(/\s+/g, ' ').slice(0, 400)}`).join('\n') : ' aucun en vigueur'),
+  const all = notamLive(n.ad[id], now), nl = all.slice(0, 15);
+  const mm = m.data.find((x) => x.icaoId === id), tt = t.data.find((x) => x.icaoId === id);
+  return [`Heure actuelle : ${new Date(now).toISOString().slice(0, 16)}Z.`, `Terrain ${id}.`, `METAR : ${mm ? mm.rawOb : 'donnée absente'}`, `TAF : ${tt ? tt.rawTAF : 'donnée absente'}`,
+    `NOTAM${all.length > nl.length ? ` (${nl.length} premiers sur ${all.length} : dis qu'il en manque)` : ''} :` + (nl.length ? '\n' + nl.map((x) => `- ${x.ref} jusqu'à ${x.to || 'PERM'} : ${(x.efr || x.e || '').replace(/\s+/g, ' ').slice(0, 400)}`).join('\n') : ' aucun en vigueur'),
     'Explique simplement ce que disent ces messages pour ce terrain.'].join('\n');
 }
 async function explain(req, env, H) {

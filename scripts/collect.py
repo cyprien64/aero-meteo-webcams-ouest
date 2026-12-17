@@ -313,12 +313,15 @@ def collect_notam():
         save('notam.json', {'generated': NOW.isoformat(), 'horizon': horizon, 'source': 'SOFIA-Briefing (SIA/DGAC)',
                             'fir': fir_sorted, 'ad': ad, 'skip': skip, 'ok': ok})
         # ouverture de la carte : NOTAM d'aérodromes + activations RTBA seulement (-35 % à télécharger) ; le reste à la demande (couche NOTAM, préparation)
+        rtba = [n for n in fir_sorted if 'RTBA' in (n.get('e') or '') + (n.get('efr') or '')]
         save('notam_ad.json', {'generated': NOW.isoformat(), 'horizon': horizon, 'source': 'SOFIA-Briefing (SIA/DGAC)', 'partial': True,
-                               'fir_count': len(fir_sorted), 'fir': [n for n in fir_sorted if 'RTBA' in (n.get('e') or '') + (n.get('efr') or '')], 'ad': ad,
-                               'skip': skip, 'ok': ok})
+                               'fir_count': len(fir_sorted), 'fir': rtba, 'ad': ad, 'skip': skip, 'ok': ok})
+        # ouverture de la carte : références seulement (badges, NOTAM nouveaux : ~8 Ko au lieu de ~180 Ko compressés) ; le texte à l'ouverture d'une fiche
+        save('notam_idx.json', {'generated': NOW.isoformat(), 'horizon': horizon, 'source': 'SOFIA-Briefing (SIA/DGAC)', 'partial': True, 'lite': True,
+                                'fir_count': len(fir_sorted), 'fir': rtba, 'ad': {k: [{'ref': n['ref']} for n in v] for k, v in ad.items()}, 'skip': skip, 'ok': ok})
     except Exception as e:  # noqa: BLE001
         print('  NOTAM : échec', e)
-        fallback('notam.json'); fallback('notam_ad.json')   # notam_ad.json aussi : sinon il manque en ligne (et le bandeau NOTAM reste muet)
+        fallback('notam.json'); fallback('notam_ad.json'); fallback('notam_idx.json')   # notam_ad.json aussi : sinon il manque en ligne (et le bandeau NOTAM reste muet)
 
 
 # ---------------------------------------------------------------- SUP AIP (SIA)

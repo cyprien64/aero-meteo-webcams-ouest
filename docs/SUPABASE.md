@@ -26,7 +26,7 @@ Les noms de menus et d'options de Supabase changent souvent : chaque détail d'i
 10. **Essai** : se connecter soi-même, scanner le QR code, ajouter un vol, exporter le CSV, supprimer le vol, se déconnecter.
 
 ## Projet gratuit mis en pause
-Un projet gratuit sans activité pendant environ une semaine est mis en pause *(durée à vérifier dans la doc officielle)* : le carnet répond alors par une erreur. Le relancer depuis le tableau de bord (« Restore project »). Les données sont gardées pendant la pause *(délai de conservation à vérifier dans la doc officielle)*. Faire un export CSV de temps en temps.
+Un projet gratuit sans activité pendant une semaine est mis en pause (doc Supabase « Project Pausing »). Supabase prévient par e-mail une semaine avant, puis au moment de la pause. Le carnet affiche alors « Le carnet ne répond pas… ». Le relancer depuis le tableau de bord (« Restore project ») : données et réglages sont gardés, et la relance reste possible pendant 90 jours. Faire un export CSV de temps en temps.
 
 ## RGPD
 - Données : e-mail (compte) et vols. Finalité : tenir son carnet de vol personnel. Base légale : consentement du pilote invité. Hébergement : Supabase, région Europe.

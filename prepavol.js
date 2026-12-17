@@ -42,6 +42,8 @@
   // personnes à bord : pilote + passager avant + passagers arrière estimés à 75 kg chacun (même calcul que le plan de vol)
   const pobOf = (f) => 1 + (f.m2 > 0 ? 1 : 0) + (f.m3 > 0 ? Math.max(1, Math.round(f.m3 / 75)) : 0);
   console.assert(pobOf({ m2: 0, m3: 0 }) === 1 && pobOf({ m2: 70, m3: 150 }) === 4 && pobOf({ m2: 0, m3: 30 }) === 2, 'pobOf');
+  console.assert((() => { const s = segDistXY(1, 1, 0, 0, 2, 0), e = segDistXY(5, 0, 0, 0, 2, 0), d = destPt([43, 0], 90, 60), r = routeDist([43, 0.5], [[43, 0], [43, 1]]);
+    return Math.abs(s.d - 1) < 1e-9 && Math.abs(s.t - 0.5) < 1e-9 && e.t === 1 && Math.abs(d[0] - 43) < 0.01 && d[1] > 0.9 && d[1] < 1.5 && r.d < 0.01 && r.leg === 0; })(), 'segDistXY / destPt / routeDist');
   const UNP = (q) => [q[1] / 60, q[0] / (60 * Math.cos(rad(PROJ_LAT)))];
   function segDistXY(px, py, ax, ay, bx, by) {
     const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
@@ -3421,6 +3423,8 @@
     return { wca, gs: Math.max(20, tas * Math.cos(rad(wca)) - ws.spd * Math.cos(wa)) };
   }
   function legMinutes(dist, tc, w, tas) { return dist / windTriangle(tc, w, tas).gs * 60; }
+  console.assert((() => { const n = windTriangle(90, null, 100), h = windTriangle(90, { dir: 90, spd: 20 }, 100), c = windTriangle(90, { dir: 0, spd: 20 }, 100);
+    return Math.abs(n.gs - 100) < 1e-6 && Math.abs(n.wca) < 1e-6 && Math.abs(h.gs - 80) < 1e-6 && Math.abs(c.wca + 11.54) < 0.05 && Math.abs(legMinutes(100, 90, { dir: 90, spd: 20 }, 100) - 75) < 1e-6; })(), 'windTriangle / legMinutes');
   // régime le plus proche d'une altitude (types dont les régimes sont nommés « 5500 ft - … »), sinon celui choisi
   function regimeFor(T, alt, rg) {
     const rs = T.regimes.filter((r) => regFt(r.name) != null);

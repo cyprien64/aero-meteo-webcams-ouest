@@ -36,3 +36,15 @@ jobs:
         run: |
           (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock eslint@9.39.5 globals@16.5.0)
           tests/node_modules/.bin/eslint -c tests/eslint.config.mjs *.js data/*.js
+
+      - name: Test des règles de sécurité du carnet (PostgreSQL, 39 cas)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql
+          bash tests/test_supabase_rls.sh
+
+      - name: Aucune clé secrète Supabase dans le site
+        run: |
+          if grep -rEn 'service_role|sb_secret_' . --exclude-dir=.git --exclude-dir=docs --exclude-dir=tests --exclude-dir=lib --exclude-dir=node_modules --exclude-dir=.github; then
+            echo "Clé secrète Supabase trouvée : à retirer"; exit 1
+          fi

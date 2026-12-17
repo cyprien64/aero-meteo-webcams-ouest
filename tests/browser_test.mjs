@@ -40,7 +40,7 @@ async function run(name) {
   const st = await page.evaluate(() => { let poly = 0; try { window.AWW.map.eachLayer((l) => { if (l instanceof L.Polygon) poly++; }); } catch { poly = -1; } return { poly, alert: !!document.querySelector('[role=alert]'), log: (window.AWW_LOG && window.AWW_LOG.lines || []).filter((l) => /\[ERREUR\]/.test(l) && !/fetch|Load failed|NetworkError|network|http \d/i.test(l)) }; });   // sites extérieurs coupés par le test : échecs réseau attendus
   if (st.poly < 100) say(`carte : ${st.poly} zones dessinées (attendu > 100 : espaces aériens et zones)`);
   if (st.alert) say('bandeau « erreur au démarrage » affiché');
-  st.log.filter((l) => !(process.env.LIVE_PARTIAL && /Error: 404 data\/live\//.test(l))).forEach((l) => say(`journal : ${l}`));   // LIVE_PARTIAL : test de pull request, sans collecte (data/live du dépôt, incomplet)
+  st.log.filter((l) => !(process.env.LIVE_PARTIAL && /Error: 404 data\/live\/|\[ERREUR\] (Sources de données|Vigilance) /.test(l))).forEach((l) => say(`journal : ${l}`));   // LIVE_PARTIAL : test de pull request, sans collecte (data/live du dépôt, incomplet)
 
   // 2. préparation Pau → Biarritz par lien partagé (départ dans 2 h)
   const t = new Date(Date.now() + 2 * 3600e3); t.setUTCMinutes(0, 0, 0);

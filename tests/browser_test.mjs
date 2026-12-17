@@ -2,7 +2,7 @@
 // Le site publié (_site) est servi en local ; Open-Meteo et tout site extérieur sont coupés (météo de secours, pas de fonds de carte).
 // Cas joués : démarrage avec TOUTES les couches cochées (réglage enregistré d'un utilisateur), puis une préparation Pau → Biarritz.
 // Échec (code 1) à la moindre erreur JavaScript, au bandeau « erreur au démarrage » ou si la carte / la préparation ne s'affichent pas.
-// Usage : node tests/browser_test.mjs <dossier du site> [port]   ·   BROWSERS=chromium,webkit (défaut) ou chrome (Chrome installé)
+// LIVE_PARTIAL=1 : data/live incomplet toléré (pull request sans collecte). Usage : node tests/browser_test.mjs <dossier du site> [port]   ·   BROWSERS=chromium,webkit (défaut) ou chrome (Chrome installé)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -40,7 +40,7 @@ async function run(name) {
   const st = await page.evaluate(() => { let poly = 0; try { window.AWW.map.eachLayer((l) => { if (l instanceof L.Polygon) poly++; }); } catch { poly = -1; } return { poly, alert: !!document.querySelector('[role=alert]'), log: (window.AWW_LOG && window.AWW_LOG.lines || []).filter((l) => /\[ERREUR\]/.test(l) && !/fetch|Load failed|NetworkError|network|http \d/i.test(l)) }; });   // sites extérieurs coupés par le test : échecs réseau attendus
   if (st.poly < 100) say(`carte : ${st.poly} zones dessinées (attendu > 100 : espaces aériens et zones)`);
   if (st.alert) say('bandeau « erreur au démarrage » affiché');
-  st.log.forEach((l) => say(`journal : ${l}`));
+  st.log.filter((l) => !(process.env.LIVE_PARTIAL && /Error: 404 data\/live\//.test(l))).forEach((l) => say(`journal : ${l}`));   // LIVE_PARTIAL : test de pull request, sans collecte (data/live du dépôt, incomplet)
 
   // 2. préparation Pau → Biarritz par lien partagé (départ dans 2 h)
   const t = new Date(Date.now() + 2 * 3600e3); t.setUTCMinutes(0, 0, 0);
@@ -50,6 +50,16 @@ async function run(name) {
   else {
     const r = await page.evaluate(() => ({ legs: document.querySelectorAll('table.legs tr').length, txt: /Route LFBP\b[^\n]*LFBZ/i.test(document.body.innerText) }));
     if (r.legs < 2 || !r.txt) say(`préparation Pau → Biarritz incomplète (${r.legs} lignes de log de nav)`);
+  }
+  // 3. avion sans bras de levier ni enveloppe (Grob D-EPDH, données à compléter) : le centrage doit être dit « non calculé », jamais bon
+  await page.goto(`http://localhost:${PORT}/map.html?p=1#vol=${b64(JSON.stringify({ dep: 'LFBP', arr: 'LFBZ', ft: 2500, m1: 75, m2: 70, m3: 0, fuel: 80, reg: 'D-EPDH', time: t.toISOString() }))}`);
+  await page.reload();
+  if (!await page.waitForSelector('[role=tab][data-tab=res]', { timeout: 60000 }).then(() => true, () => false)) say('préparation sans bras de levier (D-EPDH) : pas de résultat en 60 s');
+  else {
+    const c = await page.evaluate(() => { const t = document.body.textContent, wi = document.querySelector('[id^=pf-wi]'); return { inconnu: /Centrage non calculé/.test(t), etSi: !!wi && /centrage non calculé/.test(wi.textContent), faux: /centrage [0-9.,]+ m ✅/.test(t) }; });
+    if (!c.inconnu) say('avion sans bras de levier : « Centrage non calculé » absent');
+    if (!c.etSi) say('avion sans bras de levier : la ligne « Et si… » ne dit pas « centrage non calculé »');
+    if (c.faux) say('avion sans bras de levier : centrage affiché comme bon (✅)');
   }
   errs.forEach(say);
   console.log(`${name} : ${st.poly} zones, préparation ${ok ? 'affichée' : 'ABSENTE'}, ${errs.length} erreur(s) JavaScript`);

@@ -2,3 +2,7 @@
 name = "aero-meteo-mcp"
 main = "worker.js"
 compatibility_date = "2026-11-01"
+
+# Workers AI (assistant /explain, offre gratuite)
+[ai]
+binding = "AI"

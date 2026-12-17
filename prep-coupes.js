@@ -198,7 +198,7 @@
       c.lv = GLV.map((l) => {
         const rh = g(`relative_humidity_${l}hPa`); let cc = g(`cloud_cover_${l}hPa`);
         if (cc == null && rh != null) cc = Math.max(0, Math.min(100, (rh - 75) / 25 * 100));
-        return { l, z: g(`geopotential_height_${l}hPa`) * 3.281, T: g(`temperature_${l}hPa`), rh, cc: cc ?? 0, ws: g(`wind_speed_${l}hPa`), wd: g(`wind_direction_${l}hPa`) };
+        return { l, z: g(`geopotential_height_${l}hPa`) != null ? g(`geopotential_height_${l}hPa`) * 3.281 : null, T: g(`temperature_${l}hPa`), rh, cc: cc ?? 0, ws: g(`wind_speed_${l}hPa`), wd: g(`wind_direction_${l}hPa`) };
       }).filter((x) => x.z != null && !isNaN(x.z) && x.T != null);
       c.frz = g('freezing_level_height') != null ? g('freezing_level_height') * 3.281 : null;
       c.rr = g('precipitation'); c.cape = g('cape'); c.wc = g('weather_code');

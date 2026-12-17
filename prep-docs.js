@@ -76,6 +76,9 @@
     }
   }
 
+  // nom de feuille Excel : lettres, chiffres, tiret ; 31 caractères au plus
+  const sheetName = (s) => String(s || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 31) || 'Avion';
+  console.assert(sheetName('F-A&B/C') === 'F-ABC' && sheetName('') === 'Avion' && sheetName('x'.repeat(40)).length === 31);
   async function buildXlsx(b, opts = {}) {
     if (!window.JSZip) throw new Error('Bibliothèque JSZip absente.');
     const [buf, meta] = await Promise.all([
@@ -83,7 +86,7 @@
       fetch('data/template/log_meta.json').then((r) => r.json()),
     ]);
     const zip = await JSZip.loadAsync(buf);
-    const T = b.f.T, ac = b.f.ac, reg = ac.reg;
+    const T = b.f.T, ac = b.f.ac, reg = sheetName(ac.reg);
     const layoutName = T.sheet || 'F-XXXX';
     const own = meta.sheets[ac.baseReg] && meta.sheets[ac.baseReg].legs.length ? ac.baseReg : layoutName;
     const M = meta.sheets[own];
@@ -93,7 +96,7 @@
     // ---- en-tête, date, étape
     const date = b.depT.toLocaleDateString('fr-FR', { timeZone: 'UTC' });
     sh.set('N5', `${date}  ${utc(b.depT)}`); sh.set('J3', date);
-    sh.set('E34', reg);
+    sh.set('E34', ac.reg);
     sh.set('N6', b.f.dep); sh.set('O6', b.f.arr); sh.set('P6', '');
     if (b.f.pil) sh.set('R5', short(b.f.pil, 14));
 
@@ -139,6 +142,7 @@
     let legs = b.legs.slice(), pts = b.ids.slice(), coords = b.pts.slice();
     const slots = M.legs.length;
     const warn = [];
+    if (b.varKnown === false) warn.push('Variation magnétique inconnue : routes VRAIES.');
     if (legs.length > slots) {   // trop de branches : on regroupe les points de contournement consécutifs
       warn.push(`Route de ${legs.length} branches : le modèle n'en contient que ${slots}, les dernières sont regroupées.`);
     }
@@ -147,6 +151,7 @@
       if (id.startsWith('DT')) return `${id} ${coords[i][0].toFixed(2)}N ${Math.abs(coords[i][1]).toFixed(2)}${coords[i][1] < 0 ? 'W' : 'E'}`;
       const r = resolvePt(id);
       if (r && r.kind === 'vfr') return short(`${id.split('-')[1]} ${r.desc}`, 22);
+      if (r && r.kind === 'pt') return short(r.desc || r.name || id, 22);
       const a = A.aptByIcao[id]; return short((a ? a.name : id).toUpperCase(), 16);
     };
     const nUse = Math.min(legs.length, slots);
@@ -229,6 +234,7 @@
     if (window.AWW_saveBriefing) await window.AWW_saveBriefing(a.download, blob);
     if (opts.histId) await histSave(opts.histId, a.download, blob);
     document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
     if (warn.length) $('#pf-out').insertAdjacentHTML('beforeend', `<div class="warn">${esc(warn.join(' '))}</div>`);
     return blob;
   }
@@ -375,7 +381,7 @@
     const body = [];
     const ptRow = (id, i) => {
       const isDt = id.startsWith('DT'), a = A.aptByIcao[id], vr = !a && !isDt ? resolvePt(id) : null;
-      const name = isDt ? `${id} (${b.pts[i][0].toFixed(3)} ${b.pts[i][1].toFixed(3)})` : vr ? `${id} - ${vr.desc}` : `${id}${a ? ' ' + a.name : ''}`;
+      const name = isDt ? `${id} (${b.pts[i][0].toFixed(3)} ${b.pts[i][1].toFixed(3)})` : vr ? `${id} - ${vr.desc || vr.name}` : `${id}${a ? ' ' + a.name : ''}`;
       const req = `${Math.max(0, fuelLeft)} L`;
       const freqs = i === 0 ? depFreqs : i === b.pts.length - 1 ? arrFreqs : (isDt ? b.detours.find((d) => d.id === id).around ? `contournement ${b.detours.find((d) => d.id === id).around}` : '' : '');
       const hEst = i === 0 ? utc(b.depT) : utc(b.legs[i - 1].eto);
@@ -390,7 +396,7 @@
           lg.dist.toFixed(0), `${lg.min}'`, '', '', `${lg.fuel} L`, '', freqTxt(lg)]);
       }
     });
-    body.push([{ content: 'Totaux', colSpan: 2, styles: { fontStyle: 'bold', halign: 'right' } }, b.totDist.toFixed(0), `${b.totMin}'`, utc(b.eta), '', `${b.totFuel} L`, '', `Étape ${b.totFuel} L + dégt ${b.altLeg ? b.altLeg.fuel : 0} L + RF ${b.resFuel} L = ${b.reqFuel} L requis · à bord ${b.loaded} L`]);
+    body.push([{ content: 'Totaux', colSpan: 2, styles: { fontStyle: 'bold', halign: 'right' } }, b.totDist.toFixed(0), `${b.totMin}'`, utc(b.eta), '', `${b.totFuel} L`, '', `Étape ${b.totFuel} L + dégt ${b.altLeg ? b.altLeg.fuel : 0} L + RF ${b.resFuel} L${b.wxRes ? ` + météo ${b.wxRes.L} L` : ''} = ${b.reqFuel} L requis · à bord ${b.loaded} L`]);
     if (b.altLeg) {
       const av = b.altInfo && b.altInfo.v;
       body.push([{ content: 'DÉROUTEMENT', colSpan: 9, styles: { fillColor: [255, 236, 210], fontStyle: 'bold' } }]);
@@ -409,27 +415,29 @@
     // page 2 du log : masse & centrage, performances, carburant
     newPage('landscape', 'LOG DE NAVIGATION - MASSE, CENTRAGE ET PERFORMANCES');
     const mb = b.mb;
+    const cgTxt = (st) => (st === 'ok' ? 'Centrage OK' : st === 'out' ? 'HORS LIMITES' : 'enveloppe inconnue');
+    console.assert(cgTxt('unknown') === 'enveloppe inconnue' && cgTxt('out') === 'HORS LIMITES');
     const n3 = (v) => (typeof v === 'number' ? v.toFixed(3) : 'à compléter');
     table(['Élément', 'Masse (kg)', 'Bras (m)', 'Moment'], mb.rows.map((r) => [r[0], r[1].toFixed(0), n3(r[2]), typeof r[2] === 'number' ? (r[1] * r[2]).toFixed(1) : '-']).concat([
       [{ content: 'Total décollage', styles: { fontStyle: 'bold' } }, { content: mb.mass.toFixed(0), styles: { fontStyle: 'bold' } }, { content: n3(mb.cg), styles: { fontStyle: 'bold' } }, mb.mom != null ? mb.mom.toFixed(1) : '-'],
-      ['MTOW / marge', `${b.f.T.mtow} / ${Math.round(b.f.T.mtow - mb.mass)}`, mb.cg == null ? (b.f.T.cgLimits ? `limites ${b.f.T.cgLimits.join(' - ')} m` : 'centrage à calculer') : mb.inEnv(mb.cg, mb.mass) ? 'Centrage OK' : 'HORS LIMITES', ''],
-      ['Masse à l\'atterrissage (est.)', b.landMass.toFixed(0), n3(mb.ldgCg), mb.ldgCg == null ? '' : mb.inEnv(mb.ldgCg, b.landMass) ? 'Centrage OK' : 'HORS LIMITES'],
+      ['MTOW / marge', `${b.f.T.mtow} / ${Math.round(b.f.T.mtow - mb.mass)}`, mb.cg == null ? (b.f.T.cgLimits ? `limites ${b.f.T.cgLimits.join(' - ')} m` : 'centrage à calculer') : cgTxt(mb.status(mb.cg, mb.mass)), ''],
+      ['Masse à l\'atterrissage (est.)', b.landMass.toFixed(0), n3(mb.ldgCg), mb.ldgCg == null ? '' : cgTxt(mb.status(mb.ldgCg, b.landMass))],
     ]), { x: M, width: 125, size: 8, keepY: true });
     const yMb = doc.lastAutoTable.finalY;
     // enveloppe de centrage
     const gx = M + 132, gy = 22, gw = 70, gh = 55;
-    const env = b.f.T.envelope || [[0.2, 0], [0.2, b.f.T.mtow], [0.6, b.f.T.mtow], [0.6, 0]], arms = env.map((p) => p[0]), masses = env.map((p) => p[1]).filter((m) => m > 0);
+    const env = b.f.T.envelope || [[0.2, 0], [0.2, b.f.T.mtow], [0.6, b.f.T.mtow], [0.6, 0]], arms = env.map((p) => p[0]).concat([mb.cg, mb.ldgCg].filter((v) => typeof v === 'number')), masses = env.map((p) => p[1]).filter((m) => m > 0);
     const aMin = Math.min(...arms) - 0.03, aMax = Math.max(...arms) + 0.03, mMin = Math.min(...masses) - 150, mMax = b.f.T.mtow + 30;
     const X = (a) => gx + (a - aMin) / (aMax - aMin) * gw, Y = (m) => gy + gh - (Math.max(mMin, m) - mMin) / (mMax - mMin) * gh;
     doc.setDrawColor(150); doc.setLineWidth(.2); doc.rect(gx, gy, gw, gh);
     doc.setDrawColor(0, 102, 153); doc.setLineWidth(.6);
     const envPts = env.map((p) => [X(p[0]), Y(p[1])]);
-    for (let i = 0; i < envPts.length - 1; i++) doc.line(envPts[i][0], envPts[i][1], envPts[i + 1][0], envPts[i + 1][1]);
+    if (mb.env) for (let i = 0; i < envPts.length - 1; i++) doc.line(envPts[i][0], envPts[i][1], envPts[i + 1][0], envPts[i + 1][1]);
     const ptsMb = mb.cg == null ? [] : [[mb.cg, mb.mass, 'TO'], [mb.ldgCg, b.landMass, 'LDG']];
     ptsMb.forEach(([a, m, l]) => { doc.setFillColor(l === 'TO' ? 220 : 30, l === 'TO' ? 30 : 140, 30); doc.circle(X(a), Y(m), 1.1, 'F'); doc.setFontSize(6.5); doc.text(l === 'TO' ? 'Décollage' : 'Atterr.', X(a) + 1.8, Y(m) + (l === 'TO' ? -1.2 : 3)); });
     if (ptsMb.length) doc.line(X(ptsMb[0][0]), Y(ptsMb[0][1]), X(ptsMb[1][0]), Y(ptsMb[1][1]));
     doc.setFontSize(6.5); doc.setTextColor(90);
-    doc.text(latin(`Enveloppe de centrage ${b.f.T.label} (bras m / masse kg)`), gx, gy - 1.5);
+    doc.text(latin(`Enveloppe de centrage ${b.f.T.label} (bras m / masse kg)${mb.env ? '' : ' : enveloppe inconnue'}`), gx, gy - 1.5);
     doc.text(aMin.toFixed(2), gx, gy + gh + 3); doc.text(aMax.toFixed(2), gx + gw, gy + gh + 3, { align: 'right' });
     doc.text(String(Math.round(mMax)), gx - 1, gy + 2, { align: 'right' }); doc.text(String(Math.round(mMin)), gx - 1, gy + gh, { align: 'right' });
     doc.setTextColor(0);
@@ -505,7 +513,7 @@
         rows.push(['Arrivée par', `Rm ${r3(lN.tm)}° depuis ${lN.from} — descendre pour l'altitude du tour de piste (${(v.tdp || [])[0] || 'voir VAC'})`]);
         rows.push(['Derniers contacts', lN.airspaces.slice(-4).map((s) => `${s.name} : ${s.call} ${s.freq}`).join('\n') || 'Classe G - SIV / A/A']);
         if (t.ldg) rows.push(['Atterrissage (manuel)', `${t.ldg} m (depuis 15 m) pour ${t.len ? t.len + ' m de piste' : 'piste ?'} ${t.grass ? '(herbe)' : '(dur)'} — masse ${Math.round(b.landMass)} kg`]);
-        rows.push(['Carburant à l\'arrivée', `${b.loaded - b.totFuel} L estimés (réserve + dégagement requis : ${b.resFuel + (b.altLeg ? b.altLeg.fuel : 0)} L)`]);
+        rows.push(['Carburant à l\'arrivée', `${b.loaded - b.totFuel} L estimés (réserve + dégagement + météo requis : ${b.reqFuel - b.totFuel} L)`]);
         rows.push(['Vitesses d\'approche', Object.entries(b.f.T.speeds).filter(([k]) => /Vapp|Vatt/.test(k)).map(([k, s]) => `${k} : ${s} kt`).join(' · ')]);
         if (b.altLeg) rows.push(['Dégagement', `${b.altLeg.to} : Rm ${r3(b.altLeg.tm)}°, ${b.altLeg.dist.toFixed(0)} NM, ${b.altLeg.min} min, ${b.altLeg.fuel} L`]);
       }
@@ -523,9 +531,11 @@
       if (cams.length) { h2('Webcams à proximité'); cams.forEach((c) => para(`- ${c.s.n} (${c.d.toFixed(0)} km) : ${c.s.u}`, { size: 7.5, gap: .3 })); }
       if (t.v) para(`VAC officielle (cycle ${b.vacCycle || '?'}) : ${t.v.url}`, { size: 7.5, color: [0, 80, 160] });
     };
+    const missing = [];   // pages demandées mais absentes du PDF : signalées à l'utilisateur
     try {
       const nm = await renderNavMap(b, progress);
-      if (nm) {
+      if (!nm) missing.push('carte OACI');
+      else {
         newPage('landscape', 'CARTE DE NAVIGATION - OACI-VFR 1/500 000');
         const maxW = W - 2 * M, maxH = H - 30;
         const sc = Math.min(maxW / nm.w, maxH / nm.h);
@@ -534,16 +544,17 @@
         doc.text(latin(`Fond : carte OACI-VFR © IGN / SIA (édition en vigueur sur la Géoplateforme) · repères toutes les 5 min de vol (étiquette toutes les 10 min) · cartouches : temps, cap magnétique, distance, vitesse sol par branche.`), M, H - 9);
         doc.setTextColor(0);
       }
-    } catch (e) { console.warn('carte OACI', e); }
+    } catch (e) { console.warn('carte OACI', e); missing.push('carte OACI'); }
     try {   // photo du terrain d'arrivée avec le schéma du tour de piste (déjà chargée dans le résumé, sinon chargée ici)
       const ph = b.arrPhoto || await airfieldPhoto(b);
-      if (ph) {
+      if (!ph) missing.push('photo du terrain');
+      else {
         newPage('landscape', latin(`TERRAIN D'ARRIVEE ${b.f.arr} - PHOTO ET SCHEMA DU TOUR DE PISTE`));
         const maxW = W - 2 * M, maxH = H - 30, sc = Math.min(maxW / ph.w, maxH / ph.h);
         doc.addImage(ph.url, 'JPEG', M + (maxW - ph.w * sc) / 2, 18, ph.w * sc, ph.h * sc);
         doc.setFontSize(6.5); doc.setTextColor(90); doc.text(latin('Photo Esri World Imagery, pistes OpenStreetMap. Schema indicatif (cote et altitude d\'apres la VAC) : le circuit officiel est sur la VAC.'), M, H - 8); doc.setTextColor(0);
       }
-    } catch (e) { console.warn('photo terrain', e); }
+    } catch (e) { console.warn('photo terrain', e); missing.push('photo du terrain'); }
     // bande de carte (strip-map) : une image OACI par branche ; branches est-ouest en bandes horizontales (2 l'une sous l'autre),
     // branches nord-sud en bandes verticales (2 côte à côte) ; une nouvelle page quand l'orientation change
     try {
@@ -552,7 +563,7 @@
       for (let i = 0; i < legs.length; i++) {
         const lg = legs[i], k = b.legs.indexOf(lg), vert = Math.abs(Math.sin(rad(lg.tc))) < 0.6;
         const st = await renderNavMap({ ...b, pts: [lg.a, lg.b], ids: [lg.from, lg.to], legs: [lg], altLeg: null }, (t) => progress && progress(t.replace('carte OACI', `bande de carte ${i + 1}/${legs.length}`)), { ratio: vert ? 132 / 168 : 277 / 82 });
-        if (!st) break;
+        if (!st) { missing.push('bandes de carte'); break; }
         if (page !== (vert ? 'v' : 'h') || slot === 2) { newPage('landscape', 'BANDE DE CARTE PAR BRANCHE - OACI-VFR 1/500 000'); page = vert ? 'v' : 'h'; slot = 0; }
         const bw = vert ? (W - 2 * M - 4) / 2 : W - 2 * M, bh = vert ? H - 32 : (H - 26) / 2 - 8;
         const x0 = vert ? M + slot * (bw + 4) : M, y0 = vert ? 19 : 19 + slot * (H - 26) / 2, sc = Math.min(bw / st.w, bh / st.h);
@@ -562,7 +573,7 @@
         doc.addImage(st.url, 'JPEG', x0 + (bw - st.w * sc) / 2, y0 + (vert ? 8 : 5), st.w * sc, st.h * sc);
         slot++;
       }
-    } catch (e) { console.warn('bande de carte', e); }
+    } catch (e) { console.warn('bande de carte', e); missing.push('bandes de carte'); }
     if (b.gramet && !b.gramet.err) {
       try {
         const cv = document.createElement('canvas'); cv.width = 2000; cv.height = 1000; drawGramet(cv, b.gramet, b);
@@ -573,8 +584,8 @@
         doc.setFontSize(6.5); doc.setTextColor(90);
         doc.text(latin(`Prévision modèle Open-Meteo (niveaux 1000 à 500 hPa) à l'heure de passage · givrage = nuage ou HR >= 90 % entre 0 et -15 °C · indicatif : à confronter aux TEMSI / WINTEM. GRAMET officiel : ${ogimetUrl(b)}`), M, H - 9, { maxWidth: W - 2 * M });
         doc.setTextColor(0);
-      } catch (e) { console.warn('gramet pdf', e); }
-    }
+      } catch (e) { console.warn('gramet pdf', e); missing.push('GRAMET'); }
+    } else if (b.gramet) missing.push('GRAMET');
     progress('PDF : briefings départ / arrivée…');
     briefTerrain(b.depInfo, 'DÉPART');
     briefTerrain(b.arrInfo, 'ARRIVÉE');
@@ -599,7 +610,7 @@
       MOUNTAIN_RULES.forEach((r) => para('- ' + r, { size: 7.5, gap: .4 }));
     }
     progress('PDF : croquis…');
-    drawSketch(doc, b, M, y + 1, W - 2 * M, 110, latin); y += 115;
+    ensure(116); drawSketch(doc, b, M, y + 1, W - 2 * M, 110, latin); y += 115;
     if (b.detours.length) {
       h2('Points de contournement');
       table(['Point', 'Position', 'Contourne'], b.detours.map((d) => [d.id, `${d.p[0].toFixed(4)} ${d.p[1].toFixed(4)}`, d.around]), { size: 8 });
@@ -610,7 +621,7 @@
       const cw = W - 2 * M, ch = cw * 0.33; ensure(ch + 22); h2('Coupe verticale');
       doc.addImage(cut, 'JPEG', M, y, cw, ch); y += ch + 2;
       para(`Rose : profil prévu (montée et descente comprises)${cutGeom(b.vprofile, b).opt ? ' · vert pointillé : profil conseillé' : ''} · espaces colorés par classe (A rouge, C bleu foncé, D bleu, E vert), contour rouge = traversé à l'altitude prévue · gris : nuages (rouge clair : givrage) · bleu pointillé : isotherme 0 °C${nightAlong(b) != null ? ' · zone sombre : nuit aéronautique' : ''}. Altitudes en ft, distances en NM.`, { size: 7, color: [90, 90, 90] });
-    } else { h2('Coupe verticale'); drawProfilePdf(doc, b, M, y + 1, W - 2 * M, 62); y += 72; }
+    } else { ensure(74); h2('Coupe verticale'); drawProfilePdf(doc, b, M, y + 1, W - 2 * M, 62); y += 72; }
     h2('Météo le long de la route (prévision modèle à l\'heure de passage)');
     if (b.wxRoute && b.wxRoute.pts) {
       table(['Heure', 'Pos.', 'Avis', 'Nuages bas', 'Base est.', 'Visi', 'Pluie', 'Rafales', 'Détail'], b.wxRoute.pts.map((p) => [utc(p.at), `${p.along.toFixed(0)} NM`,
@@ -712,6 +723,7 @@
     // première page vide créée par jsPDF ? (non : la 1re page est le log)
 
     // ---------------------------------------------------------------- 4. VAC jointes (pdf-lib)
+    if (missing.length) $('#pf-out').insertAdjacentHTML('beforeend', `<div class="warn">Pages absentes du PDF (${esc(b.f.dep + '-' + b.f.arr)}) : ${esc([...new Set(missing)].join(', '))}.</div>`);
     if (opts.raw) return doc.output('arraybuffer');
     const name = `briefing_${b.userIds.join('-')}_${b.f.ac.reg}_${b.depT.toISOString().slice(0, 10)}.pdf`;
     await finishPdf([doc.output('arraybuffer')], [b.f.dep, b.f.arr, b.f.alt], name, progress, opts.histId);
@@ -720,7 +732,12 @@
     let bytes = parts[0];
     const vacIds = vacList.filter(Boolean).filter((v, i, a) => a.indexOf(v) === i && PV.vac().data[v]);
     const failed = [];
-    if (window.PDFLib && (vacIds.length || parts.length > 1)) {
+    const joinFail = (why) => {   // voyage : sans assemblage il ne resterait que la synthèse
+      if (parts.length > 1) throw new Error(`Assemblage du PDF du voyage impossible : ${why}`);
+      failed.length = 0; failed.push(...vacIds);
+    };
+    if (!window.PDFLib && (vacIds.length || parts.length > 1)) joinFail('pdf-lib absent');
+    else if (vacIds.length || parts.length > 1) {
       try {
         const out = await PDFLib.PDFDocument.load(parts[0]);
         for (const p of parts.slice(1)) { const src = await PDFLib.PDFDocument.load(p); (await out.copyPages(src, src.getPageIndices())).forEach((pg) => out.addPage(pg)); }
@@ -735,7 +752,7 @@
           } catch (e) { failed.push(id); }
         }
         bytes = await out.save();
-      } catch (e) { console.warn('pdf-lib', e); }
+      } catch (e) { console.warn('pdf-lib', e); joinFail(e.message); }
     }
     const blob = new Blob([bytes], { type: 'application/pdf' });
     if (window.AWW_saveBriefing) await window.AWW_saveBriefing(name, blob);
@@ -743,6 +760,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => window.open(url, '_blank'), 300);
+    setTimeout(() => URL.revokeObjectURL(url), 300000);
     if (failed.length) $('#pf-out').insertAdjacentHTML('beforeend', `<div class="warn">VAC ${failed.join(', ')} non jointes ${A.IS_EXT ? '' : '(le SIA bloque le téléchargement depuis une page web : l\'extension Chrome les joint automatiquement)'} — liens dans le PDF.</div>`);
   }
   // PDF d'un voyage : page de synthèse + briefing complet de chaque étape + VAC
@@ -766,7 +784,7 @@
       startY: 22, theme: 'grid', styles: { fontSize: 8.5, cellPadding: 1.4 }, headStyles: { fillColor: [0, 102, 153] },
       head: [['#', 'Étape', 'Départ', 'Arrivée', 'Durée', 'Dist.', 'À bord', 'Conso', 'Reste', 'Requis', 'Dernier déc.'].map(latin)],
       body: trip.map((b) => {
-        const rem = Math.round(b.loaded - b.totFuel), need = b.resFuel + (b.altLeg ? b.altLeg.fuel : 0);
+        const rem = Math.round(b.loaded - b.totFuel), need = b.reqFuel - b.totFuel;
         return [b.stage, latin(b.ids.filter((x) => !x.startsWith('DT')).join(' - ')), utc(b.depT), utc(b.eta), hhmm(b.totMin), `${b.totDist.toFixed(0)} NM`, `${b.loaded} L`, `${b.totFuel} L`,
           { content: `${rem} L`, styles: { textColor: rem >= need ? [20, 130, 40] : [190, 20, 20], fontStyle: 'bold' } }, `${need} L`, b.night ? utc(b.night.latestDep) : '-'];
       }).concat([['', 'TOTAL', '', '', hhmm(totMin), `${totDist.toFixed(0)} NM`, '', `${totFuel} L`, '', '', '']]),
@@ -775,8 +793,8 @@
     const para = (t, col = [0, 0, 0], size = 9, bold = false) => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(...col); doc.splitTextToSize(latin(t), W - 2 * M).forEach((l) => { doc.text(l, M, y); y += size * 0.45; }); y += 1.5; doc.setTextColor(0); };
     para('Check-list carburant et horaires', [0, 80, 130], 11, true);
     trip.forEach((b) => {
-      const rem = Math.round(b.loaded - b.totFuel), need = b.resFuel + (b.altLeg ? b.altLeg.fuel : 0);
-      para(`[ ] Étape ${b.stage} ${b.f.dep}-${b.f.arr} : ${b.loaded} L au départ, ${b.totFuel} L consommés, reste ${rem} L à l'arrivée pour ${need} L requis (dégagement ${b.altLeg ? b.altLeg.fuel : 0} + réserve ${b.resFuel}) ${rem >= need ? 'OK' : '-> AVITAILLER à ' + b.f.dep}.`, rem >= need ? [0, 0, 0] : [190, 20, 20]);
+      const rem = Math.round(b.loaded - b.totFuel), need = b.reqFuel - b.totFuel;
+      para(`[ ] Étape ${b.stage} ${b.f.dep}-${b.f.arr} : ${b.loaded} L au départ, ${b.totFuel} L consommés, reste ${rem} L à l'arrivée pour ${need} L requis (dégagement ${b.altLeg ? b.altLeg.fuel : 0} + réserve ${b.resFuel}${b.wxRes ? ` + météo ${b.wxRes.L}` : ''}) ${rem >= need ? 'OK' : '-> AVITAILLER à ' + b.f.dep}.`, rem >= need ? [0, 0, 0] : [190, 20, 20]);
       if (b.night) para(`     Décollage prévu ${utc(b.depT)}, au plus tard ${utc(b.night.latestDep)} (nuit aéronautique ${utc(b.night.night)} à ${b.f.arr})${b.night.late ? ' -> ARRIVÉE DE NUIT' : ''}.`, b.night.late ? [190, 20, 20] : [60, 60, 60], 8.5);
       const e = A.escaleOf && A.escaleOf(b.f.arr);
       if (b.stage < trip.length && e) para(`     Escale ${b.f.arr} : carburant ${e.none ? 'aucun' : (e.fuel || []).join(', ') || 'voir VAC'} · paiement ${(e.pay || []).join(', ') || 'non précisé'}.`, [60, 60, 60], 8.5);

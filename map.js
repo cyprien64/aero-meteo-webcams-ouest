@@ -9,8 +9,11 @@
   const REFRESH_MS = 10 * 60 * 1000;
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // valeur lue d'un autre type que la valeur par défaut (sauvegarde abîmée ou piégée) : on garde la valeur par défaut, la carte démarre toujours
+  const sameType = (p, d) => d === undefined || (p !== null && typeof p === typeof d && Array.isArray(p) === Array.isArray(d));
+  console.assert(sameType({}, {}) && sameType(5, undefined) && !sameType(null, {}) && !sameType('x', {}) && !sameType({}, []) && !sameType([1], {}) && sameType('a', 'b'), 'store : type de la valeur par défaut');
   const store = {
-    get(k, d) { try { const v = localStorage.getItem('aww.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    get(k, d) { try { const v = localStorage.getItem('aww.' + k); if (v === null) return d; const p = JSON.parse(v); return sameType(p, d) ? p : d; } catch { return d; } },
     set(k, v) { try { localStorage.setItem('aww.' + k, JSON.stringify(v)); } catch { /* ignore */ } },
   };
 
@@ -29,7 +32,8 @@
     if (window.chrome && chrome.windows && chrome.windows.create) {
       chrome.windows.create({ url, type: 'popup', width: Math.round(width), height: Math.round(height), left, top });
     } else {
-      window.open(url, '_blank', `resizable=1,scrollbars=1,width=${width},height=${height},left=${left},top=${top}`);
+      const w = window.open(url, '_blank', `resizable=1,scrollbars=1,width=${width},height=${height},left=${left},top=${top}`);
+      if (w) w.opener = null;   // la page ouverte (webcam, site externe) ne peut pas rediriger l'onglet du site vers une fausse page
     }
   }
 
@@ -39,7 +43,7 @@
   tick(); setInterval(tick, 1000);
 
   // ---------- Carte ----------
-  const view = store.get('view', { c: [46.6, 2.4], z: 6 });
+  const v0 = store.get('view', { c: [46.6, 2.4], z: 6 }), view = Array.isArray(v0.c) && v0.c.length === 2 && v0.c.every(Number.isFinite) && Number.isFinite(v0.z) ? v0 : { c: [46.6, 2.4], z: 6 };
   const map = L.map('map', { zoomSnap: 0.5, minZoom: 5, maxZoom: 15, worldCopyJump: false, preferCanvas: true })
     .setView(view.c, view.z);
   map.on('moveend', () => {
@@ -92,7 +96,7 @@
   };
   let currentBase = null;
   function setBase(k, temp) {   // temp : repli automatique, non retenu pour la visite suivante
-    if (!bases[k]) k = 'schema';
+    if (!Object.hasOwn(bases, k)) k = 'schema';   // « constructor » ou « __proto__ » venus d'une sauvegarde : fond par défaut, jamais d'erreur au démarrage
     if (currentBase) map.removeLayer(currentBase);
     currentBase = bases[k].addTo(map);
     $('#basemap').value = k;
@@ -291,7 +295,7 @@
   function aptTip(a) {
     const m = metars[a.icao];
     const e = escaleOf(a.icao), fee = feeFor(a.icao);
-    const esc2 = e ? `<br>⛽ ${e.none ? 'pas de carburant' : (e.fuel && e.fuel.length ? e.fuel.join(' · ') : '?')}${fee ? ` · taxe ${esc(fee.tarif)}` : ''}` : (fee ? `<br>Taxe ${esc(fee.tarif)}` : '');
+    const esc2 = e ? `<br>⛽ ${e.none ? 'pas de carburant' : (e.fuel && e.fuel.length ? esc(e.fuel.join(' · ')) + (e.fuel_season ? ' ⚠️ pas toute l\'année' : '') : '?')}${fee ? ` · taxe ${esc(fee.tarif)}` : ''}` : (fee ? `<br>Taxe ${esc(fee.tarif)}` : '');
     return `<b>${a.icao}</b> ${esc(a.name)}${m ? `<br><span class="cat c-${m.fltCat || 'UNK'}">${m.fltCat || '?'}</span> <code style="font-size:11px">${esc(m.rawOb)}</code>` : ''}${esc2}`;
   }
   // Redessin incrémental : au démarrage la fonction est appelée 4 fois (base, METAR, NOTAM, fiches escale) ;
@@ -1060,7 +1064,7 @@
     return `<table class="rwy-w"><caption>Vent dans l'axe des pistes (la plus face au vent en premier)</caption>${rows.map((x, i) => `<tr${i === 0 ? ' class="best"' : ''}><td>QFU ${String(x.h).padStart(3, '0')}</td><td>${x.hw >= 0 ? 'face' : '<b style="color:#ff6b6b">arrière</b>'} ${Math.abs(x.hw)} kt</td><td>travers ${Math.abs(x.xw)} kt ${x.xw ? (x.xw > 0 ? 'de droite' : 'de gauche') : ''}${x.gx ? ` (rafales ${x.gx})` : ''}</td></tr>`).join('')}</table>`;
   }
   // Terrains favoris : boutons en haut du panneau (catégorie de vol + vent)
-  const favs = () => store.get('favs', ['LFBP']);
+  const favs = () => store.get('favs', ['LFBP']).filter((i) => /^[A-Z0-9]{4}$/.test(i));   // codes OACI seulement : un favori venu d'une sauvegarde piégée n'entre pas dans le HTML
   // favoris en MVFR ou pire, avec des NOTAM nouveaux depuis la dernière visite, ou que le TAF dégrade dans les 6 h : bandeau sous les favoris
   const favAlerts = (list, M, AD, T = {}, now = Date.now()) => list.flatMap((i) => {
     const R = { VFR: 0, MVFR: 1, IFR: 2, LIFR: 3 }, c = (M[i] || {}).fltCat, n = (AD[i] || []).filter((x) => x.isNew).length;
@@ -1097,7 +1101,7 @@
     const list = Object.values(metars).map((m) => ({ m, d: distKm(a.la, a.lo, m.lat, m.lon) })).sort((x, y) => x.d - y.d).slice(0, 3);
     if (!list.length) return '';
     return `<h4>METAR les plus proches</h4>${list.map(({ m, d }) => `
-      <p style="margin:4px 0"><button class="btn" data-goto="${m.icaoId}">${m.icaoId} · ${d.toFixed(0)} km</button>
+      <p style="margin:4px 0"><button class="btn" data-goto="${esc(m.icaoId)}">${esc(m.icaoId)} · ${d.toFixed(0)} km</button>
       <span class="cat c-${m.fltCat || 'UNK'}">${m.fltCat || '?'}</span></p><pre>${esc(m.rawOb)}</pre>`).join('')}`;
   }
 
@@ -1299,7 +1303,7 @@
     const e = escaleOf(icao), fee = feeFor(icao);
     const fuel = !e ? '<span class="meta">non renseigné (pas de VAC)</span>'
       : e.none ? '<b>Pas de carburant</b>'
-        : (e.fuel && e.fuel.length ? e.fuel.map((f) => `<span class="fuel">${esc(f)}</span>`).join(' ') : '<span class="meta">voir VAC</span>');
+        : (e.fuel && e.fuel.length ? e.fuel.map((f) => `<span class="fuel">${esc(f)}</span>`).join(' ') + (e.fuel_season ? ' <span class="meta">⚠️ pas d\'avitaillement une partie de l\'année : dates sur la VAC</span>' : '') : '<span class="meta">voir VAC</span>');
     const pay = e && e.pay && e.pay.length ? e.pay.map(esc).join(' · ') : '<span class="meta">non précisé</span>';
     const tels = [...((e && e.tel) || []), ...((e && e.tel_ad) || [])];
     return `<h4>Escale : carburant, paiement, taxe, PPR</h4>
@@ -1900,6 +1904,7 @@
       const r = await c.match(b.dataset.lastfile); if (!r) return;
       const url = URL.createObjectURL(await r.blob());
       const a = document.createElement('a'); a.href = url; a.download = b.dataset.lastfile; a.target = '_blank'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60e3);
     }));
   }
   window.AWW_saveBriefing = async (name, blob) => {

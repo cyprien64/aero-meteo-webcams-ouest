@@ -53,7 +53,9 @@ STATUS = {}   # état de chaque fichier pour la surveillance (status.json)
 # tronquée ; on garde alors la version publiée plutôt que d'écraser de bonnes données par un fichier presque vide.
 MIN_ITEMS = {'metar.json': ('data', 5), 'taf.json': ('data', 3), 'notam.json': ('fir', 10), 'supaip.json': ('data', 10),
              'vac.json': ('data', 100), 'zones.json': ('data', 100), 'airspaces.json': ('data', 100), 'escale.json': ('data', 100), 'escale_idx.json': ('data', 100),
-             'special.json': ('act', 20), 'adwx.json': ('data', 200)}
+             'special.json': ('act', 20), 'adwx.json': ('data', 200),
+             # 'ad' = terrains ayant au moins un NOTAM (dict : len = nombre de clés) : ~105 en temps normal, seuil prudent à 30
+             'notam_ad.json': ('ad', 30), 'notam_idx.json': ('ad', 30)}
 
 
 def suspect(name, obj):
@@ -235,7 +237,7 @@ def slim_notam(n):
     la, lo = parse_coord(n.get('coordinates'))
     ml = n.get('multiLanguage') or {}
     return {
-        'id': n.get('id'),
+        'id': n.get('id') or n.get('ref'),
         'ref': f"{n.get('series', '')}{n.get('number', '')}/{n.get('year', '')}",
         'type': n.get('type'),
         'a': n.get('itemA'),
@@ -264,7 +266,7 @@ def collect_notam():
             except Exception as e:  # noqa: BLE001
                 print(f'  durée {d} refusée : {e}')
         horizon = int(dur[:2])
-        fir_list = {n['id']: slim_notam(n) for n in walk_notams(fir.get('listnotams', {}))}
+        fir_list = {n['id']: n for n in map(slim_notam, walk_notams(fir.get('listnotams', {}))) if n['id']}   # NOTAM sans id ni ref : ignoré
         print(f'  FIR France : {len(fir_list)} NOTAM sur {horizon} h')
 
         ad = {}
@@ -290,7 +292,8 @@ def collect_notam():
                     if items:
                         ad.setdefault(code, {})
                         for it in items:
-                            ad[code][it['id']] = it
+                            # sans id ni ref, des NOTAM distincts ne doivent pas être fusionnés : clé unique
+                            ad[code][it['id'] or f'?{len(ad[code])}'] = it
             except Exception as e:  # noqa: BLE001
                 if len(lst) > 1:
                     h = len(lst) // 2
@@ -399,7 +402,7 @@ def collect_supaip():
             zone = [p for p in places if in_zone(p['la'], p['lo'])]
             # Un aérodrome cité hors zone (ex. LFPT) ou une région extérieure => SUP hors zone
             foreign = [c for c in re.findall(r'\bLF[A-Z]{2}\b', title) if c not in apt_by_icao]
-            if foreign or re.search(r'parisien|ile-de-france|normandie|bourgogne|grand est|provence|alpes|corse', nt):
+            if foreign or re.search(r'parisien|ile de france|normandie|bourgogne|grand est|provence|alpes|corse', nt):
                 if not any(p['k'] == 'ad' for p in zone):
                     places, zone = places or [{'n': 'hors zone'}], []
             out.append({'num': num, 'title': title, 'url': url, 'from': dates[0] if dates else None,
@@ -410,7 +413,7 @@ def collect_supaip():
         prev = {}
         for src in (lambda: json.loads(get(f'{FALLBACK_URL}/data/live/supaip.json', timeout=30)), lambda: json.load(open(os.path.join(OUT, 'supaip.json'), encoding='utf-8'))):
             try:
-                prev.update({x['num']: x.get('zones') for x in src().get('data', []) if x.get('zones') is not None and x['num'] not in prev})
+                prev.update({x['num']: x.get('zones') for x in src().get('data', []) if x.get('zones') is not None and x.get('zv') == SUP_ZONES_V and x['num'] not in prev})
             except Exception:  # noqa: BLE001
                 pass
         import io
@@ -421,6 +424,7 @@ def collect_supaip():
                 continue
             if x['num'] in prev:
                 x['zones'] = prev[x['num']]
+                x['zv'] = SUP_ZONES_V
                 continue
             if n_dl >= 40:
                 continue
@@ -431,6 +435,7 @@ def collect_supaip():
                     pdf = pypdf.PdfReader(io.BytesIO(r.read()))
                 zs = sup_zones('\n'.join(p.extract_text() or '' for p in pdf.pages))
                 x['zones'] = [z for z in zs if any(in_zone(la, lo) for la, lo in z['poly'])]
+                x['zv'] = SUP_ZONES_V
             except Exception as e:  # noqa: BLE001
                 print('  SUP', x['num'], ': PDF illisible', e)
         print(f'  zones temporaires lues : {sum(len(x.get("zones") or []) for x in out)} ({n_dl} PDF téléchargés)')
@@ -444,6 +449,7 @@ def collect_supaip():
 
 
 # ---------------------------------------------------------------- SUP AIP : zones temporaires (ZRT, ZDT, ZIT) lues dans le PDF
+SUP_ZONES_V = 2   # à incrémenter quand sup_zones() change : les zones déjà lues (cache) sont alors relues dans le PDF
 SUP_ZONE_RE = re.compile(r'\bZ[RDI]T\b|zones? (?:r[ée]glement[ée]e|dangereuse|interdite)', re.I)
 _DMS = r"(\d{2})°\s?(\d{2})['’]\s?(\d{2}(?:[.,]\d+)?)(?:\"|''|’’)?\s?([NS])\s*[,\-–]?\s*(\d{3})°\s?(\d{2})['’]\s?(\d{2}(?:[.,]\d+)?)(?:\"|''|’’)?\s?([EW])"
 
@@ -467,6 +473,9 @@ def sup_zones(text):
     polys = []
     for blk in re.split(r'LIMITES LAT[ÉE]RALES', body, flags=re.I)[1:]:
         blk = re.split(r'LIMITES VERTICALES', blk, flags=re.I)[0]
+        if re.search(r'\barcs?\b', blk, re.I):   # arc de cercle : le centre et le rayon ne décrivent pas le contour, forme non publiée
+            polys.append(None)
+            continue
         c = re.search(r'cercle de (\d+(?:[.,]\d+)?)\s?(NM|km)[^\n]*?\n?[^\n]*?' + _DMS, blk, re.I | re.S)
         if c:
             r = float(c.group(1).replace(',', '.')) / (1.852 if c.group(2).lower() == 'km' else 1)
@@ -482,6 +491,8 @@ def sup_zones(text):
     h24 = bool(re.search(r'H\s?24', act))
     out = []
     for i, poly in enumerate(polys):
+        if poly is None:
+            continue
         lo, up = vert[i] if len(vert) == len(polys) else vert[0] if len(vert) == 1 else ('?', '?')
         out.append({'name': names[i] if len(names) == len(polys) else (names[0] + (f' ({i + 1})' if len(polys) > 1 else '') if names else f'zone {i + 1}'),
                     'lower': lo, 'upper': up, 'poly': poly, 'hours': [list(h) for h in hours], 'h24': h24 and not hours})
@@ -791,7 +802,9 @@ def parse_vac(icao, data):
                 pay.append(lab)
         none = bool(re.match(r'^(NIL|Néant)\b', ftxt)) and not types
         fr = ' '.join(s for s in re.split(r'(?<=[.])\s+', ftxt) if not re.search(r'\b(Payment|automatic dispenser|by credit|Lubricants?|Outside|on-call|cards)\b', s))
-        info['escale'] = {'fuel': types, 'pay': pay, 'none': none, 'texte': (fr or ftxt)[:420],
+        # « Pas d'avitaillement entre le 15/11 et le 01/03 » : carburant indisponible une partie de l'année
+        season = bool(FUEL_SEASON_RE.search(ftxt))
+        info['escale'] = {'fuel': types, 'fuel_season': season, 'pay': pay, 'none': none, 'texte': (fr or ftxt)[:420],
                           'tel': list(dict.fromkeys(re.findall(r'(?:\+33 ?|0)\d(?:[ .]?\d{2}){4}', ftxt)))[:3]}
     ob = re.search(r':\s*3\s*-(.*?)Exploitant d.a[ée]rodrome', alltxt, re.S)
     if ob:
@@ -805,7 +818,8 @@ def parse_vac(icao, data):
 
 
 OPENAIR_URL = 'https://planeur-net.github.io/airspace/france.txt'
-VAC_PARSER = 4   # à incrémenter quand l'analyse des VAC change (force une nouvelle analyse)
+FUEL_SEASON_RE = re.compile(r"(?:pas d.avitaillement|no fuel)[^.]{0,80}?(?:\d{1,2}[/.]\d{1,2}|janv|f[ée]v|mars|avr|mai|juin|juil|ao[uû]t|sept|oct|nov|d[ée]c|jan\b|feb|apr|jun|jul|aug|sep|dec)", re.I)
+VAC_PARSER = 5   # à incrémenter quand l'analyse des VAC change (force une nouvelle analyse)
 
 
 def _oa_coord(s):
@@ -964,6 +978,7 @@ def collect_aip():
         print('  cycle : échec', e)
         fallback('zones.json'); fallback('vac.json')
         return
+    old = {}   # VAC publiée du même cycle : ses terrains déjà essayés ne sont pas retéléchargés
     # Réutilise la version publiée si elle est du même cycle (évite de retélécharger les VAC)
     if FALLBACK_URL and os.environ.get('FORCE_AIP') != '1':
         try:
@@ -971,6 +986,8 @@ def collect_aip():
             prevz = json.loads(get(f'{FALLBACK_URL}/data/live/zones.json', timeout=30))
             preva = json.loads(get(f'{FALLBACK_URL}/data/live/airspaces.json', timeout=30))
             wanted = {a[0] for a in aerodromes() if a[0].startswith('LF')}
+            if prev.get('cycle') == cycle and prev.get('v') == VAC_PARSER:
+                old = prev
             seen = set(prev.get('ids') or (prev.get('data') or {}).keys())   # terrains déjà essayés (avec ou sans VAC)
             if prev.get('cycle') == cycle and prev.get('v') == VAC_PARSER and prevz.get('cycle') == cycle and preva.get('cycle') == cycle and wanted <= seen:
                 save('vac.json', prev, True); save('zones.json', prevz, True); save('airspaces.json', preva, True)
@@ -987,11 +1004,17 @@ def collect_aip():
         print('  zones : échec', e)
         fallback('zones.json')
     vac = {}
+    tried = set()   # terrains réglés : VAC lue ou 404 (pas de VAC) ; un échec temporaire reste à réessayer au passage suivant
     vdir = vac_dir_for(cycle)
     base = f'{SIA_DVD}/{folder}/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.'
     for a in aerodromes():
         icao = a[0]
         if not icao.startswith('LF'):
+            continue
+        if icao in (old.get('ids') or []):
+            tried.add(icao)
+            if icao in (old.get('data') or {}):
+                vac[icao] = old['data'][icao]
             continue
         try:
             req = urllib.request.Request(base + icao + '.pdf', headers={'User-Agent': UA})
@@ -1003,15 +1026,19 @@ def collect_aip():
             info = parse_vac(icao, data)
             info['url'] = base + icao + '.pdf'
             vac[icao] = info
-        except urllib.error.HTTPError:
+            tried.add(icao)
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                tried.add(icao)
             continue
         except Exception as e:  # noqa: BLE001
             print('  VAC', icao, 'erreur', e)
         time.sleep(0.2)
     print(f'  {len(vac)} cartes VAC analysées')
+    ensure_vac_pdfs(folder, cycle, [i for i in vac if i in (old.get('data') or {})])   # VAC reprises sans téléchargement : leur PDF doit rester publié
     if vac:
         save('vac.json', {'generated': NOW.isoformat(), 'cycle': cycle, 'v': VAC_PARSER, 'source': 'SIA eAIP — Atlas VAC', 'data': vac,
-                          'ids': sorted(a[0] for a in aerodromes() if a[0].startswith('LF'))})
+                          'ids': sorted(tried)})
     else:
         fallback('vac.json')
 
@@ -1385,6 +1412,8 @@ def collect_vigilance():
     print('Vigilance (MeteoAlarm)')
     try:
         x = get('https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-france', timeout=60)
+        if '<feed' not in x:   # page d'erreur ou réponse vide en 200 : pas « aucune vigilance » (un flux sans <entry> reste valide)
+            raise RuntimeError('flux MeteoAlarm invalide')
         deps = {}
         for e in re.findall(r'<entry>(.*?)</entry>', x, re.S):
             g = lambda tag: (re.search(f'<{tag}>([^<]*)</{tag}>', e) or [None, ''])[1]  # noqa: E731
@@ -1445,7 +1474,7 @@ def club_issues(label):
             print(f"  #{it['number']} modifiée après validation : ignorée (re-valider en retirant puis remettant « valide »)")
             continue
         fields, cur = {}, None
-        for line in (it.get('body') or '').splitlines():
+        for line in re.sub(r'<!--.*?-->', '', it.get('body') or '', flags=re.S).splitlines():   # commentaires HTML : invisibles à la relecture
             m = re.match(r'^###\s+(.*)$', line)
             if m:
                 cur = m.group(1).strip().lower()
@@ -1673,5 +1702,5 @@ if __name__ == '__main__':
         save('escale.json', {'generated': vac.get('generated'), 'cycle': vac.get('cycle'), 'data': esc})
         # ouverture de la carte : ce que la carte et les minimums lisent (carburant, QFU) ; le reste à l'ouverture d'une fiche
         save('escale_idx.json', {'generated': vac.get('generated'), 'cycle': vac.get('cycle'), 'lite': True,
-                                 'data': {k: {'escale': {f: v['escale'][f] for f in ('fuel', 'none', 'qfu') if f in v['escale']}} for k, v in esc.items()}})
+                                 'data': {k: {'escale': {f: v['escale'][f] for f in ('fuel', 'fuel_season', 'none', 'qfu') if f in v['escale']}} for k, v in esc.items()}})
     write_status()

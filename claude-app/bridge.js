@@ -24,9 +24,14 @@
     const u = String((input && input.url) || input || '').trim();
     if (!u || /^(data:|blob:|#|javascript:|mailto:|tel:)/i.test(u)) return null;
     if (u.startsWith(location.origin)) return `${SITE}/${u.slice(location.origin.length).replace(/^\/+/, '')}`;
-    if (/^https?:\/\//i.test(u)) return u;
-    if (/^\/\//.test(u)) return 'https:' + u;
+    if (/^https?:\/\//i.test(u)) return web(u);
+    if (/^\/\//.test(u)) return web('https:' + u);
     return `${SITE}/${u.replace(/^\.?\//, '')}`;
+  }
+  // site extérieur : jamais le Mac lui-même ni le réseau local (curl n'a pas la protection CORS du navigateur) ; adresse normalisée par URL, comme curl la lirait
+  function web(u) {
+    let x; try { x = new URL(u); } catch { return null; }
+    return /^(localhost|.*\.local|.*\.localhost|127\.|0\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[)/i.test(x.hostname) || !x.hostname ? null : x.href;
   }
   const isTile = (u) => /data\.geopf\.fr\/.*GetTile|arcgisonline\.com\/.*\/tile\/|basemaps\.cartocdn\.com|tile\.opentopomap\.org|elevation-tiles-prod/i.test(u);
   const text = (r) => new TextDecoder().decode(r.bytes);
@@ -121,7 +126,8 @@
   const openOutside = (url) => { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.append(a); nativeClick.call(a); a.remove(); };
   HTMLAnchorElement.prototype.click = function () {
     if (D && this.download && /^(blob|data):/.test(this.href)) {
-      const name = this.download, href = this.href;
+      // types produits par le site seulement : jamais un .command ou .app qu'un double-clic lancerait
+      const name = /\.(pdf|xlsx|gpx|fpl|ics|csv|json|txt|html|png)$/i.test(this.download) ? this.download : `${this.download}.txt`, href = this.href;
       bytesOf(href).then((u8) => saveTo(`${HOME}/Downloads`, name, u8)).then((p) => { window.alert(`Enregistré dans Téléchargements : ${p.split('/').pop()}`); D.shell.showItemInFolder(p).catch(() => {}); }, (e) => window.alert(`Enregistrement impossible : ${e.message}`));
       return;
     }
@@ -161,6 +167,8 @@
   const q = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
   const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); };
   console.assert(hash('a') === hash('a') && hash('a') !== hash('b') && q("a'b") === `'a'\\''b'`, 'bridge hash / quote');
+  console.assert(web('http://127.0.0.1:8080/x') === null && web('http://a@192.168.1.1/') === null && web('http://2130706433/') === null && web('http://[::1]/') === null && web('http://box.local/') === null
+    && web('https://api.met.no/x') === 'https://api.met.no/x' && web('https://172.32.0.1/') === 'https://172.32.0.1/', 'bridge : pas de réseau local');
   console.assert(target('data/live/metar.json') === `${SITE}/data/live/metar.json` && target('./lib/pdf/jszip.min.js') === `${SITE}/lib/pdf/jszip.min.js` && target('https://api.met.no/x') === 'https://api.met.no/x' && target('blob:x') === null && target('#a') === null, 'bridge target');
   let running = 0; const queue = [];
   const slot = (fn) => new Promise((ok, no) => { const go = () => { running++; fn().then(ok, no).finally(() => { running--; if (queue.length) queue.shift()(); }); }; if (running < 8) go(); else queue.push(go); });   // 8 à la fois (32 places pour l'app)
@@ -178,7 +186,7 @@
         if (body != null && method !== 'GET') { await D.fs.writeFile(`${out}.body`, String(body), 'utf8'); data = ` -H 'Content-Type: application/x-www-form-urlencoded' --data-binary @${q(out + '.body')}`; }
         // méthode filtrée (insérée telle quelle dans la commande) ; web seulement, redirections comprises
         const m = /^[A-Z]{3,7}$/.test(method) ? method : 'GET';
-        const r = await D.childProcess.exec(`/usr/bin/curl -sS -L --proto '=http,https' --proto-redir '=http,https' --compressed --max-time 45 -A 'AeroMeteo-ClaudeApp/1.0' -X ${m}${data} -o ${q(out)} -w '%{http_code}\\t%{content_type}' ${q(url)}`, { timeout: 55000 });
+        const r = await D.childProcess.exec(`/usr/bin/curl -sS -g -L --max-redirs 5 --proto '=http,https' --proto-redir '=http,https' --compressed --max-time 45 -A 'AeroMeteo-ClaudeApp/1.0' -X ${m}${data} -o ${q(out)} -w '%{http_code}\\t%{content_type}' ${q(url)}`, { timeout: 55000 });
         if (data) D.fs.rm(`${out}.body`, { force: true }).catch(() => {});
         if (r.code !== 0) { D.fs.rm(out, { force: true }).catch(() => {}); throw new TypeError(`Failed to fetch (${(r.stderr || '').trim().slice(0, 80) || 'réseau'})`); }
         const [st, type] = r.stdout.trim().split('\t');

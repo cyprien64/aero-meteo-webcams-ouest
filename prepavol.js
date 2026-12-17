@@ -21,7 +21,8 @@
     set(k, v) { try { localStorage.setItem('aww.prep2.' + k, JSON.stringify(v)); } catch { /* ignore */ } },
   };
   const pad = (n) => String(n).padStart(2, '0');
-  const hhmm = (min) => `${Math.floor(min / 60)}h${pad(Math.round(min % 60))}`;
+  const hhmm = (min) => { const m = Math.round(min); return `${Math.floor(m / 60)}h${pad(m % 60)}`; };
+  console.assert(hhmm(59.8) === '1h00' && hhmm(61) === '1h01' && hhmm(0) === '0h00', 'hhmm : arrondi avant découpage');
   const utc = (d) => `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}Z`;
   const r3 = (x) => String(Math.round(x) % 360 || 360).padStart(3, '0');
   // texte -> caractères acceptés par les polices de base des PDF
@@ -1113,6 +1114,8 @@
       stages: v('#pf-stages').toUpperCase(), turn: +v('#pf-turn') || 0, refuel: v('#pf-refuel') === '1',
       stalts: v('#pf-stalts').toUpperCase(), legft: v('#pf-legft'), stload: v('#pf-stload').toUpperCase(), fuelPrice: +v('#pf-fuelprice') || 0, local: !!($('#pf-local') && $('#pf-local').checked), ldur: +v('#pf-ldur') || 60, lrad: +v('#pf-lrad') || 15, rt: !!($('#pf-rt') && $('#pf-rt').checked), lic: v('#pf-lic'), med: v('#pf-med'), share: +v('#pf-share') || 1, wxres: +v('#pf-wxres') || 0,
     };
+    ['res', 'm1', 'm2', 'm3', 'm4', 'fuel', 'aux', 'turn', 'wxres', 'fuelPrice'].forEach((k) => { if (k in f) f[k] = Math.max(0, f[k] || 0); });   // -300 kg ou réserve négative faussaient masse et carburant
+    f.immat = f.immat.replace(/[^A-Z0-9-]/g, '').slice(0, 10);   // case 7 du plan de vol, nom de feuille Excel et de fichier
     store.set('form', { ...f, time: undefined, lic: undefined, med: undefined });
     if (f.pil) { const all = store.get('pilots', {}); all[f.pil] = { ...(all[f.pil] || {}), m: f.m1, lic: f.lic, med: f.med, nuit: $('#pf-nuit').checked }; store.set('pilots', all); }
     const base = FLEET.find((x) => x.reg === f.reg) || FLEET[0];
@@ -1201,6 +1204,7 @@
   console.assert((() => { const r = revLeg({ wps: 'A B,C', exit: 'LFBP-N', entry: 'auto' }); return r.wps === 'C B A' && r.exit === 'auto' && r.entry === 'LFBP-N'; })(), 'revLeg');
   async function buildTrip(f, say = () => {}) {
     const stops = f.stages.split(/[\s,;]+/).filter(Boolean);
+    if (stops.length > 6) throw new Error('6 escales au plus : découper le voyage.');
     if (f.rt && (stops[stops.length - 1] || f.arr) !== f.dep) stops.push(f.dep);   // aller-retour : retour au terrain de départ
     const stAlts = (f.stalts || '').split(/[\s,;]+/).filter(Boolean);
     const unknown = [f.dep, f.arr, f.alt, ...stops, ...stAlts].filter((x) => x && !A.aptByIcao[x]);
@@ -1467,29 +1471,35 @@
   }
 
   // ---------------------------------------------------------------- nuit aéronautique (6)
+  // nuit aéronautique à l'instant t : après coucher + 30 min OU avant lever − 30 min (dates UTC : en France, minuit UTC tombe toujours de nuit).
+  // night : début de la nuit en cours (coucher + 30 min de la veille si t est après minuit UTC)
+  function nightAt(t, la, lo) {
+    const st = sunTimes(new Date(+t), la, lo); if (!st) return null;
+    const m30 = 30 * 6e4, before = +t < st.rise.getTime() - m30, ref = before ? sunTimes(new Date(+t - 864e5), la, lo) || st : st;
+    return { night: new Date(ref.set.getTime() + m30), dark: before || +t > st.set.getTime() + m30 };
+  }
+  console.assert((() => { const a = nightAt(new Date('2026-06-21T00:30Z'), 43.38, -0.42), b = nightAt(new Date('2026-06-21T12:00Z'), 43.38, -0.42), c = nightAt(new Date('2026-06-20T21:00Z'), 43.38, -0.42);
+    return a.dark && a.night.toISOString().startsWith('2026-06-20T20') && !b.dark && c.dark; })(), 'nightAt : arrivée après minuit UTC = nuit');
   function nightInfo(b) {
     const s = b.sun; if (!s) return null;
-    const night = new Date(s.set.getTime() + 30 * 6e4), day = b.sunDep ? new Date(b.sunDep.rise.getTime() - 30 * 6e4) : null;
-    // nuit aéronautique point par point (coucher + 30 min à l'endroit où l'on passe)
-    const pts = b.legs.map((lg) => {
-      const st = sunTimes(lg.eto, lg.b[0], lg.b[1]);
-      const n = st ? new Date(st.set.getTime() + 30 * 6e4) : null;
-      return { id: lg.to, eta: lg.eto, night: n, dark: !!(n && lg.eto > n) };
-    });
+    const end = (b.legs[b.legs.length - 1] || {}).b, nE = end && nightAt(b.eta, end[0], end[1]);
+    const night = nE ? nE.night : new Date(s.set.getTime() + 30 * 6e4), day = b.sunDep ? new Date(b.sunDep.rise.getTime() - 30 * 6e4) : null;
+    // nuit aéronautique point par point (à l'endroit où l'on passe)
+    const pts = b.legs.map((lg) => { const x = nightAt(lg.eto, lg.b[0], lg.b[1]); return { id: lg.to, eta: lg.eto, night: x ? x.night : null, dark: !!(x && x.dark) }; });
     const firstDark = pts.find((x) => x.dark);
-    return { set: s.set, night, day, latestDep: new Date(night.getTime() - b.totMin * 6e4), late: b.eta > night, early: day && b.depT < day, pts, firstDark };
+    return { set: s.set, night, day, latestDep: new Date(night.getTime() - b.totMin * 6e4), late: nE ? nE.dark : b.eta > night, early: day && b.depT < day, pts, firstDark };
   }
   function tripHtml(trip) {
     const cgCell = (cg, m) => { const st = trip[0].mb.status(cg, m); return cg == null ? '<span style="color:#ff9f0a">non calculé</span>' : `<span style="color:${st === 'ok' ? '#2ecc40' : st === 'unknown' ? '#ff9f0a' : '#ff6b6b'}">${Math.round(m)} kg · ${cg.toFixed(3)}${st === 'unknown' ? ' (enveloppe inconnue)' : ''}</span>`; };
     const rows = trip.map((b) => {
-      const rem = b.loaded - b.totFuel, ok = rem >= b.resFuel + (b.altLeg ? b.altLeg.fuel : 0);
+      const rem = b.loaded - b.totFuel, ok = b.loaded >= b.reqFuel;
       return `<tr><td>${b.stage}</td><td>${esc(b.f.dep)}→${esc(b.f.arr)}</td><td>${utc(b.depT)}</td><td>${utc(b.eta)}</td><td>${hhmm(b.totMin)}</td><td>${b.loaded} L</td><td>${b.totFuel} L</td>
         <td style="color:${ok ? '#2ecc40' : '#ff6b6b'}"><b>${Math.round(rem)} L</b></td><td>${b.night ? utc(b.night.latestDep) : '–'}</td>
         <td>${cgCell(b.mb.cg, b.mb.mass)}</td><td>${cgCell(b.mb.ldgCg, b.landMass)}</td></tr>`;
     }).join('');
     const totMin = trip.reduce((s, b) => s + b.totMin, 0), totFuel = trip.reduce((s, b) => s + b.totFuel, 0), totDist = trip.reduce((s, b) => s + b.totDist, 0);
     const last = trip[trip.length - 1];
-    const warn = trip.filter((b) => b.night && b.night.early).map((b) => `Étape ${b.stage} : départ ${utc(b.depT)} avant le jour aéronautique (${utc(b.night.day)}).`).concat(trip.filter((b) => b.night && b.night.late).map((b) => `Étape ${b.stage} : arrivée ${utc(b.eta)} après la nuit aéronautique (${utc(b.night.night)}) — décoller au plus tard à ${utc(b.night.latestDep)}.`)
+    const warn = trip.filter((b) => b.night && b.night.early).map((b) => `Étape ${b.stage} : départ ${utc(b.depT)} avant le jour aéronautique (${utc(b.night.day)}).`).concat(trip.filter((b) => b.night && b.night.late).map((b) => `Étape ${b.stage} : arrivée ${utc(b.eta)} après la nuit aéronautique (${utc(b.night.night)}) — ${b.night.early ? 'départ et arrivée de nuit : attendre le jour aéronautique' : `décoller au plus tard à ${utc(b.night.latestDep)}`}.`)
       .concat(trip.filter((b) => (b.mb.cg != null && !b.mb.inEnv(b.mb.cg, b.mb.mass)) || (b.mb.ldgCg != null && !b.mb.inEnv(b.mb.ldgCg, b.landMass))).map((b) => `Étape ${b.stage} : centrage hors limites (${b.f.dep} → ${b.f.arr}).`))
       .concat(trip.filter((b) => b.loaded - b.totFuel < b.resFuel + (b.altLeg ? b.altLeg.fuel : 0)).map((b) => `Étape ${b.stage} : carburant restant à l'arrivée inférieur à dégagement + réserve finale — prévoir un avitaillement à ${b.f.dep}.`)));
     const notes = trip.filter((b) => b.fuelNote).map((b) => `<div class="${b.fuelNote.ok ? 'okk' : 'warn'}">⛽ Étape ${b.stage} — ${esc(b.fuelNote.txt)}</div>`).join('')
@@ -1778,6 +1788,7 @@
   }
   function download(blob, name) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60e3);   // libère la mémoire du fichier une fois le téléchargement lancé
   }
 
   // ================================================================== calculs
@@ -2452,6 +2463,10 @@
     for (const t of [b.depInfo, b.arrInfo]) {
       if (t.len && t.tod && t.tod > t.len * 0.85) al.push(`${t.id} : distance de décollage estimée ${t.tod} m pour une piste de ${t.len} m — vérifier les performances.`);
     }
+    [b.depInfo, b.arrInfo, b.altInfo].filter(Boolean).forEach((t) => { if (!t.len) al.push(`${t.id} : longueur de piste inconnue (pas de VAC lue) — performances non vérifiées, voir la VAC.`); });
+    if (b.depInfo && b.depInfo.tod == null) al.push(`Distances de décollage et d'atterrissage non calculables pour ${b.f.ac.reg || 'cet avion'} (pas de tableau de performances) — voir le manuel de vol.`);
+    const slow = b.legs.filter((lg) => lg.gs != null && lg.gs <= 0.5 * b.f.tas);
+    if (slow.length) al.push(`Vitesse sol très faible (${slow.map((lg) => `${lg.from}→${lg.to} ${Math.round(lg.gs)} kt`).join(', ')}) : vent de face très fort annoncé, vérifier le vent et la durée.`);
     for (const t of [b.arrInfo, b.altInfo].filter(Boolean)) if (t.len && t.ldg && t.ldg > t.len * 0.85) al.push(`${t.id} : distance d'atterrissage ${t.ldg} m pour une piste de ${t.len} m — vérifier les performances.`);
     atsAlerts(b).forEach((x) => al.push(x));
     b.rtba.filter((r) => r.conflict && r.below && r.crossed).forEach((r) => al.push(`AZBA : ${r.z.id} ${r.z.name} active pendant le vol (${r.slots.join(', ')} UTC).`));
@@ -2547,7 +2562,7 @@
       ['Horaires', h ? (oh ? `⚠️ arrivée ${utc(b.eta)} hors horaires (${oh.win})` : `arrivée ${utc(b.eta)} dans les horaires publiés`) + (h.ppr ? ' · PPR mentionné' : '') : 'H24 ou non précisé dans la VAC'],
       ...(fuelAt(v, b.eta) ? [['Carburant à l\'arrivée', `${fuelAt(v, b.eta).open === false ? '⚠️ ' : ''}${fuelAt(v, b.eta).txt} (arrivée ${utc(b.eta)}, à confirmer par téléphone)`]] : []),
       ['PPR / stationnement', (e.ppr || []).slice(0, 2).join(' — ') || 'pas de consigne relevée'],
-      ['Carburant', e.none ? 'aucun' : (e.fuel || []).join(', ') || 'voir VAC'], ['Paiement', (e.pay || []).join(', ') || 'non précisé'],
+      ['Carburant', e.none ? 'aucun' : ((e.fuel || []).join(', ') || 'voir VAC') + (e.fuel_season ? ' (pas d\'avitaillement une partie de l\'année : dates sur la VAC)' : '')], ['Paiement', (e.pay || []).join(', ') || 'non précisé'],
       ['Taxe d\'atterrissage', fee ? `${fee.tarif}${fee.note ? ' — ' + fee.note : ''}` : 'non renseignée'],
       ['Contact', e.mail_escale ? `${e.mail_escale} (${c.r || 'VAC'})` : ''] , ['Téléphone', (e.tel_ad || []).join(' / ')],
       ['Situation', pr.situation], ['Transports', pr.transports], ['Hôtels, restaurants', pr.hotels], ['Divers', pr.divers],   // noms de escale.json « pratique »
@@ -2698,7 +2713,13 @@
     } catch (e) { console.warn('météo vol local', e); }
     const ad = vacAt(f.dep) || {}, notes = adNote(f.dep);
     const vis = (x) => `${x.lower} – ${x.upper}`;
+    // mêmes garde-fous que la préparation d'un trajet : nuit, réserve légale, masse maximale
+    const dark = [t0, t1].some((t) => (nightAt(t, c[0], c[1]) || {}).dark), legal = dark ? 45 : 30;
+    const warns = [dark && 'Vol de nuit aéronautique (après coucher + 30 min ou avant lever − 30 min) : qualification de nuit exigée.',
+      f.res < legal && `Réserve finale ${f.res} min inférieure au minimum légal (${legal} min ${dark ? 'de nuit' : 'de jour'}).`,
+      mb.mass > f.T.mtow && `Masse ${Math.round(mb.mass)} kg au-dessus de la masse maximale (${f.T.mtow} kg).`].filter(Boolean);
     return `<h4>Vol local au départ de ${esc(f.dep)} ${esc(a.name)} — ${hhmm(dur)}, zone de ${R} NM</h4>
+      ${warns.map((w) => `<div class="warn">⚠️ ${esc(w)}</div>`).join('')}
       ${notes ? `<div class="okk">📝 ${esc(notes)}</div>` : ''}
       <p class="meta">⛽ Carburant : vol ${fuelNeed} L (roulage compris) + réserve finale ${res} L = <b>${fuelNeed + res} L</b> ; à bord ${loaded} L, marge <b style="color:${loaded - fuelNeed - res < 0 ? '#ff6b6b' : 'inherit'}">${loaded - fuelNeed - res} L</b>, autonomie ${hhmm(Math.floor((loaded - TAXI_L) / f.ff * 60))}.
         ⚖️ Masse ${Math.round(mb.mass)} / ${f.T.mtow} kg${mb.cg != null ? `, centrage ${mb.cg.toFixed(3)} m ${mb.status(mb.cg, mb.mass) === 'ok' ? '✅' : mb.status(mb.cg, mb.mass) === 'unknown' ? '⚠️ enveloppe inconnue, non vérifié' : '❌ hors limites'}` : ', ⚠️ centrage non calculé'}.</p>
@@ -4418,8 +4439,9 @@
     let o; try { o = JSON.parse(b64d(m[1])); } catch (e) { console.warn('lien de vol illisible', e); return; }
     history.replaceState(null, '', location.pathname + location.search);
     // le lien vient de l'extérieur : nombres en nombres, textes limités aux caractères d'une route (pas de HTML)
-    const NUM = ['regime', 'ft', 'res', 'm1', 'm2', 'm3', 'm4', 'fuel', 'aux', 'cor', 'empty', 'turn', 'share', 'wxres'];
-    const safe = (k, v) => NUM.includes(k) ? (Number(v) || 0) : k === 'refuel' || k === 'rt' ? v === true || v === 'true' : String(v).replace(/[^A-Za-z0-9 ./+-]/g, '').slice(0, 120);
+    const NUM = ['regime', 'ft', 'res', 'm1', 'm2', 'm3', 'm4', 'fuel', 'aux', 'cor', 'empty', 'turn', 'share', 'wxres', 'fuelPrice', 'ldur', 'lrad'], BOOL = ['refuel', 'rt', 'local'];
+    const safe = (k, v) => NUM.includes(k) ? Math.min(Math.max(0, Number(v) || 0), 1e5) : BOOL.includes(k) ? v === true || v === 'true' : String(v).replace(/[^A-Za-z0-9 ./+:-]/g, '').slice(0, 120);
+    console.assert(safe('local', false) === false && safe('rt', 'true') === true && safe('stload', 'LFCH:0/0/15') === 'LFCH:0/0/15' && safe('m1', -300) === 0 && safe('ft', 12000) === 12000 && safe('dep', '<b>LFBP') === 'bLFBP', 'lien de vol : types');
     const clean = Object.fromEntries(SHARE_KEYS.filter((k) => k in o && k !== 'time').map((k) => [k, safe(k, o[k])]));
     store.set('form', { ...store.get('form', {}), ...clean });
     openForm();

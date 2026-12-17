@@ -844,12 +844,16 @@
     const q = ((v && v.qfu) || []).map(Number).filter((x) => x > 0 && x <= 360);
     if (!q.length) return null;
     const opts = q.map((qfu) => {
-      const a = rad((wdir ?? qfu) - qfu);
+      // vent sans direction (VRB) : aucun vent de face compté, tout en travers (comme minimaCheck) ; avant, il était mis dans l'axe : décollage 28 % trop court
+      if (wdir == null) return { qfu, head: wspd != null ? 0 : null, cross: wspd ?? null };
+      const a = rad(wdir - qfu);
       return { qfu, head: wspd != null ? wspd * Math.cos(a) : null, cross: wspd != null ? Math.abs(wspd * Math.sin(a)) : null };
     });
     opts.sort((a, b) => (b.head ?? 0) - (a.head ?? 0));
     return { best: opts[0], all: opts };
   }
+  console.assert((() => { const r = runwayFor({ qfu: [270, 90] }, null, 15), d = runwayFor({ qfu: [270, 90] }, 270, 15);
+    return r.best.head === 0 && r.best.cross === 15 && Math.round(d.best.head) === 15 && runwayFor({ qfu: [270] }, null, null).best.head === null; })(), 'runwayFor : vent variable sans vent de face');
   function rwyLength(v) {
     const m = ((v && v.rwy) || []).map((s) => +String(s).split(/\s*x\s*/)[0]).filter(Boolean);
     return m.length ? Math.max(...m) : null;
@@ -1897,10 +1901,9 @@
       .map((v) => ({ tok: `${ad.slice(2)}-${v.id}`, p: [v.la, v.lo], desc: v.desc }))), (LANDM && LANDM.towns) || []);
     const pts = routed.pts, ids = routed.ids;
     const adIds = [...new Set([...userIds, f.alt].filter((id) => id && A.aptByIcao[id]))];
-    const varDeg = (() => {
-      const v = [vacOf(f.dep), vacOf(f.arr)].map((x) => x && x.var).filter((x) => typeof x === 'number');
-      return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0;
-    })();
+    // variation magnétique lue sur les VAC du départ et de l'arrivée ; aucune VAC : 0 et caps VRAIS, dit dans les alertes et le PDF
+    const varVals = [vacOf(f.dep), vacOf(f.arr)].map((x) => x && x.var).filter((x) => typeof x === 'number');
+    const varKnown = varVals.length > 0, varDeg = varKnown ? varVals.reduce((a, b) => a + b, 0) / varVals.length : 0;
 
     // --- Vent en altitude
     // altitudes par branche (1re étape seulement, si leur nombre correspond aux branches de la route calculée)
@@ -2062,7 +2065,7 @@
 
     const res = {
       f, userIds, userPts, ids, pts, detours: routed.detours, obstacles, legs, climb, totDist, totMin, totFuel, eta, depT, altLeg, resFuel, reqFuel, loaded,
-      sun, sunDep, varDeg, winds, windErr, elevErr, wxFallback: omFallback, wxMetno: metnoUsed,
+      sun, sunDep, varDeg, varKnown, winds, windErr, elevErr, wxFallback: omFallback, wxMetno: metnoUsed,
       dataAt: { metar: ((A.metars[f.dep] || {}).obsTime || 0) * 1000, metarId: f.dep, taf: Date.parse((A.tafs[f.arr] || {}).issueTime || '') || 0, tafId: f.arr,
         notam: Date.parse((A.NOTAM || {}).generated || '') || 0, sup: Date.parse(A.SUPGEN || '') || 0, calc: Date.now() }, wx, wxNear, adNotams, enroute, general, obst, sups, zones, rtba, azbaKnown,
       mb, landMass, depInfo, arrInfo, altInfo, cams: { dep: cams(f.dep), arr: cams(f.arr) },
@@ -2423,6 +2426,7 @@
     else if (!b.mb.env) al.push(`Centrage non vérifié : enveloppe masse-centrage de ${b.f.T.label} à compléter (manuel de vol).`);
     else if (!b.mb.inEnv(b.mb.cg, b.mb.mass)) al.push(`Centrage hors limites au décollage (${b.mb.cg.toFixed(3)} m).`);
     if (b.mb.ldgCg != null && !b.mb.inEnv(b.mb.ldgCg, b.landMass)) al.push(`Centrage hors limites à l'atterrissage à ${b.f.arr} (${b.mb.ldgCg.toFixed(3)} m, ${Math.round(b.landMass)} kg).`);
+    if (b.varKnown === false) al.push('Variation magnétique inconnue (pas de VAC au départ ni à l\'arrivée) : Rm et Cm sont des routes et caps VRAIS ; corriger avec la carte OACI.');
     if (b.f.ac.note) al.push(`${b.f.ac.reg} : ${b.f.ac.note}. Performances : ${b.f.T.source || 'log ACB'}.`);
     const tanks = b.f.T.fuel.tanks;
     if ((tanks[0].cap && b.f.fuel > tanks[0].cap) || (tanks[1] && b.f.aux > tanks[1].cap)) al.push('Quantité de carburant supérieure à la capacité des réservoirs.');
@@ -3344,11 +3348,14 @@
     === 'route : plafond 1200 ft < 1500 ft|arrivée : visibilité 3 km < 5 km, vent 22 kt > 20 kt, travers 11 kt > 10 kt (meilleure piste)'
     && !whereMinima({ wm: { low: 80, baseAgl: 3000, vis: 5000 }, wa: { low: 90, baseAgl: 2000, vis: 30000, wspd: 8, gust: 12, wdir: 270 } }, { ceil: 1500, vis: 5, wind: 20, xw: 10 }, [270]).length
     && whereMinima({ wm: { level: 1, unknown: true }, wa: { vis: 30000 } }, { vis: 5 }, []) === null, 'whereMinima');
+  // minutes d'aller : distance / vitesse sol (vent de face retranché, 30 kt au moins) + 10 min de départ et d'arrivée
+  const whereMin = (d, tas, wspd, wdir, trk) => d / Math.max(30, tas - wspd * Math.cos(rad(wdir - trk))) * 60 + 10;
+  console.assert(Math.round(whereMin(105, 105, 0, 0, 90)) === 70 && Math.round(whereMin(100, 105, 25, 90, 90)) === 85, 'whereMin : vent de face compté');
   async function whereToFly(f, maxMin, say) {
     const a0 = A.aptByIcao[f.dep]; if (!a0) throw new Error('Indique un terrain de départ connu.');
     const depT = new Date(f.time); if (isNaN(depT)) throw new Error('Heure de départ invalide.');
     say('Chargement des terrains et des zones…'); await loadAip();
-    const maxNm = f.tas * maxMin / 60, P0 = [+a0.la, +a0.lo];
+    const maxNm = f.tas * Math.max(0, maxMin - 10) / 60, P0 = [+a0.la, +a0.lo];   // les 10 min de départ et d'arrivée comptent dans la durée choisie
     const cand = A.APTS.filter((a) => /^LF[A-Z]{2}$/.test(a.icao) && a.icao !== f.dep && vacAt(a.icao)).map((a) => ({ a, d: distNm(P0, [+a.la, +a.lo]) }))
       .filter((x) => x.d >= 15 && x.d <= maxNm).sort((x, y) => y.d - x.d).slice(0, 40);   // 80 points météo : Open-Meteo compte chaque point comme un appel
     if (!cand.length) throw new Error(`Aucun terrain avec VAC entre 15 et ${Math.round(maxNm)} NM.`);
@@ -3380,15 +3387,19 @@
       x.pz = pz.find((z) => line.some((p) => inPoly(p, z.poly)));
       x.closed = outsideHours(vacAt(x.a.icao), x.eta); x.rwy = adCheck(x.a.icao, f.T); x.fee = A.feeFor ? A.feeFor(x.a.icao) : null;
       x.score = whereScore(x);
+      // temps d'aller avec le vent prévu au milieu de la route (composante de face), s'il est connu
+      if (x.wm && Number.isFinite(x.wm.wspd) && Number.isFinite(x.wm.wdir)) x.min = whereMin(x.d, f.tas, x.wm.wspd, x.wm.wdir, bearing(P0, [+x.a.la, +x.a.lo]));
     });
-    cand.sort((x, y) => x.score - y.score || y.d - x.d);
+    const keep = cand.filter((x) => x.min <= maxMin);
+    if (!keep.length) throw new Error(`Aucun terrain à moins de ${maxMin} min avec le vent prévu.`);
+    keep.sort((x, y) => x.score - y.score || y.d - x.d);
     const dot = (l) => `<span style="color:${WXCOL[l.level]}">●</span>`;
     return `<h4>Où voler au départ de ${esc(f.dep)} (${utc(depT)}, ${maxMin} min aller au plus, ${Math.round(f.tas)} kt)</h4>
       <table class="legs"><tr><th>Terrain</th><th>NM</th><th>Aller</th><th>Route</th><th>Arrivée</th><th style="text-align:left">À savoir</th><th></th></tr>
-      ${cand.slice(0, 25).map((x) => { const why = [...new Set([...x.wm.why, ...x.wa.why])], note = [x.mins === null ? 'minimums non vérifiés (météo inconnue), à vérifier' : x.mins.length && `⚠️ hors de mes minimums (prévision) : ${x.mins.join(' ; ')}`, x.closed && `fermé à ${utc(x.eta)} (${x.closed.win})`, x.pz && `zone P ${x.pz.id} sur la ligne directe`, x.rwy && x.rwy.why[0], x.fee && x.fee.tarif && `taxe ${x.fee.tarif}`].filter(Boolean);
+      ${keep.slice(0, 25).map((x) => { const why = [...new Set([...x.wm.why, ...x.wa.why])], note = [x.mins === null ? 'minimums non vérifiés (météo inconnue), à vérifier' : x.mins.length && `⚠️ hors de mes minimums (prévision) : ${x.mins.join(' ; ')}`, x.closed && `fermé à ${utc(x.eta)} (${x.closed.win})`, x.pz && `zone P ${x.pz.id} sur la ligne directe`, x.rwy && x.rwy.why[0], x.fee && x.fee.tarif && `taxe ${x.fee.tarif}`].filter(Boolean);
         return `<tr><td style="text-align:left"><b>${esc(x.a.icao)}</b> ${esc(x.a.name)}</td><td>${x.d.toFixed(0)}</td><td>${Math.round(x.min)}′</td><td title="${esc(x.wm.why.join(', '))}">${dot(x.wm)}</td><td title="${esc(x.wa.why.join(', '))}">${dot(x.wa)}</td>
           <td style="text-align:left">${esc([...why, ...note].join(' · ') || 'rien de signalé')}</td><td><button class="btn" data-goto="${esc(x.a.icao)}">Préparer</button></td></tr>`; }).join('')}</table>
-      <p class="meta">Ligne directe, vent non compté, 10 min ajoutées pour le départ et l'arrivée. Météo : prévision Open-Meteo au milieu de la route et à l'arrivée (● vert favorable, orange marginal, rouge défavorable). Zones R / D, AZBA et NOTAM sont vérifiés en cliquant « Préparer ».${minsSet ? ' Mes minimums personnels sont comparés à cette prévision (plafond estimé d\'après l\'écart température / point de rosée, vent à 10 m), pas au TAF : à vérifier. Hors minimums = classé en dernier.' : ''}</p>`;
+      <p class="meta">Ligne directe, vent prévu au milieu de la route compté quand il est connu, 10 min ajoutées pour le départ et l'arrivée. Météo : prévision Open-Meteo au milieu de la route et à l'arrivée (● vert favorable, orange marginal, rouge défavorable). Zones R / D, AZBA et NOTAM sont vérifiés en cliquant « Préparer ».${minsSet ? ' Mes minimums personnels sont comparés à cette prévision (plafond estimé d\'après l\'écart température / point de rosée, vent à 10 m), pas au TAF : à vérifier. Hors minimums = classé en dernier.' : ''}</p>`;
   }
 
   // ================================================================== mode entraînement : nav tirée au hasard, à préparer seul puis à comparer

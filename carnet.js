@@ -1,5 +1,5 @@
 /* Carnet de vol en ligne (Supabase) : chargé au premier clic sur « Mon carnet » (extras.js), après lib/supabase.
- * Connexion par code (ou lien) reçu par e-mail, puis TOTP obligatoire : la base ne répond qu'en aal2 (voir supabase/migrations).
+ * Connexion par lien reçu par e-mail, puis TOTP obligatoire : la base ne répond qu'en aal2 (voir supabase/migrations).
  * Tout l'affichage passe par textContent (jamais innerHTML). Le carnet local (profils pilotes) n'est jamais lu ni envoyé ici. */
 (() => {
   'use strict';
@@ -65,16 +65,15 @@
 
   const logout = () => h('button', { className: 'btn', textContent: 'Se déconnecter', onclick: () => sb.auth.signOut().then(render, fail) });
 
+  // shortcut: e-mail de Supabase par défaut = un lien, sans code (modèle modifiable seulement avec un SMTP à soi) ; le lien doit s'ouvrir dans le navigateur qui l'a demandé (PKCE)
   function loginView() {
     const mail = h('input', { type: 'email', autocomplete: 'email', required: true, value: email, placeholder: 'adresse e-mail' });
-    const code = h('input', { inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 10, placeholder: 'code reçu' });
-    return [h('p', { textContent: 'Réservé aux pilotes invités. Un code (ou un lien) est envoyé par e-mail, puis l\'application d\'authentification (TOTP) est demandée.' }),
+    return [h('p', { textContent: 'Réservé aux pilotes invités. Un lien de connexion est envoyé par e-mail, puis l\'application d\'authentification (TOTP) est demandée.' }),
       h('label', {}, 'E-mail ', mail),
-      h('button', { className: 'btn', textContent: 'Recevoir le code', onclick: () => { email = mail.value.trim(); if (!email) return say('Saisir l\'e-mail.');
+      h('button', { className: 'btn', textContent: 'Recevoir le lien de connexion', onclick: () => { email = mail.value.trim(); if (!email) return say('Saisir l\'e-mail.');
         // shouldCreateUser: false : ce formulaire ne crée jamais de compte, même si les inscriptions étaient ouvertes par erreur
-        sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname } }).then(({ error }) => (error ? fail(error) : say('E-mail envoyé : saisir le code ci-dessous (ou ouvrir le lien dans ce même navigateur).')), fail); } }),
-      h('label', {}, ' Code ', code),
-      h('button', { className: 'btn', textContent: 'Valider', onclick: () => sb.auth.verifyOtp({ email: email || mail.value.trim(), token: code.value.trim(), type: 'email' }).then(({ error }) => (error ? fail(error) : render()), fail) })];
+        sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname } }).then(({ error }) => (error ? fail(error)
+          : say('E-mail envoyé : ouvre le lien reçu sur cet appareil, dans ce même navigateur (Safari sur iPhone, pas l\'icône de l\'écran d\'accueil).')), fail); } })];
   }
 
   async function totpView() {

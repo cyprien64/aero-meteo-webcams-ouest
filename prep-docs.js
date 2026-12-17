@@ -403,7 +403,7 @@
         },
       });
     y = Math.max(y, yLeftEnd + 4);
-    para(`Croisière ${b.f.ft} ft · ${b.f.rg.name} : Vp ${b.f.tas} kt, ${b.f.ff} L/h · Rm/Cm magnétiques (déclinaison ${b.varDeg.toFixed(1)}°). Alti sécu = relief max ±5 NM + 1000 ft (hors obstacles : voir carte). 1re branche : ${b.climb.src}. Route plan de vol (case 15) : ${icaoRoute(b)}.`, { size: 7, color: [90, 90, 90] });
+    para(`Croisière ${b.f.ft} ft · ${b.f.rg.name} : Vp ${b.f.tas} kt, ${b.f.ff} L/h · ${b.varKnown === false ? 'variation inconnue : Rm/Cm = routes et caps VRAIS (corriger avec la carte OACI)' : `Rm/Cm magnétiques (déclinaison ${b.varDeg.toFixed(1)}°)`}. Alti sécu = relief max ±5 NM + 1000 ft (hors obstacles : voir carte). 1re branche : ${b.climb.src}. Route plan de vol (case 15) : ${icaoRoute(b)}.`, { size: 7, color: [90, 90, 90] });
     para(`Espaces/fréquences : ${b.aspSource || 'OpenAir FFVP'} + SIV eAIP ENR 2.2 - données non officielles, vérifier sur la carte OACI et les VAC.`, { size: 7, color: [90, 90, 90] });
 
     // page 2 du log : masse & centrage, performances, carburant

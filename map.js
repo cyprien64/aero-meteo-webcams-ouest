@@ -385,6 +385,15 @@
   }
   console.assert(['LFBP 171200Z 24010KT CAVOK 12/10 Q1012', 'LFBP 171200Z 24010KT 9999 OVC003 12/10 Q1012', 'LFBP 171200Z AUTO 24010KT //// BKN/// 12/10 Q1012', 'LFBP 171200Z 24010KT 3000 BKN/// 12/10 Q1012']
     .map((r) => parseMetar(r).fltCat).join() === 'VFR,LIFR,UNK,IFR', 'parseMetar : catégories de vol');
+  // période de validité d'un TAF (groupe JJHH/JJHH après l'heure d'émission), en secondes Unix ; la fin se compte depuis le début (TAF de 30 h, fin de mois)
+  const tafValid = (raw, start = (d, h) => toUnix(d, h, 0)) => {
+    const v = /\b(\d\d)(\d\d)\/(\d\d)(\d\d)\b/.exec(String(raw).replace(/^.*?\d{6}Z/, '')); if (!v) return {};
+    const f = start(v[1], v[2]), d0 = new Date(f * 1000); let days = +v[3] - +v[1];
+    if (days < 0) days += new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 0)).getUTCDate();
+    return { validTimeFrom: f, validTimeTo: f + (days * 24 + +v[4] - +v[2]) * 3600 };
+  };
+  console.assert((() => { const st = (d, h) => Date.UTC(2026, 11, +d, +h) / 1000, a = tafValid('TAF LFBP 171700Z 1718/1818 24010KT 9999', st), b = tafValid('TAF LFBP 311700Z 3118/0124 24010KT', st);
+    return a.validTimeFrom === Date.UTC(2026, 11, 17, 18) / 1000 && a.validTimeTo === Date.UTC(2026, 11, 18, 18) / 1000 && b.validTimeTo === Date.UTC(2027, 0, 2, 0) / 1000 && !tafValid('TAF LFBP 171700Z NIL', st).validTimeFrom; })(), 'tafValid');
   async function liveMetNo(ids) {
     const q = ids.join(',');
     const [mt, tf] = await Promise.all([
@@ -395,7 +404,7 @@
     mt.split(/=\s*\n?/).map((l) => l.trim()).filter(Boolean).forEach((l) => { const m = parseMetar(l); if (m) met.push(m); });
     tf.split(/=\s*\n?/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).forEach((l) => {
       const r = /^(?:TAF )?(?:AMD |COR )?([A-Z]{4}) (\d\d)(\d\d)(\d\d)Z/.exec(l);
-      if (r) taf.push({ icaoId: r[1], rawTAF: 'TAF ' + l.replace(/^TAF /, ''), issueTime: new Date(toUnix(r[2], r[3], r[4]) * 1000).toISOString() });
+      if (r) taf.push({ icaoId: r[1], rawTAF: 'TAF ' + l.replace(/^TAF /, ''), issueTime: new Date(toUnix(r[2], r[3], r[4]) * 1000).toISOString(), ...tafValid(l) });
     });
     return { met, taf };
   }
@@ -427,14 +436,15 @@
             const old = metars[m.icaoId], a = aptByIcao[m.icaoId];
             if (!old && !a) continue;
             if (old && old.obsTime >= m.obsTime) continue;
-            metars[m.icaoId] = { ...(old || {}), lat: old ? old.lat : a.la, lon: old ? old.lon : a.lo, elev: old ? old.elev : Math.round((+a.elev || 0) / 3.281), name: old ? old.name : a.name, ...m };
+            metars[m.icaoId] = { lat: old ? old.lat : a.la, lon: old ? old.lon : a.lo, elev: old ? old.elev : Math.round((+a.elev || 0) / 3.281), name: old ? old.name : a.name, ...m };
           }
-          for (const t of live.taf) if (!tafs[t.icaoId] || tafs[t.icaoId].issueTime < t.issueTime) tafs[t.icaoId] = { ...(tafs[t.icaoId] || {}), ...t };
+          for (const t of live.taf) if (!tafs[t.icaoId] || tafs[t.icaoId].issueTime < t.issueTime) tafs[t.icaoId] = t;
           metarSrc = 'direct';   // source directe consultée (même si elle n'avait rien de plus récent que la collecte)
         } catch (e) { console.warn('METAR direct (met.no) indisponibles, données de la collecte', e); }
       }
       Object.keys(metars).forEach((k) => STATIONS.add(k)); store.set('stations', [...STATIONS]);
       drawAerodromes();
+      if (!Object.keys(metars).length) { setStatus('Aucun METAR reçu (collecte vide ?) — nouvel essai dans 10 min'); status.style.color = 'var(--warn-text)'; return; }
       const newest = Math.max(...Object.values(metars).map((m) => m.obsTime || 0));
       const age = Math.round((Date.now() / 1000 - newest) / 60);
       const hhmm = (d) => d.toISOString().slice(11, 16);
@@ -804,8 +814,10 @@
     const out = [], n = (v) => (v === '' || v == null || !Number.isFinite(+v) ? null : +v);
     const c = (m.clouds || []).filter((x) => ['BKN', 'OVC', 'OVX'].includes(x.cover) && x.base != null).sort((x, y) => x.base - y.base)[0];
     if (n(mins.ceil) != null && c && c.base < n(mins.ceil)) out.push(`plafond ${c.base} ft < ${n(mins.ceil)} ft`);
+    else if (n(mins.ceil) != null && (m.clouds || []).some((x) => ['BKN', 'OVC', 'OVX'].includes(x.cover) && x.base == null)) out.push('plafond inconnu (capteur) : non vérifié');
     const vis = m.visib == null ? null : String(m.visib).includes('+') ? 10 : Math.round(parseFloat(m.visib) * 16.09) / 10;
     if (n(mins.vis) != null && vis != null && vis < n(mins.vis)) out.push(`visibilité ${String(vis).replace('.', ',')} km < ${n(mins.vis)} km`);
+    if (n(mins.vis) != null && vis == null) out.push('visibilité inconnue (capteur) : non vérifiée');
     const w = Math.max(m.wspd || 0, m.wgst || 0);
     if (n(mins.wind) != null && w > n(mins.wind)) out.push(`vent ${w} kt > ${n(mins.wind)} kt`);
     if (n(mins.xw) != null && qfus.length && (Number.isFinite(m.wdir) || m.wdir === 'VRB')) {   // vent variable : compté entièrement de travers
@@ -817,7 +829,8 @@
   console.assert(minimaCheck(parseMetar('LFBP 171200Z 24015G25KT 9999 BKN012 12/10 Q1012'), { ceil: 1500, vis: 5, wind: 20, xw: 10 }, [270, 90]).join('|') === 'plafond 1200 ft < 1500 ft|vent 25 kt > 20 kt|travers 12 kt > 10 kt (meilleure piste)'
     && !minimaCheck(parseMetar('LFBP 171200Z 24005KT CAVOK 12/10 Q1012'), { ceil: 1500, vis: 5, wind: 20, xw: 10 }, [270]).length
     && !minimaCheck(parseMetar('LFBP 171200Z 24030KT 2000 OVC003 12/10 Q1012'), {}, [270]).length
-    && minimaCheck(parseMetar('LFBP 171200Z VRB08KT CAVOK 12/10 Q1012'), { xw: 5 }, [270]).join() === 'travers 8 kt > 5 kt (meilleure piste)', 'minimaCheck');
+    && minimaCheck(parseMetar('LFBP 171200Z VRB08KT CAVOK 12/10 Q1012'), { xw: 5 }, [270]).join() === 'travers 8 kt > 5 kt (meilleure piste)'
+    && minimaCheck(parseMetar('LFBP 171200Z AUTO 24005KT //// BKN/// 12/10 Q1012'), { ceil: 1500, vis: 5 }, [270]).join('|') === 'plafond inconnu (capteur) : non vérifié|visibilité inconnue (capteur) : non vérifiée', 'minimaCheck');
   // texte de l'en-tête des minimums : sans METAR on ne peut rien vérifier (et on le dit)
   function minsSummary(set, bad, hasMetar) {
     if (!set) return '🎯 Définir mes minimums personnels';

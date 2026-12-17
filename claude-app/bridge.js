@@ -224,6 +224,8 @@
       const dir = `${HOME}/Library/Caches/AeroMeteoSite`;
       await desktop.fs.mkdir(`${dir}/tiles`, { recursive: true }); await desktop.fs.mkdir(`${dir}/tmp`, { recursive: true });
       T = curlTransport(dir);
+      // ménage au démarrage : pages imprimées et PDF ouverts de plus de 7 jours, tuiles de plus de 30 jours (sinon le cache grossit sans fin)
+      desktop.childProcess.exec(`/usr/bin/find ${q(dir + '/pages')} ${q(dir + '/docs')} -type f -mtime +7 -delete 2>/dev/null; /usr/bin/find ${q(dir + '/tiles')} -type f -mtime +30 -delete 2>/dev/null; true`).catch(() => {});
       // icône de l'app : celle du site, en PNG carré
       get(`${SITE}/icons/icon512.png`).then((r) => desktop.app.dock.setIcon(`data:image/png;base64,${b64(r.bytes)}`)).catch(() => {});
       screen('Aéro Météo', 'Chargement du site…');

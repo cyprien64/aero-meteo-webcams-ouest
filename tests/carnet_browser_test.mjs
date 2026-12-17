@@ -1,5 +1,5 @@
 // Test navigateur du panneau « Mon carnet » avec un Supabase entièrement simulé (aucune requête réelle, Open-Meteo coupé).
-// Joue : bouton caché si supabase-config.js est vide ; code e-mail → QR TOTP → carnet (aal2) ; ajout, affichage en texte brut,
+// Joue : bouton caché si supabase-config.js est vide ; lien e-mail (retour ?code= PKCE) → QR TOTP → carnet (aal2) ; ajout, affichage en texte brut,
 // refus avant envoi, export CSV, « tout supprimer », déconnexion.
 // Usage : node tests/carnet_browser_test.mjs [port]   ·   CHROMIUM=<chemin du binaire> si playwright n'a pas son navigateur
 import { createServer } from 'node:http';
@@ -37,7 +37,7 @@ const run = async (withCfg) => {
     if (m === 'OPTIONS') return j({});
     const p = u.pathname;
     if (p === '/auth/v1/otp') return j({});
-    if (p === '/auth/v1/verify') return j(sess('aal1'));
+    if (p === '/auth/v1/token' && u.searchParams.get('grant_type') === 'pkce') return j(sess('aal1'));   // retour du lien e-mail
     if (p === '/auth/v1/user') return j(user());
     if (p === '/auth/v1/factors' && m === 'POST') return j({ id: 'f1', type: 'totp', totp: { qr_code: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg"/>', secret: 'SECRETBASE32', uri: 'otpauth://x' } });
     if (p.endsWith('/challenge')) return j({ id: 'c1', type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 });
@@ -61,9 +61,10 @@ await page.close();
 ok(hidden === false, 'config remplie : bouton visible');
 ok(!(await page.evaluate(() => !!window.supabase)), 'supabase-js pas chargé avant le clic');
 await page.click('#btn-carnet'); await page.waitForSelector('#carnet-dlg[open]');
-await page.fill('#carnet-dlg input[type=email]', 'a@b.test'); await page.click('text=Recevoir le code'); await page.waitForTimeout(300);
-ok(log.some((l) => l.startsWith('POST /auth/v1/otp')), 'demande de code envoyée');
-await page.fill('#carnet-dlg input[placeholder="code reçu"]', '123456'); await page.click('#carnet-dlg >> text=Valider');
+await page.fill('#carnet-dlg input[type=email]', 'a@b.test'); await page.click('text=Recevoir le lien de connexion'); await page.waitForTimeout(300);
+ok(log.some((l) => l.startsWith('POST /auth/v1/otp')), 'demande de lien envoyée');
+ok(!(await page.$('#carnet-dlg input[placeholder="code reçu"]')), 'pas de champ « code » (l\'e-mail ne contient qu\'un lien)');
+await page.goto(`${B}?code=lien-e-mail`);   // le pilote ouvre le lien dans le même navigateur : le carnet s'ouvre seul
 await page.waitForSelector('#carnet-dlg img[alt="QR code TOTP"]', { timeout: 5000 }).catch(() => {});
 ok(await page.$('#carnet-dlg img[alt="QR code TOTP"]'), 'aal1 : QR code TOTP affiché');
 await page.fill('#carnet-dlg input[placeholder="6 chiffres"]', '654321'); await page.click('#carnet-dlg >> text=Valider');

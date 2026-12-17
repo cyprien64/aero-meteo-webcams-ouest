@@ -37,7 +37,7 @@
       ok.style.background = '#0a84c6';
       const end = (v) => { bg.remove(); done(v); };
       ok.onclick = () => end(withInput ? inp.value : true); no.onclick = () => end(withInput ? null : false);
-      box.addEventListener('keydown', (e) => { if (e.key === 'Escape') no.onclick(); if (e.key === 'Enter') ok.onclick(); });
+      box.addEventListener('keydown', (e) => { if (e.key === 'Escape') no.onclick(); if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') ok.onclick(); });
       box.append(p); if (withInput) box.append(inp); box.append(ok, no); bg.append(box); document.body.append(bg);
       (withInput ? inp : ok).focus(); if (withInput) inp.select();
     });

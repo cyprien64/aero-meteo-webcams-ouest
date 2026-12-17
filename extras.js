@@ -406,7 +406,7 @@
   // ---------- données du pilote (carnet de vol, profils, bras de levier, notes, taxes saisies) : seulement sur l'appareil.
   // Safari efface ce stockage après 7 jours sans visite (sauf site ajouté à l'écran d'accueil) : fichier de sauvegarde + stockage persistant.
   const SKIP_BACKUP = /^aww\.(prep2\.snaps|omcount|prep2\.remindSeen)$/;   // reconstruit tout seul, inutile dans la sauvegarde
-  const backupKeys = () => { const k = []; for (let i = 0; i < localStorage.length; i++) { const x = localStorage.key(i); if (/^aww\./.test(x) && !SKIP_BACKUP.test(x)) k.push(x); } return k; };
+  const backupKeys = () => { const k = []; try { for (let i = 0; i < localStorage.length; i++) { const x = localStorage.key(i); if (/^aww\./.test(x) && !SKIP_BACKUP.test(x)) k.push(x); } } catch { /* stockage bloqué */ } return k; };
   window.AWW_backup = () => {
     try {
       const data = Object.fromEntries(backupKeys().map((k) => [k, localStorage.getItem(k)]));
@@ -445,7 +445,7 @@
       <h4>6. Garder mes données</h4>
       <p>Carnet de vol, profils pilotes, bras de levier, notes et taxes saisies restent <b>seulement sur cet appareil</b>. Safari (iPhone, iPad) les efface après 7 jours sans visite, sauf si le site est ajouté à l'écran d'accueil.</p>
       <div class="row"><button class="btn" id="help-backup">Sauvegarder mes données</button> <button class="btn" id="help-restore">Restaurer une sauvegarde</button></div>
-      <p class="meta">${(() => { const t = +localStorage.getItem('aww.lastBackup') || 0; return t ? `Dernière sauvegarde : ${new Date(t).toLocaleDateString('fr-FR')}.` : 'Aucune sauvegarde faite sur cet appareil.'; })()}</p>
+      <p class="meta">${(() => { let t = 0; try { t = +localStorage.getItem('aww.lastBackup') || 0; } catch { /* stockage bloqué */ } return t ? `Dernière sauvegarde : ${new Date(t).toLocaleDateString('fr-FR')}.` : 'Aucune sauvegarde faite sur cet appareil.'; })()}</p>
       ${installHtml() ? `<h4>7. Installer l'application</h4><p>Une icône sur l'écran d'accueil, le site en plein écran, utilisable sans réseau ; sur iPhone, les données ne sont plus effacées après 7 jours.</p>${installHtml()}` : ''}
       <h4>Bon à savoir</h4>
       <p>${icon('#btn-measure')} <b>Mesurer</b> : distance, cap et temps de vol entre des points cliqués. <b>Clic droit</b> (ou appui long) sur la carte : les espaces aériens au-dessus.</p>
@@ -478,7 +478,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 79, items: [
+  const NEWS = { v: 80, items: [
+    'Fiabilité : vent variable (VRB) jamais compté comme vent de face dans les distances de décollage ; METAR et TAF en direct sans rafales ni heures de validité héritées des anciens messages ; plafond ou visibilité inconnus signalés dans les minimums ; « Où voler ? » compte le vent et les 10 min de marge ; variation magnétique inconnue signalée ; « Mon carnet » : connexion par lien e-mail.',
     'Carte plus lisible en vue large (halos et noms des petits terrains au zoom proche) ; fiche terrain plus nette sur iPhone (piste sous la catégorie VFR, boutons deux par ligne, icônes dessinées).',
     '« Mon carnet » : carnet de vol en ligne pour les pilotes invités du club (code e-mail + application d\'authentification), export CSV et suppression en un clic.',
     'Nouveau : bouton « Expliquer (IA) » dans la fiche d\'un terrain : METAR, TAF et NOTAM expliqués en français simple (indicatif, ne remplace pas la préparation du vol).',

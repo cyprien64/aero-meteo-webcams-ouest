@@ -8,11 +8,13 @@
   --radius: 22px; --ff-blue: #2f8fff;
   --glass: rgba(20, 30, 44, .97); --glass-solid: rgb(20, 30, 44); --glass-line: rgba(255,255,255,.08); --sec-line: rgba(255,255,255,.08);
   --VFR: #2ecc40; --MVFR: #2f8cff; --IFR: #ff4136; --LIFR: #e040fb; --UNK: #9aa;
+  --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px);
   --link: #7cc0ff; --on: #30d158; --blue: #0a6fd6; --warn-text: #ffb21e;
 }
 
 /* ================================================================ base */
 * { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { margin: 0; height: 100%; color: var(--text); font: 13px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
   background: radial-gradient(1200px 800px at 30% 20%, #134a73 0%, #0b2f4d 55%, #08223a 100%); }
 #map { position: absolute; inset: 0; background: #0b3a5e; }
@@ -27,7 +29,7 @@ html, body { margin: 0; height: 100%; color: var(--text); font: 13px/1.35 -apple
 .moving .glass, .moving .leaflet-tooltip.tip { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: var(--glass-solid) !important; }
 
 /* ================================================================ barre d'outils du haut (façon ForeFlight) */
-#topbar { position: fixed; top: 12px; left: 12px; right: 12px; z-index: 1100; display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 20px; overflow-x: auto; scrollbar-width: none; }
+#topbar { position: fixed; top: calc(12px + var(--sat)); left: calc(12px + var(--sal)); right: calc(12px + var(--sar)); z-index: 1100; display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 20px; overflow-x: auto; scrollbar-width: none; }
 #topbar::-webkit-scrollbar { display: none; }
 #topbar > * { position: relative; z-index: 1; flex: none; }
 #topbar .tb { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 64px; padding: 5px 8px; border: none; border-radius: 14px; background: transparent; color: #e8f1fb; font: 600 18px/1 system-ui; cursor: pointer; }
@@ -42,7 +44,7 @@ html, body { margin: 0; height: 100%; color: var(--text); font: 13px/1.35 -apple
 
 /* ================================================================ panneaux */
 .box { position: absolute; z-index: 1000; border-radius: var(--radius); }
-#panel { top: 82px; left: 12px; width: 330px; max-height: calc(100% - 94px); padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+#panel { top: calc(82px + var(--sat)); left: calc(12px + var(--sal)); width: 330px; max-height: calc(100% - 94px - var(--sat) - var(--sab)); padding: 0; overflow: hidden; display: flex; flex-direction: column; }
 #panel-body { overflow: auto; padding: 6px 16px 16px; scrollbar-width: thin; }
 #panel.collapsed #panel-body { display: none; }
 #panel header { display: flex; align-items: center; gap: 10px; }
@@ -54,7 +56,7 @@ html, body { margin: 0; height: 100%; color: var(--text); font: 13px/1.35 -apple
 #panel .sub { margin: 1px 0 0; font-size: 12px; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .glass .meta, #panel .sub { color: #c3d4e6; }
 #panel label { display: flex; align-items: center; gap: 6px; padding: 2px 0; cursor: pointer; }
-#detail { top: 82px; right: 12px; width: min(460px, calc(100% - 16px)); max-height: calc(100% - 94px); overflow: auto; padding: 18px 20px; }
+#detail { top: calc(82px + var(--sat)); right: calc(12px + var(--sar)); width: min(460px, calc(100% - 16px - var(--sal) - var(--sar))); max-height: calc(100% - 94px - var(--sat) - var(--sab)); overflow: auto; padding: 18px 20px; }
 #detail-close { position: absolute; top: 8px; right: 8px; }
 
 /* carte d'accueil */
@@ -184,7 +186,7 @@ input[type=checkbox]:focus-visible { outline: 2px solid #ffb703; outline-offset:
 .taf-plain { margin: 6px 0 0; padding-left: 16px; font-size: 12px; line-height: 1.45; }
 .taf-plain li { margin-bottom: 3px; }
 /* nouvelle version disponible */
-#update-bar, #remind-bar { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 1600; display: flex; gap: 10px; align-items: center;
+#update-bar, #remind-bar { position: fixed; bottom: calc(18px + var(--sab)); left: 50%; transform: translateX(-50%); z-index: 1600; display: flex; gap: 10px; align-items: center;
   color: #eef4fb; border-radius: 12px; padding: 8px 12px; font: 13px system-ui, sans-serif; }
 #update-bar button, #remind-bar button { background: #0a84ff; color: #fff; border: 0; border-radius: 8px; padding: 5px 12px; cursor: pointer; font-weight: 600; }
 #update-bar button.x, #remind-bar button.x { background: transparent; padding: 5px; }
@@ -258,7 +260,7 @@ a.lnk { color: var(--link); cursor: pointer; text-decoration: underline; }
 .pick-btn.on { background: #ffb340; color: #1a1200; }
 .picking .leaflet-interactive { pointer-events: none !important; }
 .picking, .picking .leaflet-container { cursor: crosshair !important; }
-#pick-banner { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 1500; color: #1a1200; font: 700 13px system-ui; padding: 8px 14px; border-radius: 10px; }
+#pick-banner { position: fixed; bottom: calc(18px + var(--sab)); left: 50%; transform: translateX(-50%); z-index: 1500; color: #1a1200; font: 700 13px system-ui; padding: 8px 14px; border-radius: 10px; }
 #pick-banner button { margin-left: 8px; border: none; background: rgba(0,0,0,.2); color: #1a1200; border-radius: 6px; padding: 2px 8px; cursor: pointer; font-weight: 700; }
 
 /* ================================================================ modules */
@@ -304,7 +306,7 @@ table.ms td.dv { color: #ffb340; font-weight: 700; }
 #night-ctrl .row { display: flex; gap: 6px; align-items: center; } #night-lbl { flex: 1; font-size: 13px; }
 #night-ctrl input[type=date] { background: rgba(0,0,0,.28); color: #fff; border: 1px solid var(--line2); border-radius: 8px; padding: 3px 5px; }
 /* mode en vol (GPS) */
-#inflight { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 1200; width: min(520px, calc(100% - 20px));
+#inflight { position: fixed; left: 50%; top: calc(10px + var(--sat)); transform: translateX(-50%); z-index: 1200; width: min(520px, calc(100% - 20px));
   color: #fff; border-radius: 14px; padding: 10px 12px; font-size: 13px; }
 #inflight .if-row { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin: 4px 0; flex-wrap: wrap; }
 #inflight .if-big { font-size: 17px; }
@@ -329,7 +331,7 @@ table.ms td.dv { color: #ffb340; font-weight: 700; }
 #inflight.cockpit .if-f { font-size: 22px; color: #fff; }
 #inflight.cockpit .btn { font-size: 18px; padding: 10px 16px; }
 /* barre de chargement / erreurs */
-#loadbar { position: fixed; top: 82px; left: 50%; transform: translateX(-50%); z-index: 1500; max-width: min(640px, calc(100% - 24px));
+#loadbar { position: fixed; top: calc(82px + var(--sat)); left: 50%; transform: translateX(-50%); z-index: 1500; max-width: min(640px, calc(100% - 24px));
   color: #eef4fb; border-radius: 12px; padding: 7px 12px; font: 12.5px system-ui, sans-serif; }
 #loadbar i { color: #9db2c9; font-style: normal; }
 #loadbar.has-bad { border-color: #ffb340; }
@@ -348,12 +350,12 @@ table.ms td.dv { color: #ffb340; font-weight: 700; }
 
 /* ================================================================ téléphone */
 @media (max-width: 700px) {
-  #topbar { left: 8px; right: 8px; top: 8px; padding: 6px; }
+  #topbar { left: calc(8px + var(--sal)); right: calc(8px + var(--sar)); top: calc(8px + var(--sat)); padding: 6px; }
   #topbar .tb-main span { display: none; } #topbar .tb-main { padding: 0 14px; font-size: 18px; }
   #topbar .tb { min-width: 54px; }
   #panel { top: auto; bottom: 8px; left: 8px; width: calc(100% - 16px); max-height: 46%; }
-  #detail { top: 74px; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: calc(100% - 82px); }
-  #loadbar { top: 74px; }
+  #detail { top: calc(74px + var(--sat)); left: calc(8px + var(--sal)); right: calc(8px + var(--sar)); bottom: calc(8px + var(--sab)); width: auto; max-height: calc(100% - 82px - var(--sat) - var(--sab)); }
+  #loadbar { top: calc(74px + var(--sat)); }
   .leaflet-top.leaflet-left { left: 0; top: auto; }
   .leaflet-control-zoom { display: none; }
 }
@@ -470,8 +472,8 @@ details.more { border-radius: 12px; background: var(--card); padding: 2px 10px 8
 .grab { display: none; }
 @media (max-width: 700px) {
   #panel { top: auto; bottom: 0; left: 0; width: 100%; max-height: none; border-radius: 24px 24px 0 0; transition: height .32s cubic-bezier(.2,.8,.2,1);
-    padding-bottom: env(safe-area-inset-bottom); }
-  #panel.sh-min { height: 150px; } #panel.sh-mid { height: 48%; } #panel.sh-full { height: calc(100% - 72px); }
+    padding-bottom: var(--sab); }
+  #panel.sh-min { height: 150px; } #panel.sh-mid { height: 48%; } #panel.sh-full { height: calc(100% - 72px - var(--sat)); }
   .grab { display: block; position: relative; z-index: 2; height: 22px; margin: 0 0 -10px; cursor: grab; touch-action: none; }
   .grab::after { content: ''; position: absolute; left: 50%; top: 8px; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: rgba(128,128,128,.55); }
   #detail { animation: sheetUp .3s cubic-bezier(.2,.8,.2,1); }
@@ -519,7 +521,7 @@ details.sec > summary .ico { width: 18px; height: 18px; margin-right: 8px; color
 .prep-form label > .pick-btn { position: absolute; right: 6px; bottom: 6px; z-index: 1; margin: 0; line-height: 22px; }
 .prep-form label:has(> .pick-btn) > input { padding-right: 40px; }
 /* curseur horaire de la route */
-#tslider { position: fixed; z-index: 1150; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(560px, calc(100% - 24px)); padding: 10px 14px 8px; border-radius: 18px; }
+#tslider { position: fixed; z-index: 1150; left: 50%; bottom: calc(18px + var(--sab)); transform: translateX(-50%); width: min(560px, calc(100% - 24px)); padding: 10px 14px 8px; border-radius: 18px; }
 #tslider > * { position: relative; z-index: 1; }
 #tslider .ts-row { display: flex; align-items: center; gap: 8px; font-size: 13px; } #tslider .ts-row output { flex: 1; font-variant-numeric: tabular-nums; }
 #tslider .ts-row .icon-btn { margin-left: 0; }
@@ -527,7 +529,7 @@ details.sec > summary .ico { width: 18px; height: 18px; margin-right: 8px; color
 #tslider .ts-bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; margin: 0 8px; } #tslider .ts-bar i { flex: 1; }
 #tslider .ts-why { margin: 4px 0 0; font-size: 11.5px; color: var(--muted); }
 .ts-mk { filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); }
-@media (max-width: 700px) { #tslider { top: 70px; bottom: auto; } }
+@media (max-width: 700px) { #tslider { top: calc(70px + var(--sat)); bottom: auto; } }
 @media (min-width: 701px) { #tslider { left: 356px; right: auto; transform: none; width: min(560px, calc(100% - 420px)); } }
 body:has(#tslider) #update-bar, body:has(#tslider) #remind-bar { bottom: 150px; }
 
@@ -712,3 +714,34 @@ details.ad-mins summary { cursor: pointer; font-weight: 600; font-size: 13px; }
 .ad-mins-f { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; margin-top: 8px; }
 .ad-mins-f label { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--muted); }
 .ad-mins-f label span { display: flex; align-items: center; gap: 5px; } .ad-mins-f input { width: 100%; min-width: 0; box-sizing: border-box; }
+
+/* ================================================================ iPhone / écran tactile (audit mobile du 17/12/2026) */
+/* encoche et barre d'accueil : zones libres des commandes de Leaflet (viewport-fit=cover, voir map.html) */
+.leaflet-bottom.leaflet-right { margin-right: var(--sar); } .leaflet-bottom { margin-bottom: var(--sab); } .leaflet-top.leaflet-right { margin-right: var(--sar); }
+#vp-big { padding-left: calc(12px + var(--sal)); padding-right: calc(12px + var(--sar)); }
+/* doigt : champs à 16 px minimum (sinon Safari zoome tout seul sur la page) et cibles d'au moins 44 px */
+@media (pointer: coarse) {
+  input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size: 16px !important; }
+  input:not([type=checkbox]):not([type=radio]):not([type=range]), select { min-height: 44px; }
+  #topbar .tb { min-height: 44px; }
+  .icon-btn { width: 44px; height: 44px; font-size: 16px; }
+  #detail-close { top: 4px; right: 4px; }
+  .btn, .tools button, button.small, a.btn { min-height: 44px; }
+  .small-btn { min-height: 44px; }
+  #loadbar button, #loadbar .btn { min-height: 44px; min-width: 44px; padding: 0 14px; }
+  details.sec > summary, details.more > summary, details.ad-mins > summary { min-height: 44px; display: flex; align-items: center; }
+  .leaflet-control-zoom a, .leaflet-touch .leaflet-bar a { width: 44px !important; height: 44px !important; line-height: 44px !important; }
+  .fav-star { min-width: 44px; min-height: 44px; padding: 0 8px; }
+  .ad-nav button, .seg button, .taf-box button { min-height: 44px; padding-top: 0; padding-bottom: 0; }
+  .prep-form label > .pick-btn { min-width: 44px; min-height: 44px; right: 0; bottom: 0; line-height: 1; }
+  .prep-form label:has(> .pick-btn) > input { padding-right: 50px; }
+  .steps .step { min-height: 44px; }
+  .fav-alert button, .favs button, .favs .btn { min-height: 44px; }
+  #results li { min-height: 44px; display: flex; align-items: center; }
+  .grab { flex: none; height: 32px; margin-bottom: -20px; } .grab::after { top: 12px; }
+}
+/* téléphone en portrait : formulaire de préparation sur une colonne (les champs à deux colonnes coupaient « Arrivée », « Aucun point… ») */
+@media (max-width: 700px) {
+  .prep-form { grid-template-columns: minmax(0, 1fr); }
+  .prep-form label { min-width: 0; }
+}

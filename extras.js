@@ -478,7 +478,13 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 72, items: [
+  const NEWS = { v: 78, items: [
+    '« Mon carnet » : carnet de vol en ligne pour les pilotes invités du club (code e-mail + application d\'authentification), export CSV et suppression en un clic.',
+    'Nouveau : bouton « Expliquer (IA) » dans la fiche d\'un terrain : METAR, TAF et NOTAM expliqués en français simple (indicatif, ne remplace pas la préparation du vol).',
+    'Mobile iPhone : champs sans zoom automatique, boutons plus faciles à toucher, encoche et barre d\'accueil respectées, nouvelle icône pour l\'écran d\'accueil.',
+    'Chargement de la carte plus fluide : moins de blocages au démarrage sur téléphone.',
+    'Fiche terrain : tendance du METAR sur 3 h (amélioration / dégradation) et bouton « Comparer » : 2 ou 3 terrains côte à côte (METAR, vent, meilleure piste, TAF, mes minimums, tendance).',
+    'Fiabilité : les NOTAM permanents sont de nouveau vus par Claude, et un centrage non calculé s\'affiche en orange au lieu de passer pour bon.',
     'Favoris : si tu as réglé tes minimums personnels, un favori sans METAR est signalé « minimums non vérifiés » dans le bandeau d\'alerte (avant, il restait muet, comme s\'il était bon).',
     'Minimums personnels : tu peux maintenant les régler aussi sur la fiche d\'un terrain sans METAR. Le verdict dit alors « Pas de METAR : minimums non vérifiés » : regarde le TAF et les stations voisines.',
     'Où voler ? : tes minimums personnels (réglés dans la fiche d\'un terrain) sont comparés à la prévision, au milieu de la route (plafond, visibilité) et à l\'arrivée (plafond, visibilité, vent, travers). Un terrain hors de tes minimums est signalé et classé en dernier. C\'est la prévision du modèle, pas le TAF : à vérifier.',

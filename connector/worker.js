@@ -90,7 +90,7 @@ async function metarTaf(ids) {
   }))).join('\n');
 }
 async function notams(id, max = 30) {
-  const n = await data('notam_ad'), list = (n.ad[id] || []).filter((x) => !x.to || isNaN(Date.parse(x.to)) || Date.parse(x.to) > Date.now());   // « PERM » : pas une date, donc toujours en vigueur (comme le site)
+  const n = await data('notam_ad'), list = notamLive(n.ad[id]);   // une seule règle (PERM compris) : notamLive()
   if (!list.length) return `${id} : aucun NOTAM d'aérodrome en vigueur (collecte ${dayZ(n.generated)}).`;
   list.sort((a, b) => closing(b) - closing(a));
   return `${id} : ${list.length} NOTAM (collecte ${dayZ(n.generated)})\n` + list.slice(0, max).map((x) =>

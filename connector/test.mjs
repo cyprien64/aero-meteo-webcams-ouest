@@ -11,7 +11,8 @@ const FIX = {
   'data/live/notam_ad.json': { generated: iso(now), ad: { LFBZ: [
     { ref: 'A0001/26', q: 'FAAH', from: iso(now - 864e5), to: iso(now + 864e5), e: 'AD HOURS OF SERVICE' },
     { ref: 'A0002/26', q: 'MRLC', from: iso(now - 864e5), to: iso(now + 864e5), e: 'RWY 09/27 CLSD', efr: 'PISTE 09/27 FERMEE' },
-    { ref: 'A0003/26', q: 'OBCE', from: iso(now - 9e8), to: iso(now - 864e5), e: 'expiré' }] } },
+    { ref: 'A0003/26', q: 'OBCE', from: iso(now - 9e8), to: iso(now - 864e5), e: 'expiré' },
+    { ref: 'A0004/26', q: 'FAXX', from: iso(now - 864e5), to: 'PERM', e: 'NOTAM PERMANENT' }] } },
   'data/live/sigmet.json': { data: [{ fir: 'LFBB', hz: 'TS', q: 'EMBD', base: null, top: 30000, from: now / 1000 - 3600, to: now / 1000 + 4 * 3600,
     polys: [[[43.2, -1.2], [43.7, -1.2], [43.7, -0.8], [43.2, -0.8]]], raw: 'LFBB SIGMET 3 VALID ... EMBD TS' }] },
   'data/live/escale.json': { cycle: '2026-11-26', data: { LFBZ: { escale: { qfu: ['088', '268'], freqs: ['TWR : 118.705'], fuel: ['100LL'], pay: ['carte bancaire'], none: false, tel_ad: ['05 00 00 00 00'] } } } },
@@ -48,7 +49,7 @@ const m = await tool('metar_taf', { icao: ['lfbp', 'LFBZ'] });
 assert.match(m.content[0].text, /METAR \(20 min\) METAR LFBP/);
 assert.match(m.content[0].text, /LFBZ :\n {2}METAR aucun pour LFBZ ; le plus proche, LFBY à 2\d NM \(10 min\)/, 'terrain sans METAR : station la plus proche (Dax, < 30 NM ; Pau à 48 NM écarté)');
 const n = (await tool('notam_aerodrome', { icao: 'LFBZ' })).content[0].text;
-assert.match(n, /2 NOTAM/); assert.ok(n.indexOf('⛔ A0002/26') < n.indexOf('A0001/26'), 'fermeture de piste en tête'); assert.match(n, /PISTE 09\/27 FERMEE/); assert.doesNotMatch(n, /A0003/);
+assert.match(n, /3 NOTAM/); assert.match(n, /A0004\/26 du .* au PERM/, 'NOTAM permanent (to: PERM) conservé et affiché tel quel'); assert.ok(n.indexOf('⛔ A0002/26') < n.indexOf('A0001/26'), 'fermeture de piste en tête'); assert.match(n, /PISTE 09\/27 FERMEE/); assert.doesNotMatch(n, /A0003/);
 const r = (await tool('route', { depart: 'LFBP', arrivee: 'LFBZ' })).content[0].text;
 assert.match(r, /48 NM en direct, route vraie 27[67]°/); assert.match(r, /SIGMET sur la route directe : \n- LFBB : orages \(EMBD\)/);
 assert.match((await tool('aerodrome', { icao: 'LFBZ' })).content[0].text, /Pistes \(QFU\) : 088 \/ 268[\s\S]*Fréquences : TWR : 118.705[\s\S]*VAC \(copie du cycle 2026-11-26\)/);

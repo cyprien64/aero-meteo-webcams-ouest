@@ -668,7 +668,7 @@ details.sec[open] > summary { color: var(--text) !important; }
 
 /* ===== v65 : fiche terrain plus claire et plus pratique (actions, tuiles en clair, raccourcis) ===== */
 .ad-acts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
-.ad-acts .btn { flex: 1 1 0; min-width: 96px; justify-content: center; text-align: center; }
+.ad-acts .btn { flex: 1 1 0; min-width: 96px; justify-content: center; text-align: center; white-space: nowrap; }
 .ad-now b { display: block; font-size: 15px; line-height: 1.25; font-weight: 700; }
 .ad-now small.old { color: #ff9f0a; font-weight: 600; }
 .ad-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0 4px; }
@@ -691,9 +691,16 @@ details.ad-sec[data-sec] { scroll-margin-top: 48px; }
 /* téléphone : un seul panneau à la fois (la fiche cache le panneau des couches, « Couches » le rouvre), en-tête de fiche moins serré */
 @media (max-width: 700px) {
   body:has(#detail:not([hidden])) #panel { display: none; }
-  .ad-now .rwy-box small { display: none; }
   .ad-tiles b { font-size: 14px; }
+  /* carte « VFR » : le schéma de piste passe sous le texte, avec ses valeurs, au lieu de serrer le texte sur 7 lignes */
+  .ad-now { flex-wrap: wrap; }
+  .ad-now .rwy-box { flex-basis: 100%; gap: 10px; padding-top: 6px; border-top: 1px solid var(--sec-line); }
+  /* boutons de la fiche : deux par ligne (« Carte VAC » n'est plus seul sur toute la largeur) */
+  .ad-acts .btn { flex-basis: calc(50% - 3px); }
 }
+/* grille « maintenant » : la dernière case occupe la place libre au lieu de rester seule */
+.ad-tiles > div:last-child:nth-child(3n+1) { grid-column: 1 / -1; }
+.ad-tiles > div:last-child:nth-child(3n+2) { grid-column: span 2; }
 /* fiche ouverte : le panneau des couches est caché, donc « Couches » ne paraît pas actif */
 body:has(#detail:not([hidden])) #btn-layers.on, body:has(#detail:not([hidden])) #btn-layers.on span { background: transparent !important; color: inherit !important; box-shadow: none !important; }
 /* frise TAF heure par heure et alerte des favoris */

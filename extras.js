@@ -478,7 +478,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 78, items: [
+  const NEWS = { v: 79, items: [
+    'Carte plus lisible en vue large (halos et noms des petits terrains au zoom proche) ; fiche terrain plus nette sur iPhone (piste sous la catégorie VFR, boutons deux par ligne, icônes dessinées).',
     '« Mon carnet » : carnet de vol en ligne pour les pilotes invités du club (code e-mail + application d\'authentification), export CSV et suppression en un clic.',
     'Nouveau : bouton « Expliquer (IA) » dans la fiche d\'un terrain : METAR, TAF et NOTAM expliqués en français simple (indicatif, ne remplace pas la préparation du vol).',
     'Mobile iPhone : champs sans zoom automatique, boutons plus faciles à toucher, encoche et barre d\'accueil respectées, nouvelle icône pour l\'écran d\'accueil.',

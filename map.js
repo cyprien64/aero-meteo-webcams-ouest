@@ -147,7 +147,7 @@
   };
   map.on('zoomend', updateZoomClass); updateZoomClass();
   const zs = document.createElement('style');
-  zs.textContent = `.z-lo .apt-plain .apt-label{display:none}.z-mid .apt-label small{display:none}.z-lo .apt-metar .apt-label{font-size:10px}.z-hi .apt-label{font-size:15px}.z-hi .apt-label small{font-size:12.5px}`;
+  zs.textContent = `.z-lo .apt-plain .apt-label{display:none}.z-mid .apt-label small{display:none}.z-lo .apt-metar .apt-label{font-size:10px}.z-hi .apt-label{font-size:15px}.z-hi .apt-label small{font-size:12.5px}.leaflet-container:not(.z-hi) .apt-plain .apt-label small{display:none}.leaflet-container:not(.z-hi) .mk-obs svg{opacity:.45;scale:.75}`;
   document.head.appendChild(zs);
 
   // ---------- Icônes ----------
@@ -208,7 +208,7 @@
     haloTimer = setTimeout(() => {
       haloLayer.clearLayers();
       const z = map.getZoom(), b = map.getBounds().pad(.1);
-      if (z < 9) return;   // vue large : tout se touche, les halos n'apporteraient que du bruit (le clic propose quand même la liste)
+      if (z < 10) return;   // vue large : tout se touche, les halos n'apporteraient que du bruit (le clic propose quand même la liste)
       const pts = visiblePickables().filter((l) => b.contains(l.getLatLng())).map((l) => ({ l, p: map.project(l.getLatLng(), z) }));
       const cell = {}, key = (x, y) => `${x},${y}`;
       pts.forEach((o) => { const k = key(Math.floor(o.p.x / PICK_PX), Math.floor(o.p.y / PICK_PX)); (cell[k] = cell[k] || []).push(o); });
@@ -262,7 +262,7 @@
       layer = s.a ? layers.camAero : layers.cam;
       icon = divIcon(svgCam(s.a ? '#ffd34d' : '#e8f6ff'), [22, 22], [11, 11]);
     } else if (s.t === 'obs') {
-      layer = layers.obs; icon = divIcon(svgFlag, [18, 22], [3, 21]);
+      layer = layers.obs; icon = divIcon(svgFlag, [18, 22], [3, 21], 'mk mk-obs');
     } else if (s.t === 'wind') {
       layer = layers.wind;
       icon = divIcon(`<svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.5" fill="#7fffd4" stroke="#003a5c" stroke-width="2"/></svg>`, [18, 18], [9, 9]);
@@ -742,6 +742,10 @@
     const f = freqList((escaleOf(icao) || {}).freqs);
     return f.length ? `<div class="ad-freqs">${f.slice(0, 6).map(([k, v]) => `<span><small>${esc(k)}</small>${esc(v)}</span>`).join('')}</div>` : '';
   }
+  // icônes des boutons de la fiche (même trait que la barre d'outils)
+  const ico = (d) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const ICO = { dep: ico('M3 20h18M6 16 18 6M11 6h7v7'), arr: ico('M3 20h18M6 6l12 10M18 9v7h-7'), cmp: ico('M4 7h15M15 3l4 4-4 4M20 17H5M9 13l-4 4 4 4'),
+    vac: ico('M6 3h8l5 5v13H6zM14 3v5h5'), ia: ico('M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z') };
   // ---------- Fiche terrain : l'essentiel d'abord (conditions en clair, pistes, fréquences), puis les rubriques dans l'ordre d'usage ----------
   const CAT_TXT = {   // seuils de parseMetar ci-dessus
     VFR: ['Bonnes conditions', 'plafond au-dessus de 3000 ft et visibilité de plus de 8 km'],
@@ -956,7 +960,7 @@
       <div class="ad-hero${hero ? '' : ' noimg'}"${hero ? ` style="background-image:url('${esc(hero)}')"` : ''}>
         <div class="ad-hero-txt"><h3><span class="icao">${icao}</span> ${esc(a.name)} <button class="fav-star${favs().includes(icao) ? ' on' : ''}" id="fav-star" title="Ajouter / retirer des favoris">${favs().includes(icao) ? '★' : '☆'}</button></h3>
         <p>${a.elev !== '' && a.elev != null ? `Altitude ${esc(a.elev)} ft · ` : ''}${lat} ${lon}</p></div></div>
-      <div class="ad-acts"><button class="btn" data-prep="dep">🛫 Partir d'ici</button><button class="btn" data-prep="arr">🛬 Y aller</button><button class="btn" id="ad-cmp">⇆ Comparer</button>${VACD[icao] ? `<button class="btn" data-doc="data/vac/${esc(icao)}.pdf">📄 Carte VAC</button>` : ''}${iaOk && /^[A-Z]{4}$/.test(icao) ? '<button class="btn" id="ad-ia">🤖 Expliquer (IA)</button>' : ''}</div>
+      <div class="ad-acts"><button class="btn" data-prep="dep">${ICO.dep}Partir d'ici</button><button class="btn" data-prep="arr">${ICO.arr}Y aller</button><button class="btn" id="ad-cmp">${ICO.cmp}Comparer</button>${VACD[icao] ? `<button class="btn" data-doc="data/vac/${esc(icao)}.pdf">${ICO.vac}Carte VAC</button>` : ''}${iaOk && /^[A-Z]{4}$/.test(icao) ? `<button class="btn" id="ad-ia">${ICO.ia}Expliquer (IA)</button>` : ''}</div>
       <div id="ad-ia-out" hidden><p class="meta">Aide IA, pas une source officielle : vérifie les messages d'origine ci-dessous</p><div style="white-space:pre-line"></div></div>
       ${sunHtml(a.la, a.lo)}
       ${m ? nowHead(icao, m) + nowTiles(m, a.elev) + trendHtml(metarTrend([...(metHist[icao] || []), m])) + minsHtml(m, icao) + rwyWindHtml(icao, m) : `<p class="meta">Pas de METAR pour cet aérodrome : voir les stations les plus proches.</p>${minsHtml(null, icao)}${nearestMetarHtml(a)}`}

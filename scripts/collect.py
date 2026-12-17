@@ -45,6 +45,7 @@ def get(url, data=None, timeout=90, headers=None):
         return r.read().decode('utf-8', errors='replace')
 
 
+FRESH = set()   # fichiers écrits pendant ce passage (les autres, dans data/live, sont la copie de git : vieille)
 STATUS = {}   # état de chaque fichier pour la surveillance (status.json)
 
 
@@ -77,6 +78,7 @@ def save(name, obj, reused=False):
     STATUS[name] = 'repris (inchangé)' if reused else 'ok'
     with open(os.path.join(OUT, name), 'w', encoding='utf-8') as f:
         json.dump(obj, f, ensure_ascii=False, separators=(',', ':'))
+    FRESH.add(name)
     print(f'  -> {name} ({os.path.getsize(os.path.join(OUT, name)) // 1024} ko)')
 
 
@@ -89,11 +91,16 @@ def fallback(name):
         json.loads(txt)
         with open(os.path.join(OUT, name), 'w', encoding='utf-8') as f:
             f.write(txt)
+        FRESH.add(name)
         print(f'  -> {name} repris de la version publiée')
         STATUS[name] = 'échec (version précédente conservée)'
         return True
     except Exception as e:  # noqa: BLE001
         print('  fallback impossible :', e)
+        # double échec : la copie de git (vieille d'un mois) ne doit pas partir en ligne comme si elle était à jour
+        if name not in FRESH and os.path.exists(os.path.join(OUT, name)):
+            os.remove(os.path.join(OUT, name))
+            print(f'  -> {name} (copie de git périmée) retiré de la publication')
         return False
 
 
@@ -311,7 +318,7 @@ def collect_notam():
                                'skip': skip, 'ok': ok})
     except Exception as e:  # noqa: BLE001
         print('  NOTAM : échec', e)
-        fallback('notam.json')
+        fallback('notam.json'); fallback('notam_ad.json')   # notam_ad.json aussi : sinon il manque en ligne (et le bandeau NOTAM reste muet)
 
 
 # ---------------------------------------------------------------- SUP AIP (SIA)
@@ -1597,6 +1604,8 @@ def write_status():
         st = STATUS.get(name, 'non exécuté')
         last_ok = NOW.isoformat() if st.startswith('ok') or st.startswith('repris') else (prev.get(name) or {}).get('last_ok')
         files[name] = {'state': st, 'last_ok': last_ok}
+        if not last_ok:   # jamais réussi : 'prev_missing' = le passage précédent le savait déjà (health.py n'alerte qu'une fois)
+            files[name]['prev_missing'] = name in prev and not (prev[name] or {}).get('last_ok')
     with open(os.path.join(OUT, 'status.json'), 'w', encoding='utf-8') as f:
         json.dump({'run': NOW.isoformat(), 'prev_run': prev_run, 'files': files}, f, ensure_ascii=False, indent=1)
     print('État :', {k: v['state'] for k, v in files.items()})

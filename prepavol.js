@@ -108,6 +108,7 @@
       src: `manuel : montée ${Math.round(t)} min / ${fu.toFixed(1)} L jusqu'à ${ft} ft, + ${TAXI_L} L de roulage` };
   }
   if (TYPES['DR401-CDI']) console.assert(perfDist(TYPES['DR401-CDI'].takeoff.table, { elev: 2000, temp: 21, mass: 1100, head: 0 }) === 480, 'perfDist CDI 2000 ft ISA+10');   // manuel F-HCOY : 483
+  console.assert((() => { const e = [[0.2, 0], [0.2, 800], [0.5, 800], [0.5, 0]]; return cgStatus(null, e, 700) === 'unknown' && cgStatus(0.3, null, 700) === 'unknown' && cgStatus(0.3, e, 700) === 'ok' && cgStatus(0.6, e, 700) === 'out'; })(), 'cgStatus : centrage ou enveloppe absents = inconnu, jamais ok');
   if (TYPES['R3000-180']) { const c = climbExtra(TYPES['R3000-180'], 5500, 0, 121, 38); console.assert(c.min === 2 && c.fuel === 6, 'climbExtra R3000', c); }
 
   // régime « 5500 ft - 2500 t/mn » -> 5500 (null si le nom ne donne pas d'altitude)
@@ -1473,7 +1474,7 @@
     return { set: s.set, night, day, latestDep: new Date(night.getTime() - b.totMin * 6e4), late: b.eta > night, early: day && b.depT < day, pts, firstDark };
   }
   function tripHtml(trip) {
-    const cgCell = (cg, m) => cg == null ? '–' : `<span style="color:${trip[0].mb.inEnv(cg, m) ? '#2ecc40' : '#ff6b6b'}">${Math.round(m)} kg · ${cg.toFixed(3)}</span>`;
+    const cgCell = (cg, m) => { const st = trip[0].mb.status(cg, m); return cg == null ? '<span style="color:#ff9f0a">non calculé</span>' : `<span style="color:${st === 'ok' ? '#2ecc40' : st === 'unknown' ? '#ff9f0a' : '#ff6b6b'}">${Math.round(m)} kg · ${cg.toFixed(3)}${st === 'unknown' ? ' (enveloppe inconnue)' : ''}</span>`; };
     const rows = trip.map((b) => {
       const rem = b.loaded - b.totFuel, ok = rem >= b.resFuel + (b.altLeg ? b.altLeg.fuel : 0);
       return `<tr><td>${b.stage}</td><td>${esc(b.f.dep)}→${esc(b.f.arr)}</td><td>${utc(b.depT)}</td><td>${utc(b.eta)}</td><td>${hhmm(b.totMin)}</td><td>${b.loaded} L</td><td>${b.totFuel} L</td>
@@ -1767,6 +1768,9 @@
   }
 
   // ================================================================== calculs
+  // état du centrage : 'unknown' si le centrage n'est pas calculé (bras de levier manquants) ou si l'avion n'a pas d'enveloppe
+  // (jamais « bon » par défaut : rien n'est vérifié), sinon 'ok' / 'out' selon l'enveloppe masse-centrage
+  function cgStatus(cg, env, m) { return cg == null || !env ? 'unknown' : inPolyXY(cg, m, env) ? 'ok' : 'out'; }
   function massBalance(f) {
     const T = f.T, ac = f.ac, d = T.fuel.density;
     const rows = [
@@ -1784,7 +1788,7 @@
     const env = T.envelope ? T.envelope.map(([arm, m]) => [arm, m]) : null;
     // centrage non calculable si des bras de levier manquent (avions ajoutés : à compléter avec le manuel de vol)
     const inEnv = (cg, m) => (cg == null || !env ? true : inPolyXY(cg, m, env));
-    return { rows, mass, cg: known ? mom / mass : null, mom, inEnv, env, known };
+    return { rows, mass, cg: known ? mom / mass : null, mom, inEnv, env, known, status: (cg, m) => cgStatus(cg, env, m) };
   }
 
   // ---------- branches : temps, carburant (1re branche : surplus de montée + roulage), dégagement et réserve finale ; sans réseau (testé dans tests/test_site.js)
@@ -2416,6 +2420,7 @@
     if (b.loaded < b.reqFuel) al.push(`Carburant insuffisant : ${b.loaded} L à bord pour ${b.reqFuel} L requis (étape + dégagement + réserve).`);
     if (b.mb.mass > b.f.T.mtow) al.push(`Masse au décollage ${Math.round(b.mb.mass)} kg > MTOW ${b.f.T.mtow} kg.`);
     if (b.mb.cg == null) al.push(`Centrage non calculé : bras de levier ${b.f.T.label} à compléter (manuel de vol / fiche de pesée).`);
+    else if (!b.mb.env) al.push(`Centrage non vérifié : enveloppe masse-centrage de ${b.f.T.label} à compléter (manuel de vol).`);
     else if (!b.mb.inEnv(b.mb.cg, b.mb.mass)) al.push(`Centrage hors limites au décollage (${b.mb.cg.toFixed(3)} m).`);
     if (b.mb.ldgCg != null && !b.mb.inEnv(b.mb.ldgCg, b.landMass)) al.push(`Centrage hors limites à l'atterrissage à ${b.f.arr} (${b.mb.ldgCg.toFixed(3)} m, ${Math.round(b.landMass)} kg).`);
     if (b.f.ac.note) al.push(`${b.f.ac.reg} : ${b.f.ac.note}. Performances : ${b.f.T.source || 'log ACB'}.`);
@@ -2473,7 +2478,7 @@
   function perfWorst(b) {
     const W = b.dayWx;
     return [[b.depInfo, 'tod', 'takeoff', b.mb.mass, 1.33, 1.10], [b.arrInfo, 'ldg', 'landing', b.landMass, 1.43, 1.15], [b.altInfo, 'ldg', 'landing', b.landMass, 1.43, 1.15]].filter(([t]) => t).map(([t, k, tk, mass, fac, wet]) => {
-      const pt = W && W.pts.find((x) => x.id === t.id), day = new Date(t.when);
+      const pt = W && W.pts.find((x) => x.id === t.id && x.h), day = new Date(t.when);   // point sans prévision (aucune source joignable) : on garde la température du terrain
       const tMax = pt ? Math.max(t.temp, ...pt.h.time.map((x, i) => (x.slice(0, 10) === day.toISOString().slice(0, 10) ? pt.h.temperature_2m[i] : -99))) : t.temp;
       const rainy = pt ? pt.h.time.some((x, i) => Math.abs(Date.parse(x + 'Z') - t.when) <= 6 * 3600e3 && pt.h.precipitation[i] >= 0.3) : false;
       const tb = b.f.T[tk] && b.f.T[tk].table, pc = { elev: t.elev, temp: tMax, grass: t.grass, head: Math.min(0, t.rw ? t.rw.best.head || 0 : 0), mass };
@@ -2678,7 +2683,7 @@
     return `<h4>Vol local au départ de ${esc(f.dep)} ${esc(a.name)} — ${hhmm(dur)}, zone de ${R} NM</h4>
       ${notes ? `<div class="okk">📝 ${esc(notes)}</div>` : ''}
       <p class="meta">⛽ Carburant : vol ${fuelNeed} L (roulage compris) + réserve finale ${res} L = <b>${fuelNeed + res} L</b> ; à bord ${loaded} L, marge <b style="color:${loaded - fuelNeed - res < 0 ? '#ff6b6b' : 'inherit'}">${loaded - fuelNeed - res} L</b>, autonomie ${hhmm(Math.floor((loaded - TAXI_L) / f.ff * 60))}.
-        ⚖️ Masse ${Math.round(mb.mass)} / ${f.T.mtow} kg${mb.cg != null ? `, centrage ${mb.cg.toFixed(3)} m ${mb.inEnv(mb.cg, mb.mass) ? '✅' : '❌ hors limites'}` : ''}.</p>
+        ⚖️ Masse ${Math.round(mb.mass)} / ${f.T.mtow} kg${mb.cg != null ? `, centrage ${mb.cg.toFixed(3)} m ${mb.status(mb.cg, mb.mass) === 'ok' ? '✅' : mb.status(mb.cg, mb.mass) === 'unknown' ? '⚠️ enveloppe inconnue, non vérifié' : '❌ hors limites'}` : ', ⚠️ centrage non calculé'}.</p>
       ${wx.length ? `<p class="meta">🌤️ Météo heure par heure : ${wx.map(([t, r]) => `<span style="color:${WXCOL[r.lv]}">●</span> ${hLoc(t)} ${r.why.length ? esc(r.why.join(', ')) : 'VFR favorable'} (vent ${r3(r.wd)}/${Math.round(r.ws)}${r.gust > r.ws + 5 ? 'G' + Math.round(r.gust) : ''})`).join(' · ')}</p>` : ''}
       <p class="meta">📻 Fréquences du terrain : ${esc((ad.freqs || []).join(' · ') || 'A/A 123.500')} · tour de piste ${esc((ad.tdp || [])[0] || 'voir VAC')}.</p>
       <table class="legs"><tr><th>Espaces et zones à moins de ${R} NM (sous 6000 ft)</th><th>Limites</th><th>Fréquence / état</th></tr>
@@ -2763,7 +2768,7 @@
     const mass = b.mb.mass + kg, arm = b.f.T.arms.pax, cg = b.mb.cg != null && arm != null ? (b.mb.mom + kg * arm) / mass : null;
     const night = b.night ? b.night.night : null, tod = b.f.T.takeoff && b.f.T.takeoff.table ? perfDist(b.f.T.takeoff.table, { elev: b.depInfo.elev, temp: b.depInfo.temp, grass: b.depInfo.grass, head: 0, mass }) : null;
     const cw = crossWinds(b).find((x) => x.t.role === 'ARRIVÉE'), ws = cw ? Math.hypot(cw.head || 0, cw.cross || 0) : 0;
-    return { min: Math.round(min), fuel, margin: b.loaded - req, eta, night, dark: night && eta > night, mass, over: mass > b.f.T.mtow, cg, cgOk: cg == null || b.mb.inEnv(cg, mass), tod, len: b.depInfo.len, cross: cw ? Math.round(ws ? cw.crossG * (ws + wind) / ws : cw.crossG) : null, max: cw ? cw.max : null };
+    return { min: Math.round(min), fuel, margin: b.loaded - req, eta, night, dark: night && eta > night, mass, over: mass > b.f.T.mtow, cg, cgState: b.mb.status(cg, mass), cgOk: b.mb.status(cg, mass) === 'ok', tod, len: b.depInfo.len, cross: cw ? Math.round(ws ? cw.crossG * (ws + wind) / ws : cw.crossG) : null, max: cw ? cw.max : null };
   }
   function whatIfHtml(b, sfx) {
     if (b.stage > 1) return '';
@@ -2777,10 +2782,10 @@
     const box = $('#pf-wi' + sfx); if (!box) return;
     const sels = box.parentElement.querySelectorAll('[data-wi]');
     const upd = () => { const o = {}; sels.forEach((x) => { o[x.dataset.wi] = +x.value; }); const r = whatIf(b, o);
-      const c = (ok) => `style="color:${ok ? 'inherit' : '#ff6b6b'};font-weight:${ok ? 'normal' : 'bold'}"`;
+      const c = (ok, warn) => `style="color:${ok ? 'inherit' : warn ? '#ff9f0a' : '#ff6b6b'};font-weight:${ok ? 'normal' : 'bold'}"`;
       box.innerHTML = `Temps ${hhmm(r.min)} · carburant d'étape ${r.fuel} L · <span ${c(r.margin >= 0)}>marge ${r.margin} L</span><br>
         <span ${c(!r.dark)}>arrivée ${utc(r.eta)}${r.night ? ` (nuit aéro ${utc(r.night)})` : ''}${r.dark ? ' : DE NUIT' : ''}</span> ·
-        <span ${c(!r.over && r.cgOk)}>masse ${Math.round(r.mass)} / ${b.f.T.mtow} kg${r.cg != null ? `, centrage ${r.cg.toFixed(3)} m${r.cgOk ? '' : ' HORS LIMITES'}` : ''}</span>
+        <span ${c(!r.over && r.cgOk, !r.over && r.cgState === 'unknown')}>masse ${Math.round(r.mass)} / ${b.f.T.mtow} kg${r.cgState === 'unknown' ? ', centrage non calculé' : `, centrage ${r.cg.toFixed(3)} m${r.cgOk ? '' : ' HORS LIMITES'}`}</span>
         ${r.tod ? ` · <span ${c(!r.len || r.tod * 1.33 <= r.len)}>décollage ${r.tod} m (${Math.round(r.tod * 1.33)} m avec marge, piste ${r.len || '?'} m)</span>` : ''}
         ${r.cross != null ? ` · <span ${c(!r.max || r.cross <= r.max)}>travers à l'arrivée ${r.cross} kt${r.max ? ` / ${r.max} kt` : ''}</span>` : ''}`; };
     sels.forEach((x) => x.addEventListener('change', upd)); upd();

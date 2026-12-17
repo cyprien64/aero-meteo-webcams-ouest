@@ -277,7 +277,7 @@
   // ---------- Aérodromes ----------
   const APTS = (window.AERODROMES || []).map(([icao, name, la, lo, elev, size]) => ({ icao, name, la, lo, elev, size }));
   const aptByIcao = Object.fromEntries(APTS.map((a) => [a.icao, a]));
-  const metars = {}, tafs = {};
+  const metars = {}, tafs = {}, metHist = {};   // metHist : METAR des ~24 h passées (met.no), pour la tendance
   const aptMarkers = {};
 
   function aptIcon(a) {
@@ -294,22 +294,30 @@
     const esc2 = e ? `<br>⛽ ${e.none ? 'pas de carburant' : (e.fuel && e.fuel.length ? e.fuel.join(' · ') : '?')}${fee ? ` · taxe ${esc(fee.tarif)}` : ''}` : (fee ? `<br>Taxe ${esc(fee.tarif)}` : '');
     return `<b>${a.icao}</b> ${esc(a.name)}${m ? `<br><span class="cat c-${m.fltCat || 'UNK'}">${m.fltCat || '?'}</span> <code style="font-size:11px">${esc(m.rawOb)}</code>` : ''}${esc2}`;
   }
+  // Redessin incrémental : au démarrage la fonction est appelée 4 fois (base, METAR, NOTAM, fiches escale) ;
+  // seuls les marqueurs dont l'icône, l'infobulle ou la couche ont changé sont mis à jour (avant : tout supprimé puis recréé à chaque appel)
+  function aptSig(a) { return `${metars[a.icao] ? 1 : 0}|${aptIcon(a).options.html}|${aptTip(a)}`; }
   function drawAerodromes() {
-    layers.metar.clearLayers(); layers.apt.clearLayers();
-    for (const a of APTS) {
-      const mk = bindPick(L.marker([a.la, a.lo], { icon: aptIcon(a), zIndexOffset: metars[a.icao] ? 500 : 0 })
-        .bindTooltip(aptTip(a), { className: 'tip', direction: 'top', offset: [0, -12] }), `✈️ ${a.icao} ${a.name}`, () => showAerodrome(a.icao));
-      mk.addTo(metars[a.icao] ? layers.metar : layers.apt);
-      aptMarkers[a.icao] = mk;
-    }
-    // Stations METAR absentes de la base (ex. Espagne) : ajout direct
+    // Stations METAR absentes de la base (ex. Espagne) : ajout à la liste des aérodromes
     for (const m of Object.values(metars)) {
       if (aptByIcao[m.icaoId]) continue;
       const a = { icao: m.icaoId, name: (m.name || '').replace(/,.*$/, ''), la: m.lat, lo: m.lon, elev: Math.round((m.elev || 0) * 3.281) };
       APTS.push(a); aptByIcao[a.icao] = a;
-      bindPick(L.marker([a.la, a.lo], { icon: aptIcon(a), zIndexOffset: 500 })
-        .bindTooltip(aptTip(a), { className: 'tip', direction: 'top', offset: [0, -12] }), `✈️ ${a.icao} ${a.name}`, () => showAerodrome(a.icao)).addTo(layers.metar);
       searchIndex.push({ label: `${a.icao} ${a.name}`, sub: 'Aérodrome', lat: a.la, lon: a.lo, action: () => showAerodrome(a.icao) });
+    }
+    for (const a of APTS) {
+      const sig = aptSig(a), onMetar = !!metars[a.icao];
+      let mk = aptMarkers[a.icao];
+      if (mk && mk._sig === sig) continue;
+      if (!mk) {
+        mk = aptMarkers[a.icao] = bindPick(L.marker([a.la, a.lo], { icon: aptIcon(a), zIndexOffset: onMetar ? 500 : 0 })
+          .bindTooltip(aptTip(a), { className: 'tip', direction: 'top', offset: [0, -12] }), `✈️ ${a.icao} ${a.name}`, () => showAerodrome(a.icao));
+        mk._onMetar = onMetar; mk.addTo(onMetar ? layers.metar : layers.apt);
+      } else {
+        mk.setIcon(aptIcon(a)); mk.setTooltipContent(aptTip(a)); mk.setZIndexOffset(onMetar ? 500 : 0);
+        if (mk._onMetar !== onMetar) { (mk._onMetar ? layers.metar : layers.apt).removeLayer(mk); mk._onMetar = onMetar; mk.addTo(onMetar ? layers.metar : layers.apt); }
+      }
+      mk._sig = sig;
     }
     drawHalos(); drawFavs();
   }
@@ -414,6 +422,7 @@
         try {
           const ids = [...new Set([...Object.keys(metars), ...STATIONS])].filter((k) => /^(LF|LE)/.test(k));
           const live = await liveMetNo(ids);
+          for (const k of Object.keys(metHist)) delete metHist[k]; live.met.forEach((m) => (metHist[m.icaoId] ||= []).push(m));
           for (const m of live.met) {
             const old = metars[m.icaoId], a = aptByIcao[m.icaoId];
             if (!old && !a) continue;
@@ -542,7 +551,9 @@
     const apply = (ev) => {   // ev absent : appel de démarrage, avant la déclaration de NOTAM (chargés ensuite par loadNotamSup)
       if (cb.checked) layers[k].addTo(map); else map.removeLayer(layers[k]);
       drawHalos();
-      if (cb.checked && ['asp', 'siv', 'zones', 'rtba', 'vfr'].includes(k)) loadAirLayers().catch(() => {});
+      if (cb.checked && ['asp', 'siv', 'zones', 'rtba', 'vfr'].includes(k)) {   // au démarrage (ev absent) : après METAR / NOTAM, pour ne pas leur disputer le réseau (RTBA cochée par défaut)
+        if (ev) loadAirLayers().catch(() => {}); else (window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 2500 }) : (f) => setTimeout(f, 1500))(() => loadAirLayers().catch(() => {}));
+      }
       if (ev && cb.checked && k === 'notam' && NOTAM.partial) loadNotamFull().catch((e) => console.warn('notam', e));
       layerState[k] = cb.checked; store.set('layers', layerState);
       if (k === 'foudre') setFoudre(cb.checked);
@@ -559,6 +570,13 @@
   // ---------- Fiche aérodrome ----------
   const detail = $('#detail'), detailBody = $('#detail-body');
   let openedIcao = null;
+  // Assistant IA gratuit (connector/worker.js, route /explain) : adresse du Worker déployé ; vide = bouton caché, aucune requête
+  const IA_URL = '';
+  const iaEndpoint = (u) => (u ? u.replace(/\/+$/, '') + '/explain' : '');
+  const iaMsg = (j) => (j && (j.text || j.error)) || 'Réponse vide : lis les messages d\'origine.';
+  console.assert(iaEndpoint('') === '' && iaEndpoint('https://a.workers.dev/') === 'https://a.workers.dev/explain' && iaMsg({ error: 'x' }) === 'x' && iaMsg(null).startsWith('Réponse vide'), 'iaEndpoint / iaMsg');
+  let iaOk = false;   // devient vrai si GET /explain répond { ok: true }
+  if (iaEndpoint(IA_URL)) fetch(iaEndpoint(IA_URL)).then((r) => r.ok && r.json()).then((j) => { iaOk = !!(j && j.ok); if (iaOk && openedIcao) showAerodrome(openedIcao, false); }).catch(() => {});
   $('#detail-close').addEventListener('click', () => { detail.hidden = true; openedIcao = null; });
 
   const toRad = (d) => d * Math.PI / 180;
@@ -812,6 +830,86 @@
       <div class="ad-mins-f">${f('ceil', 'Plafond mini', 'ft')}${f('vis', 'Visibilité mini', 'km')}${f('wind', 'Vent maxi (rafales)', 'kt')}${f('xw', 'Travers maxi', 'kt')}</div>
       <p class="meta">Tes limites à toi, souvent plus prudentes que la réglementation et que le manuel de vol. Laisser vide = pas de limite. Comparées au METAR seulement (sans METAR, rien n'est vérifié) : regarde aussi le TAF.</p></details>`;
   }
+  // tendance du METAR : le plus ancien des 3 dernières heures comparé au plus récent (met.no donne ~24 h de METAR ; sans historique : rien)
+  // seuils choisis par le site (pas une règle) : plafond ±500 ft sous 5000 ft, visibilité ±2 km sous 8 km, vent (rafales comprises) ±8 kt dès 15 kt
+  function metarTrend(list) {
+    const obs = (list || []).filter((m, i, l) => m && m.obsTime && l.findIndex((z) => z && z.obsTime === m.obsTime) === i).sort((x, y) => x.obsTime - y.obsTime), b = obs[obs.length - 1];
+    const a = b && obs.find((m) => m.obsTime >= b.obsTime - 3 * 3600);
+    if (!a || b.obsTime - a.obsTime < 3600) return null;   // moins d'une heure d'écart : pas de tendance
+    const R = { VFR: 0, MVFR: 1, IFR: 2, LIFR: 3 }, items = [], s = new Set();
+    const ceil = (m) => (m.clouds || []).filter((c) => ['BKN', 'OVC', 'OVX'].includes(c.cover) && c.base != null).reduce((v, c) => Math.min(v, c.base), 99999);
+    const vis = (m) => m.visib == null ? null : String(m.visib).includes('+') ? 10 : Math.min(10, Math.round(parseFloat(m.visib) * 16.09) / 10);
+    const km = (v) => (v >= 10 ? '≥ 10' : String(v).replace('.', ',')), wind = (m) => Math.max(m.wspd || 0, m.wgst || 0);
+    if (a.fltCat in R && b.fltCat in R && a.fltCat !== b.fltCat) { items.push(`${a.fltCat} → ${b.fltCat}`); s.add(R[b.fltCat] < R[a.fltCat] ? 1 : -1); }
+    const c0 = ceil(a), c1 = ceil(b), v0 = vis(a), v1 = vis(b), w0 = wind(a), w1 = wind(b);
+    if (Math.abs(c1 - c0) >= 500 && Math.min(c0, c1) < 5000) { items.push(c0 === 99999 ? `plafond apparu à ${c1} ft` : c1 === 99999 ? `plus de plafond (${c0} ft avant)` : `plafond ${c0} → ${c1} ft`); s.add(c1 > c0 ? 1 : -1); }
+    if (v0 != null && v1 != null && Math.abs(v1 - v0) >= 2 && Math.min(v0, v1) < 8) { items.push(`visibilité ${km(v0)} → ${km(v1)} km`); s.add(v1 > v0 ? 1 : -1); }
+    if (Math.abs(w1 - w0) >= 8 && Math.max(w0, w1) >= 15) { items.push(`vent ${w0} → ${w1} kt`); s.add(w1 < w0 ? 1 : -1); }
+    return { v: s.size === 2 ? 'variable' : s.has(1) ? 'amélioration' : s.has(-1) ? 'dégradation' : 'stable', items, h: Math.round((b.obsTime - a.obsTime) / 3600), n: obs.filter((m) => m.obsTime >= a.obsTime).length };
+  }
+  console.assert((() => {
+    const up = metarTrend(['LFBP 170600Z 00000KT 0800 FG VV002 05/05 Q1015', 'LFBP 170730Z 00000KT 3000 BR BKN006 06/05 Q1015', 'LFBP 170900Z 24008KT 9999 SCT020 10/05 Q1015'].map(parseMetar));
+    const dn = metarTrend(['LFBP 171200Z 24010KT 9999 SCT040 15/05 Q1012', 'LFBP 171400Z 25018G30KT 6000 -RA BKN012 12/08 Q1008'].map(parseMetar));
+    const st = metarTrend(['LFBP 171200Z 24010KT CAVOK 15/05 Q1012', 'LFBP 171400Z 25012KT CAVOK 16/05 Q1011'].map(parseMetar));
+    return up.v === 'amélioration' && up.h === 3 && up.n === 3 && up.items.join('|') === 'LIFR → VFR|plus de plafond (200 ft avant)|visibilité 0,8 → ≥ 10 km'
+      && dn.v === 'dégradation' && dn.items.join('|') === 'VFR → MVFR|plafond apparu à 1200 ft|visibilité ≥ 10 → 6 km|vent 10 → 30 kt'
+      && metarTrend([...[ 'LFBP 171200Z 24010KT CAVOK 15/05 Q1012', 'LFBP 171400Z 24010KT CAVOK 15/05 Q1012'].map(parseMetar), parseMetar('LFBP 171400Z 24010KT CAVOK 15/05 Q1012')]).n === 2
+      && st.v === 'stable' && !st.items.length && !metarTrend([]) && !metarTrend(['LFBP 171200Z 24010KT CAVOK 15/05 Q1012', 'LFBP 171230Z 24010KT CAVOK 15/05 Q1012'].map(parseMetar));
+  })(), 'metarTrend');
+  function trendHtml(t) {
+    if (!t) return '';
+    return `<p class="meta ad-trend"${t.v === 'dégradation' ? ' style="color:var(--warn-text)"' : ''}>${{ amélioration: '↗', dégradation: '↘', variable: '↕', stable: '→' }[t.v]} Tendance sur ${t.h} h (${t.n} METAR) : <b>${t.v}</b>${t.items.length ? ' — ' + esc(t.items.join(', ')) : ''}</p>`;
+  }
+  // vent dans l'axe de chaque piste (QFU) : face (+) / arrière (−), travers (+ de droite), travers en rafale ; la plus face au vent en premier
+  function rwyComps(m, q) {
+    return q.map((h) => {
+      const r = (m.wdir - h) * Math.PI / 180;
+      return { h, hw: Math.round(m.wspd * Math.cos(r)), xw: Math.round(m.wspd * Math.sin(r)), gx: m.wgst ? Math.abs(Math.round(m.wgst * Math.sin(r))) : null };
+    }).sort((x, y) => y.hw - x.hw);
+  }
+  console.assert(JSON.stringify(rwyComps({ wdir: 240, wspd: 10, wgst: 20 }, [130, 310])) === '[{"h":310,"hw":3,"xw":-9,"gx":19},{"h":130,"hw":-3,"xw":9,"gx":19}]', 'rwyComps');
+  // comparaison de terrains : textes d'une colonne (METAR, meilleure piste, TAF des 6 h, minimums de minimaCheck, tendance)
+  function cmpCells(m, rawTaf, qfus, mins, trend, now = Date.now()) {
+    const R = { VFR: 0, MVFR: 1, IFR: 2, LIFR: 3 }, set = ['ceil', 'vis', 'wind', 'xw'].some((k) => mins[k] !== '' && mins[k] != null);
+    const h6 = rawTaf ? tafHours(rawTaf, now).filter((x) => x.h + 36e5 > now && x.h < now + 6 * 36e5) : [];
+    const worst = h6.flatMap((x) => [x.c, x.t]).reduce((a, y) => (R[y] > R[a] ? y : a), 'VFR'), bad = set && m ? minimaCheck(m, mins, qfus) : [];
+    const o = { cat: m ? m.fltCat || 'UNK' : '', taf: !rawTaf ? 'pas de TAF' : !h6.length ? 'TAF hors période' : worst === 'VFR' ? 'VFR' : `${worst} au pire`,
+      mins: !set ? 'non réglés' : !m ? 'non vérifiés (pas de METAR)' : bad.length ? `hors : ${bad.join(', ')}` : 'dans mes minimums', bad: bad.length > 0,
+      trend: trend ? trend.v + (trend.items.length ? ` (${trend.items.join(', ')})` : '') : '—' };
+    if (!m) return { ...o, age: 'pas de METAR', wind: '—', vis: '—', ceil: '—', rwy: '—' };
+    const age = Math.round((now / 1000 - m.obsTime) / 60), cl = m.clouds || [];
+    const c = cl.filter((x) => ['BKN', 'OVC', 'OVX'].includes(x.cover)).sort((x, y) => (x.base ?? -1) - (y.base ?? -1))[0];
+    o.age = `${new Date(m.obsTime * 1000).toISOString().slice(11, 16)} UTC, il y a ${age} min${age > 90 ? ' (ancien)' : ''}`;
+    o.wind = m.wdir == null ? 'non indiqué' : m.wdir === 'VRB' ? `variable ${m.wspd ?? 0} kt` : !m.wspd ? 'calme' : `${String(m.wdir).padStart(3, '0')}° ${m.wspd} kt${m.wgst ? ` rafales ${m.wgst}` : ''}`;
+    o.vis = m.visib == null ? 'non indiquée' : String(m.visib).includes('+') ? '≥ 10 km' : `${String(Math.round(parseFloat(m.visib) * 16.09) / 10).replace('.', ',')} km`;
+    o.ceil = c ? (c.base != null ? `${c.base} ft` : 'inconnu') : cl.length || /\b(CAVOK|NSC|SKC|CLR|NCD)\b/.test(m.rawOb) ? 'aucun' : 'non indiqué';
+    const b = qfus.length && Number.isFinite(m.wdir) && m.wspd ? rwyComps(m, qfus)[0] : null;
+    o.rwy = !qfus.length ? 'pistes non connues' : b ? `QFU ${String(b.h).padStart(3, '0')} : ${b.hw >= 0 ? 'face' : 'arrière'} ${Math.abs(b.hw)}, travers ${Math.abs(b.xw)} kt${b.gx ? ` (rafales ${b.gx})` : ''}` : 'toutes les pistes (vent faible ou variable)';
+    return o;
+  }
+  console.assert((() => {
+    const now = Date.UTC(2026, 11, 17, 12, 10), m = { ...parseMetar('LFBP 171200Z 24015G25KT 9999 BKN012 12/10 Q1012'), obsTime: Date.UTC(2026, 11, 17, 12) / 1000 };
+    const o = cmpCells(m, 'TAF LFBP 171100Z 1712/1812 24010KT 9999 SCT030 TEMPO 1714/1716 3000 BR', [130, 310], { ceil: 1500, xw: 10 }, null, now);
+    const n = cmpCells(null, '', [], {}, null, now);
+    return o.cat === 'MVFR' && o.age === '12:00 UTC, il y a 10 min' && o.wind === '240° 15 kt rafales 25' && o.vis === '≥ 10 km' && o.ceil === '1200 ft' && o.rwy === 'QFU 310 : face 5, travers 14 kt (rafales 23)'
+      && o.taf === 'IFR au pire' && o.bad && o.mins === 'hors : plafond 1200 ft < 1500 ft, travers 23 kt > 10 kt (meilleure piste)' && o.trend === '—'
+      && n.cat === '' && n.age === 'pas de METAR' && n.taf === 'pas de TAF' && n.mins === 'non réglés';
+  })(), 'cmpCells');
+  function cmpHtml(ids) {
+    if (!ids.length) return '<p class="meta">Tape 2 ou 3 codes OACI (ex. LFBP, LFBT, LFBZ).</p>';
+    const mins = store.get('minima', {}), cols = ids.map((i) => aptByIcao[i] && cmpCells(metars[i], (tafs[i] || {}).rawTAF, (((escaleOf(i) || {}).qfu) || []).map(Number).filter((x) => x > 0), mins, metarTrend([...(metHist[i] || []), metars[i]])));
+    const rows = [['METAR', 'age'], ['Vent', 'wind'], ['Visibilité', 'vis'], ['Plafond', 'ceil'], ['Meilleure piste', 'rwy'], ['TAF 6 h', 'taf'], ['Mes minimums', 'mins'], ['Tendance', 'trend']];
+    return `<table class="rwy-w cmp"><tr><td></td>${ids.map((i, k) => `<th scope="col">${esc(i)}${cols[k] ? ` <span class="cat c-${cols[k].cat || 'NONE'}">${esc(cols[k].cat || '—')}</span><br><small>${esc(aptByIcao[i].name)}</small>` : '<br><small>terrain inconnu</small>'}</th>`).join('')}</tr>
+      ${rows.map(([lab, k]) => `<tr><th scope="row">${lab}</th>${cols.map((c) => `<td${c && k === 'mins' && c.bad ? ' style="color:var(--warn-text)"' : ''}>${c ? esc(c[k]) : ''}</td>`).join('')}</tr>`).join('')}</table>`;
+  }
+  function showCompare(list) {
+    showList('Comparer des terrains', `<div class="row">${[0, 1, 2].map((i) => `<input data-cmp="${i}" value="${esc(list[i] || '')}" maxlength="4" size="5" placeholder="LFxx" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Terrain ${i + 1} (code OACI)">`).join('')}</div>
+      <div id="cmp-t"></div><p class="meta">METAR et TAF actuels ; piste la plus face au vent (QFU de la VAC) ; minimums réglés dans la fiche d'un terrain. Le TAF et la VAC font foi.</p>`);
+    const ins = [...detailBody.querySelectorAll('[data-cmp]')];
+    const draw = () => { $('#cmp-t').innerHTML = cmpHtml(ins.map((x) => x.value.trim().toUpperCase()).filter((x) => /^[A-Z]{4}$/.test(x))); };
+    ins.forEach((x) => x.addEventListener('input', draw));
+    draw();
+  }
   function showAerodrome(icao, fly = true) {
     const a = aptByIcao[icao]; if (!a) return;
     openedIcao = icao;
@@ -858,9 +956,10 @@
       <div class="ad-hero${hero ? '' : ' noimg'}"${hero ? ` style="background-image:url('${esc(hero)}')"` : ''}>
         <div class="ad-hero-txt"><h3><span class="icao">${icao}</span> ${esc(a.name)} <button class="fav-star${favs().includes(icao) ? ' on' : ''}" id="fav-star" title="Ajouter / retirer des favoris">${favs().includes(icao) ? '★' : '☆'}</button></h3>
         <p>${a.elev !== '' && a.elev != null ? `Altitude ${esc(a.elev)} ft · ` : ''}${lat} ${lon}</p></div></div>
-      <div class="ad-acts"><button class="btn" data-prep="dep">🛫 Partir d'ici</button><button class="btn" data-prep="arr">🛬 Y aller</button>${VACD[icao] ? `<button class="btn" data-doc="data/vac/${esc(icao)}.pdf">📄 Carte VAC</button>` : ''}</div>
+      <div class="ad-acts"><button class="btn" data-prep="dep">🛫 Partir d'ici</button><button class="btn" data-prep="arr">🛬 Y aller</button><button class="btn" id="ad-cmp">⇆ Comparer</button>${VACD[icao] ? `<button class="btn" data-doc="data/vac/${esc(icao)}.pdf">📄 Carte VAC</button>` : ''}${iaOk && /^[A-Z]{4}$/.test(icao) ? '<button class="btn" id="ad-ia">🤖 Expliquer (IA)</button>' : ''}</div>
+      <div id="ad-ia-out" hidden><p class="meta">Aide IA, pas une source officielle : vérifie les messages d'origine ci-dessous</p><div style="white-space:pre-line"></div></div>
       ${sunHtml(a.la, a.lo)}
-      ${m ? nowHead(icao, m) + nowTiles(m, a.elev) + minsHtml(m, icao) + rwyWindHtml(icao, m) : `<p class="meta">Pas de METAR pour cet aérodrome : voir les stations les plus proches.</p>${minsHtml(null, icao)}${nearestMetarHtml(a)}`}
+      ${m ? nowHead(icao, m) + nowTiles(m, a.elev) + trendHtml(metarTrend([...(metHist[icao] || []), m])) + minsHtml(m, icao) + rwyWindHtml(icao, m) : `<p class="meta">Pas de METAR pour cet aérodrome : voir les stations les plus proches.</p>${minsHtml(null, icao)}${nearestMetarHtml(a)}`}
       ${t && tafHours(t.rawTAF).length ? `<h4>Prévision TAF heure par heure</h4>${tafBarHtml(t.rawTAF)}` : ''}
       ${fq ? `<h4>Fréquences (VAC)</h4>${fq}` : ''}
       <nav class="ad-nav" aria-label="Rubriques de la fiche">${secs.map(([k, l]) => `<button type="button" data-jump="${k}">${esc(l)}</button>`).join('')}</nav>
@@ -887,6 +986,17 @@
     const tafBox = detailBody.querySelector('.taf-box');
     if (tafBox) detailBody.querySelectorAll('#taf-mode button').forEach((b) => b.addEventListener('click', () => { tafBox.dataset.m = b.dataset.m; store.set('tafMode', b.dataset.m); }));
     $('#ad-stack').addEventListener('click', () => showStack(a.la, a.lo, `Espaces au-dessus de ${icao}`));
+    $('#ad-cmp').addEventListener('click', () => showCompare([icao, ...favs().filter((x) => x !== icao)]));   // ce terrain + les favoris
+    const iaB = $('#ad-ia', detailBody);
+    if (iaB) iaB.addEventListener('click', async () => {   // réponse du modèle affichée en texte brut (textContent), jamais en HTML
+      const box = $('#ad-ia-out', detailBody), out = box.lastElementChild;
+      box.hidden = false; out.textContent = 'Réponse en cours…'; iaB.disabled = true;
+      try {
+        const r = await fetch(iaEndpoint(IA_URL), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ icao }) });
+        out.textContent = iaMsg(await r.json());
+      } catch (e) { out.textContent = 'Assistant IA injoignable : lis les messages d\'origine.'; }
+      iaB.disabled = false;
+    });
     // raccourcis : ouvrent la rubrique et l'amènent en haut de la fiche
     detailBody.querySelectorAll('[data-jump]').forEach((b) => b.addEventListener('click', () => {
       const d = detailBody.querySelector(`details[data-sec="${b.dataset.jump}"]`); if (!d) return;
@@ -920,11 +1030,7 @@
     const e = escaleOf(icao), q = ((e && e.qfu) || []).map(Number).filter((x) => x > 0);
     if (!q.length || m.wdir == null) return '';
     if (m.wdir === 'VRB' || !m.wspd) return `<p class="meta">Vent ${m.wdir === 'VRB' ? 'variable' : 'calme'} ${m.wspd || 0} kt : toutes les pistes.</p>`;
-    const rows = q.map((h) => {
-      const r = (m.wdir - h) * Math.PI / 180, hw = Math.round(m.wspd * Math.cos(r)), xw = Math.round(m.wspd * Math.sin(r));
-      const gx = m.wgst ? Math.abs(Math.round(m.wgst * Math.sin(r))) : null;
-      return { h, hw, xw, gx };
-    }).sort((x, y) => y.hw - x.hw);
+    const rows = rwyComps(m, q);
     return `<table class="rwy-w"><caption>Vent dans l'axe des pistes (la plus face au vent en premier)</caption>${rows.map((x, i) => `<tr${i === 0 ? ' class="best"' : ''}><td>QFU ${String(x.h).padStart(3, '0')}</td><td>${x.hw >= 0 ? 'face' : '<b style="color:#ff6b6b">arrière</b>'} ${Math.abs(x.hw)} kt</td><td>travers ${Math.abs(x.xw)} kt ${x.xw ? (x.xw > 0 ? 'de droite' : 'de gauche') : ''}${x.gx ? ` (rafales ${x.gx})` : ''}</td></tr>`).join('')}</table>`;
   }
   // Terrains favoris : boutons en haut du panneau (catégorie de vol + vent)
@@ -1784,6 +1890,7 @@
   }
   const T = window.AWW_LOG.task;
   drawAerodromes();
+  console.assert((() => { const a = APTS[0], s1 = aptSig(a); return s1 === aptSig(a) && /^[01]\|/.test(s1) && s1.includes(a.icao); })(), 'aptSig stable et contient l\'OACI');
   T('METAR / TAF', loadMetarTaf);
   T('NOTAM / SUP AIP', loadNotamSup); T('Sources de données', loadSourceStatus);
   T('Balises vent', loadPiouPiou);

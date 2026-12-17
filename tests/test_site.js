@@ -45,7 +45,7 @@ const win = {
 win.window = win; win.self = win; win.globalThis = win;
 const ctx = vm.createContext(win);
 const html = fs.readFileSync(path.join(ROOT, 'map.html'), 'utf8');
-const scripts = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]).filter((s) => !/^lib\//.test(s) && !/^https?:/.test(s)).concat(['data/aircraft.js', 'prepavol.js', 'prep-coupes.js', 'prep-envol.js', 'prep-docs.js']);   // chargés à la demande par extras.js (premier clic sur « Préparer un vol »)
+const scripts = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]).filter((s) => !/^lib\//.test(s) && !/^https?:/.test(s)).concat(['data/aircraft.js', 'prepavol.js', 'prep-coupes.js', 'prep-envol.js', 'prep-docs.js', 'carnet.js']);   // chargés à la demande par extras.js (premier clic sur « Préparer un vol »)
 for (const s of scripts) {
   try { vm.runInContext(fs.readFileSync(path.join(ROOT, s), 'utf8'), ctx, { filename: s }); } catch (e) { errors.push(`${s} : plante au chargement : ${e.message}`); }
 }
@@ -99,6 +99,11 @@ setImmediate(() => setImmediate(() => {
   // sw.js : chaque fichier de SHELL doit exister, sinon l'installation hors ligne échoue entièrement
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), shell = ((sw.match(/const SHELL = \[([\s\S]*?)\];/) || [])[1] || '');
   [...shell.matchAll(/'([^']+)'/g)].map((m) => m[1]).filter((f) => f !== './').forEach((f) => { if (!fs.existsSync(path.join(ROOT, f))) errors.push(`sw.js : fichier ${f} de SHELL absent`); });
+  // installation sur l'écran d'accueil de l'iPhone : méta, icône tactile pleine (sans coins transparents) et manifeste cohérents
+  ['viewport-fit=cover', 'apple-mobile-web-app-capable', 'apple-mobile-web-app-status-bar-style', 'rel="manifest"', 'name="theme-color"'].forEach((k) => { if (!html.includes(k)) errors.push(`map.html : « ${k} » absent (installation iPhone)`); });
+  const touch = (html.match(/rel="apple-touch-icon" href="([^"]+)"/) || [])[1];
+  if (!touch || !fs.existsSync(path.join(ROOT, touch))) errors.push('map.html : apple-touch-icon absent ou fichier introuvable');
+  try { const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.webmanifest'), 'utf8')); if (man.display !== 'standalone') errors.push('app.webmanifest : display devrait être standalone'); (man.icons || []).forEach((i) => { if (!fs.existsSync(path.join(ROOT, i.src))) errors.push(`app.webmanifest : icône ${i.src} absente`); }); } catch (e) { errors.push('app.webmanifest : ' + e.message); }
   if (failures.length) console.log(`${failures.length} console.assert en échec :\n - ${failures.join('\n - ')}`);
   if (errors.length) console.log(`${errors.length} erreur(s) :\n - ${errors.join('\n - ')}`);
   if (failures.length || errors.length) { console.log('ÉCHEC du test de chargement.'); process.exit(1); }

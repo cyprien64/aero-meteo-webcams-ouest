@@ -796,14 +796,21 @@
     && !minimaCheck(parseMetar('LFBP 171200Z 24005KT CAVOK 12/10 Q1012'), { ceil: 1500, vis: 5, wind: 20, xw: 10 }, [270]).length
     && !minimaCheck(parseMetar('LFBP 171200Z 24030KT 2000 OVC003 12/10 Q1012'), {}, [270]).length
     && minimaCheck(parseMetar('LFBP 171200Z VRB08KT CAVOK 12/10 Q1012'), { xw: 5 }, [270]).join() === 'travers 8 kt > 5 kt (meilleure piste)', 'minimaCheck');
+  // texte de l'en-tête des minimums : sans METAR on ne peut rien vérifier (et on le dit)
+  function minsSummary(set, bad, hasMetar) {
+    if (!set) return '🎯 Définir mes minimums personnels';
+    if (!hasMetar) return '❔ Pas de METAR : minimums non vérifiés';
+    return bad.length ? `⚠️ Hors de mes minimums : ${bad.join(', ')}` : '✅ Dans mes minimums personnels (METAR actuel)';
+  }
+  console.assert(minsSummary(false, [], false) === '🎯 Définir mes minimums personnels' && minsSummary(true, [], false) === '❔ Pas de METAR : minimums non vérifiés'
+    && minsSummary(true, ['vent 25 kt > 20 kt'], true) === '⚠️ Hors de mes minimums : vent 25 kt > 20 kt' && minsSummary(true, [], true).startsWith('✅'), 'minsSummary');
   function minsHtml(m, icao) {
     const mins = store.get('minima', {}), set = ['ceil', 'vis', 'wind', 'xw'].some((k) => mins[k] !== '' && mins[k] != null);
-    const e = escaleOf(icao), bad = set ? minimaCheck(m, mins, ((e && e.qfu) || []).map(Number).filter((x) => x > 0)) : [];
+    const e = escaleOf(icao), bad = set && m ? minimaCheck(m, mins, ((e && e.qfu) || []).map(Number).filter((x) => x > 0)) : [];
     const f = (k, lab, unit) => `<label>${lab}<span><input type="number" min="0" step="${k === 'vis' ? 'any' : '1'}" inputmode="decimal" data-min="${k}" value="${esc(mins[k] ?? '')}"> ${unit}</span></label>`;
-    return `<details class="ad-mins${bad.length ? ' bad' : ''}" data-sec="mins"${store.get('adOpen', []).includes('mins') ? ' open' : ''}><summary>${!set ? '🎯 Définir mes minimums personnels'
-      : bad.length ? `⚠️ Hors de mes minimums : ${esc(bad.join(', '))}` : '✅ Dans mes minimums personnels (METAR actuel)'}</summary>
+    return `<details class="ad-mins${bad.length ? ' bad' : ''}" data-sec="mins"${store.get('adOpen', []).includes('mins') ? ' open' : ''}><summary>${esc(minsSummary(set, bad, !!m))}</summary>
       <div class="ad-mins-f">${f('ceil', 'Plafond mini', 'ft')}${f('vis', 'Visibilité mini', 'km')}${f('wind', 'Vent maxi (rafales)', 'kt')}${f('xw', 'Travers maxi', 'kt')}</div>
-      <p class="meta">Tes limites à toi, souvent plus prudentes que la réglementation et que le manuel de vol. Laisser vide = pas de limite. Comparées au METAR seulement : regarde aussi le TAF.</p></details>`;
+      <p class="meta">Tes limites à toi, souvent plus prudentes que la réglementation et que le manuel de vol. Laisser vide = pas de limite. Comparées au METAR seulement (sans METAR, rien n'est vérifié) : regarde aussi le TAF.</p></details>`;
   }
   function showAerodrome(icao, fly = true) {
     const a = aptByIcao[icao]; if (!a) return;
@@ -853,7 +860,7 @@
         <p>${a.elev !== '' && a.elev != null ? `Altitude ${esc(a.elev)} ft · ` : ''}${lat} ${lon}</p></div></div>
       <div class="ad-acts"><button class="btn" data-prep="dep">🛫 Partir d'ici</button><button class="btn" data-prep="arr">🛬 Y aller</button>${VACD[icao] ? `<button class="btn" data-doc="data/vac/${esc(icao)}.pdf">📄 Carte VAC</button>` : ''}</div>
       ${sunHtml(a.la, a.lo)}
-      ${m ? nowHead(icao, m) + nowTiles(m, a.elev) + minsHtml(m, icao) + rwyWindHtml(icao, m) : `<p class="meta">Pas de METAR pour cet aérodrome : voir les stations les plus proches.</p>${nearestMetarHtml(a)}`}
+      ${m ? nowHead(icao, m) + nowTiles(m, a.elev) + minsHtml(m, icao) + rwyWindHtml(icao, m) : `<p class="meta">Pas de METAR pour cet aérodrome : voir les stations les plus proches.</p>${minsHtml(null, icao)}${nearestMetarHtml(a)}`}
       ${t && tafHours(t.rawTAF).length ? `<h4>Prévision TAF heure par heure</h4>${tafBarHtml(t.rawTAF)}` : ''}
       ${fq ? `<h4>Fréquences (VAC)</h4>${fq}` : ''}
       <nav class="ad-nav" aria-label="Rubriques de la fiche">${secs.map(([k, l]) => `<button type="button" data-jump="${k}">${esc(l)}</button>`).join('')}</nav>

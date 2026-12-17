@@ -400,11 +400,8 @@ def collect_supaip():
                 if f' {k} ' in nt and not any(p['n'] == nom for p in places):
                     places.append({'n': nom, 'la': la, 'lo': lo, 'k': 'dep'})
             zone = [p for p in places if in_zone(p['la'], p['lo'])]
-            # Un aérodrome cité hors zone (ex. LFPT) ou une région extérieure => SUP hors zone
-            foreign = [c for c in re.findall(r'\bLF[A-Z]{2}\b', title) if c not in apt_by_icao]
-            if foreign or re.search(r'parisien|ile de france|normandie|bourgogne|grand est|provence|alpes|corse', nt):
-                if not any(p['k'] == 'ad' for p in zone):
-                    places, zone = places or [{'n': 'hors zone'}], []
+            # carte = toute la métropole : un code LF absent de la liste (hélistation, ULM) ou une région citée n'est plus « hors zone » ;
+            # le SUP sans lieu reconnu reste listé (non localisé) au lieu d'être masqué
             out.append({'num': num, 'title': title, 'url': url, 'from': dates[0] if dates else None,
                         'to': dates[1] if len(dates) > 1 else None, 'ifr': flags['IFR'], 'vfr': flags['VFR'],
                         'places': zone, 'outside': bool(places) and not zone})

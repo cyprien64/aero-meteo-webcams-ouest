@@ -36,7 +36,7 @@ self.addEventListener('fetch', (e) => {
       return r;
     });
     const slow = new Promise((ok) => setTimeout(ok, 8000)).then(() => cached()).then((h) => h || net);
-    // ni réseau ni copie : erreur réseau propre (une réponse vide fait échouer la page avec « access control checks » sous Safari)
+    // ni réseau ni copie : erreur réseau propre, comme pour les fichiers de l'application (plus jamais une réponse vide)
     e.respondWith(Promise.race([net, slow]).catch(() => cached().then((h) => h || Response.error())));
     return;
   }

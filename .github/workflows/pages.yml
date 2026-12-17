@@ -60,7 +60,7 @@ jobs:
         run: echo "v=$(git ls-files -s -- . ':!docs' ':!scripts' ':!tests' ':!.github' ':!README.md' ':!data/live' ':!data/vac' | sha1sum | cut -c1-10)" >> "$GITHUB_OUTPUT"
 
       - name: Dépendance (lecture des cartes VAC)
-        run: python3 -m pip install --quiet pypdf==7.4.1   # version figée (celle de la collecte vérifiée le 17/12/2026) : une nouvelle version ne s'installe pas seule dans un job qui publie le site
+        run: python3 -m pip install --quiet pypdf==7.4.1   # version figée (dernière parue le 17/12/2026, avec laquelle les VAC ont été relues ce soir-là) : une nouvelle version ne s'installe pas seule dans un job qui publie le site
 
       # VAC en PDF (≈ 70 Mo) : téléchargées une fois par cycle AIRAC puis gardées dans le cache GitHub
       - name: Cycle AIRAC en vigueur

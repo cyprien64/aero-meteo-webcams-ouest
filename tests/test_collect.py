@@ -103,6 +103,7 @@ print('OK : VAC en échec réessayées, VAC déjà lues reprises')
 import types
 ligne = '<tr class="tr_ligne_document x"><a href="/{0}"><b>{1}</b> <span>Création ZRT {0} (64)<i></i></span><strong>2027-01-01</strong><strong>2027-12-31</strong></tr>'
 page = ''.join(ligne.format(c, n) for c, n in (('A', '1/2027'), ('B', '2/2027'), ('C', '3/2027')))
+page += '<tr class="tr_ligne_document x"><a href="/D"><b>090/2026</b> <span>Modification AIP France AD 3 LFWF : Création d\'une seconde FATO<i></i></span></tr>'
 publie = {'data': [{'num': '1/2027', 'zones': [{'name': 'ZA'}], 'zv': collect.SUP_ZONES_V}, {'num': '2/2027', 'zones': [{'name': 'ZB ancienne'}], 'zv': 1}]}
 collect.get = lambda url, **k: json.dumps(publie) if url.endswith('supaip.json') else page
 collect.aerodromes = lambda: [['LFBP', 'Pau Pyrénées', 43.38, -0.418]]
@@ -134,7 +135,8 @@ assert sups['1/2027']['zones'] == [{'name': 'ZA'}] and sups['1/2027']['zv'] == c
 assert sups['2/2027']['zones'] == [{'name': 'ZB ancienne'}] and 'zv' not in sups['2/2027'], sups['2/2027']   # gardée, relue au prochain passage
 zc = sups['3/2027']['zones']
 assert len(zc) == 1 and zc[0]['hours'] == [['0800', '1800']] and zc[0]['ete'] == -60, zc
-print('OK : zones SUP AIP (cache, relecture, horaires d\'été)')
+assert sups['090/2026']['outside'] is False, sups['090/2026']   # hélistation de Brest (LFWF, absente de la liste des terrains) : listée, plus masquée
+print('OK : zones SUP AIP (cache, relecture, horaires d\'été, SUP non localisé gardé)')
 
 # 9. fiche escale : une VAC qui fait planter la lecture des contacts donne une fiche réduite, pas une collecte en échec
 vrai = collect.ppr_contacts

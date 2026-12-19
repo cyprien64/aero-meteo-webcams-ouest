@@ -69,14 +69,34 @@
   const logout = () => h('button', { className: 'btn', textContent: 'Se déconnecter', onclick: () => sb.auth.signOut().then(render, fail) });
 
   // shortcut: e-mail de Supabase par défaut = un lien, sans code (modèle modifiable seulement avec un SMTP à soi) ; le lien doit s'ouvrir dans le navigateur qui l'a demandé (PKCE)
+  // App Mac (bridge.js, window.AWW_APP) : le lien s'ouvrirait dans Safari, sans la clé PKCE gardée par l'app ; le pilote le copie et le colle dans l'app.
   function loginView() {
     const mail = h('input', { type: 'email', autocomplete: 'email', required: true, value: email, placeholder: 'adresse e-mail' });
+    const app = !!window.AWW_APP, link = h('input', { type: 'url', placeholder: 'lien copié depuis l\'e-mail' });
     return [h('p', { textContent: 'Réservé aux pilotes invités. Un lien de connexion est envoyé par e-mail, puis l\'application d\'authentification (TOTP) est demandée.' }),
       h('label', {}, 'E-mail ', mail),
       h('button', { className: 'btn', textContent: 'Recevoir le lien de connexion', onclick: () => { email = mail.value.trim(); if (!email) return say('Saisir l\'e-mail.');
         // shouldCreateUser: false : ce formulaire ne crée jamais de compte, même si les inscriptions étaient ouvertes par erreur
         sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname } }).then(({ error }) => (error ? fail(error)
-          : say('E-mail envoyé : ouvre le lien reçu sur cet appareil, dans ce même navigateur (Safari sur iPhone, pas l\'icône de l\'écran d\'accueil).')), fail); } })];
+          : say(app ? 'E-mail envoyé. Ne clique pas sur le lien : dans Mail, clic droit sur le lien, « Copier le lien », puis colle-le ci-dessous.'
+            : 'E-mail envoyé : ouvre le lien reçu sur cet appareil, dans ce même navigateur (Safari sur iPhone, pas l\'icône de l\'écran d\'accueil).')), fail); } }),
+      ...(app ? [h('label', {}, 'Lien reçu ', link), h('button', { className: 'btn', textContent: 'Se connecter avec ce lien', onclick: () => linkLogin(link.value).then(render, fail) })] : [])];
+  }
+
+  // lien collé dans l'app : seulement l'adresse de vérification du projet (l'app ne suit jamais une autre adresse) ;
+  // suivi sans redirection (bridge.js) pour lire le code de retour, échangé avec la clé PKCE restée dans l'app
+  const verifyLink = (raw, base) => { try { const u = new URL(String(raw).trim()); return u.origin === new URL(base).origin && u.pathname === '/auth/v1/verify' && u.searchParams.has('token') ? u.href : null; } catch { return null; } };
+  console.assert(verifyLink(' https://p.supabase.co/auth/v1/verify?token=pkce_1&type=magiclink ', 'https://p.supabase.co') === 'https://p.supabase.co/auth/v1/verify?token=pkce_1&type=magiclink'
+    && !verifyLink('https://p.supabase.co.autre.example/auth/v1/verify?token=1', 'https://p.supabase.co') && !verifyLink('https://p.supabase.co/rest/v1/flights?token=1', 'https://p.supabase.co')
+    && !verifyLink('https://p.supabase.co/auth/v1/verify', 'https://p.supabase.co') && !verifyLink('pas un lien', 'https://p.supabase.co'), 'carnet : lien de connexion collé');
+  async function linkLogin(raw) {
+    const url = verifyLink(raw, window.AWW_SUPABASE.url);
+    if (!url) throw new Error('Colle le lien entier reçu par e-mail (clic droit sur le lien, « Copier le lien »).');
+    const r = await fetch(url, { redirect: 'manual' });
+    const code = new URL(r.headers.get('location') || '', url).searchParams.get('code');
+    if (!code) throw new Error('Lien expiré ou déjà utilisé : redemande un lien.');
+    const { error } = await sb.auth.exchangeCodeForSession(code);
+    if (error) throw error;
   }
 
   async function totpView() {

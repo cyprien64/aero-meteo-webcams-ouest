@@ -1,6 +1,6 @@
 // Test navigateur du panneau « Mon carnet » avec un Supabase entièrement simulé (aucune requête réelle, Open-Meteo coupé).
 // Joue : bouton caché si supabase-config.js est vide ; lien e-mail (retour ?code= PKCE) → QR TOTP → carnet (aal2) ; ajout, affichage en texte brut,
-// refus avant envoi, export CSV, « tout supprimer », déconnexion.
+// refus avant envoi, export CSV, « tout supprimer », déconnexion ; app Mac : lien de l'e-mail collé dans l'app, code échangé par l'app.
 // Usage : node tests/carnet_browser_test.mjs [port]   ·   CHROMIUM=<chemin du binaire> si playwright n'a pas son navigateur
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -24,10 +24,17 @@ const user = () => ({ id: 'u1', email: 'a@b.test', aud: 'authenticated', role: '
 const sess = (aal) => ({ access_token: jwt(aal), token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'r', user: user() });
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
-const run = async (withCfg) => {
+const run = async (withCfg, app = false) => {
   const page = await browser.newPage();
   const errs = []; page.on('pageerror', (e) => errs.push(e.message));
   page.on('dialog', (d) => d.accept(d.type() === 'prompt' ? 'SUPPRIMER' : undefined));
+  // app Mac simulée : drapeau du pont, et lien de l'e-mail suivi sans redirection comme le fait bridge.js (curl sans -L)
+  if (app) await page.addInitScript((F) => {
+    window.AWW_APP = {};
+    const f = window.fetch.bind(window);
+    window.fetch = (u, o = {}) => (String(u).startsWith(`${F}/auth/v1/verify`) && o.redirect === 'manual'
+      ? Promise.resolve(new Response('', { status: 303, headers: { Location: 'https://cyprien64.github.io/aero-meteo-webcams-ouest/map.html?code=lien-colle' } })) : f(u, o));
+  }, F);
   await page.route(/^https?:\/\/(?!127\.0\.0\.1|fake\.supabase)/, (r) => (/open-meteo/.test(r.request().url()) ? r.fulfill({ status: 429, body: '' }) : r.abort()));
   // le vrai supabase-config.js est rempli depuis la mise en service : config de test, ou config vide (bouton caché)
   await page.route('**/supabase-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: withCfg ? `window.AWW_SUPABASE = { url: '${F}', key: 'sb_publishable_test' };` : "window.AWW_SUPABASE = { url: '', key: '' };" }));
@@ -88,6 +95,19 @@ if (inputs.length >= 9) {
   await page.click('text=Se déconnecter'); await page.waitForTimeout(500);
   ok(await page.$('#carnet-dlg input[type=email]'), 'déconnexion : retour à l\'écran de connexion');
 } else ok(false, `champs du formulaire introuvables (${inputs.length})`);
+// app Mac : le lien de l'e-mail est collé dans l'app, qui échange elle-même le code (sa clé PKCE)
+const errs1 = errs; await page.close(); verified = false;
+({ page, errs } = await run(true, true));
+await page.click('#btn-carnet'); await page.waitForSelector('#carnet-dlg[open]');
+await page.fill('#carnet-dlg input[type=email]', 'a@b.test'); await page.click('text=Recevoir le lien de connexion'); await page.waitForTimeout(300);
+ok((await page.textContent('#carnet-dlg .carnet-msg')).includes('Copier le lien'), 'app : consigne « copier le lien » au lieu de « ouvrir le lien »');
+const n0 = log.length;
+await page.fill('#carnet-dlg input[type=url]', 'https://autre.example/auth/v1/verify?token=x'); await page.click('text=Se connecter avec ce lien'); await page.waitForTimeout(200);
+ok((await page.textContent('#carnet-dlg .carnet-msg')).includes('lien entier') && log.length === n0, 'app : lien d\'un autre site refusé, sans requête');
+await page.fill('#carnet-dlg input[type=url]', `${F}/auth/v1/verify?token=pkce_x&type=magiclink`); await page.click('text=Se connecter avec ce lien');
+await page.waitForSelector('#carnet-dlg img[alt="QR code TOTP"]', { timeout: 5000 }).catch(() => {});
+ok(await page.$('#carnet-dlg img[alt="QR code TOTP"]') && log.slice(n0).some((l) => l.startsWith('POST /auth/v1/token?grant_type=pkce')), 'app : lien collé, code échangé, QR code TOTP (aal1)');
+errs.push(...errs1);
 ok(!errs.length, 'aucune erreur JS : ' + errs.join(' | '));
 console.log(log.filter((l) => !l.startsWith('OPTIONS')).join('\n'));
 await browser.close(); server.close();

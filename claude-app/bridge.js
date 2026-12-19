@@ -2,7 +2,7 @@
  * Une page publiée sur claude.ai n'a pas le droit d'aller sur Internet ni d'ouvrir des fenêtres ou des téléchargements.
  * L'app ne contient que sa page d'accueil et ce pont ; dans l'app installée, avec l'accès complet accordé une fois, le pont :
  *  - lit tout le site sur GitHub Pages (scripts, styles, images, données) : l'app est toujours à jour, sans republication ;
- *  - passe toutes les requêtes Internet du site (météo, fonds de carte, webcams) par curl (macOS) ;
+ *  - passe toutes les requêtes Internet du site (météo, fonds de carte, webcams, carnet en ligne) par curl (macOS), en-têtes compris ;
  *  - garde les tuiles de carte sur le disque (~/Library/Caches/AeroMeteoSite, 30 jours) pour les afficher vite et sans réseau ;
  *  - enregistre les documents (PDF, Excel, GPX) dans Téléchargements et ouvre les pages à imprimer dans le navigateur ;
  *  - remplace alert() par un message dans la page.
@@ -17,7 +17,7 @@
   const imgSrc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
   const scriptSrc = Object.getOwnPropertyDescriptor(HTMLScriptElement.prototype, 'src');
   const nativeClick = HTMLAnchorElement.prototype.click, nativeOpen = window.open;
-  let T = null;   // transport : ({ url, method, body }) -> { status, type, bytes }
+  let T = null;   // transport : ({ url, method, body, headers, redirect }) -> { status, type, bytes, location }
 
   // ---------- adresses : tout ce qui est relatif (fichiers du site) est lu sur le site publié ; les autres sites tels quels
   function target(input) {
@@ -37,15 +37,16 @@
   const text = (r) => new TextDecoder().decode(r.bytes);
   const get = async (url) => { const r = await T({ url, method: 'GET' }); if (r.status >= 400) throw new Error(`${url.replace(SITE + '/', '')} : HTTP ${r.status}`); return r; };
 
-  // ---------- fetch : les requêtes passent par le transport
+  // ---------- fetch : les requêtes passent par le transport, avec leurs en-têtes (clé et jeton du carnet en ligne : sans eux, Supabase répond « No API key »)
   window.fetch = async (input, init = {}) => {
     const url = T && target(input);
     if (!url) return nativeFetch(input, init);
     const sig = init.signal || (input && input.signal);
     if (sig && sig.aborted) throw new DOMException('Requête annulée', 'AbortError');
-    const job = T({ url, method: (init.method || (input && input.method) || 'GET').toUpperCase(), body: init.body });
+    const hd = new Headers(input && input.headers); new Headers(init.headers).forEach((v, k) => hd.set(k, v));   // objet ou Headers (supabase-js)
+    const job = T({ url, method: (init.method || (input && input.method) || 'GET').toUpperCase(), body: init.body, headers: [...hd], redirect: init.redirect });
     const r = await (sig ? Promise.race([job, new Promise((_, no) => sig.addEventListener('abort', () => no(new DOMException('Requête annulée', 'AbortError')), { once: true }))]) : job);
-    return new Response(r.status === 204 || r.status === 304 ? null : r.bytes, { status: r.status || 200, headers: { 'Content-Type': r.type || 'application/octet-stream' } });
+    return new Response(r.status === 204 || r.status === 304 ? null : r.bytes, { status: r.status || 200, headers: { 'Content-Type': r.type || 'application/octet-stream', ...(r.location ? { Location: r.location } : {}) } });
   };
 
   // ---------- scripts créés par le site (préparation, outils PDF) : code lu par le transport, exécuté dans la page
@@ -170,11 +171,14 @@
   console.assert(web('http://127.0.0.1:8080/x') === null && web('http://a@192.168.1.1/') === null && web('http://2130706433/') === null && web('http://[::1]/') === null && web('http://box.local/') === null
     && web('https://api.met.no/x') === 'https://api.met.no/x' && web('https://172.32.0.1/') === 'https://172.32.0.1/', 'bridge : pas de réseau local');
   console.assert(target('data/live/metar.json') === `${SITE}/data/live/metar.json` && target('./lib/pdf/jszip.min.js') === `${SITE}/lib/pdf/jszip.min.js` && target('https://api.met.no/x') === 'https://api.met.no/x' && target('blob:x') === null && target('#a') === null, 'bridge target');
+  // en-têtes du site donnés à curl par un fichier (jamais dans la ligne de commande : jeton du carnet) : un par ligne, sans retour à la ligne glissé dans une valeur, sans ceux que curl gère
+  const headerLines = (hs) => hs.filter(([k, v]) => /^[A-Za-z0-9-]+$/.test(k) && !/[\r\n]/.test(v) && !/^(host|content-length|connection|accept-encoding|if-none-match|if-modified-since)$/i.test(k)).map(([k, v]) => `${k}: ${v}\n`).join('');
+  console.assert(headerLines([['apikey', 'k'], ['Authorization', 'Bearer t'], ['Host', 'x'], ['X-A', 'b\r\nX-Evil: 1'], ['mauvais nom', 'v']]) === 'apikey: k\nAuthorization: Bearer t\n', 'bridge : en-têtes');
   let running = 0; const queue = [];
   const slot = (fn) => new Promise((ok, no) => { const go = () => { running++; fn().then(ok, no).finally(() => { running--; if (queue.length) queue.shift()(); }); }; if (running < 8) go(); else queue.push(go); });   // 8 à la fois (32 places pour l'app)
   let seq = 0;
   function curlTransport(dir) {
-    return async ({ url, method = 'GET', body }) => {
+    return async ({ url, method = 'GET', body, headers = [], redirect }) => {
       const tile = method === 'GET' && isTile(url), cached = `${dir}/tiles/${hash(url)}`;
       if (tile && await D.fs.exists(cached).catch(() => false)) {
         const st = await D.fs.stat(cached).catch(() => null);
@@ -182,17 +186,21 @@
       }
       return slot(async () => {
         const out = tile ? cached : `${dir}/tmp/r${++seq}-${Date.now()}`;
-        let data = '';
-        if (body != null && method !== 'GET') { await D.fs.writeFile(`${out}.body`, String(body), 'utf8'); data = ` -H 'Content-Type: application/x-www-form-urlencoded' --data-binary @${q(out + '.body')}`; }
+        const hl = headerLines(headers), tmp = []; let data = '';
+        if (hl) { tmp.push(`${out}.h`); await D.fs.writeFile(`${out}.h`, hl, 'utf8'); data += ` -H @${q(out + '.h')}`; }
+        if (body != null && method !== 'GET') {   // type donné par le site (JSON du carnet), sinon formulaire (Overpass)
+          tmp.push(`${out}.body`); await D.fs.writeFile(`${out}.body`, String(body), 'utf8');
+          data += `${/^content-type:/im.test(hl) ? '' : " -H 'Content-Type: application/x-www-form-urlencoded'"} --data-binary @${q(out + '.body')}`;
+        }
         // méthode filtrée (insérée telle quelle dans la commande) ; web seulement, redirections comprises
         const m = /^[A-Z]{3,7}$/.test(method) ? method : 'GET';
-        const r = await D.childProcess.exec(`/usr/bin/curl -sS -g -L --max-redirs 5 --proto '=http,https' --proto-redir '=http,https' --compressed --max-time 45 -A 'AeroMeteo-ClaudeApp/1.0' -X ${m}${data} -o ${q(out)} -w '%{http_code}\\t%{content_type}' ${q(url)}`, { timeout: 55000 });
-        if (data) D.fs.rm(`${out}.body`, { force: true }).catch(() => {});
+        const r = await D.childProcess.exec(`/usr/bin/curl -sS -g${redirect === 'manual' ? '' : ' -L --max-redirs 5'} --proto '=http,https' --proto-redir '=http,https' --compressed --max-time 45 -A 'AeroMeteo-ClaudeApp/1.0' -X ${m}${data} -o ${q(out)} -w '%{http_code}\\t%{content_type}\\t%{redirect_url}' ${q(url)}`, { timeout: 55000 });
+        tmp.forEach((f) => D.fs.rm(f, { force: true }).catch(() => {}));
         if (r.code !== 0) { D.fs.rm(out, { force: true }).catch(() => {}); throw new TypeError(`Failed to fetch (${(r.stderr || '').trim().slice(0, 80) || 'réseau'})`); }
-        const [st, type] = r.stdout.trim().split('\t');
+        const [st, type, loc] = r.stdout.trim().split('\t');
         const bytes = await D.fs.readFile(out);
         if (!tile || +st >= 400) D.fs.rm(out, { force: true }).catch(() => {});
-        return { status: +st || 200, type: type || '', bytes };
+        return { status: +st || 200, type: type || '', bytes, location: loc || '' };   // location : redirection manuelle seulement (curl sans -L)
       });
     };
   }

@@ -30,12 +30,17 @@ async function run(name) {
   // Open-Meteo : « limite atteinte » (jamais de vraie requête) ; tout autre site extérieur : coupé
   await ctx.route((u) => !u.href.startsWith(`http://localhost:${PORT}/`), (r) => (/open-meteo\.com/.test(r.request().url())
     ? r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true,"reason":"Daily API request limit exceeded (test)"}' }) : r.abort()));
-  const page = await ctx.newPage(), errs = [];
-  page.on('pageerror', (e) => errs.push(`erreur JavaScript : ${e.message}`));
-  page.on('console', (m) => { if (m.type() === 'error' && /Content Security Policy|Content-Security-Policy/i.test(m.text())) errs.push(`bloqué par la règle de sécurité (CSP) : ${m.text().slice(0, 160)}`); });
+  // un onglet par étape, laissé ouvert jusqu'à la fin : quitter une page pendant un chargement différé de la carte (vac.json, points VFR : au repos ou 1,5 s après l'ouverture)
+  // fait écrire à WebKit « Fetch API cannot load … due to access control checks », compté à tort comme une erreur JavaScript
+  const errs = [];
+  ctx.on('page', (p) => {
+    p.on('pageerror', (e) => errs.push(`erreur JavaScript : ${e.message}`));
+    p.on('console', (m) => { if (m.type() === 'error' && /Content Security Policy|Content-Security-Policy/i.test(m.text())) errs.push(`bloqué par la règle de sécurité (CSP) : ${m.text().slice(0, 160)}`); });
+  });
   const say = (m) => problems.push(`[${name}] ${m}`);
 
   // 1. démarrage, toutes les couches cochées
+  const page = await ctx.newPage();
   await page.goto(`http://localhost:${PORT}/map.html`);
   await page.waitForTimeout(6000);
   const st = await page.evaluate(() => { let poly = 0; try { window.AWW.map.eachLayer((l) => { if (l instanceof L.Polygon) poly++; }); } catch { poly = -1; } return { poly, alert: !!document.querySelector('[role=alert]'), log: (window.AWW_LOG && window.AWW_LOG.lines || []).filter((l) => /\[ERREUR\]/.test(l) && !/fetch|Load failed|NetworkError|network|http \d/i.test(l)) }; });   // sites extérieurs coupés par le test : échecs réseau attendus
@@ -45,19 +50,20 @@ async function run(name) {
 
   // 2. préparation Pau → Biarritz par lien partagé (départ dans 2 h)
   const t = new Date(Date.now() + 2 * 3600e3); t.setUTCMinutes(0, 0, 0);
-  await page.goto(`http://localhost:${PORT}/map.html?p=1#vol=${b64(JSON.stringify({ dep: 'LFBP', arr: 'LFBZ', ft: 2500, m1: 75, m2: 70, m3: 0, fuel: 80, time: t.toISOString() }))}`);
-  const ok = await page.waitForSelector('[role=tab][data-tab=res]', { timeout: 60000 }).then(() => true, () => false);
+  const prep = await ctx.newPage();
+  await prep.goto(`http://localhost:${PORT}/map.html?p=1#vol=${b64(JSON.stringify({ dep: 'LFBP', arr: 'LFBZ', ft: 2500, m1: 75, m2: 70, m3: 0, fuel: 80, time: t.toISOString() }))}`);
+  const ok = await prep.waitForSelector('[role=tab][data-tab=res]', { timeout: 60000 }).then(() => true, () => false);
   if (!ok) say('préparation Pau → Biarritz : pas de résultat en 60 s');
   else {
-    const r = await page.evaluate(() => ({ legs: document.querySelectorAll('table.legs tr').length, txt: /Route LFBP\b[^\n]*LFBZ/i.test(document.body.innerText) }));
+    const r = await prep.evaluate(() => ({ legs: document.querySelectorAll('table.legs tr').length, txt: /Route LFBP\b[^\n]*LFBZ/i.test(document.body.innerText) }));
     if (r.legs < 2 || !r.txt) say(`préparation Pau → Biarritz incomplète (${r.legs} lignes de log de nav)`);
   }
   // 3. avion sans bras de levier ni enveloppe (Grob D-EPDH, données à compléter) : le centrage doit être dit « non calculé », jamais bon
-  await page.goto(`http://localhost:${PORT}/map.html?p=1#vol=${b64(JSON.stringify({ dep: 'LFBP', arr: 'LFBZ', ft: 2500, m1: 75, m2: 70, m3: 0, fuel: 80, reg: 'D-EPDH', time: t.toISOString() }))}`);
-  await page.reload();
-  if (!await page.waitForSelector('[role=tab][data-tab=res]', { timeout: 60000 }).then(() => true, () => false)) say('préparation sans bras de levier (D-EPDH) : pas de résultat en 60 s');
+  const grob = await ctx.newPage();
+  await grob.goto(`http://localhost:${PORT}/map.html?p=1#vol=${b64(JSON.stringify({ dep: 'LFBP', arr: 'LFBZ', ft: 2500, m1: 75, m2: 70, m3: 0, fuel: 80, reg: 'D-EPDH', time: t.toISOString() }))}`);
+  if (!await grob.waitForSelector('[role=tab][data-tab=res]', { timeout: 60000 }).then(() => true, () => false)) say('préparation sans bras de levier (D-EPDH) : pas de résultat en 60 s');
   else {
-    const c = await page.evaluate(() => { const t = document.body.textContent, wi = document.querySelector('[id^=pf-wi]'); return { inconnu: /Centrage non calculé/.test(t), etSi: !!wi && /centrage non calculé/.test(wi.textContent), faux: /centrage [0-9.,]+ m ✅/.test(t) }; });
+    const c = await grob.evaluate(() => { const t = document.body.textContent, wi = document.querySelector('[id^=pf-wi]'); return { inconnu: /Centrage non calculé/.test(t), etSi: !!wi && /centrage non calculé/.test(wi.textContent), faux: /centrage [0-9.,]+ m ✅/.test(t) }; });
     if (!c.inconnu) say('avion sans bras de levier : « Centrage non calculé » absent');
     if (!c.etSi) say('avion sans bras de levier : la ligne « Et si… » ne dit pas « centrage non calculé »');
     if (c.faux) say('avion sans bras de levier : centrage affiché comme bon (✅)');

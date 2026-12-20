@@ -1126,6 +1126,7 @@
     ['Site Inter Aéro', 'http://international.aero.free.fr/webcams/lfdt.html', 0, 0],
     ['NOTAM carte (notaminfo)', 'https://www.notaminfo.com/francemap', 1400, 0],
     ['Suivi NOTAM (Amenai)', 'https://notam.amenai.net/mobile/tracking', 1200, 0],
+    ['Assistant IA Info-Pilote', 'https://info-pilote.ela.amenai.net/', 1200, 0],
     ['Spotair (trafic)', 'https://www.spotair.mobi/', 1400, 0],
     ['Balises Holfuy', 'https://holfuy.com/fr/map', 1300, 0],
     ['Webcams Infoclimat', 'https://www.infoclimat.fr/annuaire-webcams-meteo.html', 1300, 0],

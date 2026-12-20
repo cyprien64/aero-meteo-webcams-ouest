@@ -479,7 +479,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 86, items: [
+  const NEWS = { v: 87, items: [
+    'Outils : bouton « Assistant IA Info-Pilote », l\'assistant du magazine de la FFA, qui répond à partir de ses articles. Connexion par un lien reçu par e-mail ; vérifier ses réponses dans les textes officiels.',
     'App Mac : la connexion au carnet de vol en ligne marche (la clé API n\'était pas transmise). Dans l\'app, ne clique pas sur le lien reçu par e-mail : clic droit, « Copier le lien », puis colle-le dans le carnet.',
     'Zones temporaires des SUP AIP : les horaires « Horaires d\'été -01h00 » sont décalés d\'une heure pendant l\'heure d\'été (la zone n\'est plus annoncée libre alors qu\'elle est active). Deux SUP cachés à tort (hélistation de Brest, ZRT drone de Coubert) sont de nouveau affichés. Décollage et atterrissage : distances calculées avec l\'altitude-pression quand le QNH est bas (tableaux du manuel à vérifier).',
     'Documents : le log Excel reprend les temps du PDF (avec le vent), le fichier .fpl donne l\'altitude des terrains en mètres et chaque point une seule fois, et le PDF d\'un voyage numérote ses pages par étape.',

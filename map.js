@@ -54,6 +54,8 @@
   // verre dépoli coupé pendant les déplacements de la carte (le flou recalculé à chaque image saccade sur tablette)
   map.on('movestart zoomstart', () => document.body.classList.add('moving')).on('moveend zoomend', () => document.body.classList.remove('moving'));
   map.attributionControl.setPrefix('<a href="http://international.aero.free.fr/" target="_blank">Inspiré d\'Inter Aéro</a>');
+  // licences CC BY 4.0 : citer la source à côté des données affichées
+  map.attributionControl.addAttribution('Météo <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> · METAR/TAF <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a>, NOAA AWC · NOTAM, VAC, SUP AIP : SIA');
 
   map.createPane('basePane').style.zIndex = 150;
   const radarPane = map.createPane('radarPane');
@@ -332,12 +334,32 @@
   const setStatus = (t) => { status.textContent = t; };
   const bboxParam = `${BBOX.s},${BBOX.w},${BBOX.n},${BBOX.e}`;
 
+  // copies locales servies par sw.js : jamais en silence (pastille sous l'état des METAR, et journal)
+  const copies = {};
+  function copyText(c, now = Date.now()) {
+    const l = Object.entries(c); if (!l.length) return '';
+    const t = (ms) => (Number.isFinite(ms) ? `${new Date(ms).toISOString().slice(11, 16)} UTC, il y a ${agoMin(now - ms)}` : 'heure inconnue');
+    const g = {}; l.forEach(([n, ms]) => (g[t(ms)] ||= []).push(n.replace(/\.json$/, '')));   // regroupées par heure de copie
+    return `📦 Copie gardée sur l'appareil (hors ligne ou réseau lent) : ${Object.entries(g).map(([w, ns]) => `${ns.join(', ')} de ${w}`).join(' · ')}`;
+  }
+  const agoMin = (ms) => (ms < 36e5 ? `${Math.max(0, Math.round(ms / 6e4))} min` : `${Math.round(ms / 36e5)} h`);
+  console.assert(copyText({}) === '' && copyText({ 'metar.json': Date.parse('2026-11-26T10:05:00Z') }, Date.parse('2026-11-26T12:05:00Z')) === '📦 Copie gardée sur l\'appareil (hors ligne ou réseau lent) : metar de 10:05 UTC, il y a 2 h'
+    && /taf de heure inconnue/.test(copyText({ 'taf.json': NaN })) && /: metar, taf de 10:05/.test(copyText({ 'metar.json': 1795687500000, 'taf.json': 1795687500000 }, 1795687500000)), 'copyText');
+  function noteCopy(url, cp) {
+    const n = url.replace(/[?#].*$/, '').split('/').pop();
+    if (cp == null) { if (!(n in copies)) return; delete copies[n]; } else { copies[n] = Date.parse(cp); console.warn(`copie locale servie (hors ligne ou réseau lent) : ${n}, enregistrée ${cp}`); }
+    let el = document.getElementById('copies');
+    if (!el && status && status.parentElement) { el = document.createElement('span'); el.id = 'copies'; el.className = 'copies'; status.parentElement.appendChild(el); }
+    if (el) el.textContent = copyText(copies);
+  }
   // délai maximum : une requête bloquée (réseau mobile, GitHub lent) ne laisse plus le chargement tourner sans fin
   async function getJSON(url, cache = 'no-store', ms = 25000) {
     const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
     try {
       const r = await fetch(url, { cache, signal: c.signal });
       if (!r.ok) throw Object.assign(new Error(r.status + ' ' + url), { http: true });
+      const cp = r.headers && r.headers.get ? r.headers.get('X-AWW-Copie') : null;   // sw.js : réponse servie depuis la copie de l'appareil (hors ligne ou réseau lent)
+      noteCopy(url, cp);
       return await r.json();
     } catch (e) {
       throw e.name === 'AbortError' ? new Error(`délai dépassé (${ms / 1000} s) : ${url}`) : e;
@@ -1944,13 +1966,12 @@
 
   // ---------- Démarrage (chaque chargement est suivi : indicateur en haut de la carte + journal) ----------
   // ---------- état des sources (data/live/status.json écrit par la collecte) : source en échec, suspecte ou trop ancienne
-  const SRC_LIMITS = { 'metar.json': [3, 'METAR'], 'taf.json': [8, 'TAF'], 'notam.json': [8, 'NOTAM'], 'supaip.json': [48, 'SUP AIP'], 'special.json': [72, 'zones particulières'],
-    'vac.json': [24 * 20, 'VAC'], 'zones.json': [24 * 40, 'zones P / R / D'], 'airspaces.json': [24 * 40, 'espaces aériens'] };
+  // seuils : data/quality.json (les mêmes que l'alerte e-mail de scripts/health.py)
   const hAgo = (h) => (h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} jours`);
-  function staleSources(st, now = Date.now()) {
+  function staleSources(st, q, now = Date.now()) {
     const out = [], files = (st && st.files) || {};
     if (st && st.run && (now - Date.parse(st.run)) / 36e5 > 2) out.push(`collecte arrêtée depuis ${hAgo((now - Date.parse(st.run)) / 36e5)}`);
-    for (const [name, [lim, lbl]] of Object.entries(SRC_LIMITS)) {
+    for (const [name, { h: lim, nom: lbl }] of Object.entries((q && q.fichiers) || {})) {
       const f = files[name]; if (!f) continue;
       const age = f.last_ok ? (now - Date.parse(f.last_ok)) / 36e5 : Infinity;
       if (age > lim) out.push(`${lbl} : ${f.last_ok ? `dernière collecte réussie il y a ${hAgo(age)}` : 'jamais collecté'}${f.state && !/^(ok|repris)/.test(f.state) ? `, dernier essai : ${f.state}` : ''}`);
@@ -1958,10 +1979,13 @@
     }
     return out;
   }
-  console.assert((() => { const now = Date.parse('2026-11-26T12:00:00Z'), r = staleSources({ run: '2026-11-26T11:45:00Z', files: { 'metar.json': { state: 'échec', last_ok: '2026-11-26T06:00:00Z' }, 'taf.json': { state: 'ok', last_ok: '2026-11-26T11:45:00Z' } } }, now);
+  console.assert((() => { const now = Date.parse('2026-11-26T12:00:00Z'), q = { fichiers: { 'metar.json': { nom: 'METAR', h: 3, principal: true }, 'taf.json': { nom: 'TAF', h: 8 } } };
+    const r = staleSources({ run: '2026-11-26T11:45:00Z', files: { 'metar.json': { state: 'échec', last_ok: '2026-11-26T06:00:00Z' }, 'taf.json': { state: 'ok', last_ok: '2026-11-26T11:45:00Z' } } }, q, now);
     return r.length === 1 && /METAR : dernière collecte réussie il y a 6 h, dernier essai : échec/.test(r[0]); })(), 'staleSources');
   async function loadSourceStatus() {
-    const bad = staleSources(await getLive('status.json')), key = bad.filter((x) => /^(METAR|TAF|NOTAM) :/.test(x));
+    const [st, q] = await Promise.all([getLive('status.json'), getJSON('data/quality.json', 'default')]);
+    const main = Object.values(q.fichiers).filter((x) => x.principal).map((x) => x.nom + ' :');
+    const bad = staleSources(st, q), key = bad.filter((x) => main.some((p) => x.startsWith(p)));
     bad.filter((x) => !key.includes(x)).forEach((x) => console.warn('donnée ancienne (secondaire) :', x));   // visible dans le journal seulement
     if (key.length) throw new Error(`météo ou NOTAM anciens, à vérifier sur les sites officiels — ${key.join(' ; ')}`);
   }

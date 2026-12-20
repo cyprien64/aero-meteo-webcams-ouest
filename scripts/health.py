@@ -4,8 +4,8 @@ au propriétaire du dépôt (échec d'un workflow planifié)."""
 import json, os, sys
 from datetime import datetime, timezone
 
-LIMITS = {'notam.json': 6, 'metar.json': 3, 'supaip.json': 48, 'vac.json': 24 * 35,
-          'taf.json': 8, 'vigilance.json': 6, 'notam_ad.json': 6}   # heures sans succès tolérées (taf : comme map.js ; vigilance et notam_ad : collectés avec notam, toutes les 15 min)
+# heures sans succès tolérées : un seul fichier de seuils, lu aussi par map.js (data/quality.json)
+LIMITS = {k: v['h'] for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'quality.json'), encoding='utf-8'))['fichiers'].items()}
 
 
 def check(st, now):

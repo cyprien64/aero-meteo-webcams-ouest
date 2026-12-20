@@ -474,13 +474,18 @@
   const omLimit = (reason) => (/daily/i.test(reason || '') ? 'jour' : /hourly/i.test(reason || '') ? 'heure' : /minutely/i.test(reason || '') ? 'minute' : null);
   console.assert(omLimit('Daily API request limit exceeded. Please try again tomorrow.') === 'jour' && omLimit('Hourly API request limit exceeded') === 'heure' && omLimit('') === null, 'omLimit');
   let omPause = 0, omPauseMsg = '';   // après un refus « limite heure / jour » : plus d'appel pendant 30 min (secours tout de suite)
+  // réponses resservies depuis le cache pendant un calcul : la plus ancienne est affichée (« Données »), jamais en silence ;
+  // omStale : servie après une erreur ou pendant une pause (son âge n'est plus borné à 30 min). Relief (elevation) : ne change pas, non compté
+  let omOldest = 0, omStale = false;
+  const omSeen = (url, j, t, stale) => { if (!/\/v1\/elevation/.test(url)) { if (!omOldest || t < omOldest) omOldest = t; if (stale) omStale = true; } return j; };
   async function omFetch(url) {
-    if (omCache.has(url)) return omCache.get(url);
+    const mem = omCache.get(url);
+    if (mem && Date.now() - mem.t < OM_TTL) return omSeen(url, mem.j, mem.t, false);
     const store = window.caches ? await caches.open('aww-om').catch(() => null) : null;
     const hit = store ? await store.match(url).catch(() => null) : null;
     const hitT = hit ? +(hit.headers.get('x-aww-t') || 0) : 0;
-    if (hit && Date.now() - hitT < OM_TTL) { const j = await hit.json(); omCache.set(url, j); return j; }
-    if (Date.now() < omPause) { if (hit) { const j = await hit.json(); omCache.set(url, j); return j; } throw new Error(omPauseMsg); }
+    if (hit && Date.now() - hitT < OM_TTL) { const j = await hit.json(); omCache.set(url, { j, t: hitT }); return omSeen(url, j, hitT, false); }
+    if (Date.now() < omPause) { if (hit) { const j = await hit.json(); omCache.set(url, { j, t: hitT }); return omSeen(url, j, hitT, true); } throw new Error(omPauseMsg); }
     let r, lim = null;
     for (const wait of [0, 6000, 20000]) {
       if (wait) { const p = document.getElementById('pf-prog'); if (p && !/patiente/.test(p.textContent)) p.textContent += ' (serveur météo saturé, patiente…)'; await new Promise((ok) => setTimeout(ok, wait)); }
@@ -492,17 +497,17 @@
     }
     if (!r.ok) {
       if (lim === 'jour' || lim === 'heure') { omPause = Date.now() + 30 * 60e3; omPauseMsg = `limite ${lim === 'jour' ? 'quotidienne' : 'horaire'} du service météo (Open-Meteo) atteinte pour cette connexion`; }
-      if (hit) { console.warn('Open-Meteo', r.status, ': copie locale du', new Date(hitT).toLocaleTimeString('fr-FR')); const j = await hit.json(); omCache.set(url, j); return j; }
+      if (hit) { console.warn('Open-Meteo', r.status, ': copie locale du', new Date(hitT).toLocaleTimeString('fr-FR')); const j = await hit.json(); omCache.set(url, { j, t: hitT }); return omSeen(url, j, hitT, true); }
       throw new Error(lim === 'jour' ? 'limite quotidienne du service météo (Open-Meteo) atteinte pour cette connexion : réessayer demain, ou depuis une autre connexion (4G du téléphone)'
         : lim === 'heure' ? 'limite horaire du service météo (Open-Meteo) atteinte pour cette connexion : réessayer dans une heure, ou depuis une autre connexion'
         : r.status === 429 ? 'serveur météo saturé, réessayer dans une minute' : 'open-meteo ' + r.status);
     }
-    const j = await r.json();
+    const j = await r.json(), now = Date.now();
     if (omCache.size > 40) omCache.clear();
-    omCache.set(url, j);
-    if (store) store.put(url, new Response(JSON.stringify(j), { headers: { 'content-type': 'application/json', 'x-aww-t': String(Date.now()) } }))
+    omCache.set(url, { j, t: now });
+    if (store) store.put(url, new Response(JSON.stringify(j), { headers: { 'content-type': 'application/json', 'x-aww-t': String(now) } }))
       .then(() => store.keys()).then((k) => k.length > 200 && Promise.all(k.slice(0, k.length - 200).map((x) => store.delete(x)))).catch(() => {});
-    return j;
+    return omSeen(url, j, now, false);
   }
   // prévision horaire des terrains publiée par la collecte GitHub (adwx.json, toutes les 3 h) : même forme qu'une réponse Open-Meteo,
   // pour ne demander à Open-Meteo que les points propres à la route (le quota est par connexion)
@@ -1899,7 +1904,7 @@
     PROJ_LAT = userPts.reduce((s, p) => s + p[0], 0) / userPts.length;
     const depT = new Date(f.time);
     if (isNaN(depT)) throw new Error('Heure de départ invalide.');
-    if (!f._valley) { omFallback = null; metnoUsed = false; }
+    if (!f._valley) { omFallback = null; metnoUsed = false; omOldest = 0; omStale = false; }
     const vacOf = (id) => (VAC && VAC.data && VAC.data[id]) || null;
     const N = A.NOTAM || { fir: [], ad: {} };
     const horizon = (depT - Date.now()) / 864e5;
@@ -2141,7 +2146,7 @@
       f, userIds, userPts, ids, pts, detours: routed.detours, obstacles, legs, climb, totDist, totMin, totFuel, eta, depT, altLeg, resFuel, reqFuel, loaded,
       sun, sunDep, varDeg, varKnown, winds, windErr, elevErr, wxFallback: omFallback, wxMetno: metnoUsed,
       dataAt: { metar: ((A.metars[f.dep] || {}).obsTime || 0) * 1000, metarId: f.dep, taf: Date.parse((A.tafs[f.arr] || {}).issueTime || '') || 0, tafId: f.arr,
-        notam: Date.parse((A.NOTAM || {}).generated || '') || 0, sup: Date.parse(A.SUPGEN || '') || 0, calc: Date.now() }, wx, wxNear, adNotams, enroute, general, obst, sups, zones, rtba, azbaKnown,
+        notam: Date.parse((A.NOTAM || {}).generated || '') || 0, sup: Date.parse(A.SUPGEN || '') || 0, calc: omOldest || Date.now(), copy: omStale }, wx, wxNear, adNotams, enroute, general, obst, sups, zones, rtba, azbaKnown,
       mb, landMass, depInfo, arrInfo, altInfo, cams: { dep: cams(f.dep), arr: cams(f.arr) },
       profile, mids, depElev: elevOf(f.dep), wxRoute, conf, ens, aq, wxRes, directNm, avoided: [...new Set(routed.detours.map((d) => d.around))], crossedOk: kept,
       vprofile: PV.verticalProfile(profile, (ASP && ASP.data) || [], zones, f.ft),
@@ -4323,11 +4328,13 @@
     if (!d) return [];
     const it = (t, label, limMin) => (t ? { txt: `${label} il y a ${agoTxt(now - t)}`, old: now - t > limMin * 6e4 } : { txt: `${label} : absent`, old: true });
     return [it(d.metar, `METAR ${d.metarId}`, 90), it(d.taf, `TAF ${d.tafId} émis`, 9 * 60), it(d.notam, 'NOTAM collectés', 120), it(d.sup, 'SUP AIP', 48 * 60),
-      { ...it(d.calc, `vent et météo de route (${src || 'Open-Meteo'}) calculés`, 180), fallback: !!src }];
+      { ...it(d.calc, `vent et météo de route (${d.copy ? 'copie gardée sur l\'appareil, Open-Meteo injoignable' : src || 'Open-Meteo'}) obtenus`, 180), fallback: !!src || !!d.copy }];
   }
   console.assert((() => { const now = Date.parse('2026-11-27T12:00:00Z'), r = dataAge({ metar: now - 20 * 6e4, metarId: 'LFBP', taf: now - 10 * 36e5, tafId: 'LFBZ', notam: 0, sup: now - 36e5, calc: now - 6e4 }, null, now);
-    return r[0].txt === 'METAR LFBP il y a 20 min' && !r[0].old && r[1].old && r[2].old && /absent/.test(r[2].txt) && !r[3].old && !r[4].old; })(), 'dataAge');
-  const dataAgeHtml = (b) => { const r = dataAge(b.dataAt, b.wxFallback ? 'secours : prévision des terrains publiée' : b.wxMetno ? `service de secours${b.windErr ? ', vent en altitude indisponible' : ''}` : b.windErr ? 'vent en altitude indisponible' : null); return r.length ? `<p class="meta data-age">Données : ${r.map((x) => `<span${x.old || x.fallback ? ' class="old"' : ''}>${esc(x.txt)}</span>`).join(' · ')}</p>` : ''; };
+    const c = dataAge({ calc: now - 4 * 36e5, copy: true }, null, now)[4];
+    return r[0].txt === 'METAR LFBP il y a 20 min' && !r[0].old && r[1].old && r[2].old && /absent/.test(r[2].txt) && !r[3].old && !r[4].old
+      && /copie gardée/.test(c.txt) && /il y a 4 h/.test(c.txt) && c.fallback && c.old; })(), 'dataAge');
+  const dataAgeHtml = (b) => { const r = dataAge(b.dataAt, b.wxFallback ? 'secours : prévision des terrains publiée' : b.wxMetno ? `service de secours${b.windErr ? ', vent en altitude indisponible' : ''}` : b.windErr ? 'vent en altitude indisponible' : null); return r.length ? `<p class="meta data-age">Données : ${r.map((x) => `<span${x.old || x.fallback ? ' class="old"' : ''}>${esc(x.txt)}</span>`).join(' · ')} · sources : <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>${b.wxMetno ? ', <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a>' : ''} (CC BY 4.0), METAR / TAF, NOTAM et SUP AIP du SIA</p>` : ''; };
   function summaryHtml(b, sfx = '', top = {}) {
     const al = alertsOf(b);
     const nt = b.night;

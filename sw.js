@@ -4,7 +4,7 @@ const SHELL = [
   './', 'map.html', 'map.css', 'map.js', 'prepavol.js', 'prep-coupes.js', 'prep-envol.js', 'prep-docs.js', 'extras.js', 'theme.js', 'log.js', 'config.js', 'supabase-config.js', 'app.webmanifest',
   'lib/leaflet/leaflet.js', 'lib/leaflet/leaflet.css', 'lib/cluster/leaflet.markercluster.js', 'lib/cluster/leaflet.featuregroup.subgroup.js', 'lib/cluster/MarkerCluster.css', 'lib/pdf/jspdf.umd.min.js', 'lib/pdf/jspdf.plugin.autotable.min.js',
   'lib/pdf/pdf-lib.min.js', 'lib/pdf/jszip.min.js', 'data/basemap.js', 'data/sources.js', 'data/france.js', 'data/aircraft.js',
-  'data/vfr_points.json', 'data/fees.json', 'data/landmarks.json', 'data/template/log_nav_acb.xlsx', 'data/template/log_meta.json',
+  'data/vfr_points.json', 'data/quality.json', 'data/fees.json', 'data/landmarks.json', 'data/template/log_nav_acb.xlsx', 'data/template/log_meta.json',
   'icons/icon48.png', 'icons/icon192.png', 'icons/signature.jpg',
 ];
 // vac.json (2 Mo) n'est pas préchargé : mis en cache à la première préparation de vol
@@ -29,7 +29,9 @@ self.addEventListener('fetch', (e) => {
   // données en direct (data/live) et VAC : réseau d'abord ; si le réseau traîne plus de 8 s (mauvaise couverture),
   // la dernière copie s'affiche tout de suite et la réponse du réseau met le cache à jour pour la prochaine fois
   if (/\/data\/(live|vac)\//.test(url.pathname)) {
-    const key = url.pathname.replace(/^.*?\/data\//, 'data/'), cached = () => caches.match(key, { ignoreSearch: true });
+    // copie servie : marquée (en-tête X-AWW-Copie = heure de l'enregistrement) pour que la page le dise, jamais en silence
+    const mark = (h) => { if (!h) return h; const hd = new Headers(h.headers); hd.set('X-AWW-Copie', h.headers.get('date') || 'heure inconnue'); return new Response(h.body, { status: h.status, statusText: h.statusText, headers: hd }); };
+    const key = url.pathname.replace(/^.*?\/data\//, 'data/'), cached = () => caches.match(key, { ignoreSearch: true }).then(mark);
     const net = fetch(e.request).then((r) => {
       if (!r.ok) return cached().then((h) => h || r);   // erreur passagère du serveur (503 pendant une publication) : copie locale si on en a une
       if (!url.pathname.includes('/data/vac/')) { const cp = r.clone(); caches.open(VERSION).then((c) => c.put(key, cp)).catch(() => {}); }   // VAC : déjà gardées par la page (aww-offline-vac)

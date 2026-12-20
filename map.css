@@ -82,6 +82,7 @@ details.sec select#basemap { margin-top: 2px; }
 .legend b { padding: 0 4px; border-radius: 3px; color: #000; }
 .legend .cats { display: flex; gap: 4px; margin-bottom: 6px; }
 .legend .cats b { flex: 1; text-align: center; padding: 3px 0; border-radius: 6px; font-size: 11px; }
+.legend .copies { display: block; color: var(--warn-text); margin-top: 4px; } .legend .copies:empty { display: none; }
 .small-print { font-size: 11px; opacity: .8; }
 
 /* pastilles de légende des couches */

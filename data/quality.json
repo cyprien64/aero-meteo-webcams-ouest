@@ -1,0 +1,15 @@
+{
+  "_": "Seuils choisis par le site (pas réglementaires) : nombre d'heures sans collecte réussie toléré pour chaque fichier de data/live. Lus par scripts/health.py (e-mail au propriétaire du dépôt) et par map.js (message « données anciennes »). principal : le message s'affiche sur la carte ; sinon il va seulement dans le journal.",
+  "fichiers": {
+    "metar.json": { "nom": "METAR", "h": 3, "principal": true },
+    "taf.json": { "nom": "TAF", "h": 8, "principal": true },
+    "notam.json": { "nom": "NOTAM", "h": 6, "principal": true },
+    "notam_ad.json": { "nom": "NOTAM des terrains", "h": 6 },
+    "vigilance.json": { "nom": "vigilance Météo-France", "h": 6 },
+    "supaip.json": { "nom": "SUP AIP", "h": 48 },
+    "special.json": { "nom": "zones particulières", "h": 72 },
+    "vac.json": { "nom": "VAC", "h": 480 },
+    "zones.json": { "nom": "zones P / R / D", "h": 960 },
+    "airspaces.json": { "nom": "espaces aériens", "h": 960 }
+  }
+}

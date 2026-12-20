@@ -107,7 +107,7 @@ jobs:
       - name: Préparation des fichiers publiés
         run: |
           mkdir _site
-          cp -r index.html map.html *.js *.css *.json app.webmanifest icons lib data _site/
+          cp -r index.html map.html guide.html guide *.js *.css *.json app.webmanifest icons lib data _site/
           sed -i "s/^const VERSION = .*/const VERSION = 'aww-v${{ steps.ver.outputs.v }}';/" _site/sw.js
           grep -q "aww-v${{ steps.ver.outputs.v }}'" _site/sw.js
           (cd _site && zip -qr ../site.zip . -x 'data/vac/*') && mv site.zip _site/

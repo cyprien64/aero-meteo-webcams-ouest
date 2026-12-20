@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <!-- même règle que la carte : seuls les scripts du site peuvent s'exécuter -->
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self'; base-uri 'self'">
+  <title>Guide d'utilisation — Aéro Météo</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Guide pas à pas du site Aéro Météo pour les pilotes qui débutent : carte, météo, NOTAM, fiche terrain, préparation d'une nav, briefing PDF et log Excel.">
+  <link rel="icon" href="icons/icon48.png">
+  <meta name="theme-color" content="#0b1c2e">
+  <script src="theme.js"></script>
+  <style>
+    :root { --bg: #0b1c2e; --card: #12283f; --text: #eef4fb; --muted: #a9bdd2; --line: rgba(255,255,255,.12); --accent: #ffb703; --link: #7cc0ff; --warn-bg: #3a2c0b; --warn: #ffd27a; --mark: #ff8a1f; }
+    [data-theme="light"] { --bg: #f4f7fb; --card: #fff; --text: #10263d; --muted: #4a6078; --line: rgba(16,38,61,.14); --accent: #b86e00; --link: #0a6fd6; --warn-bg: #fff4da; --warn: #7a4b00; }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 12px; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    main { max-width: 860px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) 40px calc(16px + env(safe-area-inset-left, 0px)); }
+    h1 { font-size: 30px; line-height: 1.2; margin: 8px 0 4px; }
+    h2 { font-size: 24px; line-height: 1.25; margin: 44px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+    h3 { font-size: 19px; margin: 26px 0 8px; }
+    p, li { max-width: 72ch; }
+    a { color: var(--link); }
+    .sub { color: var(--muted); margin: 0 0 14px; }
+    .top { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+    .btn { display: inline-block; padding: 10px 16px; border-radius: 12px; background: var(--accent); color: #111; font-weight: 700; text-decoration: none; }
+    .btn.ghost { background: var(--card); color: var(--text); border: 1px solid var(--line); }
+    .warn { background: var(--warn-bg); color: var(--warn); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 14px; margin: 14px 0; }
+    .tip { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 12px 0; }
+    .tip b:first-child { color: var(--accent); }
+    nav.toc { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px 18px 12px; margin: 18px 0; }
+    nav.toc ol { padding-left: 22px; margin: 8px 0; columns: 2 260px; column-gap: 28px; }
+    nav.toc li { margin: 3px 0; break-inside: avoid; }
+    ol.steps > li { margin: 6px 0; }
+    figure { margin: 16px 0 22px; }
+    figure img { display: block; max-width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); background: #0b2f4d; }
+    figure.tel img { max-width: min(100%, 320px); }
+    figure.mid img { max-width: min(100%, 460px); }
+    figcaption { color: var(--muted); font-size: 15px; margin-top: 6px; }
+    .duo { display: flex; flex-wrap: wrap; gap: 0 18px; align-items: flex-start; }
+    .duo > figure { flex: 1 1 280px; }
+    .n { display: inline-block; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--mark); color: #fff; font: 700 14px/22px system-ui, sans-serif; text-align: center; margin-right: 2px; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 16px; }
+    th, td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { background: var(--card); }
+    .cat { display: inline-block; padding: 0 7px; border-radius: 6px; color: #fff; font-weight: 700; font-size: 14px; }
+    .VFR { background: #2a9d3a; } .MVFR { background: #2f8cff; } .IFR { background: #e5372d; } .LIFR { background: #c03ad8; }
+    kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; font: 15px ui-monospace, Menlo, monospace; }
+    footer { margin-top: 48px; color: var(--muted); font-size: 15px; border-top: 1px solid var(--line); padding-top: 14px; }
+    @media (max-width: 520px) { body { font-size: 16px; } h1 { font-size: 26px; } h2 { font-size: 21px; } }
+  </style>
+</head>
+<body>
+<main>
+  <p class="top"><a class="btn" href="map.html">← Ouvrir la carte</a></p>
+  <h1>Guide d'utilisation d'Aéro Météo</h1>
+  <p class="sub">Pour les pilotes qui débutent&nbsp;: chaque fonction du site, à quoi elle sert et comment t'en servir, étape par étape. Les images viennent d'un Mac (grand écran) et d'un iPhone. Sur iPad, c'est comme sur Mac.</p>
+
+  <div class="warn"><b>C'est un outil d'aide, pas une source officielle.</b> La préparation réglementaire du vol reste <a href="https://sofia-briefing.aviation-civile.gouv.fr/" target="_blank" rel="noopener">SOFIA-Briefing</a> (NOTAM, plan de vol), le site du <a href="https://www.sia.aviation-civile.gouv.fr/" target="_blank" rel="noopener">SIA</a> (cartes VAC, SUP AIP) et <a href="https://aviation.meteo.fr" target="_blank" rel="noopener">aviation.meteo.fr</a> (TEMSI, WINTEM, METAR, TAF). Vérifie toujours la date et l'heure d'une webcam ou d'un message météo. La décision de partir reste la tienne, ou celle de ton instructeur.</div>
+
+  <nav class="toc" aria-label="Sommaire">
+    <h2 style="border:0;margin:10px 0 0;padding:0;font-size:20px">Sommaire</h2>
+    <ol>
+      <li><a href="#debut">Avant de commencer</a></li>
+      <li><a href="#ecran">L'écran principal</a></li>
+      <li><a href="#couches">La carte et ses couches</a></li>
+      <li><a href="#vues">Les vues Météo, Navigation, Tout</a></li>
+      <li><a href="#recherche">Rechercher un terrain</a></li>
+      <li><a href="#fiche">La fiche d'un terrain</a></li>
+      <li><a href="#clicdroit">Clic droit&nbsp;: les espaces au-dessus d'un point</a></li>
+      <li><a href="#mesurer">Mesurer un trajet</a></li>
+      <li><a href="#prep">Préparer un vol&nbsp;: les 3 étapes</a></li>
+      <li><a href="#verdict">Le résultat et le verdict</a></li>
+      <li><a href="#onglets">Les onglets du résultat</a></li>
+      <li><a href="#envoyer">Envoyer vers mon appli</a></li>
+      <li><a href="#carte-route">La route sur la carte et le départ simulé</a></li>
+      <li><a href="#envol">Le mode en vol</a></li>
+      <li><a href="#partager">Partager une préparation</a></li>
+      <li><a href="#pdf">Briefing PDF et log Excel</a></li>
+      <li><a href="#actions">Plus d'actions</a></li>
+      <li><a href="#options">Plus d'options&nbsp;: Où voler&nbsp;?, comparer, s'entraîner</a></li>
+      <li><a href="#historique">Historique</a></li>
+      <li><a href="#carnet">Mon carnet</a></li>
+      <li><a href="#theme">Le thème clair ou sombre</a></li>
+      <li><a href="#aide">L'aide «&nbsp;?&nbsp;» et la visite guidée</a></li>
+      <li><a href="#probleme">Signaler un problème</a></li>
+      <li><a href="#outils">Les outils et l'Assistant IA Info-Pilote</a></li>
+      <li><a href="#donnees">Garder tes données, installer l'appli</a></li>
+    </ol>
+  </nav>
+
+  <!-- ================================================================ -->
+  <h2 id="debut">1. Avant de commencer</h2>
+  <p>Aéro Météo est une carte de la France métropolitaine pour préparer un vol VFR. Elle réunit les webcams, les METAR et les TAF en direct, les NOTAM, les SUP AIP, la vigilance Météo-France et les espaces aériens. Elle sait aussi préparer une navigation complète&nbsp;: route, carburant, masse et centrage, briefing PDF et log de nav du club.</p>
+  <ul>
+    <li>Le site marche dans Safari (Mac, iPhone, iPad) et dans les autres navigateurs récents.</li>
+    <li>Tu n'as pas besoin de compte. Tes réglages (favoris, profils pilote, navs enregistrées) restent <b>sur ton appareil</b>.</li>
+    <li>À la première visite, une visite guidée de 3 étapes montre les boutons principaux. Tu peux la relancer avec le bouton <b>?</b>.</li>
+  </ul>
+  <figure class="tel"><img src="guide/iphone-accueil.webp" width="520" height="1126" alt="Écran d'accueil sur iPhone&nbsp;: barre d'outils en haut, carte, et panneau en bas avec la salutation, l'heure du soleil et les boutons Préparer un vol et Où voler" loading="lazy" decoding="async"><figcaption>Sur iPhone&nbsp;: <span class="n">1</span> Préparer un vol, <span class="n">2</span> Couches, <span class="n">3</span> la poignée du panneau (touche-la ou fais-la glisser pour l'agrandir ou le réduire), <span class="n">4</span> l'aide, <span class="n">5</span> Où voler&nbsp;?</figcaption></figure>
+
+  <!-- ================================================================ -->
+  <h2 id="ecran">2. L'écran principal</h2>
+  <p>Sur Mac et iPad, la barre d'outils est à gauche et le panneau de la carte à côté. Sur iPhone, la barre est en haut (fais-la défiler du doigt pour voir tous les boutons) et le panneau en bas.</p>
+  <figure class="pc"><img src="guide/mac-accueil.webp" width="1100" height="688" alt="Écran principal sur Mac avec les boutons numérotés de 1 à 10" loading="lazy" decoding="async"><figcaption>Les boutons de l'écran principal (Mac).</figcaption></figure>
+  <ol class="steps">
+    <li><span class="n">1</span> <b>Préparer un vol</b>&nbsp;: la préparation complète d'une nav (voir <a href="#prep">section 9</a>).</li>
+    <li><span class="n">2</span> <b>Couches</b>&nbsp;: affiche ou cache le panneau des couches.</li>
+    <li><span class="n">3</span> <b>Mesurer</b>&nbsp;: distance, cap et temps de vol entre des points de la carte.</li>
+    <li><span class="n">4</span> <b>Historique</b>&nbsp;: tes dernières préparations.</li>
+    <li><span class="n">5</span> <b>Mon carnet</b>&nbsp;: le carnet de vol en ligne des pilotes invités du club.</li>
+    <li><span class="n">6</span> <b>Effacer</b>&nbsp;: retire de la carte la route, les mesures et les coupes tracées.</li>
+    <li><span class="n">7</span> <b>Vue&nbsp;: Météo, Navigation, Tout</b>&nbsp;: trois réglages tout faits des couches.</li>
+    <li><span class="n">8</span> <b>Thème</b>&nbsp;: clair ou sombre.</li>
+    <li><span class="n">9</span> <b>?</b>&nbsp;: l'aide, la visite guidée, les nouveautés et ce guide.</li>
+    <li><span class="n">10</span> <b>Rechercher</b>&nbsp;: un terrain, une ville, une webcam.</li>
+  </ol>
+  <p>En haut du panneau, tu trouves la date, les heures de lever et de coucher du soleil à ton premier terrain favori, le début de la nuit aéronautique et la météo de ce terrain. Juste dessous, tes <b>terrains favoris</b> avec leur vent. Un bandeau orange te prévient quand un favori passe en MVFR ou pire, ou quand le TAF annonce une dégradation dans les 6 h.</p>
+  <div class="tip"><b>Astuce clavier (Mac)&nbsp;:</b> <kbd>/</kbd> place le curseur dans la recherche, <kbd>Échap</kbd> ferme une fiche.</div>
+
+  <!-- ================================================================ -->
+  <h2 id="couches">3. La carte et ses couches</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> choisir ce que la carte affiche. Chaque interrupteur allume ou éteint une couche.</p>
+  <ol class="steps">
+    <li>Touche <b>Couches</b> pour ouvrir le panneau.</li>
+    <li>Ouvre une rubrique (Météo &amp; webcams, NOTAM &amp; SUP AIP, Espaces aériens…) en touchant son titre.</li>
+    <li>Allume ou éteins les couches avec les interrupteurs. Le site retient ton choix pour la prochaine fois.</li>
+  </ol>
+  <div class="duo">
+  <figure class="mid"><img src="guide/mac-couches.webp" width="340" height="876" alt="Panneau des couches&nbsp;: rubriques Météo et webcams et NOTAM et SUP AIP avec leurs interrupteurs" loading="lazy" decoding="async"><figcaption>Le panneau des couches.</figcaption></figure>
+  </div>
+  <h3>Météo et webcams</h3>
+  <ul>
+    <li><b>METAR / TAF (direct)</b>&nbsp;: un point coloré par aérodrome qui publie un METAR. La couleur donne la catégorie de vol&nbsp;:
+      <span class="cat VFR">VFR</span> plafond au-dessus de 3000 ft et visibilité de plus de 8 km&nbsp;;
+      <span class="cat MVFR">MVFR</span> plafond à 3000 ft ou moins, ou visibilité de 8 km ou moins&nbsp;;
+      <span class="cat IFR">IFR</span> plafond sous 1000 ft ou visibilité sous 4,8 km&nbsp;;
+      <span class="cat LIFR">LIFR</span> plafond sous 500 ft ou visibilité sous 1,6 km. Clique sur un point pour ouvrir la <a href="#fiche">fiche du terrain</a>.</li>
+    <li><b>Aérodromes sans METAR</b>&nbsp;: les autres terrains (cercle vide).</li>
+    <li><b>Webcams aérodromes</b> et <b>webcams paysage / côte / montagne</b>&nbsp;: clique pour ouvrir l'image. Regarde toujours l'heure de l'image, certaines webcams se figent.</li>
+    <li><b>Observations Météociel</b> et <b>Balises vent (PiouPiou, FFVL)</b>&nbsp;: le vent mesuré au sol entre les aérodromes.</li>
+    <li><b>Radar pluie animé</b>&nbsp;: la pluie des dernières minutes. Le bouton ⏸ / ▶ sous la liste arrête ou relance l'animation, et l'heure UTC de l'image s'affiche à côté.</li>
+    <li><b>Vigilance Météo-France</b>&nbsp;: la couleur de vigilance de chaque département.</li>
+    <li><b>Éclairs détectés</b>&nbsp;: les impacts de foudre vus par satellite ces 5 dernières minutes.</li>
+  </ul>
+  <figure class="pc"><img src="guide/mac-radar.webp" width="1100" height="688" alt="Carte de France avec le radar de pluie, la vigilance et les éclairs allumés" loading="lazy" decoding="async"><figcaption><span class="n">1</span> Radar pluie, <span class="n">2</span> son bouton pause et l'heure de l'image, <span class="n">3</span> vigilance, <span class="n">4</span> éclairs.</figcaption></figure>
+  <h3>NOTAM et SUP AIP</h3>
+  <ul>
+    <li><b>NOTAM en route</b>&nbsp;: les NOTAM des 24 prochaines heures, dessinés sur la carte. Tu peux choisir le <b>plancher</b> maximum (FL035, FL065…) et afficher ou non les obstacles.</li>
+    <li><b>Mon vol (heure locale)</b>&nbsp;: donne l'heure de début et de fin de ton vol, et la carte ne garde que les NOTAM actifs pendant ce créneau. «&nbsp;Toute la journée&nbsp;» efface ce filtre.</li>
+    <li><b>SUP AIP localisés</b>&nbsp;: les suppléments à l'AIP (zones temporaires, manifestations…).</li>
+    <li><b>Liste NOTAM</b> et <b>Liste SUP AIP</b>&nbsp;: les mêmes informations sous forme de liste.</li>
+  </ul>
+  <h3>Espaces aériens</h3>
+  <ul>
+    <li><b>CTR / TMA / CTA</b> avec leurs fréquences, <b>SIV</b> (fréquences d'information), <b>zones P / R / D</b>, <b>RTBA actives aujourd'hui</b> et <b>points de report VFR</b>.</li>
+    <li><b>Mon altitude de vol</b>&nbsp;: choisis ton altitude et la carte ne garde que les espaces, zones et NOTAM présents à cette altitude. Les limites «&nbsp;ASFC&nbsp;» (au-dessus du sol) sont comptées depuis le niveau de la mer&nbsp;: c'est approximatif en montagne.</li>
+    <li><b>Coupe des espaces</b>&nbsp;: touche le bouton, puis clique sur la carte. Le 1<sup>er</sup> clic montre les espaces au-dessus du point A, le 2<sup>e</sup> clic donne la coupe verticale de A à B. Touche encore le bouton pour arrêter.</li>
+  </ul>
+  <h3>Jour / nuit aéronautique et fond de carte</h3>
+  <ul>
+    <li><b>Jour / nuit aéronautique</b>&nbsp;: la carte se colore en orange pendant le crépuscule et en bleu nuit pendant la nuit aéronautique (à partir de 30 min après le coucher du soleil, d'après le site). Choisis le jour et fais glisser le curseur de l'heure. Le bouton <b>Mon vol</b> se place sur l'heure d'arrivée de ta dernière préparation. Le vol de nuit demande une qualification.</li>
+    <li><b>Fond de carte</b>&nbsp;: carte OACI-VFR 1/500 000 de l'IGN-SIA, cartes IGN, schéma (marche sans réseau), carte sombre, relief ou satellite. Tu peux aussi afficher le contour des régions et assombrir l'étranger.</li>
+  </ul>
+
+  <!-- ================================================================ -->
+  <h2 id="vues">4. Les vues Météo, Navigation, Tout</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> changer toutes les couches d'un seul geste.</p>
+  <ol class="steps">
+    <li><b>Météo</b>&nbsp;: METAR, webcams, observations, vent, vigilance. C'est l'affichage de départ.</li>
+    <li><b>Navigation</b>&nbsp;: terrains, NOTAM, SUP AIP, espaces aériens, zones et points VFR.</li>
+    <li><b>Tout</b>&nbsp;: toutes les couches à la fois (la carte devient chargée).</li>
+  </ol>
+  <figure class="pc"><img src="guide/mac-vue-nav.webp" width="1100" height="688" alt="Vue Navigation autour de Pau&nbsp;: espaces aériens, zones, points VFR et SUP AIP" loading="lazy" decoding="async"><figcaption><span class="n">1</span> La vue Navigation, ici autour de Pau, Tarbes et Mont-de-Marsan.</figcaption></figure>
+  <p>Le bouton de la vue choisie est surligné. Si tu changes une couche à la main, aucun bouton n'est plus surligné.</p>
+
+  <!-- ================================================================ -->
+  <h2 id="recherche">5. Rechercher un terrain</h2>
+  <ol class="steps">
+    <li>Touche la barre <b>Rechercher</b> dans le panneau (ou <kbd>/</kbd> sur Mac).</li>
+    <li>Tape un code OACI (LFBP), un nom de terrain ou de ville (Pau, Quiberon), ou un nom de webcam.</li>
+    <li>Touche le résultat&nbsp;: la carte se centre dessus et la fiche s'ouvre.</li>
+  </ol>
+  <figure class="mid"><img src="guide/mac-recherche.webp" width="340" height="269" alt="Recherche «&nbsp;pau&nbsp;»&nbsp;: la liste propose l'aérodrome de Pau et les webcams proches" loading="lazy" decoding="async"><figcaption><span class="n">1</span> La recherche, <span class="n">2</span> les résultats.</figcaption></figure>
+
+  <!-- ================================================================ -->
+  <h2 id="fiche">6. La fiche d'un terrain</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> tout savoir d'un aérodrome sur un seul écran&nbsp;: conditions actuelles, prévision, pistes, fréquences, NOTAM, webcams, carburant, infos pratiques.</p>
+  <ol class="steps">
+    <li>Clique sur un terrain de la carte, ou cherche-le (section précédente).</li>
+    <li>Lis le haut de la fiche&nbsp;: la <b>catégorie</b> (VFR, MVFR…) expliquée en clair, l'âge du METAR, puis les tuiles <b>vent</b>, <b>visibilité</b>, <b>plafond</b>, <b>QNH</b>, <b>température</b> et <b>altitude-densité</b>.</li>
+    <li>Descends pour la tendance, le vent dans l'axe des pistes, le TAF heure par heure, les fréquences, puis les rubriques (NOTAM, TAF, METAR, escale, SUP AIP, espaces…). Les boutons ronds sous les fréquences y mènent directement.</li>
+  </ol>
+  <div class="duo">
+  <figure class="mid"><img src="guide/mac-fiche.webp" width="460" height="876" alt="Fiche de l'aérodrome de Pau&nbsp;: boutons, soleil, catégorie MVFR, tuiles météo, tendance, vent par piste et TAF heure par heure" loading="lazy" decoding="async"><figcaption><span class="n">1</span> ★ favori, <span class="n">2</span> Partir d'ici et Y aller, <span class="n">3</span> Comparer, <span class="n">4</span> Carte VAC.</figcaption></figure>
+  <figure class="tel"><img src="guide/iphone-fiche.webp" width="520" height="1126" alt="La même fiche sur iPhone" loading="lazy" decoding="async"><figcaption>Sur iPhone, la fiche prend tout l'écran&nbsp;; ✕ la ferme.</figcaption></figure>
+  </div>
+  <h3>Les boutons du haut</h3>
+  <ul>
+    <li><b>★</b> ajoute le terrain à tes favoris (en haut du panneau, avec leur vent et leurs alertes).</li>
+    <li><b>Partir d'ici</b> et <b>Y aller</b> mettent le terrain en départ ou en arrivée de ta prochaine préparation.</li>
+    <li><b>Comparer</b> met 2 ou 3 terrains côte à côte (voir plus bas).</li>
+    <li><b>Carte VAC</b> ouvre la carte d'approche à vue du terrain quand le site l'a. Vérifie qu'elle est à jour sur le site du SIA.</li>
+    <li><b>Expliquer (IA)</b> (quand il est disponible) met le METAR, le TAF et les NOTAM en français simple. C'est une aide&nbsp;: relis toujours les messages d'origine.</li>
+  </ul>
+  <h3>Tendance et vent par piste</h3>
+  <p>La <b>tendance sur 3 h</b> compare les METAR récents&nbsp;: amélioration, dégradation, stable ou variable. Le tableau <b>vent dans l'axe des pistes</b> donne, pour chaque sens de piste, le vent de face (ou arrière) et le vent de travers, rafales comprises. La piste la plus face au vent est en premier.</p>
+  <figure class="mid"><img src="guide/mac-fiche-vent.webp" width="460" height="876" alt="Tendance du METAR, minimums personnels, vent dans l'axe des pistes et frise TAF" loading="lazy" decoding="async"><figcaption>Plus bas&nbsp;: tendance sur 3 h, minimums personnels, vent par piste, frise du TAF heure par heure, fréquences et rubriques.</figcaption></figure>
+  <h3>Mes minimums personnels</h3>
+  <ol class="steps">
+    <li>Dans une fiche, ouvre <b>Définir mes minimums personnels</b>.</li>
+    <li>Entre ton plafond minimum, ta visibilité minimum, ton vent maximum et ton vent de travers maximum.</li>
+    <li>Chaque fiche te dit alors si le terrain est dans tes minimums. Les favoris hors minimums sont signalés dans le bandeau.</li>
+  </ol>
+  <h3>Comparer des terrains</h3>
+  <ol class="steps">
+    <li>Dans la fiche, touche <b>Comparer</b>&nbsp;: le terrain et tes favoris s'affichent côte à côte.</li>
+    <li>Change un code OACI dans les cases du haut pour comparer un autre terrain.</li>
+    <li>Lis ligne par ligne&nbsp;: METAR, vent, visibilité, plafond, meilleure piste, TAF des 6 h, tes minimums, tendance.</li>
+  </ol>
+  <figure class="mid"><img src="guide/mac-comparer.webp" width="460" height="494" alt="Comparaison de Pau, Biarritz et Tarbes&nbsp;: METAR, vent, visibilité, plafond, meilleure piste, TAF et tendance" loading="lazy" decoding="async"><figcaption>Trois terrains côte à côte.</figcaption></figure>
+
+  <!-- ================================================================ -->
+  <h2 id="clicdroit">7. Clic droit&nbsp;: les espaces au-dessus d'un point</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> savoir quels espaces aériens se trouvent au-dessus d'un endroit, avec leurs plafonds, leurs planchers, leurs règles et leurs fréquences.</p>
+  <ol class="steps">
+    <li>Sur Mac&nbsp;: fais un <b>clic droit</b> n'importe où sur la carte. Sur iPhone et iPad&nbsp;: <b>appuie longtemps</b> avec le doigt.</li>
+    <li>Un schéma empile les espaces au-dessus du point, du sol jusqu'au FL195. Survole un bloc pour le détail.</li>
+    <li>Dessous, pour chaque espace&nbsp;: sa classe, ses limites, la fréquence à contacter et les règles pour y entrer (clairance, transpondeur, minima VMC…).</li>
+  </ol>
+  <figure class="mid"><img src="guide/mac-clic-droit.webp" width="460" height="876" alt="Liste des espaces aériens au-dessus d'un point près de Pau" loading="lazy" decoding="async"><figcaption>Les espaces au-dessus d'un point près de Pau.</figcaption></figure>
+
+  <!-- ================================================================ -->
+  <h2 id="mesurer">8. Mesurer un trajet</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> connaître vite la distance, la route et le temps de vol entre des points, avec le vent prévu par 4 modèles météo.</p>
+  <ol class="steps">
+    <li>Touche <b>Mesurer</b> <span class="n">1</span>.</li>
+    <li>Clique des points sur la carte. Un point près d'un aérodrome s'y accroche tout seul. Fais glisser un point pour le déplacer&nbsp;; clic droit sur un point pour le supprimer.</li>
+    <li>Entre ta vitesse propre, ton altitude et l'heure de départ.</li>
+    <li><b>Temps de vol selon le vent prévu (4 modèles)</b> <span class="n">2</span> donne le temps de chaque branche selon Météo-France, ECMWF, ICON et GFS. Quand les modèles ne sont pas d'accord, le site le signale&nbsp;: c'est à toi de trancher (TEMSI, WINTEM).</li>
+    <li><b>Préparer ce vol</b> <span class="n">3</span> envoie ces points dans le formulaire de préparation (le premier et le dernier point doivent être des aérodromes).</li>
+    <li>Touche encore <b>Mesurer</b> pour arrêter.</li>
+  </ol>
+  <figure class="pc"><img src="guide/mac-mesurer.webp" width="1100" height="688" alt="Mesure entre Pau et Biarritz&nbsp;: trait pointillé, distance et cap sur la carte, panneau de mesure" loading="lazy" decoding="async"><figcaption>Mesure de Pau à Biarritz.</figcaption></figure>
+
+  <!-- ================================================================ -->
+  <h2 id="prep">9. Préparer un vol&nbsp;: les 3 étapes</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> obtenir en quelques minutes une préparation complète&nbsp;: route qui évite les zones interdites et les RTBA actives, vent, carburant, masse et centrage, météo le long de la route, NOTAM, nuit, fréquences, briefing PDF et log de nav Excel du club.</p>
+  <ol class="steps">
+    <li>Touche <b>Préparer un vol</b>.</li>
+    <li><b>Étape 1, Trajet</b>&nbsp;: entre le <b>départ</b> <span class="n">2</span> et l'<b>arrivée</b> <span class="n">3</span> en codes OACI (LFBP, LFBZ). Le bouton 📍 <span class="n">4</span> permet de choisir le terrain en cliquant sur la carte. Ajoute si tu veux des points tournants (terrains ou points VFR comme BP-N), l'heure de départ (heure locale) et un dégagement. «&nbsp;Escales, aller-retour, vol local&nbsp;» sert aux voyages.</li>
+    <li><b>Étape 2, Avion et chargement</b>&nbsp;: choisis l'avion du club et le régime, puis les masses (pilote, passagers, bagages), le carburant et les réserves.</li>
+    <li><b>Étape 3, Pilote</b>&nbsp;: ton nom (le profil est retenu sur l'appareil), la validité de ta licence et de ton certificat médical, ton carnet de vol récent, et les bras de levier de la fiche de pesée si tu les as.</li>
+    <li>Touche <b>Calculer la route</b> <span class="n">5</span>. Le calcul prend quelques secondes.</li>
+  </ol>
+  <p>Les boutons <span class="n">1</span> en haut passent d'une étape à l'autre. Tu peux calculer dès l'étape 1&nbsp;: les autres valeurs gardent celles de la dernière fois.</p>
+  <div class="duo">
+  <figure class="mid"><img src="guide/mac-prep-etape1.webp" width="460" height="783" alt="Formulaire de préparation, étape 1 Trajet" loading="lazy" decoding="async"><figcaption>Étape 1&nbsp;: le trajet.</figcaption></figure>
+  <figure class="tel"><img src="guide/iphone-prep.webp" width="520" height="1126" alt="Le formulaire sur iPhone" loading="lazy" decoding="async"><figcaption>Sur iPhone&nbsp;: <span class="n">1</span> les 3 étapes, <span class="n">2</span> choisir sur la carte.</figcaption></figure>
+  </div>
+  <div class="duo">
+  <figure class="mid"><img src="guide/mac-prep-etape2.webp" width="460" height="749" alt="Étape 2 Avion et chargement&nbsp;: avion, régime, masses, carburant, réserves" loading="lazy" decoding="async"><figcaption>Étape 2&nbsp;: l'avion et le chargement.</figcaption></figure>
+  <figure class="mid"><img src="guide/mac-prep-etape3.webp" width="460" height="606" alt="Étape 3 Pilote&nbsp;: licence, certificat médical, carnet récent, bras de levier" loading="lazy" decoding="async"><figcaption>Étape 3&nbsp;: le pilote.</figcaption></figure>
+  </div>
+  <div class="tip"><b>Bon à savoir&nbsp;:</b> l'option <b>Éviter</b> de l'étape 1 choisit ce que la route contourne. «&nbsp;Route VFR facile&nbsp;» évite en plus les zones R et D actives et les espaces de classe C et D.</div>
+
+  <!-- ================================================================ -->
+  <h2 id="verdict">10. Le résultat et le verdict</h2>
+  <p>Après «&nbsp;Calculer la route&nbsp;», le formulaire se replie en une ligne, et le résultat s'affiche juste en dessous.</p>
+  <ol class="steps">
+    <li>La ligne du haut résume ta nav (départ → arrivée, altitude, heure). <b>✎ Modifier</b> <span class="n">1</span> rouvre le formulaire.</li>
+    <li>Le <b>verdict</b> <span class="n">2</span> donne l'avis général&nbsp;: <b>vert</b>, rien de grave n'a été détecté&nbsp;; <b>orange</b>, des points à surveiller&nbsp;; <b>rouge</b>, «&nbsp;Ne pas partir en l'état&nbsp;», au moins une alerte bloquante. Les raisons principales sont écrites à côté. L'anneau donne la chance de faire le vol en VFR d'après plusieurs scénarios météo, quand ils sont disponibles.</li>
+    <li>En dessous, l'heure de départ et d'arrivée (en UTC, «&nbsp;Z&nbsp;»), la distance, le temps de vol et le début de la nuit aéronautique.</li>
+    <li>Les <b>onglets</b> <span class="n">3</span> donnent le détail (section suivante).</li>
+  </ol>
+  <div class="duo">
+  <figure class="mid"><img src="guide/mac-resultat.webp" width="460" height="876" alt="Résultat&nbsp;: ligne de résumé avec Modifier, verdict rouge Ne pas partir en l'état, onglets" loading="lazy" decoding="async"><figcaption>Exemple réel&nbsp;: verdict rouge à cause des nuages bas prévus ce jour-là.</figcaption></figure>
+  <figure class="tel"><img src="guide/iphone-resultat.webp" width="520" height="1126" alt="Le résultat sur iPhone" loading="lazy" decoding="async"><figcaption>Sur iPhone&nbsp;: <span class="n">1</span> Modifier, <span class="n">2</span> le verdict.</figcaption></figure>
+  </div>
+  <div class="warn">Le verdict est une synthèse automatique. La décision reste celle du pilote, après lecture de la TEMSI, du TAF et des NOTAM du jour.</div>
+
+  <!-- ================================================================ -->
+  <h2 id="onglets">11. Les onglets du résultat</h2>
+  <p>Touche un onglet pour l'ouvrir. Un chiffre orange sur un onglet signale des alertes à lire.</p>
+  <h3>Résumé</h3>
+  <p>Les boutons d'action (envoyer, mode en vol, partager, plus d'actions), puis le <b>log de nav</b>&nbsp;: pour chaque branche, l'altitude, l'altitude de sécurité, la route magnétique (Rm), la distance, le vent, le cap magnétique (Cm), le temps et le carburant. Ensuite le carburant requis et embarqué, la masse au décollage, le centrage, et l'heure du dernier décollage pour arriver de jour.</p>
+  <figure class="mid"><img src="guide/mac-onglet-res.webp" width="460" height="876" alt="Onglet Résumé&nbsp;: boutons d'action et log de nav" loading="lazy" decoding="async"><figcaption><span class="n">1</span> Envoyer vers mon appli, <span class="n">2</span> le choix de l'appli, <span class="n">3</span> Mode en vol, <span class="n">4</span> Partager, <span class="n">5</span> Plus d'actions.</figcaption></figure>
+  <p class="tip"><b>Âge des données&nbsp;:</b> la ligne «&nbsp;Données&nbsp;» dit de quand datent le METAR, le TAF, les NOTAM, les SUP AIP et la météo de route. Elle est en orange quand une donnée est ancienne ou vient d'un service de secours.</p>
+  <h3>Météo</h3>
+  <p>Les TAF du départ et de l'arrivée, une <b>bande de couleur</b> qui montre la météo prévue le long de la route à l'heure de passage (survole-la pour le détail), les <b>webcams de la route</b> dans l'ordre du trajet, et le <b>GRAMET</b> (coupe météo de la route). Les liens ouvrent la TEMSI et le WINTEM d'aviation.meteo.fr.</p>
+  <figure class="mid"><img src="guide/mac-onglet-wx.webp" width="460" height="876" alt="Onglet Météo" loading="lazy" decoding="async"><figcaption>Onglet Météo.</figcaption></figure>
+  <h3>Route</h3>
+  <p>La <b>coupe verticale</b> de la route (relief, espaces traversés, ton altitude), les espaces à traverser et leurs fréquences, le point de demi-tour, l'altitude conseillée, les repères au sol, et l'export de la route en fichier GPX ou .fpl.</p>
+  <figure class="mid"><img src="guide/mac-onglet-route.webp" width="460" height="876" alt="Onglet Route&nbsp;: coupe verticale de la route" loading="lazy" decoding="async"><figcaption>Onglet Route.</figcaption></figure>
+  <h3>Terrains</h3>
+  <p>Les distances de décollage et d'atterrissage, le dégagement, l'arrivée (pistes, horaires, carburant), l'escale et les terrains de déroutement le long de la route.</p>
+  <figure class="mid"><img src="guide/mac-onglet-ad.webp" width="460" height="876" alt="Onglet Terrains&nbsp;: performances, dégagement et arrivée" loading="lazy" decoding="async"><figcaption>Onglet Terrains.</figcaption></figure>
+  <h3>Radio</h3>
+  <p>Les fréquences dans l'ordre du vol, une fiche radio avec les messages types de chaque phase, et le <b>plan de vol pré-rempli</b> (les cases à recopier dans SOFIA). Un lien mène au site de phraséologie pour t'entraîner.</p>
+  <figure class="mid"><img src="guide/mac-onglet-radio.webp" width="460" height="858" alt="Onglet Radio&nbsp;: fréquences et fiche radio" loading="lazy" decoding="async"><figcaption>Onglet Radio.</figcaption></figure>
+  <h3>Sécurité</h3>
+  <p>Toutes les alertes détectées&nbsp;: TEMPO du TAF, minima VFR de chaque espace traversé, zones de parachutage ou de voltige près de la route, nuit, réserve… Puis la conduite en cas de panne radio et la rubrique <b>«&nbsp;Et si…&nbsp;»</b>&nbsp;: que devient le vol avec un départ retardé, une masse en plus ou un vent plus fort.</p>
+  <figure class="mid"><img src="guide/mac-onglet-sec.webp" width="460" height="876" alt="Onglet Sécurité&nbsp;: liste des alertes" loading="lazy" decoding="async"><figcaption>Onglet Sécurité&nbsp;: chaque cadre orange est une alerte à lire.</figcaption></figure>
+
+  <!-- ================================================================ -->
+  <h2 id="envoyer">12. Envoyer vers mon appli</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> retrouver la route dans ton application de navigation sans tout ressaisir.</p>
+  <ol class="steps">
+    <li>Dans le Résumé, choisis ton appli dans la liste <span class="n">2</span> (le site la retient).</li>
+    <li>Touche <b>📤 Envoyer vers mon appli</b> <span class="n">1</span>.</li>
+    <li>Sur iPhone et iPad, la feuille de partage s'ouvre&nbsp;: choisis ton appli. Sur Mac, le fichier est téléchargé&nbsp;: ouvre-le avec ton appli.</li>
+  </ol>
+  <table>
+    <tr><th>Appli</th><th>Ce que le site envoie</th></tr>
+    <tr><td>SDVFR Next</td><td>un fichier GPX</td></tr>
+    <tr><td>SkyDemon</td><td>un fichier GPX</td></tr>
+    <tr><td>ForeFlight</td><td>un fichier Garmin .fpl</td></tr>
+    <tr><td>Garmin Pilot</td><td>un fichier Garmin .fpl</td></tr>
+    <tr><td>Mach7</td><td>la route copiée (liste des points avec leurs coordonnées), à coller dans Mach7</td></tr>
+    <tr><td>Autre appli</td><td>un fichier GPX</td></tr>
+  </table>
+  <figure class="tel"><img src="guide/iphone-envoyer.webp" width="520" height="1126" alt="Bouton Envoyer vers mon appli et choix de l'appli sur iPhone" loading="lazy" decoding="async"><figcaption><span class="n">1</span> Envoyer, <span class="n">2</span> le choix de l'appli.</figcaption></figure>
+  <p>La façon d'importer un fichier dépend de chaque appli et de sa version&nbsp;: à vérifier dans l'aide de ton appli. Contrôle toujours la route importée avant le vol.</p>
+
+  <!-- ================================================================ -->
+  <h2 id="carte-route">13. La route sur la carte et le départ simulé</h2>
+  <p>La route s'affiche sur la carte en magenta, avec le cap, la distance et le temps de chaque branche. En bas de l'écran, le curseur <b>Départ simulé</b> <span class="n">1</span> montre la météo de la route pour d'autres heures de départ.</p>
+  <ol class="steps">
+    <li>Fais glisser le curseur&nbsp;: la bande de couleur dit, pour chaque heure, si la route est favorable (vert) ou non (orange, rouge), et pourquoi.</li>
+    <li>Quand tu bouges le curseur, la pluie et le vent prévus apparaissent aussi sur la carte.</li>
+    <li><b>Voir le vol</b> <span class="n">2</span> fait parcourir la route à un petit avion, à l'heure choisie.</li>
+    <li><b>Utiliser</b> recalcule toute la préparation avec cette heure de départ. ✕ ferme le curseur.</li>
+  </ol>
+  <figure class="pc"><img src="guide/mac-route-carte.webp" width="1100" height="688" alt="Route Pau Biarritz en magenta sur la carte OACI avec le curseur Départ simulé en bas" loading="lazy" decoding="async"><figcaption>La route sur le fond OACI et le curseur du départ simulé.</figcaption></figure>
+
+  <!-- ================================================================ -->
+  <h2 id="envol">14. Le mode en vol</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> une aide de secours en vol, avec le GPS de ton iPhone ou de ton iPad. <b>Elle ne remplace ni la carte, ni l'estime, ni les instruments.</b></p>
+  <ol class="steps">
+    <li>Dans le Résumé, touche <b>Mode en vol (GPS)</b>, puis autorise la position.</li>
+    <li>L'écran montre le cap direct vers le prochain point, la distance restante, l'heure estimée, la vitesse sol, ton altitude GPS, l'écart à la route et les fréquences de l'espace où tu es puis du suivant.</li>
+    <li><b>Suivi</b> (ou <b>Recentrer</b>) garde la carte centrée sur toi. <b>Dérouter</b> ouvre l'aide au déroutement. <b>Cockpit</b> affiche les chiffres en grand sur fond noir, sur tout l'écran. <b>Quitter</b> ferme le mode en vol.</li>
+  </ol>
+  <figure class="tel"><img src="guide/iphone-mode-vol.webp" width="520" height="1126" alt="Mode en vol sur iPhone&nbsp;: cap direct, distance restante, prochain point, fréquences, coupe de la route" loading="lazy" decoding="async"><figcaption>Le mode en vol sur iPhone (ici au sol, d'où les tirets à la place de la vitesse).</figcaption></figure>
+
+  <!-- ================================================================ -->
+  <h2 id="partager">15. Partager une préparation</h2>
+  <ol class="steps">
+    <li>Dans le Résumé, touche <b>Partager</b>.</li>
+    <li>Sur iPhone et iPad, la feuille de partage s'ouvre (Messages, WhatsApp, e-mail…). Sur Mac, le lien est copié&nbsp;: colle-le dans un message.</li>
+    <li>La personne qui ouvre le lien retrouve la même préparation (route, avion, heure, masses), recalculée avec les données du moment. Ton nom n'est pas dans le lien.</li>
+  </ol>
+  <figure class="mid"><img src="guide/mac-partager.webp" width="460" height="205" alt="Lien de partage copié sous le bouton Partager" loading="lazy" decoding="async"><figcaption>Le lien de la préparation, prêt à coller.</figcaption></figure>
+
+  <!-- ================================================================ -->
+  <h2 id="pdf">16. Briefing PDF et log Excel</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> emporter tout le dossier du vol, et le log de navigation au format du club.</p>
+  <ol class="steps">
+    <li>Touche <b>Briefing PDF + log Excel</b> (sous «&nbsp;Calculer la route&nbsp;»).</li>
+    <li>Attends la fin du calcul&nbsp;: deux fichiers sont téléchargés, le <b>briefing PDF</b> et le <b>log de nav Excel</b>.</li>
+    <li>Ouvre le PDF&nbsp;: la première page donne le verdict, les chiffres clés et un croquis de la route. Les pages suivantes&nbsp;: log de navigation, cartes, terrains, route (alertes, météo, NOTAM) et compléments.</li>
+    <li>Imprime le log Excel ou garde-le sur ta tablette.</li>
+  </ol>
+  <figure class="pc"><img src="guide/pdf-1.webp" width="819" height="579" alt="Page de garde du briefing PDF&nbsp;: verdict, distance, temps de vol, carburant, masse, croquis de la route et sommaire" loading="lazy" decoding="async"><figcaption>La page de garde du briefing PDF.</figcaption></figure>
+  <p>«&nbsp;Log Excel seul&nbsp;», dans Plus d'options, ne fabrique que le log.</p>
+
+  <!-- ================================================================ -->
+  <h2 id="actions">17. Plus d'actions</h2>
+  <p>Dans le Résumé, ouvre <b>Plus d'actions</b>&nbsp;:</p>
+  <ul>
+    <li><b>Mettre à jour (mêmes paramètres)</b>&nbsp;: relance le calcul avec les dernières données.</li>
+    <li><b>Rappels J-1 / J</b>&nbsp;: un fichier calendrier avec deux rappels avant ton vol.</li>
+    <li><b>Fiche de genou A5</b>&nbsp;: une page à imprimer pour la planchette.</li>
+    <li><b>Comparer 3 routes</b>&nbsp;: la route directe, la route «&nbsp;VFR facile&nbsp;» et, quand c'est possible, une route par repères au sol, dans un tableau.</li>
+    <li><b>🔔 Surveiller jusqu'au départ</b> (vol dans les 48 h)&nbsp;: la nav est recalculée toutes les 30 min tant que la page reste ouverte, et le site te prévient si la météo se dégrade.</li>
+  </ul>
+  <figure class="mid"><img src="guide/mac-plus-actions.webp" width="460" height="254" alt="Plus d'actions ouvert&nbsp;: Mettre à jour, Rappels, Fiche de genou, Comparer 3 routes, Surveiller" loading="lazy" decoding="async"><figcaption>Plus d'actions.</figcaption></figure>
+  <p>D'autres boutons sont plus bas dans le résultat, comme <b>Préparer le retour</b> (la route inverse en un clic), <b>Fiche briefing passagers</b> et <b>Chercher les champs de secours</b>. Si tu as rempli ton nom à l'étape 3, <b>Vol effectué&nbsp;: ajouter au carnet</b> note le vol dans ton carnet de vol récent.</p>
+
+  <!-- ================================================================ -->
+  <h2 id="options">18. Plus d'options&nbsp;: Où voler&nbsp;?, comparer, s'entraîner</h2>
+  <p>Sous «&nbsp;Calculer la route&nbsp;», ouvre <b>Plus d'options</b>.</p>
+  <figure class="mid"><img src="guide/mac-plus-options.webp" width="460" height="419" alt="Plus d'options ouvert&nbsp;: Log Excel seul, Nav d'entraînement, Enregistrer cette nav, Où voler, Comparer avec un autre départ" loading="lazy" decoding="async"><figcaption><span class="n">1</span> Où voler&nbsp;?, <span class="n">2</span> Comparer un autre départ, <span class="n">3</span> Nav d'entraînement, <span class="n">4</span> Enregistrer cette nav.</figcaption></figure>
+  <h3>🧭 Où voler&nbsp;?</h3>
+  <p><b>À quoi ça sert&nbsp;:</b> tu as un avion et un créneau, mais pas de destination. Le site cherche les terrains que tu peux atteindre et les classe selon la météo prévue.</p>
+  <ol class="steps">
+    <li>Remplis au moins le départ, l'avion et l'heure dans le formulaire.</li>
+    <li>Choisis le <b>temps aller maximum</b> (en minutes). Les 10 min de départ et d'arrivée sont comptées dedans.</li>
+    <li>Touche <b>Chercher les destinations</b>.</li>
+    <li>Lis la liste. Pour chaque terrain (avec carte VAC)&nbsp;: la distance, le temps aller, un point de couleur pour la météo prévue sur la route et à l'arrivée (vert, orange, rouge), et ce qu'il faut savoir (nuages bas…). Tes minimums personnels comptent aussi, si tu les as réglés.</li>
+    <li>Touche <b>Préparer</b> en face d'un terrain pour calculer la nav vers lui.</li>
+  </ol>
+  <figure class="mid"><img src="guide/mac-ou-voler.webp" width="460" height="876" alt="Résultat de Où voler&nbsp;: liste des destinations classées selon la météo" loading="lazy" decoding="async"><figcaption>Exemple de résultat de «&nbsp;Où voler&nbsp;?&nbsp;».</figcaption></figure>
+  <p>Raccourci&nbsp;: la tuile <b>Où voler&nbsp;?</b> du panneau d'accueil ouvre directement cette recherche. C'est la prévision d'un modèle, pas le TAF&nbsp;: à vérifier.</p>
+  <h3>⚖️ Comparer avec un autre départ</h3>
+  <ol class="steps">
+    <li>Choisis une autre date et heure de départ.</li>
+    <li>Touche <b>Comparer</b>&nbsp;: un tableau met «&nbsp;Départ 1&nbsp;» (l'heure du formulaire) et «&nbsp;Départ 2&nbsp;» côte à côte.</li>
+  </ol>
+  <h3>🎲 Nav d'entraînement</h3>
+  <ol class="steps">
+    <li>Touche <b>Nav d'entraînement</b>&nbsp;: le site tire au hasard un terrain entre 35 et 80 NM de ton départ, pour demain 10 h.</li>
+    <li>Prépare la nav toi-même (carte, vent prévu, tables), comme à l'examen.</li>
+    <li>Saisis tes valeurs (route magnétique, distance, cap, temps, carburant, altitude de sécurité) et touche <b>Comparer avec le calcul</b> pour voir tes écarts.</li>
+  </ol>
+  <h3>⭐ Enregistrer une nav</h3>
+  <ol class="steps">
+    <li>Touche <b>Enregistrer cette nav</b> et donne-lui un nom.</li>
+    <li>La prochaine fois, choisis-la dans la liste <b>⭐ Mes navs</b> en haut du formulaire&nbsp;: tout est rempli, sauf l'heure.</li>
+  </ol>
+
+  <!-- ================================================================ -->
+  <h2 id="historique">19. Historique</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> retrouver tes 25 dernières préparations, même sans réseau.</p>
+  <ol class="steps">
+    <li>Touche <b>Historique</b>.</li>
+    <li>Pour chaque préparation&nbsp;: <b>PDF</b> et <b>Excel</b> rouvrent les documents gardés sur l'appareil, <b>Refaire</b> recharge la préparation dans le formulaire.</li>
+  </ol>
+  <figure class="mid"><img src="guide/mac-historique.webp" width="460" height="186" alt="Historique des préparations&nbsp;: Pau vers Biarritz avec les boutons PDF, Excel, Refaire" loading="lazy" decoding="async"><figcaption>L'historique.</figcaption></figure>
+  <p>Le bouton <b>Dernier briefing (hors ligne)</b> du panneau d'accueil rouvre le dernier briefing, même sans réseau.</p>
+
+  <!-- ================================================================ -->
+  <h2 id="carnet">20. Mon carnet</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> un carnet de vol en ligne, réservé aux pilotes invités du club. Il est rangé sur un serveur, donc il te suit d'un appareil à l'autre.</p>
+  <ol class="steps">
+    <li>Touche <b>Mon carnet</b>.</li>
+    <li>Entre ton adresse e-mail et touche <b>Recevoir le lien de connexion</b>.</li>
+    <li>Ouvre le lien reçu par e-mail <b>dans le même navigateur</b>. La première fois, le site te demande de relier une application d'authentification (code à 6 chiffres).</li>
+    <li>Ajoute tes vols. Tu peux les exporter en CSV (pour Excel) ou tout supprimer en un clic.</li>
+  </ol>
+  <figure class="pc"><img src="guide/mac-carnet.webp" width="816" height="188" alt="Écran de connexion de Mon carnet&nbsp;: adresse e-mail et bouton Recevoir le lien de connexion" loading="lazy" decoding="async"><figcaption>L'écran de connexion de Mon carnet.</figcaption></figure>
+  <p>Dans l'appli Mac Aéro Météo, ne clique pas sur le lien de l'e-mail&nbsp;: fais un clic droit, «&nbsp;Copier le lien&nbsp;», puis colle-le dans le carnet.</p>
+  <p>Ne confonds pas avec le <b>carnet de vol récent</b> de l'étape 3 de la préparation&nbsp;: celui-là reste seulement sur ton appareil et sert à vérifier ton expérience récente.</p>
+
+  <!-- ================================================================ -->
+  <h2 id="theme">21. Le thème clair ou sombre</h2>
+  <ol class="steps">
+    <li>Touche <b>Thème</b> <span class="n">1</span> (sur iPhone, fais défiler la barre du haut vers la gauche pour le trouver).</li>
+    <li>Le site passe du sombre au clair, et l'inverse. Sans choix de ta part, il suit le réglage de ton appareil.</li>
+  </ol>
+  <figure class="tel"><img src="guide/iphone-clair.webp" width="520" height="1126" alt="Le site en thème clair sur iPhone" loading="lazy" decoding="async"><figcaption>Le thème clair sur iPhone.</figcaption></figure>
+  <p>Le sombre est plus reposant la nuit, le clair se lit mieux en plein soleil.</p>
+
+  <!-- ================================================================ -->
+  <h2 id="aide">22. L'aide «&nbsp;?&nbsp;» et la visite guidée</h2>
+  <ol class="steps">
+    <li>Touche <b>?</b> en haut du panneau.</li>
+    <li>L'aide explique en quelques points comment préparer une nav, voler sans réseau et garder tes données.</li>
+    <li><b>Visite guidée des boutons</b> <span class="n">1</span> relance la visite de 3 étapes. <b>Guide d'utilisation illustré</b> <span class="n">2</span> ouvre cette page. <b>Nouveautés</b> <span class="n">3</span> liste les dernières améliorations.</li>
+  </ol>
+  <div class="duo">
+  <figure class="mid"><img src="guide/mac-aide.webp" width="460" height="876" alt="Aide du bouton point d'interrogation avec les boutons Visite guidée, Guide d'utilisation illustré et Nouveautés" loading="lazy" decoding="async"><figcaption>L'aide «&nbsp;?&nbsp;».</figcaption></figure>
+  <figure class="mid"><img src="guide/mac-visite.webp" width="740" height="400" alt="Dernière étape de la visite guidée, avec le lien vers ce guide" loading="lazy" decoding="async"><figcaption>La dernière étape de la visite renvoie vers ce guide.</figcaption></figure>
+  </div>
+
+  <!-- ================================================================ -->
+  <h2 id="probleme">23. Signaler un problème</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> quelque chose ne marche pas&nbsp;? Le site garde un petit journal de ce qui a chargé ou échoué. Il aide à trouver la panne.</p>
+  <ol class="steps">
+    <li>En bas du panneau, touche <b>Signaler un problème</b>.</li>
+    <li><b>Copier le rapport</b>, puis colle-le dans ton message avec deux mots sur ce que tu faisais.</li>
+    <li>Ou <b>Écrire un e-mail</b>&nbsp;: le message contient déjà les dernières erreurs. Tu peux aussi joindre le <b>journal complet</b>.</li>
+  </ol>
+  <figure class="mid"><img src="guide/mac-signaler.webp" width="460" height="340" alt="Panneau Signaler un problème&nbsp;: Copier le rapport, Télécharger le journal complet, Écrire un e-mail" loading="lazy" decoding="async"><figcaption>Signaler un problème.</figcaption></figure>
+
+  <!-- ================================================================ -->
+  <h2 id="outils">24. Les outils et l'Assistant IA Info-Pilote</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> ouvrir en un clic les autres sites utiles au pilote (satellite, radar, foudre, Windy, aviation.meteo.fr, SIA, SOFIA, carte OACI, trafic en direct, webcams…).</p>
+  <ol class="steps">
+    <li>Dans le panneau, ouvre la rubrique <b>Outils météo &amp; trafic</b>.</li>
+    <li>Touche un bouton&nbsp;: le site s'ouvre dans une nouvelle fenêtre.</li>
+  </ol>
+  <figure class="mid"><img src="guide/mac-outils.webp" width="340" height="876" alt="Rubrique Outils météo et trafic avec le bouton Assistant IA Info-Pilote encadré" loading="lazy" decoding="async"><figcaption><span class="n">1</span> L'Assistant IA Info-Pilote.</figcaption></figure>
+  <h3>Assistant IA Info-Pilote</h3>
+  <p>C'est l'assistant du magazine Info-Pilote de la FFA. Il répond à tes questions à partir des articles du magazine. Tu te connectes avec un lien reçu par e-mail, sur son site à lui. Vérifie ses réponses dans les textes officiels.</p>
+
+  <!-- ================================================================ -->
+  <h2 id="donnees">25. Garder tes données, installer l'appli</h2>
+  <ul>
+    <li>Tes favoris, profils pilotes, carnet de vol récent, bras de levier, notes et taxes saisies restent <b>seulement sur ton appareil</b>.</li>
+    <li>Safari (iPhone, iPad) efface ces données après 7 jours sans visite, sauf si le site est ajouté à l'écran d'accueil. Dans l'aide «&nbsp;?&nbsp;», <b>Sauvegarder mes données</b> crée un fichier, et <b>Restaurer une sauvegarde</b> le relit.</li>
+    <li><b>Installer l'appli sur iPhone ou iPad</b>&nbsp;: dans Safari, bouton <b>Partager</b>, puis <b>«&nbsp;Sur l'écran d'accueil&nbsp;»</b>. Tu as alors une icône, le site en plein écran et utilisable sans réseau.</li>
+    <li><b>Voler sans réseau</b>&nbsp;: dans le résultat, <b>Garder la carte OACI du trajet</b> enregistre la carte autour de la route sur l'appareil. En vol, choisis le fond «&nbsp;Carte OACI-VFR&nbsp;».</li>
+    <li><b>Télécharger le site</b> (en bas du panneau) donne une archive complète, par exemple pour l'installer comme extension Chrome.</li>
+  </ul>
+
+  <div class="warn">Rappel&nbsp;: Aéro Météo est un outil d'aide. Avant chaque vol, consulte SOFIA-Briefing, le site du SIA et aviation.meteo.fr, et la documentation de ton avion.</div>
+
+  <footer>
+    <p><a class="btn ghost" href="map.html">← Retour à la carte</a></p>
+    <p>Aéro Météo, conçu et réalisé par Cyprien Agulhon. Captures faites le 20 décembre 2026 avec de vraies données&nbsp;: la météo, les NOTAM et les chiffres changent à chaque visite.</p>
+  </footer>
+</main>
+</body>
+</html>

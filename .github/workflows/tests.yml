@@ -45,7 +45,7 @@ jobs:
 
       # même test que la publication (pages.yml), sur les données de data/live du dépôt (sans collecte) : Open-Meteo coupé
       - name: Préparation du site pour le test navigateur
-        run: mkdir _site && cp -r index.html map.html *.js *.css *.json app.webmanifest icons lib data _site/
+        run: mkdir _site && cp -r index.html map.html guide.html guide *.js *.css *.json app.webmanifest icons lib data _site/
 
       - name: Test dans de vrais navigateurs (Chrome, Safari / WebKit)
         timeout-minutes: 15

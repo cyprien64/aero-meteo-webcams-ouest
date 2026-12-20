@@ -329,6 +329,13 @@
   };
   const icaoRoute = (b) => [`N${String(Math.round(b.f.tas)).padStart(4, '0')}VFR`, ...b.pts.slice(1, -1).map((p) => 'DCT ' + icaoCoord(p))].join(' ') + (b.pts.length > 2 ? '' : ' DCT');
   console.assert(icaoCoord([43.3833, -0.4167]) === '4323N00025W', 'icaoCoord');
+  // « Envoyer vers mon appli » : format lu par chaque appli de vol (SDVFR Next : GPX, KML, PLN, FPL d'après sa fiche App Store ;
+  // Mach7 n'annonce aucun import de fichier : on copie la liste des points à ressaisir)
+  const APPS = [['sdvfr', 'SDVFR Next', 'gpx'], ['skydemon', 'SkyDemon', 'gpx'], ['mach7', 'Mach7 (route copiée)', 'text'], ['foreflight', 'ForeFlight', 'fpl'], ['garmin', 'Garmin Pilot', 'fpl'], ['autre', 'Autre appli (GPX)', 'gpx']];
+  const appFormat = (k) => (APPS.find((a) => a[0] === k) || APPS[0])[2];
+  const routeText = (b) => `${b.ids.join(' ')}\n${b.ids.map((id, i) => `${id} ${icaoCoord(b.pts[i])}`).join('\n')}`;
+  console.assert(appFormat('sdvfr') === 'gpx' && appFormat('foreflight') === 'fpl' && appFormat('mach7') === 'text' && appFormat('inconnue') === 'gpx'
+    && routeText({ ids: ['LFBP', 'LFBZ'], pts: [[43.3833, -0.4167], [43.4683, -1.5233]] }).startsWith('LFBP LFBZ\nLFBP 4323N00025W\nLFBZ 4328N'), 'appFormat / routeText');
 
   // plan de vol OACI pré-rempli (9) : cases à recopier dans SOFIA ; ce qui ne se déduit pas des données reste « à compléter »
   function fplFields(b) {
@@ -887,6 +894,8 @@
       <p class="meta">Route directe entre les terrains (codes OACI), contournement automatique des zones interdites et des RTBA actives.</p>
       <datalist id="apt-list">${aptOptions()}</datalist>
       ${store.get('favs', []).length ? `<div class="row" style="margin:4px 0"><label>⭐ Mes navs <select id="pf-fav"><option value="">— choisir —</option>${store.get('favs', []).map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('')}</select></label><button type="button" class="btn" id="pf-fav-del">️</button></div>` : ''}
+      <div id="pf-sumbar" class="pf-sumbar" hidden></div>
+      <div id="pf-formwrap">
       <div class="steps" role="tablist"><button type="button" class="step on" data-step="1"><i>1</i>Trajet</button><button type="button" class="step" data-step="2"><i>2</i>Avion et chargement</button><button type="button" class="step" data-step="3"><i>3</i>Pilote</button></div>
       <div class="prep-form pf-step on" data-stepp="1">
         <label>Départ <button type="button" class="pick-btn" data-pick="pf-dep" title="Choisir sur la carte">📍</button><input id="pf-dep" list="apt-list" value="${esc(f.dep || '')}" placeholder="LFBP" autocomplete="off"></label>
@@ -953,17 +962,22 @@
         </details>
         <div class="full step-nav"><button type="button" class="btn" data-goto-step="2">‹ Avion et chargement</button></div>
       </div>
+      </div>
       <div class="prep-actions">
         <button class="btn primary" id="pf-calc">Calculer la route</button>
         <button class="btn" id="pf-pdf">Briefing PDF + log Excel</button>
-        <button class="btn" id="pf-xlsx">Log Excel seul</button>
-        <button class="btn" id="pf-train">Nav d'entraînement</button>
-        <button class="btn" id="pf-fav-save">Enregistrer cette nav</button>
       </div>
-      <div class="row" style="margin:4px 0"><label>🧭 Où voler ? Temps aller max (min) <input id="pf-where-min" type="number" min="15" max="240" step="5" value="60"></label><button class="btn" id="pf-where">Chercher les destinations</button></div>
-      <div class="row" style="margin:4px 0"><label>⚖️ Comparer avec un autre départ <input id="pf-cmp-time" type="datetime-local"></label><button class="btn" id="pf-cmp">Comparer</button></div>
+      <details class="more-act" id="pf-more"><summary>Plus d'options : log Excel seul, nav d'entraînement, où voler, comparer…</summary>
+        <div class="prep-actions">
+          <button class="btn" id="pf-xlsx">Log Excel seul</button>
+          <button class="btn" id="pf-train">Nav d'entraînement</button>
+          <button class="btn" id="pf-fav-save">Enregistrer cette nav</button>
+        </div>
+        <div class="row" style="margin:4px 0"><label>🧭 Où voler ? Temps aller max (min) <input id="pf-where-min" type="number" min="15" max="240" step="5" value="60"></label><button class="btn" id="pf-where">Chercher les destinations</button></div>
+        <div class="row" style="margin:4px 0"><label>⚖️ Comparer avec un autre départ <input id="pf-cmp-time" type="datetime-local"></label><button class="btn" id="pf-cmp">Comparer</button></div>
+        <p class="meta small-print" id="pf-omcount">${esc(window.AWW_LOG.omText())}</p>
+      </details>
       <div class="prep-progress" id="pf-prog"></div>
-      <p class="meta small-print" id="pf-omcount">${esc(window.AWW_LOG.omText())}</p>
       <div id="pf-out"></div>`);
     const ARM_FIELDS = [['empty', 'Avion vide'], ['pilot', 'Pilote'], ['copilot', 'Passager avant'], ['pax', 'Passagers arrière'], ['bag', 'Bagages'], ['tank0', 'Réservoir principal'], ['tank1', 'Réservoir supp.']];
     const fillArms = () => {
@@ -1018,9 +1032,9 @@
       const cur = rs.find((r) => r.i === +$('#pf-regime').value);
       $('#pf-regime').value = (near.find((r) => cur && r.rpm === cur.rpm) || near[0]).i;
     });
-    $('#pf-calc').addEventListener('click', () => run(false));
-    $('#pf-pdf').addEventListener('click', () => run('pdf'));
-    $('#pf-xlsx').addEventListener('click', () => run('xlsx'));
+    $('#pf-calc').addEventListener('click', () => { showNext = true; run(false); });
+    $('#pf-pdf').addEventListener('click', () => { showNext = true; run('pdf'); });
+    $('#pf-xlsx').addEventListener('click', () => { showNext = true; run('xlsx'); });
     $('#pf-train').addEventListener('click', trainingStart);
     $('#pf-where').addEventListener('click', async () => {
       const prog = $('#pf-prog'), my = ++runSeq;
@@ -1263,15 +1277,29 @@
     trip.forEach((b) => { b.dayWx = dw; });
     return trip;
   }
-  let runSeq = 0;
+  let runSeq = 0, showNext = false;
+  // résultat montré tout de suite : formulaire replié en une ligne « LFBP → LFBZ · 2500 ft · 14:00 ✎ Modifier », puis défilement jusqu'au verdict.
+  // Seulement après un clic sur Calculer / PDF / Excel ou un premier résultat (lien partagé, rappel) : jamais pendant un recalcul en arrière-plan
+  // (« Mettre à jour », « Surveiller », curseur du départ simulé), qui ne doit pas faire perdre sa place à l'utilisateur.
+  const sumText = (f) => `${f.dep || '?'} → ${f.local ? 'vol local' : [f.arr, ...String(f.stages || '').split(/\s+/).filter(Boolean)].join(' → ')} · ${f.ft} ft · départ ${String(f.time || '').slice(11, 16) || '?'}`;
+  console.assert(sumText({ dep: 'LFBP', arr: 'LFBZ', stages: '', ft: 2500, time: '2026-12-20T14:00' }) === 'LFBP → LFBZ · 2500 ft · départ 14:00'
+    && sumText({ dep: 'LFBP', local: true, ft: 1500, time: '' }) === 'LFBP → vol local · 1500 ft · départ ?', 'sumText');
+  function showResult(f) {
+    const wrap = $('#pf-formwrap'), bar = $('#pf-sumbar'); if (!wrap || !bar) return;
+    bar.innerHTML = `<b>${esc(sumText(f))}</b><button type="button" class="btn" id="pf-edit">✎ Modifier</button>`;
+    bar.hidden = false; wrap.hidden = true;
+    $('#pf-edit').addEventListener('click', () => { wrap.hidden = false; bar.hidden = true; wrap.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+    bar.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
   async function run(makePdf) {
     const prog = $('#pf-prog'), out = $('#pf-out'), my = ++runSeq;
+    const show = showNext || !out.querySelector('.verdict, .warn'); showNext = false;
     stopPick();
     try {
       if (makePdf) { prog.textContent = 'Chargement des outils PDF / Excel…'; await needLibs(); }
       const f = readForm();
       lastForm = f;
-      if (f.local && f.dep && A.aptByIcao[f.dep]) { prog.textContent = 'Vol local : météo, espaces et carburant…'; const h = await localPrep(f); if (my === runSeq) { out.innerHTML = h; prog.textContent = ''; } return; }
+      if (f.local && f.dep && A.aptByIcao[f.dep]) { prog.textContent = 'Vol local : météo, espaces et carburant…'; const h = await localPrep(f); if (my === runSeq) { out.innerHTML = h; prog.textContent = ''; if (show) showResult(f); } return; }
       if (!f.dep || !f.arr) throw new Error('Indique un terrain de départ et un terrain d\'arrivée.');
       const trip = await buildTrip(f, (t) => { if (my === runSeq) prog.textContent = t; });
       if (my === runSeq) prog.textContent = 'Créneaux de départ…';
@@ -1297,6 +1325,7 @@
       const ck = $('#pf-check'); if (ck) ck.addEventListener('change', (e) => { const st = store.get(checkKey(trip[0]), []); st[+e.target.dataset.i] = e.target.checked; store.set(checkKey(trip[0]), st); });
       lastTrip = trip; window.AWW_LASTTRIP = trip;
       prog.textContent = '';
+      if (show) showResult(f);
       const histId = makePdf ? Date.now() : null;
       if (makePdf) histStart(histId, trip);
       if (makePdf === 'pdf' || makePdf === true) {
@@ -1443,6 +1472,8 @@
       } catch (e) { st.textContent = '⚠️ ' + (e.message || e); }
     });
     on('pf-gpx', () => PV.exportGpx(b));
+    on('pf-send', (e) => sendToApp(b, ($('#pf-app' + sfx) || {}).value, e.currentTarget));
+    const appSel = $('#pf-app' + sfx); if (appSel) appSel.addEventListener('change', () => store.set('sendApp', appSel.value));
     on('pf-fpl', () => PV.exportFpl(b));
     on('pf-update', () => run(false));
     on('pf-knee', () => kneeboard(b).catch((e) => { console.error(e); $('#pf-prog').textContent = 'Fiche de genou : ' + e.message; }));
@@ -1793,6 +1824,17 @@
     const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Aero Meteo Webcams//FR', ...ev.flatMap(([d, t, desc], i) => ['BEGIN:VEVENT', `UID:${z(d)}-${i}@aero-ouest`, `DTSTAMP:${z(new Date())}`, `DTSTART:${z(d)}`, `DTEND:${z(new Date(d.getTime() + 30 * 6e4))}`,
       `SUMMARY:${t}`, `DESCRIPTION:${desc} ${url}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${t}`, 'TRIGGER:-PT0M', 'END:VALARM', 'END:VEVENT']), 'END:VCALENDAR'].join('\r\n');
     download(new Blob([ics], { type: 'text/calendar' }), `rappels_${b.userIds[0]}-${b.userIds[b.userIds.length - 1]}.ics`);
+  }
+  // partage direct (feuille de partage iPhone / iPad) quand le navigateur accepte ce fichier, sinon téléchargement ;
+  // navigator.share est appelé sans attente depuis le clic (sinon Safari refuse : geste de l'utilisateur perdu)
+  function sendToApp(b, k, btn) {
+    const app = APPS.find((a) => a[0] === k) || APPS[0], fmt = appFormat(k), lbl = btn.textContent;
+    const say = (t) => { btn.textContent = t; setTimeout(() => { btn.textContent = lbl; }, 5000); };
+    if (fmt === 'text') { navigator.clipboard.writeText(routeText(b)).then(() => say('Route copiée ✔ : colle-la dans Mach7'), () => say('Copie impossible : recopie la route de l\'onglet Route')); return; }
+    const f = fmt === 'fpl' ? PV.fplFile(b) : PV.gpxFile(b), file = new File([f.text], f.name, { type: f.type });
+    const save = () => { download(new Blob([f.text], { type: f.type }), f.name); say(`Fichier ${fmt.toUpperCase()} téléchargé : ouvre-le avec ${app[1]}`); };
+    if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: f.name }).then(() => say('Envoyé ✔'), (e) => { if (!e || e.name !== 'AbortError') save(); });
+    else save();
   }
   function download(blob, name) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
@@ -4276,7 +4318,7 @@
   }
   console.assert((() => { const now = Date.parse('2026-11-27T12:00:00Z'), r = dataAge({ metar: now - 20 * 6e4, metarId: 'LFBP', taf: now - 10 * 36e5, tafId: 'LFBZ', notam: 0, sup: now - 36e5, calc: now - 6e4 }, null, now);
     return r[0].txt === 'METAR LFBP il y a 20 min' && !r[0].old && r[1].old && r[2].old && /absent/.test(r[2].txt) && !r[3].old && !r[4].old; })(), 'dataAge');
-  const dataAgeHtml = (b) => { const r = dataAge(b.dataAt, b.wxFallback ? 'secours : prévision des terrains publiée' : b.wxMetno ? `secours : MET Norway${b.windErr ? ', sans vent en altitude' : ''}` : b.windErr ? 'Open-Meteo, sans vent en altitude' : null); return r.length ? `<p class="meta data-age">Données : ${r.map((x) => `<span${x.old || x.fallback ? ' class="old"' : ''}>${esc(x.txt)}</span>`).join(' · ')}</p>` : ''; };
+  const dataAgeHtml = (b) => { const r = dataAge(b.dataAt, b.wxFallback ? 'secours : prévision des terrains publiée' : b.wxMetno ? `service de secours${b.windErr ? ', vent en altitude indisponible' : ''}` : b.windErr ? 'vent en altitude indisponible' : null); return r.length ? `<p class="meta data-age">Données : ${r.map((x) => `<span${x.old || x.fallback ? ' class="old"' : ''}>${esc(x.txt)}</span>`).join(' · ')}</p>` : ''; };
   function summaryHtml(b, sfx = '', top = {}) {
     const al = alertsOf(b);
     const nt = b.night;
@@ -4284,7 +4326,8 @@
       res: `
       ${changesHtml(b)}
       ${notesHtml(b)}
-      <div class="row" style="margin:6px 0"><button class="btn" id="pf-update${sfx}">Mettre à jour (mêmes paramètres)</button><button class="btn" id="pf-ics${sfx}">Rappels J-1 / J</button><button class="btn" id="pf-gps${sfx}">Mode en vol (GPS)</button><button class="btn" id="pf-knee${sfx}">Fiche de genou A5</button>${!b.stage || b.stage === 1 ? `<button class="btn" id="pf-routes${sfx}">Comparer 3 routes</button>` : ''}${(!b.stage || b.stage === 1) && b.depT > Date.now() && b.depT - Date.now() < 48 * 3600e3 ? `<button class="btn" id="pf-watch${sfx}" title="Recalcule la nav toutes les 30 min tant que la page est ouverte et prévient si la météo se dégrade">${watch ? '🔕 Arrêter la surveillance' : '🔔 Surveiller jusqu\'au départ'}</button>` : ''}<button class="btn" id="pf-share${sfx}">Partager</button>${b.f.pil && (!b.stage || b.stage === 1) ? `<button class="btn" id="pf-logit${sfx}">Vol effectué : ajouter au carnet</button>` : ''}</div>
+      <div class="row send-row" style="margin:6px 0"><button class="btn primary" id="pf-send${sfx}" title="SDVFR Next, SkyDemon : fichier GPX · ForeFlight, Garmin Pilot : fichier .fpl · Mach7 : route copiée à coller">📤 Envoyer vers mon appli</button><label class="send-app">vers <select id="pf-app${sfx}" aria-label="Appli de vol">${APPS.map(([k, l]) => `<option value="${k}"${k === store.get('sendApp', 'sdvfr') ? ' selected' : ''}>${l}</option>`).join('')}</select></label><button class="btn" id="pf-gps${sfx}">Mode en vol (GPS)</button><button class="btn" id="pf-share${sfx}">Partager</button>${b.f.pil && (!b.stage || b.stage === 1) ? `<button class="btn" id="pf-logit${sfx}">Vol effectué : ajouter au carnet</button>` : ''}</div>
+      <details class="more-act"${watch ? ' open' : ''}><summary>Plus d'actions</summary><div class="row" style="margin:6px 0"><button class="btn" id="pf-update${sfx}">Mettre à jour (mêmes paramètres)</button><button class="btn" id="pf-ics${sfx}">Rappels J-1 / J</button><button class="btn" id="pf-knee${sfx}">Fiche de genou A5</button>${!b.stage || b.stage === 1 ? `<button class="btn" id="pf-routes${sfx}">Comparer 3 routes</button>` : ''}${(!b.stage || b.stage === 1) && b.depT > Date.now() && b.depT - Date.now() < 48 * 3600e3 ? `<button class="btn" id="pf-watch${sfx}" title="Recalcule la nav toutes les 30 min tant que la page est ouverte et prévient si la météo se dégrade">${watch ? '🔕 Arrêter la surveillance' : '🔔 Surveiller jusqu\'au départ'}</button>` : ''}</div></details>
       <h4>Route ${b.ids.join(' → ')}</h4>
       <p class="meta">${esc(b.f.ac.reg)} ${esc(b.f.T.label)} · ${esc(b.f.rg.name)} (${b.f.tas} kt, ${b.f.ff} L/h) · ${b.f.ft} ft</p>
       ${dataAgeHtml(b)}
@@ -4327,7 +4370,8 @@
       ${altCmpHtml(b)}
       ${azbaHtml(b)}
       <h4>Exporter la route</h4>
-      <div class="row"><button class="btn" id="pf-gpx${sfx}">GPX (SkyDemon, Garmin, etc.)</button><button class="btn" id="pf-fpl${sfx}">Garmin .fpl (ForeFlight, Garmin Pilot)</button></div>`,
+      <div class="row"><button class="btn" id="pf-gpx${sfx}">GPX (SkyDemon, Garmin, etc.)</button><button class="btn" id="pf-fpl${sfx}">Garmin .fpl (ForeFlight, Garmin Pilot)</button></div>
+      <p class="meta">Plus simple : « 📤 Envoyer vers mon appli » dans le Résumé. SDVFR Next lit le GPX et le .fpl ; Mach7 n'importe pas de fichier (la route est copiée, à coller).</p>`,
       ad: `
       ${perfLine(b, sfx)}
       ${altHtml(b, sfx)}

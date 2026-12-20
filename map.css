@@ -762,3 +762,45 @@ details.ad-mins summary { cursor: pointer; font-weight: 600; font-size: 13px; }
 #carnet-dlg .carnet-wrap { overflow-x: auto; margin: 8px 0; }
 #carnet-dlg table { border-collapse: collapse; font-size: 13px; }
 #carnet-dlg th, #carnet-dlg td { padding: 2px 6px; text-align: left; white-space: nowrap; }
+
+/* ===== v88 : ergonomie (audit du 20/12/2026) ===== */
+/* préparation : formulaire replié en une ligne après le calcul (« ✎ Modifier ») */
+.pf-sumbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 6px 0 4px; padding: 8px 10px; border-radius: 12px; background: rgba(128,128,128,.14); }
+.pf-sumbar[hidden] { display: none; }
+.pf-sumbar b { font-size: 14px; }
+/* actions secondaires rangées ; envoi vers l'appli de vol en premier */
+details.more-act { margin: 2px 0 8px; }
+details.more-act > summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 6px 0; }
+.send-row .send-app { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.send-row .send-app select { max-width: 180px; }
+/* barre des chargements en échec : une ligne par source, boutons à côté */
+#loadbar .lb-bad { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#loadbar .lb-act { align-items: center; flex-wrap: wrap; }
+#loadbar .lb-act span { flex: 1; color: #9db2c9; font-size: 12px; }
+:root[data-theme="light"] #loadbar .lb-act span { color: var(--muted); }
+/* départ simulé : jamais par-dessus la préparation sur téléphone (la carte y est cachée) ; boutons à la ligne au lieu d'être coupés (iPad) */
+#tslider .ts-row { flex-wrap: wrap; }
+@media (max-width: 700px) { body:has(#detail:not([hidden])) #tslider { display: none; } }
+@media (min-width: 701px) and (max-width: 1100px) { body:has(#detail:not([hidden])) #tslider .ts-why { display: none; } }
+/* doublon : « Mesurer » est déjà dans la barre ; l'accueil garde « Préparer un vol » et « Où voler ? » */
+body:has(#btn-measure) #q-measure { display: none; }
+/* préréglages de la barre : ce sont des vues, pas des couches */
+@media (min-width: 701px) { #topbar .presets::before { content: 'Vue'; display: block; text-align: center; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding-top: 2px; } }
+/* lisibilité : textes des panneaux à 12 px minimum (13 px sur téléphone), pastilles à 11 px */
+.hint, .small-print, .small-btn, .seg button, .notam .nv, .cam-old, #detail .cam span, .route-cams span, .route-cams small, .prep-form label, .ms-form label,
+.ad-now small, .sign figcaption, .legend .cats b, #detail h4, .rwy-box small, .vd-facts small, .fav-hint, .asp-cls { font-size: 12px; }
+ul.ppr, .notam pre, .notam-win, table.legs, table.ms, #tslider .ts-why, .hello .hello-warn { font-size: 12.5px; }
+.nbadge, .tbadge, .notam .nh i, .notam i.new, .hello .cat { font-size: 11px; }
+@media (max-width: 700px) {
+  .small-print, .prep-form label, #detail h4, .vd-facts small { font-size: 13px; }
+  table.legs, table.ms { font-size: 13px; }
+  /* log de nav : nom de branche sur une ligne, le tableau défile au lieu de couper « LFBP→BP- / W » */
+  table.legs { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table.legs td:first-child { white-space: nowrap; }
+}
+/* carte : bulles sans terrain ni SUP AIP (webcams, observations, balises) plus discrètes, les terrains restent en avant */
+.clu-calm b { opacity: .72; transform: scale(.86); font-weight: 600; }
+/* barre des chargements : pleine largeur en bas sur téléphone (en haut elle cachait « ✎ Modifier » et le haut de la préparation) ;
+   à droite du panneau ouvert sur tablette et ordinateur (left: 50 % la limitait à une demi-largeur, d'où sa hauteur) */
+@media (max-width: 700px) { #loadbar { top: auto; bottom: calc(10px + var(--sab)); left: 10px; right: 10px; transform: none; max-width: none; } }
+@media (min-width: 701px) { body:has(#detail:not([hidden])) #loadbar, body:has(#panel:not(.collapsed)) #loadbar { left: 568px; right: 12px; transform: none; max-width: 640px; width: auto; } }

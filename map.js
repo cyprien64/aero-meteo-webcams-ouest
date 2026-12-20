@@ -240,7 +240,7 @@
       kids.forEach((m) => { const k = KIND[((m._pick && m._pick.label) || '').split(' ')[0]] || 'point'; cnt[k] = (cnt[k] || 0) + 1; });
       const n = kids.length, sz = n < 10 ? 30 : n < 40 ? 36 : 42;
       const title = Object.entries(cnt).map(([k, v]) => `${v} ${k}${v > 1 ? 's' : ''}`).join(', ');
-      return L.divIcon({ className: 'clu', iconSize: [sz, sz], html: `<b title="${title} — clic pour zoomer">${n}</b>` });
+      return L.divIcon({ className: cnt.terrain || cnt['SUP AIP'] ? 'clu' : 'clu clu-calm', iconSize: [sz, sz], html: `<b title="${title} — clic pour zoomer">${n}</b>` });
     },
   }).addTo(map);
   const sub = () => L.featureGroup.subGroup(ptsCluster);

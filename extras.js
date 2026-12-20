@@ -316,7 +316,7 @@
   // tuiles d'accueil et thème
   $('#q-prep').addEventListener('click', () => $('#btn-prep').click());
   $('#q-measure').addEventListener('click', () => $('#btn-measure').click());
-  $('#q-where').addEventListener('click', () => (swNew && !window.AWW_PREP ? reloadFirst('#btn-prep') : loadPrep().then(() => { if (!$('#pf-where')) $('#btn-prep').click(); const w = $('#pf-where'); if (w) { w.scrollIntoView({ block: 'center', behavior: 'smooth' }); w.click(); } }, () => {})));
+  $('#q-where').addEventListener('click', () => (swNew && !window.AWW_PREP ? reloadFirst('#btn-prep') : loadPrep().then(() => { if (!$('#pf-where')) $('#btn-prep').click(); const w = $('#pf-where'); if (w) { const d = w.closest('details'); if (d) d.open = true; w.scrollIntoView({ block: 'center', behavior: 'smooth' }); w.click(); } }, () => {})));
   $('#btn-theme').addEventListener('click', () => window.AWW_theme && window.AWW_theme.toggle());
 
   // ================================================================ tiroir du panneau sur téléphone : réduit / moitié / plein écran (toucher ou glisser la poignée)
@@ -366,14 +366,18 @@
   markPreset();
 
   // ================================================================ Visite guidée (au premier lancement, puis bouton « ? »)
+  // guide illustré (guide.html) : adresse du site publié dans l'extension Chrome ou une page hors http (même règle que le lien de partage, prepavol.js) ;
+  // sans adresse du site connue, lien relatif (jamais « /guide.html », qui viserait la racine)
+  const guideUrl = (ext, proto, live) => ((ext || !/^https?:/.test(proto)) && live ? live.replace(/\/?$/, '/') : '') + 'guide.html';
+  console.assert(guideUrl(false, 'https:', 'https://a.io/s') === 'guide.html' && guideUrl(true, 'chrome-extension:', 'https://a.io/s') === 'https://a.io/s/guide.html'
+    && guideUrl(false, 'file:', 'https://a.io/s/') === 'https://a.io/s/guide.html' && guideUrl(true, 'chrome-extension:', '') === 'guide.html', 'lien du guide');
+  const GUIDE = guideUrl(A.IS_EXT, location.protocol, (window.AWW_CONFIG || {}).liveUrl);
+  const guideLink = (txt, cls = '') => `<a${cls ? ` class="${cls}"` : ''} href="${esc(GUIDE)}" target="_blank" rel="noopener">${txt}</a>`;
+  // visite courte (3 étapes) : l'essentiel d'abord, le reste est dans l'aide (bouton ?)
   const STEPS = [
     ['#hello', 'Bienvenue', 'Carte de préparation des vols pour toute la France métropolitaine : webcams, METAR / TAF en direct, NOTAM, vigilance, espaces aériens, briefing PDF et log de nav. <b>C\'est un outil d\'aide</b> : il ne remplace pas la préparation réglementaire sur SOFIA-Briefing, le site du SIA et aviation.meteo.fr.'],
-    ['#presets', 'Que veux-tu voir ?', 'Trois affichages tout prêts : <b>Météo</b> (METAR, webcams, radar), <b>Navigation</b> (NOTAM, espaces aériens, zones) ou <b>Tout</b>. Tu peux ensuite cocher / décocher chaque couche dans les rubriques plus bas.'],
-    ['#btn-prep', 'Préparer un vol', 'Départ, arrivée, avion : la route est calculée avec le vent, le relief, les zones, les NOTAM et la nuit. Tu obtiens un briefing PDF et le log de nav Excel du club. Le bouton 📍 permet de choisir les terrains sur la carte.'],
-    ['.search-wrap', 'Rechercher', 'Tape un code OACI (LFCP), un nom de terrain ou de ville, ou une webcam : la carte zoome et le terrain clignote en jaune.'],
-    ['#btn-measure', 'Mesurer un trajet', 'Clique des points sur la carte : distance, cap, et temps de vol selon le vent prévu par 4 modèles météo. Si les modèles ne sont pas d\'accord, c\'est signalé.'],
-    ['#map', 'Sur la carte', '<b>Clic</b> sur un point : sa fiche (METAR, webcams, NOTAM, carburant…). <b>Clic droit</b> (ou appui long) : les espaces aériens au-dessus et leurs règles. Les <b>pastilles orange numérotées</b> regroupent des points : clique ou zoome pour les voir.'],
-    ['#btn-log', 'En cas de problème', 'Si quelque chose ne charge pas, une barre l\'indique en haut. Le bouton <b>Signaler un problème</b> prépare le journal des erreurs à envoyer. Le bouton <b>?</b> en haut ouvre l\'aide et relance cette visite.'],
+    ['#btn-prep', 'Préparer un vol', 'Départ, arrivée, avion : la route est calculée avec le vent, le relief, les zones, les NOTAM et la nuit. Tu obtiens un briefing PDF, le log de nav Excel du club et l\'envoi de la route vers ton appli de vol. Le bouton 📍 permet de choisir les terrains sur la carte.'],
+    ['#map', 'Sur la carte', '<b>Clic</b> sur un point : sa fiche (METAR, webcams, NOTAM, carburant…). <b>Clic droit</b> (ou appui long) : les espaces aériens au-dessus et leurs règles. Les <b>pastilles numérotées</b> regroupent des points : clique ou zoome. <b>Météo / Navigation / Tout</b> changent l\'affichage, la recherche trouve un terrain (LFCP) ou une ville. Un souci ? <b>Signaler un problème</b> prépare le journal ; le bouton <b>?</b> relance cette visite. Chaque fonction est expliquée pas à pas, avec des images, dans le ' + guideLink('<b>guide d\'utilisation</b>') + '.'],
   ];
   let tourI = -1;
   function tourShow() {
@@ -432,7 +436,7 @@
   if (navigator.storage && navigator.storage.persist && backupKeys().some((k) => /pilots|arms\.|note/.test(k))) navigator.storage.persisted().then((p) => p || navigator.storage.persist()).catch(() => {});
   function showHelp() {
     A.showPanel('Comment préparer une nav', `
-      <div class="row"><button class="btn primary" id="help-tour">Visite guidée des boutons</button> <button class="btn" id="help-news">Nouveautés</button></div>
+      <div class="row"><button class="btn primary" id="help-tour">Visite guidée des boutons</button> ${guideLink('Guide d\'utilisation illustré', 'btn')} <button class="btn" id="help-news">Nouveautés</button></div>
       <h4>1. Remplir le formulaire</h4>
       <p>${icon('#btn-prep')} <b>Préparer un vol</b>, puis 3 étapes : <b>Trajet</b> (départ, arrivée, points tournants ; 📍 pour choisir sur la carte), <b>Avion et chargement</b> (immatriculation, masses, carburant), <b>Pilote</b>. Le bouton <b>Calculer la route</b> lance le calcul.</p>
       <h4>2. Lire le briefing</h4>
@@ -479,7 +483,10 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 87, items: [
+  const NEWS = { v: 89, items: [
+    'Nouveau : un guide d\'utilisation illustré, pour bien débuter. Il explique chaque fonction pas à pas, avec des captures d\'écran sur iPhone et sur Mac. Pour l\'ouvrir : bouton « ? », puis « Guide d\'utilisation illustré ».',
+    'Préparation : bouton « 📤 Envoyer vers mon appli » (SDVFR Next, SkyDemon : GPX ; ForeFlight, Garmin Pilot : .fpl ; Mach7 : route copiée). Sur iPhone et iPad, la feuille de partage s\'ouvre directement.',
+    'Plus clair : après « Calculer la route », le formulaire se replie en une ligne et le résultat s\'affiche ; options rangées dans « Plus d\'options », messages d\'erreur en clair, visite guidée en 3 étapes, textes plus lisibles.',
     'Outils : bouton « Assistant IA Info-Pilote », l\'assistant du magazine de la FFA, qui répond à partir de ses articles. Connexion par un lien reçu par e-mail ; vérifier ses réponses dans les textes officiels.',
     'App Mac : la connexion au carnet de vol en ligne marche (la clé API n\'était pas transmise). Dans l\'app, ne clique pas sur le lien reçu par e-mail : clic droit, « Copier le lien », puis colle-le dans le carnet.',
     'Zones temporaires des SUP AIP : les horaires « Horaires d\'été -01h00 » sont décalés d\'une heure pendant l\'heure d\'été (la zone n\'est plus annoncée libre alors qu\'elle est active). Deux SUP cachés à tort (hélistation de Brest, ZRT drone de Coubert) sont de nouveau affichés. Décollage et atterrissage : distances calculées avec l\'altitude-pression quand le QNH est bas (tableaux du manuel à vérifier).',

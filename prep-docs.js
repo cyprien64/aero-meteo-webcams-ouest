@@ -925,22 +925,24 @@
   const xmlEsc = (t) => String(t).replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]));
   // fichier texte (GPX, FPL) ; ne pas l'appeler « download » : la fonction du même nom (blob, nom) serait écrasée
   const downloadText = (name, text, type) => download(new Blob([text], { type }), name);
-  function exportGpx(b) {
+  function gpxFile(b) {
     const P = routePoints(b), nm = `${b.userIds[0]}-${b.userIds[b.userIds.length - 1]}`;
     const wpt = P.map((p) => `  <wpt lat="${p.la.toFixed(6)}" lon="${p.lo.toFixed(6)}"><name>${xmlEsc(p.id)}</name><desc>${xmlEsc(p.name)}</desc></wpt>`).join('\n');
     const rte = P.map((p) => `    <rtept lat="${p.la.toFixed(6)}" lon="${p.lo.toFixed(6)}"><name>${xmlEsc(p.id)}</name><desc>${xmlEsc(p.name)}</desc></rtept>`).join('\n');
-    downloadText(`route_${nm}.gpx`, `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Aero Meteo Webcams Ouest" xmlns="http://www.topografix.com/GPX/1/1">\n${wpt}\n  <rte><name>${xmlEsc(nm)}</name>\n${rte}\n  </rte>\n</gpx>\n`, 'application/gpx+xml');
+    return { name: `route_${nm}.gpx`, type: 'application/gpx+xml', text: `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Aero Meteo Webcams Ouest" xmlns="http://www.topografix.com/GPX/1/1">\n${wpt}\n  <rte><name>${xmlEsc(nm)}</name>\n${rte}\n  </rte>\n</gpx>\n` };
   }
+  const exportGpx = (b) => { const f = gpxFile(b); downloadText(f.name, f.text, f.type); };
   // table des points du plan de vol Garmin : un point une seule fois (A -> B -> A : la route rejoint deux fois la même entrée de la table)
   const fplTable = (P, ident) => { const seen = new Set(); return P.map((p, i) => [p, i]).filter(([p, i]) => { const k = `${ident(p, i)}|${p.type}`; return !seen.has(k) && !!seen.add(k); }); };
   console.assert(fplTable([{ id: 'LFBP', type: 'AIRPORT' }, { id: 'LFBZ', type: 'AIRPORT' }, { id: 'LFBP', type: 'AIRPORT' }], (p) => p.id).map(([, i]) => i).join() === '0,1', 'fplTable');
-  function exportFpl(b) {
+  function fplFile(b) {
     const P = routePoints(b), nm = `${b.userIds[0]}-${b.userIds[b.userIds.length - 1]}`;
     const ident = (p, i) => (p.type === 'AIRPORT' ? p.id : (p.id.replace(/-/g, '') || `WP${i}`)).slice(0, 12);
     const wps = fplTable(P, ident).map(([p, i]) => `    <waypoint>\n      <identifier>${xmlEsc(ident(p, i))}</identifier>\n      <type>${p.type}</type>\n      <country-code>${p.type === 'AIRPORT' ? 'LF' : ''}</country-code>\n      <lat>${p.la.toFixed(6)}</lat>\n      <lon>${p.lo.toFixed(6)}</lon>\n      <comment>${xmlEsc(p.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 /]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 25))}</comment>\n${p.type === 'AIRPORT' && p.alt ? `\n      <elevation>${Math.round(p.alt * 0.3048)}</elevation>` : ''}\n    </waypoint>`).join('\n');   // format Garmin : altitude du terrain en mètres
     const rp = P.map((p, i) => `    <route-point>\n      <waypoint-identifier>${xmlEsc(ident(p, i))}</waypoint-identifier>\n      <waypoint-type>${p.type}</waypoint-type>\n      <waypoint-country-code>${p.type === 'AIRPORT' ? 'LF' : ''}</waypoint-country-code>\n    </route-point>`).join('\n');
-    downloadText(`route_${nm}.fpl`, `<?xml version="1.0" encoding="utf-8"?>\n<flight-plan xmlns="http://www8.garmin.com/xmlschemas/FlightPlan/v1">\n  <created>${new Date().toISOString().slice(0, 19)}Z</created>\n  <waypoint-table>\n${wps}\n  </waypoint-table>\n  <route>\n    <route-name>${xmlEsc(nm)}</route-name>\n    <flight-plan-index>1</flight-plan-index>\n${rp}\n  </route>\n</flight-plan>\n`, 'application/xml');
+    return { name: `route_${nm}.fpl`, type: 'application/xml', text: `<?xml version="1.0" encoding="utf-8"?>\n<flight-plan xmlns="http://www8.garmin.com/xmlschemas/FlightPlan/v1">\n  <created>${new Date().toISOString().slice(0, 19)}Z</created>\n  <waypoint-table>\n${wps}\n  </waypoint-table>\n  <route>\n    <route-name>${xmlEsc(nm)}</route-name>\n    <flight-plan-index>1</flight-plan-index>\n${rp}\n  </route>\n</flight-plan>\n` };
   }
+  const exportFpl = (b) => { const f = fplFile(b); downloadText(f.name, f.text, f.type); };
 
   // Croquis vectoriel
   function drawSketch(doc, b, x0, y0, w, h, latin) {
@@ -1011,6 +1013,6 @@
     doc.text(latin('Croquis indicatif - rose : route (jaune : contournement) · rouge : RTBA · framboise : P · orange : D · violet : R · pointillés bleus : CTR/TMA traversées'), x0 + 1.5, y0 + h - 1.5);
     doc.setTextColor(0);
   }
-  Object.assign(PV, { buildPdf, buildTripPdf, buildXlsx, exportFpl, exportGpx });
+  Object.assign(PV, { buildPdf, buildTripPdf, buildXlsx, exportFpl, exportGpx, fplFile, gpxFile });
   window.AWW_PREP = true;   // préparation complète (prepavol.js + documents) : extras.js laisse passer les clics
 })();

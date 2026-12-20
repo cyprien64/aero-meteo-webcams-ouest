@@ -483,7 +483,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 89, items: [
+  const NEWS = { v: 90, items: [
+    'Vent traversier : le vent traversier démontré de l\'avion (manuel de vol) est donné comme une information, plus comme une limite. Chaque piste montre aussi le pire cas : direction ±10°, secteur variable du METAR (ex. « 200V280 ») et rafales. Seule ta limite personnelle (minimums d\'une fiche terrain) arrête la préparation.',
     'Nouveau : un guide d\'utilisation illustré, pour bien débuter. Il explique chaque fonction pas à pas, avec des captures d\'écran sur iPhone et sur Mac. Pour l\'ouvrir : bouton « ? », puis « Guide d\'utilisation illustré ».',
     'Préparation : bouton « 📤 Envoyer vers mon appli » (SDVFR Next, SkyDemon : GPX ; ForeFlight, Garmin Pilot : .fpl ; Mach7 : route copiée). Sur iPhone et iPad, la feuille de partage s\'ouvre directement.',
     'Plus clair : après « Calculer la route », le formulaire se replie en une ligne et le résultat s\'affiche ; options rangées dans « Plus d\'options », messages d\'erreur en clair, visite guidée en 3 étapes, textes plus lisibles.',

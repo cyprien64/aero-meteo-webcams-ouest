@@ -2509,9 +2509,12 @@
     if (b.f.ac.note) al.push(`${b.f.ac.reg} : ${b.f.ac.note}. Performances : ${b.f.T.source || 'log ACB'}.`);
     const tanks = b.f.T.fuel.tanks;
     if ((tanks[0].cap && b.f.fuel > tanks[0].cap) || (tanks[1] && b.f.aux > tanks[1].cap)) al.push('Quantité de carburant supérieure à la capacité des réservoirs.');
-    for (const x of crossWinds(b)) {
-      if (x.max && x.crossG > x.max) al.unshift(`⛔ ${x.t.id} : vent traversier ${Math.round(x.cross)} kt${x.gust ? `, ${Math.round(x.crossG)} kt en rafale` : ''} sur la piste ${x.qfu} > ${x.max} kt démontré (${x.t.wxSrc}) — choisir un autre terrain ou un autre horaire.`);
-      else if (x.max && x.crossG >= x.max * .8) al.push(`${x.t.id} : vent traversier ${Math.round(x.crossG)} kt${x.gust ? ' en rafale' : ''} sur la piste ${x.qfu}, proche de la limite démontrée (${x.max} kt).`);
+    for (const x of crossWinds(b)) {   // démontré = information du manuel de vol, jamais une limite ; seule ta limite personnelle arrête la préparation
+      const g = Math.round(x.crossG), w = Math.round(x.worst), how = `${Math.round(x.cross)} kt${x.gust ? `, ${g} kt en rafale` : ''}${w > g ? `, jusqu'à ${w} kt au pire cas (direction ±10°, secteur variable, rafales)` : ''} sur la piste ${x.qfu} (${x.t.wxSrc})`;
+      if (x.pmax != null && g > x.pmax) al.unshift(`⛔ ${x.t.id} : vent traversier ${how} > ta limite personnelle de ${x.pmax} kt.`);
+      else if (x.pmax != null && w > x.pmax) al.push(`${x.t.id} : vent traversier ${how} : le pire cas dépasse ta limite personnelle de ${x.pmax} kt.`);
+      if (x.max && w > x.max) al.push(`${x.t.id} : vent traversier ${how}, au-delà du vent traversier démontré de l'avion (${x.max} kt, manuel de vol). Ce n'est pas une limite réglementaire : à juger selon ton expérience, l'état de la piste et tes minimums.`);
+      else if (x.max && w >= x.max * .8) al.push(`${x.t.id} : vent traversier ${how}, proche du vent traversier démontré de l'avion (${x.max} kt, manuel de vol, pas une limite réglementaire).`);
       if (x.head != null && x.head < -5) al.push(`${x.t.id} : vent arrière ${Math.round(-x.head)} kt même sur la meilleure piste (${x.qfu}).`);
     }
     for (const t of [b.depInfo, b.arrInfo]) {
@@ -2820,7 +2823,7 @@
     if (imp.length) why.push(`${imp.length} branche(s) sans altitude possible (${imp[0].lg.from}→${imp[0].lg.to} : ${imp[0].hard[0].why})`);
     const F = fuelLines(b); if (F.margin < 0) why.push(`carburant insuffisant (${F.margin} L)`);
     perfWorst(b).filter((x) => !x.ok).forEach((x) => warn.push(`${x.t.id} : piste juste au plus défavorable (${x.need} m pour ${x.t.len} m)`));
-    crossWinds(b).filter((x) => x.max && x.crossG >= x.max * .8).forEach((x) => warn.push(`vent traversier ${Math.round(x.crossG)} kt à ${x.t.id}`));
+    crossWinds(b).filter((x) => (x.max && x.worst >= x.max * .8) || (x.pmax != null && x.worst > x.pmax)).forEach((x) => warn.push(`vent traversier jusqu'à ${Math.round(x.worst)} kt à ${x.t.id}`));
     const wx = (b.wxRoute && b.wxRoute.worst) || 0; if (wx === 2) why.push('météo défavorable sur la route'); else if (wx === 1) warn.push('météo marginale sur la route');
     if (b.mb.mass > b.f.T.mtow) why.push(`masse ${Math.round(b.mb.mass)} kg > ${b.f.T.mtow} kg`);
     const reasons = [...stop.map((x) => x.replace(/^⛔\s*/, '')), ...why, ...warn];
@@ -2881,7 +2884,7 @@
         <span ${c(!r.dark)}>arrivée ${utc(r.eta)}${r.night ? ` (nuit aéro ${utc(r.night)})` : ''}${r.dark ? ' : DE NUIT' : ''}</span> ·
         <span ${c(!r.over && r.cgOk, !r.over && r.cgState === 'unknown')}>masse ${Math.round(r.mass)} / ${b.f.T.mtow} kg${r.cgState === 'unknown' ? ', centrage non calculé' : `, centrage ${r.cg.toFixed(3)} m${r.cgOk ? '' : ' HORS LIMITES'}`}</span>
         ${r.tod ? ` · <span ${c(!r.len || r.tod * 1.33 <= r.len)}>décollage ${r.tod} m (${Math.round(r.tod * 1.33)} m avec marge, piste ${r.len || '?'} m)</span>` : ''}
-        ${r.cross != null ? ` · <span ${c(!r.max || r.cross <= r.max)}>travers à l'arrivée ${r.cross} kt${r.max ? ` / ${r.max} kt` : ''}</span>` : ''}`; };
+        ${r.cross != null ? ` · <span ${c(!r.max || r.cross <= r.max, true)}>travers à l'arrivée ${r.cross} kt${r.max ? ` (démontré ${r.max} kt, pas une limite)` : ''}</span>` : ''}`; };
     sels.forEach((x) => x.addEventListener('change', upd)); upd();
   }
   // ---------- points de demi-tour météo (42) : base minimale = alti sécu de la branche + 500 ft ; décision 5 NM avant, repli = dernier terrain passé
@@ -3435,7 +3438,7 @@
     return [r.length && `route : ${r.join(', ')}`, a.length && `arrivée : ${a.join(', ')}`].filter(Boolean);
   }
   if (A.minimaCheck) console.assert(whereMinima({ wm: { low: 80, baseAgl: 1200, vis: 20000 }, wa: { low: 10, baseAgl: 600, vis: 3000, wspd: 12, gust: 22, wdir: 240 } }, { ceil: 1500, vis: 5, wind: 20, xw: 10 }, [270]).join('|')
-    === 'route : plafond 1200 ft < 1500 ft|arrivée : visibilité 3 km < 5 km, vent 22 kt > 20 kt, travers 11 kt > 10 kt (meilleure piste)'
+    === 'route : plafond 1200 ft < 1500 ft|arrivée : visibilité 3 km < 5 km, vent 22 kt > 20 kt, travers 14 kt > 10 kt (meilleure piste, pire cas)'
     && !whereMinima({ wm: { low: 80, baseAgl: 3000, vis: 5000 }, wa: { low: 90, baseAgl: 2000, vis: 30000, wspd: 8, gust: 12, wdir: 270 } }, { ceil: 1500, vis: 5, wind: 20, xw: 10 }, [270]).length
     && whereMinima({ wm: { level: 1, unknown: true }, wa: { vis: 30000 } }, { vis: 5 }, []) === null, 'whereMinima');
   // minutes d'aller : distance / vitesse sol (vent de face retranché, 30 kt au moins) + 10 min de départ et d'arrivée
@@ -3675,19 +3678,25 @@
   }
 
   // ---------- vent traversier aux terrains (meilleure piste), rafales comprises : METAR si vol dans les 2 h, sinon prévision le long de la route
+  // max : vent traversier démontré (manuel de vol, information) ; pmax : limite personnelle (minimums de la fiche terrain) ; worst : pire cas (A.xwWorst)
   function crossWinds(b) {
-    const pts = (b.wxRoute && b.wxRoute.pts) || [], max = (b.f.T.speeds || {})['Vw 90° max'] || null;
+    const pts = (b.wxRoute && b.wxRoute.pts) || [], max = (b.f.T.speeds || {})['Vw 90° max'] || null, mins = A.store ? A.store.get('minima', {}) : {};
+    const pmax = mins.xw !== '' && mins.xw != null && Number.isFinite(+mins.xw) ? +mins.xw : null;
     return [b.depInfo, b.arrInfo, b.altInfo].filter((t) => t && t.rw && t.rw.best.cross != null).map((t) => {
       const fcG = t.role === 'DÉPART' ? (pts[0] || {}).gust : (pts[pts.length - 1] || {}).gust, wspd = Math.hypot(t.rw.best.head || 0, t.rw.best.cross || 0);
       const gust = t.wxSrc === 'METAR' && t.m && t.m.wgst ? +t.m.wgst : fcG && fcG > wspd + 5 ? fcG : null;
-      return { t, qfu: t.rw.best.qfu, head: t.rw.best.head, cross: t.rw.best.cross, gust, crossG: gust && wspd ? t.rw.best.cross * gust / wspd : t.rw.best.cross, max };
+      const crossG = gust && wspd ? t.rw.best.cross * gust / wspd : t.rw.best.cross;
+      const w = A.xwWorst && t.wdir != null ? A.xwWorst({ wdir: t.wdir, wspd: t.wspd, wgst: gust, wvar: t.wxSrc === 'METAR' && t.m ? t.m.wvar : null }, t.rw.best.qfu) : null;
+      return { t, qfu: t.rw.best.qfu, head: t.rw.best.head, cross: t.rw.best.cross, gust, crossG, worst: w && w.xw != null ? Math.max(w.xw, crossG) : crossG, max, pmax };
     });
   }
   console.assert((() => { const t = { id: 'X', role: 'ARRIVÉE', wxSrc: 'prévision', rw: { best: { qfu: 90, head: 10, cross: 10 } } };
-    const r = crossWinds({ f: { T: { speeds: { 'Vw 90° max': 22 } } }, wxRoute: { pts: [{ gust: 28 }] }, depInfo: { rw: null }, arrInfo: t })[0]; return Math.round(r.crossG) === 20 && r.gust === 28; })(), 'crossWinds rafales');
+    const r = crossWinds({ f: { T: { speeds: { 'Vw 90° max': 22 } } }, wxRoute: { pts: [{ gust: 28 }] }, depInfo: { rw: null }, arrInfo: t })[0]; const v = crossWinds({ f: { T: { speeds: {} } }, wxRoute: { pts: [{ gust: 28 }] }, depInfo: { rw: null }, arrInfo: { ...t, wdir: 135, wspd: 14.14 } })[0];
+    return Math.round(r.crossG) === 20 && r.gust === 28 && r.worst === r.crossG && (!A.xwWorst || Math.round(v.worst) === 23) && v.max === null; })(), 'crossWinds rafales et pire cas');
   function crossHtml(b) {
     const xs = crossWinds(b); if (!xs.length) return '';
-    return `<p class="meta">💨 Vent traversier : ${xs.map((x) => `<span style="color:${x.max && x.crossG > x.max ? '#ff6b6b' : x.max && x.crossG >= x.max * .8 ? '#ff9f0a' : 'inherit'}">${esc(x.t.id)} piste ${x.qfu} : ${Math.round(x.cross)} kt${x.gust ? ` (${Math.round(x.crossG)} en rafale)` : ''}${x.head != null ? `, ${x.head >= 0 ? 'face' : 'arrière'} ${Math.abs(Math.round(x.head))} kt` : ''}</span>`).join(' · ')}${xs[0].max ? ` — limite démontrée ${xs[0].max} kt` : ' — limite démontrée non renseignée pour cet avion'}.</p>`;
+    const col = (x) => (x.pmax != null && x.crossG > x.pmax ? '#ff6b6b' : (x.pmax != null && x.worst > x.pmax) || (x.max && x.worst >= x.max * .8) ? '#ff9f0a' : 'inherit');
+    return `<p class="meta">💨 Vent traversier : ${xs.map((x) => `<span style="color:${col(x)}">${esc(x.t.id)} piste ${x.qfu} : ${Math.round(x.cross)} kt${x.gust ? ` (${Math.round(x.crossG)} en rafale)` : ''}${Math.round(x.worst) > Math.round(x.crossG) ? `, pire cas ${Math.round(x.worst)} kt` : ''}${x.head != null ? `, ${x.head >= 0 ? 'face' : 'arrière'} ${Math.abs(Math.round(x.head))} kt` : ''}</span>`).join(' · ')}${xs[0].max ? ` — vent traversier démontré ${xs[0].max} kt (manuel de vol, pas une limite réglementaire)` : ' — vent traversier démontré non renseigné pour cet avion'}${xs[0].pmax != null ? ` · ta limite personnelle ${xs[0].pmax} kt` : ''}. Pire cas : direction ±10° (marge du site), secteur variable du METAR, rafales.</p>`;
   }
 
   // ---------- repères visuels par branche : villes, autoroutes, rivières, lacs, avec la minute de passage et le côté
@@ -4006,7 +4015,7 @@
   function slotWeek(b0, bN, H, nd, trip, azba) {
     const dur = bN.eta - b0.depT, dep = A.aptByIcao[b0.f.dep], arr = A.aptByIcao[bN.f.arr];
     const at = (id, t) => { const h = H[id], k = h ? h.time.indexOf(roundHour(t)) : -1; return k < 0 ? null : { t: h.temperature_2m[k], td: h.dew_point_2m[k], ws: h.wind_speed_10m[k], wd: h.wind_direction_10m[k], g: h.wind_gusts_10m[k], vis: h.visibility[k], rr: h.precipitation[k] }; };
-    const vw = (b0.f.T.speeds || {})['Vw 90° max'] || 20, dayStart = Date.UTC(b0.depT.getUTCFullYear(), b0.depT.getUTCMonth(), b0.depT.getUTCDate());
+    const mx = A.store ? A.store.get('minima', {}).xw : null, vw = (mx !== '' && mx != null && +mx >= 0 ? +mx : null) ?? ((b0.f.T.speeds || {})['Vw 90° max'] || 20), dayStart = Date.UTC(b0.depT.getUTCFullYear(), b0.depT.getUTCMonth(), b0.depT.getUTCDate());
     const cross = (x, id) => { const rw = runwayFor(vacAt(id), x.wd, x.ws); return rw ? Math.round(rw.best.cross) : null; };
     const week = [];
     for (let off = 0; off < nd; off++) {

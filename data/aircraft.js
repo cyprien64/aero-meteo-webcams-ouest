@@ -1,5 +1,6 @@
 // Fiches avions reprises du log de navigation ACB (pilot_logs_nav_acb_a4, édition GF 11.02 / ACB 3.3).
 // Bras de levier en m, masses en kg, carburant en litres. À vérifier avec le manuel de vol et la dernière pesée.
+// 'Vw 90° max' : vent traversier DÉMONTRÉ (manuel de vol) : une information, pas une limite réglementaire. Seule la limite personnelle (minimums) déclenche un arrêt.
 window.AIRCRAFT_TYPES = {
   'DR400-ROTAX': {
     label: 'DR400 Rotax 912iS',

@@ -366,11 +366,18 @@
   markPreset();
 
   // ================================================================ Visite guidée (au premier lancement, puis bouton « ? »)
+  // guide illustré (guide.html) : adresse du site publié dans l'extension Chrome ou une page hors http (même règle que le lien de partage, prepavol.js) ;
+  // sans adresse du site connue, lien relatif (jamais « /guide.html », qui viserait la racine)
+  const guideUrl = (ext, proto, live) => ((ext || !/^https?:/.test(proto)) && live ? live.replace(/\/?$/, '/') : '') + 'guide.html';
+  console.assert(guideUrl(false, 'https:', 'https://a.io/s') === 'guide.html' && guideUrl(true, 'chrome-extension:', 'https://a.io/s') === 'https://a.io/s/guide.html'
+    && guideUrl(false, 'file:', 'https://a.io/s/') === 'https://a.io/s/guide.html' && guideUrl(true, 'chrome-extension:', '') === 'guide.html', 'lien du guide');
+  const GUIDE = guideUrl(A.IS_EXT, location.protocol, (window.AWW_CONFIG || {}).liveUrl);
+  const guideLink = (txt, cls = '') => `<a${cls ? ` class="${cls}"` : ''} href="${esc(GUIDE)}" target="_blank" rel="noopener">${txt}</a>`;
   // visite courte (3 étapes) : l'essentiel d'abord, le reste est dans l'aide (bouton ?)
   const STEPS = [
     ['#hello', 'Bienvenue', 'Carte de préparation des vols pour toute la France métropolitaine : webcams, METAR / TAF en direct, NOTAM, vigilance, espaces aériens, briefing PDF et log de nav. <b>C\'est un outil d\'aide</b> : il ne remplace pas la préparation réglementaire sur SOFIA-Briefing, le site du SIA et aviation.meteo.fr.'],
     ['#btn-prep', 'Préparer un vol', 'Départ, arrivée, avion : la route est calculée avec le vent, le relief, les zones, les NOTAM et la nuit. Tu obtiens un briefing PDF, le log de nav Excel du club et l\'envoi de la route vers ton appli de vol. Le bouton 📍 permet de choisir les terrains sur la carte.'],
-    ['#map', 'Sur la carte', '<b>Clic</b> sur un point : sa fiche (METAR, webcams, NOTAM, carburant…). <b>Clic droit</b> (ou appui long) : les espaces aériens au-dessus et leurs règles. Les <b>pastilles numérotées</b> regroupent des points : clique ou zoome. <b>Météo / Navigation / Tout</b> changent l\'affichage, la recherche trouve un terrain (LFCP) ou une ville. Un souci ? <b>Signaler un problème</b> prépare le journal ; le bouton <b>?</b> relance cette visite.'],
+    ['#map', 'Sur la carte', '<b>Clic</b> sur un point : sa fiche (METAR, webcams, NOTAM, carburant…). <b>Clic droit</b> (ou appui long) : les espaces aériens au-dessus et leurs règles. Les <b>pastilles numérotées</b> regroupent des points : clique ou zoome. <b>Météo / Navigation / Tout</b> changent l\'affichage, la recherche trouve un terrain (LFCP) ou une ville. Un souci ? <b>Signaler un problème</b> prépare le journal ; le bouton <b>?</b> relance cette visite. Chaque fonction est expliquée pas à pas, avec des images, dans le ' + guideLink('<b>guide d\'utilisation</b>') + '.'],
   ];
   let tourI = -1;
   function tourShow() {
@@ -429,7 +436,7 @@
   if (navigator.storage && navigator.storage.persist && backupKeys().some((k) => /pilots|arms\.|note/.test(k))) navigator.storage.persisted().then((p) => p || navigator.storage.persist()).catch(() => {});
   function showHelp() {
     A.showPanel('Comment préparer une nav', `
-      <div class="row"><button class="btn primary" id="help-tour">Visite guidée des boutons</button> <button class="btn" id="help-news">Nouveautés</button></div>
+      <div class="row"><button class="btn primary" id="help-tour">Visite guidée des boutons</button> ${guideLink('Guide d\'utilisation illustré', 'btn')} <button class="btn" id="help-news">Nouveautés</button></div>
       <h4>1. Remplir le formulaire</h4>
       <p>${icon('#btn-prep')} <b>Préparer un vol</b>, puis 3 étapes : <b>Trajet</b> (départ, arrivée, points tournants ; 📍 pour choisir sur la carte), <b>Avion et chargement</b> (immatriculation, masses, carburant), <b>Pilote</b>. Le bouton <b>Calculer la route</b> lance le calcul.</p>
       <h4>2. Lire le briefing</h4>
@@ -476,8 +483,9 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 88, items: [
+  const NEWS = { v: 90, items: [
     '« Où voler ? » marche dès la première fois (départ = ton terrain de l\'accueil) : la liste s\'affiche devant toi, touche un terrain pour préparer le vol, change la durée en un toucher (30 min à 2 h).',
+    'Nouveau : un guide d\'utilisation illustré, pour bien débuter. Il explique chaque fonction pas à pas, avec des captures d\'écran sur iPhone et sur Mac. Pour l\'ouvrir : bouton « ? », puis « Guide d\'utilisation illustré ».',
     'Préparation : bouton « 📤 Envoyer vers mon appli » (SDVFR Next, SkyDemon : GPX ; ForeFlight, Garmin Pilot : .fpl ; Mach7 : route copiée). La feuille de partage s\'ouvre si le navigateur le permet, sinon le fichier est téléchargé.',
     'Plus clair : après « Calculer la route », le formulaire se replie en une ligne et le résultat s\'affiche ; options rangées dans « Plus d\'options », messages d\'erreur en clair, visite guidée en 3 étapes, textes plus lisibles, boutons « Supprimer » de l\'historique et de « Mes navs » de nouveau visibles.',
     'Outils : bouton « Assistant IA Info-Pilote », l\'assistant du magazine de la FFA, qui répond à partir de ses articles. Connexion par un lien reçu par e-mail ; vérifier ses réponses dans les textes officiels.',

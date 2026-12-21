@@ -49,6 +49,9 @@
     && /jusqu'à 28 kt/.test(sparkSvg([{ obsTime: 1000, wspd: 10 }, { obsTime: 4600, wspd: 15, wgst: 28 }], 5000e3)), 'sparkSvg');
 
   const hm = (s) => new Date(s * 1000).toISOString().slice(11, 16);
+  // jour d'une heure UTC par rapport à maintenant : « 12:00 → 12:00 » sans date se lit comme une validité nulle
+  const dayWord = (s, now) => { const d = Math.floor(s * 1000 / 864e5) - Math.floor(now / 864e5); return d === 0 ? '' : d === 1 ? ' demain' : d === -1 ? ' hier' : ` le ${new Date(s * 1000).toISOString().slice(8, 10)}/${new Date(s * 1000).toISOString().slice(5, 7)}`; };
+  console.assert(dayWord(Date.UTC(2026, 11, 22, 12) / 1000, Date.UTC(2026, 11, 21, 12)) === ' demain' && dayWord(Date.UTC(2026, 11, 21, 6) / 1000, Date.UTC(2026, 11, 21, 12)) === '' && dayWord(Date.UTC(2026, 11, 25, 6) / 1000, Date.UTC(2026, 11, 21, 12)) === ' le 25/12', 'dayWord');
   const ago = (min) => (min < 90 ? `${min} min` : `${Math.round(min / 60)} h`);
   const dot = (st, txt) => `<span class="q q-${st}">${esc(txt)}</span>`;
   // webcam la plus proche (10 km) avec image : heure de l'image (Last-Modified lu par la collecte) et état
@@ -74,7 +77,7 @@
         <dt>Nuages</dt><dd>${esc(cl || (/CAVOK/.test(m.rawOb) ? 'CAVOK' : '—'))}</dd><dt>T / Td</dt><dd>${m.temp ?? '?'} / ${m.dewp ?? '?'} °C</dd><dt>QNH</dt><dd>${m.altim ? m.altim + ' hPa' : '—'}</dd><dt>Piste</dt><dd>${esc(o.rwy)}</dd></dl>
       <p class="meta">Tendance : ${esc(o.trend)} · minimums : ${esc(o.mins)}</p>
       <details><summary>METAR brut</summary><pre>${esc(m.rawOb)}</pre></details>` : `<p class="meta">${dot('bad', 'pas de METAR')}</p>`}
-      ${t ? `<p class="meta">${dot(ts, `TAF émis ${t.issueTime.slice(11, 16)} UTC, il y a ${ago(tafAge)}`)} · valable ${t.validTimeFrom ? `${hm(t.validTimeFrom)} → ${hm(t.validTimeTo)} UTC` : 'période illisible'}${ts === 'bad' ? ' : <b>périmé</b>' : ts === 'mid' ? ' : pas encore en vigueur' : ''}</p>
+      ${t ? `<p class="meta">${dot(ts, `TAF émis ${t.issueTime.slice(11, 16)} UTC, il y a ${ago(tafAge)}`)} · valable ${t.validTimeFrom ? `${hm(t.validTimeFrom)}${dayWord(t.validTimeFrom, now)} → ${hm(t.validTimeTo)}${dayWord(t.validTimeTo, now)} UTC` : 'période illisible'}${ts === 'bad' ? ' : <b>périmé</b>' : ts === 'mid' ? ' : pas encore en vigueur' : ''}</p>
       ${A.tafBarHtml(t.rawTAF)}<details><summary>Évolutions du TAF (BECMG, TEMPO, PROB, FM)</summary>${A.tafHtml(t.rawTAF)}<pre>${esc(t.rawTAF)}</pre></details>` : `<p class="meta">${dot('bad', 'pas de TAF')}</p>`}
       ${sparkSvg([...(A.metHist[i] || []), m].filter(Boolean), now)}
       ${camHtml(a)}
@@ -90,7 +93,7 @@
         <select data-f="km" aria-label="Rayon">${[25, 50, 100, 150].map((k) => opt(String(k), `${k} km`, String(f.km))).join('')}</select>` : ''}
         <select data-f="cat" aria-label="Catégorie">${opt('', 'Toutes catégories', f.cat)}${['VFR', 'MVFR', 'IFR', 'LIFR'].map((k) => opt(k, k, f.cat)).join('')}</select>
         <select data-f="need" aria-label="Données présentes">${opt('', 'METAR ou TAF', f.need)}${opt('metar', 'Avec METAR', f.need)}${opt('taf', 'Avec TAF', f.need)}${opt('both', 'METAR et TAF', f.need)}</select></div>
-      <p class="meta">Âge : vert ≤ 45 min, orange ≤ 90 min, rouge au-delà (seuils du site). Frise TAF simplifiée : le TAF fait foi. ${ids.length} terrain(s). <button type="button" class="btn" data-state>État des données</button></p>
+      <p class="meta">Âge : vert ≤ 45 min, orange ≤ 90 min, rouge au-delà (seuils du site). Catégories : VFR = bonnes conditions, MVFR = VFR marginal, IFR = mauvaises, LIFR = très mauvaises (seuils dans la fiche du terrain). Frise TAF simplifiée : le TAF fait foi. ${ids.length} terrain(s). <button type="button" class="btn" data-state>État des données</button></p>
       ${ids.length ? `<div class="dash-grid">${ids.map((i) => cardHtml(i)).join('')}</div>` : `<p>${f.mode === 'favs' ? 'Aucun favori : ★ dans la fiche d\'un terrain pour en ajouter, ou choisis « Autour de… ».' : 'Aucun terrain avec METAR ou TAF dans ce rayon.'}</p>`}`;
     A.showPanel('Météo des terrains', html);
     const box = document.getElementById('detail'); box.classList.add('wide');

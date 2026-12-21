@@ -711,7 +711,7 @@ body:has(#detail:not([hidden])) #btn-layers.on, body:has(#detail:not([hidden])) 
 .taf-bar > div.past { opacity: .35; }
 .taf-bar i { position: absolute; left: 0; right: 0; top: 0; height: 7px; border-radius: 3px 3px 0 0; box-shadow: 0 1px 0 rgba(0,0,0,.45); }
 .taf-bar small { position: absolute; top: 24px; left: 0; font-size: 9.5px; color: var(--muted); }
-.taf-leg { margin: 2px 0 4px; font-size: 11px; }
+.taf-leg { margin: 2px 0 4px; font-size: 11px; } .taf-leg .lg { display: inline-block; width: 9px; height: 9px; border-radius: 2px; vertical-align: -1px; }
 .fav-alert { flex-basis: 100%; margin: 6px 0 0; font-size: 12px; }
 /* altitude-densité élevée, lever / coucher au terrain */
 .ad-tiles > div.hot { border-color: #ff9f0a; } .ad-tiles > div.hot span { color: #ff9f0a; font-weight: 600; }

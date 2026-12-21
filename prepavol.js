@@ -3816,7 +3816,7 @@
       const f = readForm(), b0 = lastTrip && lastTrip[0]; if (!b0) { prog.textContent = 'Calcule d\'abord la route.'; return; }
       const L0 = landmarkRoute(b0, 12, 6), variants = [['Directe', { ...f, wps: '', avoid: 'p+rtba', stages: '', rt: false }], ['VFR facile', { ...f, wps: '', avoid: 'easy', stages: '', rt: false }]];
       if (L0.length) variants.push(['Par repères', { ...f, wps: L0.map((c) => c.tok).join(' '), avoid: 'p+rtba', stages: '', rt: false, exit: 'none', entry: 'auto' }]);
-      const res = [['Préparée', f, b0]];   // la route du formulaire (personnalisée ou non), déjà calculée
+      const res = [[lastTrip.length > 1 ? 'Préparée (1re étape)' : 'Préparée', f, b0]];   // la route du formulaire (personnalisée ou non), déjà calculée
       for (const [n, fv] of variants) { prog.textContent = `Comparaison des routes : ${n}…`; const t = await buildTrip(fv); res.push([n, fv, t[0]]); }
       const row = (l, f2) => `<tr><td style="text-align:left">${l}</td>${res.map(([, , b]) => `<td>${f2(b)}</td>`).join('')}</tr>`;
       $('#pf-out').insertAdjacentHTML('afterbegin', `<h4>Comparaison des routes</h4><table class="legs"><tr><th></th>${res.map(([n]) => `<th>${esc(n)}</th>`).join('')}</tr>

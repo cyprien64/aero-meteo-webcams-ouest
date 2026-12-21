@@ -1937,9 +1937,16 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cutMode) setCut(false); });
 
   // ---------- API interne pour le module de préparation de vol (flightprep.js) ----------
+  // modèles de prévision comparés partout (Mesurer, confiance de la préparation, tableau par branche) : [id Open-Meteo, nom court, nom long]
+  const MODELS = [['meteofrance_seamless', 'Météo-France', 'Météo-France (AROME / ARPEGE)'], ['ecmwf_ifs025', 'ECMWF', 'ECMWF (européen)'],
+    ['icon_seamless', 'ICON', 'ICON (DWD, allemand)'], ['gfs_seamless', 'GFS', 'GFS (NOAA, américain)']];
+  // niveaux de pression et altitude standard approchée (ft) ; levelFor : niveau le plus proche d'une altitude
+  const PLEVELS = [[1000, 360], [975, 1050], [950, 1770], [925, 2500], [900, 3240], [850, 4780], [800, 6400], [700, 9880]];
+  const levelFor = (ft) => PLEVELS.reduce((b, l) => (Math.abs(l[1] - ft) < Math.abs(b[1] - ft) ? l : b))[0];
+  console.assert(levelFor(2500) === 925 && levelFor(4500) === 850 && levelFor(0) === 1000 && MODELS.length === 4, 'levelFor / MODELS');
   window.AWW = {
     map, L, esc, openWin, getLive, getJSON, distKm, IS_EXT, fmtT, fl, isActive, notamColor, altFt,
-    metars, tafs, metHist, aptByIcao, APTS, SOURCES, minimaCheck, xwWorst, airac, cmpCells, metarTrend, tafBarHtml, tafHtml, favs, showAerodrome: (i) => showAerodrome(i),
+    metars, tafs, metHist, aptByIcao, APTS, SOURCES, minimaCheck, xwWorst, airac, MODELS, PLEVELS, levelFor, cmpCells, metarTrend, tafBarHtml, tafHtml, favs, showAerodrome: (i) => showAerodrome(i),
     get camStatus() { return camSt; },
     showStack: (la, lo, t) => showStack(la, lo, t),
     get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,

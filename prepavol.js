@@ -2108,7 +2108,7 @@
     // réserve météo : +x % du carburant d'étape si vent de face moyen > 15 kt ou météo en route marginale
     const wxRoute = await routeWeather(pts, legs, depT, f.ft).catch((e) => ({ err: e.message }));
     const ens = horizon <= 14 && wxRoute && wxRoute.pts && wxRoute.pts.length ? await ensembleProb(wxRoute.pts).catch((e) => ({ err: e.message })) : null;
-    const conf = horizon <= 10 && wxRoute && wxRoute.pts && wxRoute.pts.length ? await modelConfidence(wxRoute.pts).catch((e) => ({ err: e.message })) : null;
+    const conf = horizon <= 10 && wxRoute && wxRoute.pts && wxRoute.pts.length ? await modelConfidence(wxRoute.pts, f.ft).catch((e) => ({ err: e.message })) : null;
     const aq = horizon < 4 && wxRoute && wxRoute.pts ? await airQuality(wxRoute.pts).catch((e) => { console.warn('qualité de l\'air', e); return null; }) : null;
     const head = totDist ? legs.reduce((s, lg) => s + (lg.wind ? lg.wind.spd * Math.cos(rad(lg.wind.dir - lg.tc)) : 0) * lg.dist, 0) / totDist : 0;
     const wxWhy = [head > 15 && `vent de face moyen ${Math.round(head)} kt`, wxRoute && wxRoute.worst >= 1 && `météo « ${WXTXT[wxRoute.worst]} »`].filter(Boolean);
@@ -2233,7 +2233,7 @@
   }
   const WXCOL = ['#2ecc40', '#ff9f0a', '#ff3b30'], WXTXT = ['VFR favorable', 'VFR marginal', 'VFR défavorable'];
   // ---------- indice de confiance : mêmes points / heures vus par 3 modèles (Open-Meteo « seamless » : AROME/ARPEGE, ICON, GFS)
-  const MODELS = { meteofrance_seamless: 'Météo-France', icon_seamless: 'ICON', gfs_seamless: 'GFS' };
+  const MODELS = Object.fromEntries(A.MODELS.map(([id, short]) => [id, short]));   // la même liste que « Mesurer » (map.js)
   // v : [{ m, base (ft sol, null = pas de couche basse ≥ 50 %), wind (kt), vis (m) }] -> raisons du désaccord
   function modelSpread(v) {
     const why = [], ft = (x) => (x.base == null ? 'pas de plafond bas' : `~${x.base} ft`);
@@ -2247,17 +2247,19 @@
   }
   console.assert(modelSpread([{ m: 'gfs_seamless', base: 600, wind: 8 }, { m: 'icon_seamless', base: null, wind: 10 }]).length === 1 && !modelSpread([{ m: 'gfs_seamless', base: 2400, wind: 8 }, { m: 'icon_seamless', base: null, wind: 12 }]).length
     && modelSpread([{ m: 'gfs_seamless', base: null, wind: 5, vis: 3000 }, { m: 'icon_seamless', base: null, wind: 18, vis: 20000 }]).length === 2, 'modelSpread');
-  async function modelConfidence(wpts) {
+  async function modelConfidence(wpts, ft = 2500) {
     const n = Math.min(8, wpts.length), S = Array.from({ length: n }, (_, i) => wpts[Math.round(i * (wpts.length - 1) / Math.max(1, n - 1))]);
-    const days = [...new Set(S.map((x) => x.at.toISOString().slice(0, 10)))].sort(), M = Object.keys(MODELS);
+    // niveau de pression commun aux 4 modèles (ECMWF n'a pas 975, 950, 900 ni 800 hPa : à vérifier sur Open-Meteo)
+    const days = [...new Set(S.map((x) => x.at.toISOString().slice(0, 10)))].sort(), M = Object.keys(MODELS), lv = A.PLEVELS.filter(([p]) => [1000, 925, 850, 700].includes(p)).reduce((a, l) => (Math.abs(l[1] - ft) < Math.abs(a[1] - ft) ? l : a))[0];
     let d = await omFetch(`https://api.open-meteo.com/v1/forecast?latitude=${S.map((x) => x.p[0].toFixed(3)).join(',')}&longitude=${S.map((x) => x.p[1].toFixed(3)).join(',')}`
-      + `&hourly=temperature_2m,dew_point_2m,cloud_cover_low,wind_speed_10m,visibility&models=${M.join(',')}&wind_speed_unit=kn&timezone=UTC&start_date=${days[0]}&end_date=${days[days.length - 1]}`);
+      + `&hourly=temperature_2m,dew_point_2m,cloud_cover_low,wind_speed_10m,visibility,precipitation,wind_speed_${lv}hPa,wind_direction_${lv}hPa&models=${M.join(',')}&wind_speed_unit=kn&timezone=UTC&start_date=${days[0]}&end_date=${days[days.length - 1]}`);
     if (!Array.isArray(d)) d = [d];
     const pts = S.map((x, i) => {
       const h = d[i].hourly, k = h.time.indexOf(roundHour(x.at)), g = (v, m) => (k < 0 ? null : (h[`${v}_${m}`] || [])[k] ?? null);
       const v = M.map((m) => { const T = g('temperature_2m', m), Td = g('dew_point_2m', m), low = g('cloud_cover_low', m);
-        return { m, base: low != null && low >= 50 && T != null && Td != null ? Math.max(0, Math.round((T - Td) * 4) * 100) : null, wind: g('wind_speed_10m', m), vis: g('visibility', m), ok: T != null }; }).filter((y) => y.ok);
-      return { along: x.along, at: x.at, n: v.length, why: v.length > 1 ? modelSpread(v) : [] };
+        return { m, base: low != null && low >= 50 && T != null && Td != null ? Math.max(0, Math.round((T - Td) * 4) * 100) : null, wind: g('wind_speed_10m', m), vis: g('visibility', m),
+          rr: g('precipitation', m), ws: g(`wind_speed_${lv}hPa`, m), wd: g(`wind_direction_${lv}hPa`, m), ok: T != null }; }).filter((y) => y.ok);
+      return { along: x.along, at: x.at, leg: x.leg, v, lv, n: v.length, why: v.length > 1 ? modelSpread(v) : [] };
     });
     const bad = pts.filter((x) => x.why.length);
     return { pts, bad, n: Math.max(0, ...pts.map((x) => x.n)) };
@@ -2289,6 +2291,28 @@
     const worst = e.pts.map((v, i) => ({ v, x: e.at[i] })).sort((a, c) => a.v - c.v)[0];
     return `<div class="${e.both >= 80 ? 'okk' : 'warn'}">📊 <b>Probabilité VFR</b> (${e.n} scénarios ECMWF) : <b>${e.both} %</b> de chances d'avoir partout un plafond au-dessus de 1500 ft sol et des rafales sous 25 kt à l'heure de passage
       (plafond seul : ${e.ceil} %, rafales seules : ${e.gust} %)${worst && worst.v < 90 ? ` · point le plus incertain vers ${worst.x.along.toFixed(0)} NM (${utc(worst.x.at)}) : ${worst.v} %` : ''}. Plafond estimé par l'écart température / point de rosée, indicatif.</div>`; };
+  // modèles par branche : pire valeur de chaque modèle sur les points comparés de la branche (vent au niveau le plus fort, base la plus basse, pluie la plus forte)
+  function legModels(c, nLegs) {
+    return Array.from({ length: nLegs }, (_, i) => {
+      const ps = ((c && c.pts) || []).filter((p) => p.leg === i);
+      return Object.keys(MODELS).map((m) => {
+        const xs = ps.map((p) => (p.v || []).find((y) => y.m === m)).filter(Boolean); if (!xs.length) return { m, none: true };
+        const w = xs.filter((y) => y.ws != null).reduce((a, y) => (!a || y.ws > a.ws ? y : a), null), bs = xs.map((y) => y.base).filter((y) => y != null);
+        const rs = xs.map((y) => y.rr).filter((y) => y != null);
+        return { m, ws: w ? Math.round(w.ws) : null, wd: w && w.wd != null ? Math.round(w.wd) : null, base: bs.length ? Math.min(...bs) : null, rr: rs.length ? Math.max(...rs) : null };
+      });
+    });
+  }
+  console.assert((() => { const c = { pts: [{ leg: 0, v: [{ m: 'gfs_seamless', ws: 12, wd: 270, base: 1800, rr: 0 }, { m: 'icon_seamless', ws: 20, wd: 250, base: null, rr: 0.4 }] }, { leg: 0, v: [{ m: 'gfs_seamless', ws: 18, wd: 280, base: 900, rr: 1.2 }] }] };
+    const r = legModels(c, 2), g = r[0].find((x) => x.m === 'gfs_seamless'), i = r[0].find((x) => x.m === 'icon_seamless');
+    return g.ws === 18 && g.wd === 280 && g.base === 900 && g.rr === 1.2 && i.base === null && i.rr === 0.4 && r[0].find((x) => x.m === 'ecmwf_ifs025').none && r[1].every((x) => x.none)
+      && legModels({ pts: [{ leg: 0, v: [{ m: 'gfs_seamless', ws: 10, wd: null, rr: null }] }] }, 1)[0].find((x) => x.m === 'gfs_seamless').rr === null; })(), 'legModels');
+  const legModelsHtml = (b) => { const c = b.conf; if (!c || c.err || !c.pts || !c.pts.some((p) => p.v && p.v.length)) return '';
+    const rows = legModels(c, b.legs.length), M = Object.keys(MODELS), lv = c.pts[0].lv;
+    const cell = (x) => (x.none ? '<td class="meta">–</td>' : `<td${(x.base != null && x.base < 1500) || x.rr >= 1 ? ' style="color:#ff9f0a"' : ''}>${x.ws != null ? `${x.wd != null ? String(x.wd).padStart(3, '0') + '°' : '?'}/${x.ws} kt` : '?'}<br><small>${x.base != null ? `base ~${x.base} ft sol` : 'pas de plafond bas'} · ${x.rr == null ? 'pluie ?' : x.rr >= 0.1 ? `pluie ${x.rr} mm/h` : 'sec'}</small></td>`);
+    return `<details><summary><b>Modèles par branche</b> (${M.length} modèles, vent à ${lv} hPa)</summary><table class="legs"><tr><th>Branche</th>${M.map((m) => `<th>${esc(MODELS[m])}</th>`).join('')}</tr>
+      ${rows.map((r, i) => `<tr><td>${esc(b.legs[i].from)}→${esc(b.legs[i].to)}</td>${r.map(cell).join('')}</tr>`).join('')}</table>
+      <p class="meta">Pire valeur de chaque modèle sur les points comparés de la branche (heure de passage). En orange : base sous 1500 ft sol ou pluie d'au moins 1 mm/h. « – » : pas de point comparé sur cette branche ou modèle sans donnée.</p></details>`; };
   const confHtml = (b) => { const c = b.conf; if (!c || c.err || c.n < 2) return '';
     return c.bad.length ? `<div class="warn">🎲 <b>Prévision incertaine</b> : les modèles (${Object.values(MODELS).join(', ')}) ne sont pas d'accord sur ${c.bad.length} des ${c.pts.length} points comparés — ${esc(c.bad.slice(0, 3).map((x) => `vers ${x.along.toFixed(0)} NM (${utc(x.at)}) : ${x.why.join(' ; ')}`).join(' · '))}. Prévoir une marge, regarder les webcams et la TEMSI avant de partir.</div>`
       : `<p class="meta">🎲 Confiance : ${c.n} modèles (${Object.values(MODELS).join(', ')}) d'accord sur le plafond, le vent et la visibilité aux ${c.pts.length} points comparés.</p>`; };
@@ -3792,7 +3816,7 @@
       const f = readForm(), b0 = lastTrip && lastTrip[0]; if (!b0) { prog.textContent = 'Calcule d\'abord la route.'; return; }
       const L0 = landmarkRoute(b0, 12, 6), variants = [['Directe', { ...f, wps: '', avoid: 'p+rtba', stages: '', rt: false }], ['VFR facile', { ...f, wps: '', avoid: 'easy', stages: '', rt: false }]];
       if (L0.length) variants.push(['Par repères', { ...f, wps: L0.map((c) => c.tok).join(' '), avoid: 'p+rtba', stages: '', rt: false, exit: 'none', entry: 'auto' }]);
-      const res = [];
+      const res = [['Préparée', f, b0]];   // la route du formulaire (personnalisée ou non), déjà calculée
       for (const [n, fv] of variants) { prog.textContent = `Comparaison des routes : ${n}…`; const t = await buildTrip(fv); res.push([n, fv, t[0]]); }
       const row = (l, f2) => `<tr><td style="text-align:left">${l}</td>${res.map(([, , b]) => `<td>${f2(b)}</td>`).join('')}</tr>`;
       $('#pf-out').insertAdjacentHTML('afterbegin', `<h4>Comparaison des routes</h4><table class="legs"><tr><th></th>${res.map(([n]) => `<th>${esc(n)}</th>`).join('')}</tr>
@@ -3800,12 +3824,23 @@
         ${row('Espaces traversés à l\'altitude prévue', (b) => (b.vprofile ? b.vprofile.conflicts.length : '?'))}${row('Zones R / D / ZRT traversées', (b) => b.zones.filter((x) => x.crossed && x.below && x.z.type !== 'P').length)}
         ${row('Relief max', (b) => (b.vprofile ? b.vprofile.maxTer + ' ft' : '?'))}${row('Plus loin d\'un terrain', (b) => Math.max(...diversions(b).map((x) => x.worst.d)).toFixed(0) + ' NM')}
         ${row('Branches sans altitude possible', (b) => (b.optAlt ? b.optAlt.plan.filter((c) => c.hard.length).length : '?'))}
+        ${row('Vent moyen dans l\'axe', (b) => { const h = meanHead(b); return h == null ? '?' : h >= 0 ? `face ${h} kt` : `arrière ${-h} kt`; })}
+        ${row('Météo de route (modèle)', (b) => (b.wxRoute && b.wxRoute.pts ? `<span style="color:${WXCOL[b.wxRoute.worst]}">${WXTXT[b.wxRoute.worst]}</span>` : '?'))}
+        ${row('Alertes bloquantes (⛔) / autres', (b) => { const al = alertsOf(b), k = al.filter((x) => x.startsWith('⛔')).length; return `${k} / ${al.length - k}`; })}
+        ${row('NOTAM en route / obstacles', (b) => `${(b.enroute || []).length} / ${(b.obst || []).length}`)}${row('SUP AIP près de la route', (b) => (b.sups || []).length)}
         <tr><td></td>${res.map(([n], i) => `<td><button class="btn" data-route="${i}">Choisir</button></td>`).join('')}</tr></table>
         <p class="meta">Même avion, même altitude, même heure. « Choisir » remplit le formulaire avec cette route et recalcule.</p>`);
       document.querySelectorAll('#pf-out [data-route]').forEach((el) => el.addEventListener('click', () => { const fv = res[+el.dataset.route][1]; $('#pf-wps').value = fv.wps; $('#pf-avoid').value = fv.avoid; if (fv.exit === 'none') $('#pf-exit').value = 'none'; run(false); }));
       prog.textContent = '';
     } catch (e) { console.error(e); prog.textContent = e.message || String(e); }
   }
+
+  // vent moyen dans l'axe (kt, + = de face), pondéré par la distance de chaque branche ; null si une vitesse sol manque
+  function meanHead(b) {
+    if (!b.legs.length || b.legs.some((l) => l.gs == null) || !b.totDist) return null;
+    return Math.round(b.legs.reduce((s, l) => s + (b.f.tas - l.gs) * l.dist, 0) / b.totDist);
+  }
+  console.assert(meanHead({ f: { tas: 100 }, totDist: 30, legs: [{ gs: 90, dist: 20 }, { gs: 110, dist: 10 }] }) === 3 && meanHead({ f: { tas: 100 }, totDist: 10, legs: [{ gs: null, dist: 10 }] }) === null, 'meanHead');
 
   // ---------- terrains de déroutement le long de la route
   const DIVERT_NM = 15;
@@ -4457,6 +4492,7 @@
       ${routeCamsHtml(b)}
       ${ensHtml(b)}
       ${confHtml(b)}
+      ${legModelsHtml(b)}
       <h4>GRAMET — coupe météo de la route</h4>
       ${b.gramet && !b.gramet.err ? `<canvas id="pf-gramet${sfx}" class="gramet-cv" width="1000" height="470"></canvas>` : ''}
       <p class="meta">${PV.grametSummary(b.gramet, b)} Modèle Open-Meteo à l'heure de passage.</p>

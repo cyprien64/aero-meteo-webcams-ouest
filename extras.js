@@ -123,14 +123,7 @@
   }
   A.distNm = distNm; A.bearing = bearing;
   console.assert(Math.abs(distNm([43.38, -0.42], [43.47, -1.52]) - 48.2) < 0.5 && Math.round(bearing([0, 0], [0, 1])) === 90, 'distNm / bearing');
-  const MODELS = [
-    ['meteofrance_seamless', 'Météo-France (AROME / ARPEGE)'],
-    ['ecmwf_ifs025', 'ECMWF (européen)'],
-    ['icon_seamless', 'ICON (DWD, allemand)'],
-    ['gfs_seamless', 'GFS (NOAA, américain)'],
-  ];
-  const LEVELS = [[1000, 360], [975, 1050], [950, 1770], [925, 2500], [900, 3240], [850, 4780], [800, 6400], [700, 9880]];
-  const levelFor = (ft) => LEVELS.reduce((b, l) => Math.abs(l[1] - ft) < Math.abs(b[1] - ft) ? l : b)[0];
+  const MODELS = A.MODELS.map(([id, , long]) => [id, long]), levelFor = A.levelFor;   // une seule liste de modèles (map.js)
   // triangle des vitesses : vent (d'où il vient, kt) → vitesse sol et dérive
   function gsOf(tc, tas, wdir, wspd) {
     const wa = rad(wdir - tc);
@@ -528,7 +521,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 98, items: [
+  const NEWS = { v: 99, items: [
+    'Une seule liste de 4 modèles (Météo-France, ECMWF, ICON, GFS) pour « Mesurer » et la confiance de la préparation (ECMWF y entre). Onglet Météo du résultat : « Modèles par branche » (vent à l\'altitude, base, pluie de chaque modèle). « Comparer les routes » montre aussi la route préparée, le vent moyen dans l\'axe, la météo de route, les alertes, les NOTAM et SUP AIP.',
     'Coupe verticale : calques à cocher (espaces et zones, nuages et 0 °C, vent, précipitations, observé METAR, météo de route), boutons − / + pour essayer une autre altitude (espaces pénétrés et marge sur le relief recalculés), et sous le curseur l\'origine de chaque valeur (modèle de terrain, SIA, Open-Meteo).',
     'Préparation : « Synthèse du briefing » en haut du résumé, en 5 rubriques (dégradations, vigilance, incertitudes, à vérifier, favorable). Les secteurs dégradés de la route sont regroupés (« de 40 à 65 NM : plafond bas »). Le PDF a une page « Sources et validités » : d\'où vient chaque donnée, quand elle a été émise, jusqu\'à quand elle vaut, et le cycle AIRAC à la date du vol.',
     'La barre des boutons a maintenant 7 sections : Couches (la carte), Terrains (leur météo), Pistes, Profil (vertical), Préparer, Historique (briefings) et État (des données). Les autres boutons restent à leur place.',

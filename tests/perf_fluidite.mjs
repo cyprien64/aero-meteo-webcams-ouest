@@ -6,11 +6,12 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 
+const TWEAK = (process.env.TWEAK || '').split(',');
 const ROOT = process.argv[2] || '_site', PORT = +(process.argv[3] || 8795), NAME = process.env.BROWSER || 'chromium', MOBILE = !!process.env.MOBILE;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 const server = createServer(async (req, res) => {
   const p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
-  try { const b = await readFile(join(ROOT, p.endsWith('/') ? p + 'index.html' : p)); res.writeHead(200, { 'Content-Type': TYPES[extname(p)] || 'application/octet-stream' }); res.end(b); } catch { res.writeHead(404); res.end(); }
+  try { let b = await readFile(join(ROOT, p.endsWith('/') ? p + 'index.html' : p)); if (TWEAK.includes('noanim') && /markercluster[^/]*\.js$/.test(p)) b = Buffer.concat([b, Buffer.from('\nL.MarkerClusterGroup.prototype.options.animate = false;')]); res.writeHead(200, { 'Content-Type': TYPES[extname(p)] || 'application/octet-stream' }); res.end(b); } catch { res.writeHead(404); res.end(); }
 }).listen(PORT);
 let pw;
 try { pw = await import('playwright'); } catch { pw = await import('playwright-core'); }
@@ -37,12 +38,14 @@ const page = await ctx.newPage();
 const errs = []; page.on('pageerror', (e) => errs.push(e.message));
 if (+process.env.CPU > 1 && NAME === 'chromium') await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
 await page.goto(`http://localhost:${PORT}/map.html`);
+const CSS = { noblur: '* { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }', nofilter: '.leaflet-pane * { filter: none !important; box-shadow: none !important; }' };
+for (const t of TWEAK) if (CSS[t]) await page.addStyleTag({ content: CSS[t] });
 await page.waitForTimeout(12000);   // données, couches et regroupements chargés
 const W = MOBILE ? 390 : 1280, H = MOBILE ? 844 : 800, cx = W / 2, cy = H * 0.62;
 const sum = summary.toString();
 async function measure(name, fn) {
   const t0 = await page.evaluate(() => performance.now());
-  const note = await fn(); await page.waitForTimeout(300);
+  let note; try { note = await fn(); } catch (e) { note = 'erreur : ' + e.message.split('\n')[0]; } await page.waitForTimeout(300);
   const r = await page.evaluate(([t0, s]) => { const summary = (0, eval)(`(${s})`); return summary(window.__f.filter((t) => t >= t0), window.__lt.filter(([x]) => x >= t0).map(([, d]) => d)); }, [t0, sum]).catch(() => null);
   console.log(r ? `${name.padEnd(22)} ${String(r.fps).padStart(3)} img/s · pire image ${String(r.worst).padStart(4)} ms · images > 50 ms : ${String(r.janky).padStart(3)} · tâches longues ${r.lt} (${r.ltMs} ms)${note ? ' · ' + note : ''}` : `${name} : mesure impossible`);
 }
@@ -53,9 +56,9 @@ const drag = async (dx, dy) => {
   await page.mouse.up();
 };
 if (await page.locator('#detail').isVisible()) { await page.click('#detail-close'); await page.waitForTimeout(500); }   // « Quoi de neuf ? » ouvert au démarrage
-console.log(`== ${NAME}${MOBILE ? ' (téléphone simulé)' : ''}, toutes couches, ${ROOT}`);
+console.log(`== ${NAME}${MOBILE ? ' (téléphone simulé)' : ''}${TWEAK[0] ? ' [' + TWEAK.join(',') + ']' : ''}, toutes couches, ${ROOT}`);
 await measure('carte : déplacement', async () => { for (let k = 0; k < 4; k++) await drag(k % 2 ? -6 : 6, k % 2 ? -2 : 2); });
-await measure('carte : zoom', async () => { await page.mouse.move(cx, cy); for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, i < 3 ? -120 : 120); await page.waitForTimeout(400); } });
+await measure('carte : zoom', async () => { if (MOBILE) return 'non mesuré (pas de molette)'; await page.mouse.move(cx, cy); for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, i < 3 ? -120 : 120); await page.waitForTimeout(400); } });
 await measure('panneau : défilement', async () => {
   const bb = await page.locator('#panel-body').boundingBox().catch(() => null); if (!bb || bb.height < 50) return 'panneau fermé';
   await page.mouse.move(bb.x + bb.width / 2, bb.y + Math.min(bb.height / 2, 250));

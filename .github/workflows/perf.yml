@@ -32,5 +32,6 @@ jobs:
         run: |
           for s in ../ref/_site _site; do BROWSER=webkit node tests/perf_fluidite.mjs $s || true; done
           for s in ../ref/_site _site; do BROWSER=webkit MOBILE=1 node tests/perf_fluidite.mjs $s || true; done
+          for t in noanim noblur nofilter noanim,noblur,nofilter; do TWEAK=$t BROWSER=webkit node tests/perf_fluidite.mjs _site || true; done
       - name: Mesure Chromium
         run: for s in ../ref/_site _site; do node tests/perf_fluidite.mjs $s || true; done

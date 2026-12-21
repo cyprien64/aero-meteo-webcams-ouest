@@ -3835,12 +3835,13 @@
     } catch (e) { console.error(e); prog.textContent = e.message || String(e); }
   }
 
-  // vent moyen dans l'axe (kt, + = de face), pondéré par la distance de chaque branche ; null si une vitesse sol manque
+  // vent moyen dans l'axe (kt, + = de face), pondéré par la distance de chaque branche ; null si une branche n'a pas de vent prévu (jamais « 0 kt » par défaut)
   function meanHead(b) {
-    if (!b.legs.length || b.legs.some((l) => l.gs == null) || !b.totDist) return null;
-    return Math.round(b.legs.reduce((s, l) => s + (b.f.tas - l.gs) * l.dist, 0) / b.totDist);
+    if (!b.legs.length || b.legs.some((l) => !l.wind) || !b.totDist) return null;
+    return Math.round(b.legs.reduce((s, l) => s + l.wind.spd * Math.cos(rad(l.wind.dir - l.tc)) * l.dist, 0) / b.totDist);
   }
-  console.assert(meanHead({ f: { tas: 100 }, totDist: 30, legs: [{ gs: 90, dist: 20 }, { gs: 110, dist: 10 }] }) === 3 && meanHead({ f: { tas: 100 }, totDist: 10, legs: [{ gs: null, dist: 10 }] }) === null, 'meanHead');
+  console.assert(meanHead({ totDist: 30, legs: [{ wind: { dir: 270, spd: 15 }, tc: 270, dist: 20 }, { wind: { dir: 90, spd: 15 }, tc: 270, dist: 10 }] }) === 5
+    && meanHead({ totDist: 10, legs: [{ wind: null, tc: 90, dist: 10 }] }) === null, 'meanHead');
 
   // ---------- terrains de déroutement le long de la route
   const DIVERT_NM = 15;

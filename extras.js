@@ -494,7 +494,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 93, items: [
+  const NEWS = { v: 94, items: [
+    'Fiche terrain : « Analyse des pistes ». Une rose montre les pistes, le vent, son secteur variable et la meilleure piste ; le tableau donne face, arrière et travers (classique et pire cas, ta limite personnelle). Les pistes de la VAC sont croisées avec OurAirports : vert si les deux sont d\'accord, orange sinon (à vérifier sur la VAC).',
     'Nouveau : « Météo des terrains », un tableau de bord de tes favoris (ou des terrains autour d\'un terrain ou de ta position) : METAR décodé et son âge (vert, orange, rouge), TAF heure par heure avec ses évolutions, heure d\'émission et validité, vent des dernières 24 h, webcam la plus proche avec l\'heure de son image.',
     'Fiabilité : quand le site affiche une copie gardée sur l\'appareil (hors ligne, réseau lent ou serveur météo saturé), il le dit maintenant, avec l\'heure de la copie, sous l\'état des METAR et dans la ligne « Données » de la préparation. Les sources météo sont citées (Open-Meteo, MET Norway, SIA), et les seuils « données anciennes » sont les mêmes partout (data/quality.json).',
     'Vent traversier : le vent traversier démontré de l\'avion (manuel de vol) est donné comme une information, plus comme une limite. Chaque piste montre aussi le pire cas : direction ±10°, secteur variable du METAR (ex. « 200V280 ») et rafales. Seule ta limite personnelle (minimums d\'une fiche terrain) arrête la préparation.',

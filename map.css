@@ -837,3 +837,7 @@ table.legs.where td:first-child .btn { padding: 4px 10px; font-weight: 700; }
 .dash-spark { width: 100%; height: 44px; margin-top: 4px; } .dash-spark polyline { fill: none; stroke: #0a84ff; stroke-width: 1.5; } .dash-spark circle { fill: #ff9f0a; }
 .dash-spark text { fill: var(--muted); font: 8px system-ui, sans-serif; } .dash-spark rect.c-VFR { fill: #a6e36b; } .dash-spark rect.c-MVFR { fill: #0a84ff; } .dash-spark rect.c-IFR { fill: #ff453a; } .dash-spark rect.c-LIFR { fill: #bf5af2; } .dash-spark rect.c-UNK { fill: #8a8f94; }
 .dash-cam { margin: 6px 0 0; } .dash-cam img { width: 100%; max-height: 140px; object-fit: cover; border-radius: 8px; } .dash-cam figcaption { font-size: 12px; color: var(--muted); }
+/* analyse des pistes (fiche terrain) */
+.rwy-an { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; } .rwy-an .rwy-w { flex: 1 1 240px; }
+.rwy-rose { width: 120px; height: 120px; flex: 0 0 120px; } .rr-c { fill: none; stroke: var(--line2); } .rr-rwy { fill: #3a3a3c; stroke: #fff; stroke-width: .6; } .rr-best { fill: #2d6a3e; stroke: #a6e36b; stroke-width: .8; }
+.rr-var { fill: rgba(10,132,255,.18); stroke: #0a84ff; stroke-width: .6; stroke-dasharray: 2 2; }

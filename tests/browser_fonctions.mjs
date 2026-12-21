@@ -46,6 +46,7 @@ for (const name of (process.env.BROWSERS || 'chromium,webkit').split(',')) {
     const f = await page.evaluate(() => ({ t: document.body.innerText, trend: (document.querySelector('.ad-trend') || {}).innerText || '', rwy: !!document.querySelector('table.rwy-w'), cmp: !!document.getElementById('ad-cmp') }));
     if (!/Tendance sur [23] h/.test(f.trend) || !/dégradation/.test(f.trend)) say(`${tag} : tendance LFBP attendue « dégradation », reçu « ${f.trend} »`);
     if (!f.rwy || !/QFU 305/.test(f.t)) say(`${tag} : pas de tableau de vent par piste (QFU 125 / 305 attendus)`);
+    if (!/Analyse des pistes/i.test(f.t) || !/VAC seule|OurAirports/.test(f.t)) say(`${tag} : fiche LFBP sans « Analyse des pistes » ni qualité de la donnée`);
     if (f.rwy && !/pire cas/.test(f.t)) say(`${tag} : tableau de vent par piste sans « pire cas » (rafales 30 kt)`);
     if (!f.cmp) { say(`${tag} : bouton Comparer absent`); await ctx.close(); continue; }
     await page.click('#ad-cmp'); await page.waitForTimeout(800);

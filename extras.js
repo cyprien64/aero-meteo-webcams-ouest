@@ -521,7 +521,10 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 100, items: [
+  const NEWS = { v: 101, items: [
+    'Préparation : le verdict tient compte du centrage. Hors limites au décollage ou à l\'atterrissage : « Ne pas partir ». Centrage non calculé ou non vérifiable : « À surveiller ».',
+    'Vent : le secteur variable des METAR (ex. 240V300) est aussi lu dans les METAR collectés par le site. Le vent traversier « pire cas », la rose des pistes et tes minimums en tiennent compte.',
+    'Lisibilité : textes de 11 px minimum, zones de fermeture plus grandes, pastilles d\'état lisibles en thème clair. Sur téléphone, la fiche prend la hauteur de son contenu et la barre du haut montre qu\'elle défile.',
     'METAR et TAF en direct par le relais du site (Cloudflare) au lieu d\'un appel de chaque navigateur à MET Norway : réponses partagées 5 min, et retour automatique à l\'appel direct si le relais ne répond pas.',
     'Une seule liste de 4 modèles (Météo-France, ECMWF, ICON, GFS) pour « Mesurer » et la confiance de la préparation (ECMWF y entre). Onglet Météo du résultat : « Modèles par branche » (vent à l\'altitude, base, pluie de chaque modèle). « Comparer les routes » montre aussi la route préparée, le vent moyen dans l\'axe, la météo de route, les alertes, les NOTAM et SUP AIP.',
     'Coupe verticale : calques à cocher (espaces et zones, nuages et 0 °C, vent, précipitations, observé METAR, météo de route), boutons − / + pour essayer une autre altitude (espaces pénétrés et marge sur le relief recalculés), et sous le curseur l\'origine de chaque valeur (modèle de terrain, SIA, Open-Meteo).',

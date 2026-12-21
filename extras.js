@@ -30,6 +30,16 @@
   // prepavol.js (500 ko) n'est plus lu à l'ouverture : le premier clic le charge, puis le clic est rejoué
   let prepP = null;
   const addScript = (src) => new Promise((ok, ko) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => ko(new Error(`${src} introuvable`)); document.head.appendChild(el); });
+  // tableau de bord météo des terrains (sec-dash.js), chargé au premier clic
+  let dashP = null;
+  const loadDash = () => window.AWW_DASH ? Promise.resolve() : swNew ? Promise.reject(new Error('nouvelle version : recharger la page'))
+    : dashP || (dashP = addScript('sec-dash.js').then(() => { if (!window.AWW_DASH) throw new Error('sec-dash.js non chargé'); }).catch((e) => { dashP = null; throw e; }));
+  {
+    const q = document.querySelector('.quick'), b = document.createElement('button');
+    b.id = 'q-dash'; b.title = 'METAR, TAF, tendance et webcams de tes terrains favoris ou autour d\'un terrain';
+    b.innerHTML = '<b><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></b>Météo des terrains';
+    if (q) { q.appendChild(b); b.addEventListener('click', () => loadDash().then(() => window.AWW_DASH.open()).catch((e) => { console.warn('tableau de bord', e); alert(swNew ? 'Nouvelle version installée : recharge la page.' : 'Le tableau de bord n\'a pas pu se charger (réseau ?). Réessaie dans un instant.'); })); }
+  }
   const loadPrep = window.AWW_loadPrep = () => window.AWW_PREP ? Promise.resolve() : swNew ? Promise.reject(new Error('nouvelle version : recharger la page')) : prepP || (prepP = window.AWW_LOG.task('Préparation de vol', () => addScript('data/aircraft.js').then(() => addScript('prepavol.js')).then(() => addScript('prep-coupes.js')).then(() => addScript('prep-envol.js')).then(() => addScript('prep-docs.js')))
     .then(() => { if (window.AWW_PREP) return; prepP = null; alert('La préparation de vol n\'a pas pu se charger (réseau ?). Réessaie dans un instant.'); throw new Error('prepavol.js non chargé'); }));   // LOG.task ne rejette jamais : on regarde le drapeau
   // nouvelle version installée pendant que la page était ouverte : la carte en mémoire est l'ancienne, la préparation serait la nouvelle ;
@@ -484,7 +494,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 92, items: [
+  const NEWS = { v: 93, items: [
+    'Nouveau : « Météo des terrains », un tableau de bord de tes favoris (ou des terrains autour d\'un terrain ou de ta position) : METAR décodé et son âge (vert, orange, rouge), TAF heure par heure avec ses évolutions, heure d\'émission et validité, vent des dernières 24 h, webcam la plus proche avec l\'heure de son image.',
     'Fiabilité : quand le site affiche une copie gardée sur l\'appareil (hors ligne, réseau lent ou serveur météo saturé), il le dit maintenant, avec l\'heure de la copie, sous l\'état des METAR et dans la ligne « Données » de la préparation. Les sources météo sont citées (Open-Meteo, MET Norway, SIA), et les seuils « données anciennes » sont les mêmes partout (data/quality.json).',
     'Vent traversier : le vent traversier démontré de l\'avion (manuel de vol) est donné comme une information, plus comme une limite. Chaque piste montre aussi le pire cas : direction ±10°, secteur variable du METAR (ex. « 200V280 ») et rafales. Seule ta limite personnelle (minimums d\'une fiche terrain) arrête la préparation.',
     '« Où voler ? » marche dès la première fois (départ = ton terrain de l\'accueil) : la liste s\'affiche devant toi, touche un terrain pour préparer le vol, change la durée en un toucher (30 min à 2 h).',

@@ -373,7 +373,7 @@ table.ms td.dv { color: #ffb340; font-weight: 700; }
 .prep-actions .btn { padding: 9px 14px; border-radius: 999px; }
 .prep-form input, .prep-form select, input[type=search], select { border-radius: 12px; }
 details.sec { border-radius: 16px; padding: 2px 14px 12px; }
-.quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 12px; }
+.quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; margin: 0 0 12px; }
 .quick button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 4px 10px; border-radius: 16px; border: 1px solid var(--line2); background: var(--card);
   color: var(--text); font: 600 12px/1.2 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; cursor: pointer; transition: transform .12s, background .15s; }
 .quick button b { font-size: 22px; line-height: 1; }
@@ -824,3 +824,16 @@ ul.ppr, .notam pre, .notam-win, table.legs, table.ms, #tslider .ts-why, .hello .
 /* « Où voler ? » : durées en un toucher, nom du terrain lisible à côté de son bouton */
 .where-min { align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0; font-size: 13px; }
 table.legs.where td:first-child .btn { padding: 4px 10px; font-weight: 700; }
+/* tableau de bord météo des terrains (sec-dash.js) */
+#detail.wide { width: min(1000px, calc(100% - 16px - var(--sal) - var(--sar))); }
+.dash-f { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; } .dash-f select, .dash-f input { min-height: 36px; width: auto; flex: 1 1 130px; margin: 0; } .dash-f input { flex-basis: 70px; }
+.dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.dash-card { border: 1px solid var(--line2); border-left-width: 5px; border-radius: 12px; padding: 8px 10px; background: var(--card); min-width: 0; }
+.dash-card[data-cat="VFR"] { border-left-color: #a6e36b; } .dash-card[data-cat="MVFR"] { border-left-color: #0a84ff; } .dash-card[data-cat="IFR"] { border-left-color: #ff453a; } .dash-card[data-cat="LIFR"] { border-left-color: #bf5af2; }
+.dash-card header { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.dash-card .linkish { background: none; border: 0; color: inherit; font: inherit; padding: 0; text-align: left; cursor: pointer; }
+.dash-card dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 4px 0; font-size: 13px; } .dash-card dt { color: var(--muted); } .dash-card dd { margin: 0; }
+.q { display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: 12px; } .q-ok { background: #1f4d2a; color: #c9f5d3; } .q-mid { background: #5a3d00; color: #ffd98a; } .q-bad { background: #5c1a1a; color: #ffc4c4; }
+.dash-spark { width: 100%; height: 44px; margin-top: 4px; } .dash-spark polyline { fill: none; stroke: #0a84ff; stroke-width: 1.5; } .dash-spark circle { fill: #ff9f0a; }
+.dash-spark text { fill: var(--muted); font: 8px system-ui, sans-serif; } .dash-spark rect.c-VFR { fill: #a6e36b; } .dash-spark rect.c-MVFR { fill: #0a84ff; } .dash-spark rect.c-IFR { fill: #ff453a; } .dash-spark rect.c-LIFR { fill: #bf5af2; } .dash-spark rect.c-UNK { fill: #8a8f94; }
+.dash-cam { margin: 6px 0 0; } .dash-cam img { width: 100%; max-height: 140px; object-fit: cover; border-radius: 8px; } .dash-cam figcaption { font-size: 12px; color: var(--muted); }

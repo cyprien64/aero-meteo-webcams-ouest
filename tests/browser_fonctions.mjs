@@ -55,6 +55,12 @@ for (const name of (process.env.BROWSERS || 'chromium,webkit').split(',')) {
     if (!/hors :/.test(c.t)) say(`${tag} : LFBP (plafond 600 ft, minimum 1000 ft) devrait être « hors » de mes minimums`);
     if (c.w > c.vw + 2) say(`${tag} : défilement horizontal de la page (${c.w} > ${c.vw})`);
     await page.fill('[data-cmp="2"]', 'lfxx'); await page.waitForTimeout(300);   // code inconnu : pas de plantage
+    // tableau de bord météo des terrains (sec-dash.js chargé au clic) : favori LFBT, METAR daté, pas de défilement horizontal
+    await page.evaluate(() => { document.getElementById('detail').hidden = true; document.getElementById('q-dash').scrollIntoView(); });
+    await page.click('#q-dash'); await page.waitForSelector('.dash-card', { timeout: 15000 }).catch(() => say(`${tag} : tableau de bord sans carte de terrain`));
+    const dsh = await page.evaluate(() => ({ t: (document.querySelector('.dash-grid') || {}).innerText || '', w: document.documentElement.scrollWidth, vw: innerWidth }));
+    if (!/LFBT/.test(dsh.t) || !/METAR \d\d:\d\d UTC, il y a/.test(dsh.t)) say(`${tag} : tableau de bord incomplet : ${dsh.t.slice(0, 160).replace(/\s+/g, ' ')}`);
+    if (dsh.w > dsh.vw + 2) say(`${tag} : tableau de bord : défilement horizontal (${dsh.w} > ${dsh.vw})`);
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${name}-${mobile ? 'm' : 'd'}.png` });
     errs.forEach(say);
     console.log(`${name} ${tag} : tendance « ${f.trend} », comparaison ${c.t ? 'affichée' : 'ABSENTE'}, ${errs.length} erreur(s)`);

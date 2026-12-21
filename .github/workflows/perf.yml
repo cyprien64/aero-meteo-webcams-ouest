@@ -7,8 +7,6 @@ on:
       ref:
         description: Version de référence (commit, branche ou étiquette)
         default: origin/main
-  push:
-    branches: ['technique/69-*']
 
 permissions:
   contents: read

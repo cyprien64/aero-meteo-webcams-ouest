@@ -1939,7 +1939,7 @@
   // ---------- API interne pour le module de préparation de vol (flightprep.js) ----------
   window.AWW = {
     map, L, esc, openWin, getLive, getJSON, distKm, IS_EXT, fmtT, fl, isActive, notamColor, altFt,
-    metars, tafs, metHist, aptByIcao, APTS, SOURCES, minimaCheck, xwWorst, cmpCells, metarTrend, tafBarHtml, tafHtml, favs, showAerodrome: (i) => showAerodrome(i),
+    metars, tafs, metHist, aptByIcao, APTS, SOURCES, minimaCheck, xwWorst, airac, cmpCells, metarTrend, tafBarHtml, tafHtml, favs, showAerodrome: (i) => showAerodrome(i),
     get camStatus() { return camSt; },
     showStack: (la, lo, t) => showStack(la, lo, t),
     get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,
@@ -2010,6 +2010,13 @@
   if (window.caches) caches.open('aww-briefings').then((c) => c.keys()).then((k) => { if (k.length) $('#btn-last').hidden = false; }).catch(() => {});
 
   // ---------- Démarrage (chaque chargement est suivi : indicateur en haut de la carte + journal) ----------
+  // cycle AIRAC calculé (cycles de 28 jours depuis le 25/01/2024), le même que scripts/collect.py (airac) ; le SIA fait foi
+  function airac(t = Date.now()) {
+    const ref = Date.UTC(2024, 0, 25), D = 864e5, n = Math.floor((t - ref) / (28 * D)), iso = (x) => new Date(x).toISOString().slice(0, 10);
+    return { debut: iso(ref + n * 28 * D), fin: iso(ref + (n * 28 + 27) * D), suivant: iso(ref + (n + 1) * 28 * D) };
+  }
+  console.assert(JSON.stringify(airac(Date.parse('2026-12-21T12:00:00Z'))) === '{"debut":"2026-11-26","fin":"2026-12-23","suivant":"2026-12-24"}'
+    && airac(Date.parse('2026-12-24T00:00:00Z')).debut === '2026-12-24', 'airac');
   // ---------- état des sources (data/live/status.json écrit par la collecte) : source en échec, suspecte ou trop ancienne
   // seuils : data/quality.json (les mêmes que l'alerte e-mail de scripts/health.py)
   const hAgo = (h) => (h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} jours`);

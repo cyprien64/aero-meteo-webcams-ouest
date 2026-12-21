@@ -252,7 +252,7 @@
     const fit = (t, w) => { t = latin(t); if (doc.getTextWidth(t) <= w) return t; const ws = t.split(' '); while (ws.length > 1 && doc.getTextWidth(ws.join(' ') + ' ...') > w) ws.pop(); return ws.join(' ') + ' ...'; };
     // une couleur par partie du dossier (bandeau, sommaire) pour s'y retrouver d'un coup d'œil
     const SECTIONS = [[/^LOG/, [0, 102, 153], 'Log de navigation'], [/^(CARTE|BANDE|TERRAIN D)/, [0, 128, 120], 'Cartes'], [/^GRAMET/, [92, 72, 160], 'Coupe météo (GRAMET)'],
-      [/^BRIEFING (DÉPART|ARRIVÉE|DÉGAGEMENT)/, [36, 124, 70], 'Terrains'], [/^BRIEFING ROUTE/, [196, 96, 0], 'Route : alertes, météo, NOTAM'], [/^COMPLÉMENTS/, [84, 96, 110], 'Compléments']];
+      [/^BRIEFING (DÉPART|ARRIVÉE|DÉGAGEMENT)/, [36, 124, 70], 'Terrains'], [/^BRIEFING ROUTE/, [196, 96, 0], 'Route : alertes, météo, NOTAM'], [/^COMPLÉMENTS/, [84, 96, 110], 'Compléments'], [/^SOURCES/, [84, 96, 110], 'Sources et validités']];
     const secOf = (sub) => SECTIONS.find(([re]) => re.test(sub)) || SECTIONS[0];
     const toc = [];   // [titre de la page, n° de page] : sommaire de la page de garde
     const bar = (sub) => {
@@ -653,6 +653,16 @@
     else para('Aucune zone RTBA dans le couloir.', { size: 8 });
     const others = b.zones.filter((x) => !x.z.rtba);
     if (others.length) table(['Zone', 'Limites', 'Position', 'Remarques'], others.map((x) => [`${x.z.id} ${x.z.name}`, `${x.z.lower} - ${x.z.upper}`, (x.crossed ? 'TRAVERSÉE' : `à ${x.d.toFixed(0)} NM`) + (x.below ? '' : '\nhors altitude'), (x.z.rmk || '').slice(0, 240)]), { size: 6.8, at: { columnStyles: { 0: { cellWidth: 36 }, 1: { cellWidth: 30 }, 2: { cellWidth: 20 } } } });
+
+    // ---------------------------------------------------------------- sources et validités : d'où vient chaque donnée, quand, jusqu'à quand
+    progress('PDF : sources et validités…');
+    if (PV.sourcesOf) {
+      const s = PV.sourcesOf(b);
+      newPage('portrait', 'SOURCES ET VALIDITÉS');
+      h2(`Cycle AIRAC à la date du vol : du ${s.cyc.debut} au ${s.cyc.fin} (suivant le ${s.cyc.suivant})`);
+      table(['Donnée', 'Émise / observée', 'Validité', 'Origine', 'État'], s.rows.map((x) => [x.src, x.emis, x.valid, x.orig, { content: x.why, styles: { textColor: x.ok ? [0, 110, 50] : [190, 60, 0], fontStyle: x.ok ? 'normal' : 'bold' } }]), { size: 7.5 });
+      para(`Données lues par le site pour ce calcul (généré le ${b.generated.toISOString().slice(0, 16).replace('T', ' ')}Z). Cycle AIRAC calculé (cycles de 28 jours) ; METAR, TAF, NOTAM et SUP AIP repris par la collecte du site toutes les 15 min environ. Le site est une aide : les sources officielles (SIA, SOFIA-Briefing, aviation.meteo.fr) font foi.`, { size: 8, color: [70, 70, 70] });
+    }
 
     // ---------------------------------------------------------------- compléments : altitude, déroutements, charge, coût, radio, check-list
     progress('PDF : compléments…');

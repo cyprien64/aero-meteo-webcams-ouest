@@ -64,6 +64,14 @@ async function run(name) {
       if (!sv) return document.querySelector('#detail .tab[data-tab="res"]') ? '' : 'le résultat a été remplacé';
       return sv.closest('.tabp') && !sv.closest('.tabp').classList.contains('on') ? 'onglet du profil non ouvert' : ''; });
     if (pv) say(`bouton Profil : ${pv}`);
+    // synthèse du briefing en 5 rubriques, et page « Sources et validités » du PDF (construit ici sans le télécharger)
+    if (!/Synthèse du briefing[\s\S]*Dégradations[\s\S]*À vérifier/i.test(await prep.evaluate(() => document.getElementById('detail').innerText))) say('résultat sans synthèse du briefing en 5 rubriques');
+    const pdf = await prep.evaluate(async () => {
+      for (const src of ['lib/pdf/jspdf.umd.min.js', 'lib/pdf/jspdf.plugin.autotable.min.js']) await new Promise((ok, ko) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => ko(new Error(src)); document.head.appendChild(e); });
+      const buf = await Promise.race([window.AWW.prep.buildPdf(window.AWW_LASTTRIP[0], () => {}, { raw: true }), new Promise((_, ko) => setTimeout(() => ko(new Error('plus de 90 s')), 90000))]);
+      return /SOURCES ET VALIDIT/.test(new TextDecoder('latin1').decode(buf)) ? '' : 'page « Sources et validités » absente';
+    }).catch((e) => `erreur : ${e.message}`);
+    if (pdf) say(`PDF du briefing : ${pdf}`);
   }
   // 3. avion sans bras de levier ni enveloppe (Grob D-EPDH, données à compléter) : le centrage doit être dit « non calculé », jamais bon
   const grob = await ctx.newPage();

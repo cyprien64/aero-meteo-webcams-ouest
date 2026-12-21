@@ -106,13 +106,7 @@
     box.querySelector('[data-state]').addEventListener('click', () => state());
   }
   // ---------- État des données : cycle AIRAC, fraîcheur et fiabilité de chaque fichier collecté, journal technique
-  // cycle AIRAC calculé (28 jours depuis le 25/01/2024), le même que scripts/collect.py (airac)
-  function airac(now = Date.now()) {
-    const ref = Date.UTC(2024, 0, 25), D = 864e5, n = Math.floor((now - ref) / (28 * D)), iso = (t) => new Date(t).toISOString().slice(0, 10);
-    return { debut: iso(ref + n * 28 * D), fin: iso(ref + (n * 28 + 27) * D), suivant: iso(ref + (n + 1) * 28 * D) };
-  }
-  console.assert(JSON.stringify(airac(Date.parse('2026-12-21T12:00:00Z'))) === '{"debut":"2026-11-26","fin":"2026-12-23","suivant":"2026-12-24"}'
-    && airac(Date.parse('2026-12-24T00:00:00Z')).debut === '2026-12-24', 'airac');
+  const airac = A.airac;   // cycle AIRAC calculé (map.js)
   // deux axes : fraîcheur (âge de la dernière collecte réussie / seuil du site) et fiabilité (dernier essai, cycle AIRAC)
   function fileRow(name, f, lim, cyc, now = Date.now()) {
     const age = f && f.last_ok ? (now - Date.parse(f.last_ok)) / 36e5 : Infinity, st = (f && f.state) || 'absent';

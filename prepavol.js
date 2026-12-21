@@ -4349,6 +4349,81 @@
     return r[0].txt === 'METAR LFBP il y a 20 min' && !r[0].old && r[1].old && r[2].old && /absent/.test(r[2].txt) && !r[3].old && !r[4].old
       && /copie gardée/.test(c.txt) && /il y a 4 h/.test(c.txt) && c.fallback && c.old; })(), 'dataAge');
   const dataAgeHtml = (b) => { const r = dataAge(b.dataAt, b.wxFallback ? 'secours : prévision des terrains publiée' : b.wxMetno ? `service de secours${b.windErr ? ', vent en altitude indisponible' : ''}` : b.windErr ? 'vent en altitude indisponible' : null); return r.length ? `<p class="meta data-age">Données : ${r.map((x) => `<span${x.old || x.fallback ? ' class="old"' : ''}>${esc(x.txt)}</span>`).join(' · ')} · sources : <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>${b.wxMetno ? ', <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a>' : ''} (CC BY 4.0), METAR / TAF, NOTAM et SUP AIP du SIA</p>` : ''; };
+  // ---------- Briefing en 5 rubriques et « Sources et validités » : rien de nouveau n'est calculé, on range ce que la préparation a déjà
+  // secteurs dégradés de la route : points consécutifs « marginal » ou « défavorable » regroupés, une raison par type (la pire)
+  function degradedSectors(pts) {
+    const out = []; let cur = null;
+    for (const p of pts || []) {
+      if (!(p.level >= 1)) { cur = null; continue; }
+      if (!cur) out.push(cur = { from: p.along, to: p.along, t0: p.at, t1: p.at, level: p.level, why: new Map() });
+      cur.to = p.along; cur.t1 = p.at; cur.level = Math.max(cur.level, p.level);
+      for (const w of p.why || []) {   // la pire valeur : la plus basse pour visibilité, plafond, nuages, base ; la plus forte pour pluie, rafales
+        const k = w.replace(/[\s~]*\d.*$/, ''), o = cur.why.get(k), n = parseFloat((/\d+(\.\d+)?/.exec(w) || [])[0]), low = /^(visi|plafond|nuages|base)/.test(k);
+        if (!o || p.level > o.l || (p.level === o.l && Number.isFinite(n) && Number.isFinite(o.n) && (low ? n < o.n : n > o.n))) cur.why.set(k, { t: w, l: p.level, n });
+      }
+    }
+    return out.map((x) => ({ ...x, why: [...x.why.values()].map((w) => w.t) }));
+  }
+  const sectorTxt = (x) => `${WXTXT[x.level]} ${Math.round(x.from) === Math.round(x.to) ? `vers ${Math.round(x.from)} NM` : `de ${Math.round(x.from)} à ${Math.round(x.to)} NM`} (${utc(x.t0)}${+x.t1 !== +x.t0 ? `–${utc(x.t1)}` : ''}) : ${x.why.join(', ')}`;
+  console.assert((() => { const t = (m) => new Date(Date.UTC(2026, 11, 21, 14, m)), P = (al, l, why, m) => ({ along: al, level: l, why, at: t(m) });
+    const s = degradedSectors([P(10, 0, [], 0), P(40, 1, ['nuages bas ~1500 ft sol'], 10), P(50, 2, ['plafond ~800 ft sol', 'visi 4.2 km'], 15), P(65, 1, ['nuages bas ~1200 ft sol'], 20), P(80, 0, [], 25), P(90, 1, ['rafales 27 kt'], 30)]);
+    return s.length === 2 && s[0].from === 40 && s[0].to === 65 && s[0].level === 2 && s[0].why.join() === 'nuages bas ~1200 ft sol,plafond ~800 ft sol,visi 4.2 km'
+      && /^VFR défavorable de 40 à 65 NM \(14:10Z–14:20Z\) : /.test(sectorTxt(s[0])) && /^VFR marginal vers 90 NM/.test(sectorTxt(s[1])) && !degradedSectors(null).length; })(), 'degradedSectors');
+  // sources et validités : METAR / TAF des terrains, NOTAM, SUP AIP, météo de route, cycle AIRAC des données SIA comparé à celui de la date du vol
+  function sourcesOf(b, now = Date.now()) {
+    const cyc = A.airac(+b.depT), rows = [], fmt = (t) => (t ? new Date(t).toISOString().slice(0, 16).replace('T', ' ') + 'Z' : 'absent');
+    const row = (src, emis, valid, orig, ok, why) => rows.push({ src, emis, valid, orig, ok, why: ok ? 'bon' : why });
+    const COL = 'MET Norway ou NOAA AWC (collecte du site)';
+    for (const t of [b.depInfo, b.arrInfo, b.altInfo].filter(Boolean)) {
+      const m = A.metars[t.id], ta = A.tafs[t.id], mt = m && m.obsTime ? m.obsTime * 1000 : 0;
+      row(`METAR ${t.id}`, fmt(mt), 'observation', COL, !!mt && now - mt <= 90 * 6e4, mt ? 'plus de 90 min : à vérifier' : 'pas de METAR pour ce terrain');
+      const v0 = ta && ta.validTimeFrom * 1000, v1 = ta && ta.validTimeTo * 1000;
+      row(`TAF ${t.id}`, fmt(ta && Date.parse(ta.issueTime || '')), ta ? `${fmt(v0)} → ${fmt(v1)}` : '–', COL, !!ta && +t.when >= v0 && +t.when <= v1, ta ? `ne couvre pas ${t.role.toLowerCase()} ${utc(t.when)}` : 'pas de TAF pour ce terrain');
+    }
+    const nt = Date.parse((A.NOTAM || {}).generated || '') || 0, sp = Date.parse(A.SUPGEN || '') || 0, d = b.dataAt || {};
+    row('NOTAM', fmt(nt), 'propres à chaque NOTAM', 'SIA (collecte du site)', !!nt && now - nt <= 2 * 36e5, nt ? 'collecte de plus de 2 h : à vérifier' : 'non chargés');
+    row('SUP AIP', fmt(sp), 'propres à chaque SUP', 'SIA (collecte du site)', !!sp && now - sp <= 48 * 36e5, sp ? 'collecte de plus de 48 h : à vérifier' : 'non chargés');
+    row('Vent et météo de route', fmt(d.calc), 'prévision', b.wxFallback ? 'secours : prévision des terrains publiée' : b.wxMetno ? 'MET Norway (secours)' : 'Open-Meteo (modèles de prévision)',
+      !!d.calc && !d.copy && !b.wxFallback && !b.wxMetno && !b.windErr && now - d.calc <= 3 * 36e5,
+      !d.calc ? 'non calculée' : d.copy ? 'copie gardée sur l\'appareil (Open-Meteo injoignable)' : b.wxFallback || b.wxMetno ? `source de secours${b.windErr ? ', vent en altitude indisponible' : ''}` : b.windErr ? 'vent en altitude indisponible' : 'obtenue il y a plus de 3 h');
+    for (const [n, x] of [['Zones P / R / D', ZONES], ['Espaces aériens', ASP], ['VAC', VAC], ['Zones particulières', SPECIAL]]) {
+      if (!x || x.failed) { row(n, '–', '–', 'SIA eAIP (collecte du site)', false, 'non chargé'); continue; }
+      if (!x.cycle) { row(n, '–', '–', 'SIA eAIP (collecte du site)', false, 'cycle AIRAC inconnu : à vérifier sur le SIA'); continue; }
+      row(n, `cycle du ${x.cycle}`, `${x.cycle} → ${A.airac(Date.parse(x.cycle)).fin}`, 'SIA eAIP (collecte du site)', x.cycle === cyc.debut,
+        x.cycle < cyc.debut ? `le vol est dans le cycle du ${cyc.debut} : à vérifier sur le SIA` : `cycle différent de celui du vol (${cyc.debut}) : à vérifier`);
+    }
+    return { cyc, rows };
+  }
+  console.assert((() => { const s = sourcesOf({ depT: new Date(Date.parse('2026-12-24T10:00:00Z')), depInfo: { id: 'ZZZZ', role: 'DÉPART', when: new Date(Date.parse('2026-12-24T10:00:00Z')) }, dataAt: { calc: Date.now(), copy: true } });
+    return s.cyc.debut === '2026-12-24' && s.rows[0].src === 'METAR ZZZZ' && !s.rows[0].ok && /pas de TAF/.test(s.rows[1].why) && /copie gardée/.test(s.rows.find((r) => r.src === 'Vent et météo de route').why); })(), 'sourcesOf');
+  // 5 rubriques : dégradations, vigilance, incertitudes, à vérifier, favorable
+  function briefSynth(b, al, src, now = Date.now()) {
+    const r = { deg: [], vig: [], inc: [], chk: [], fav: [] };
+    for (const x of al) {
+      if (/^Météo en route :/.test(x)) continue;   // remplacé par les secteurs dégradés
+      (/^(⛔|TAF |Minima VFR|SIGMET)/.test(x) ? r.deg : /^(Prévision incertaine|Probabilité VFR faible)/.test(x) ? r.inc : /indisponible|non chargé|complétée par|non vérifié|inconnue? \(/i.test(x) ? r.chk : r.vig).push(x);
+    }
+    const pts = (b.wxRoute && b.wxRoute.pts) || [];
+    r.deg.push(...degradedSectors(pts).map(sectorTxt));
+    for (const t of [b.depInfo, b.arrInfo].filter(Boolean)) {
+      const m = A.metars[t.id], tf = tafAt(A.tafs[t.id], t.when);
+      if (m && m.fltCat === 'VFR' && m.obsTime && now - m.obsTime * 1000 <= 90 * 6e4 && Math.abs(+t.when - now) <= 2 * 36e5) r.fav.push(`${t.id} : METAR VFR (${utc(new Date(m.obsTime * 1000))})`);
+      if (tf && tf.out) r.inc.push(`TAF ${t.id} : ne couvre pas ${utc(t.when)}`);
+      else if (tf && !tf.bad.length) r.fav.push(`TAF ${t.id} : rien de significatif vers ${utc(t.when)}`);
+    }
+    if (pts.length) { const ok = pts.filter((p) => !p.level).length / pts.length; if (ok >= 0.5) r.fav.push(`Météo de route (modèle) : VFR favorable sur ${ok === 1 ? 'tout le trajet' : `~${Math.round(ok * 100)} % du trajet`}`); }
+    else r.chk.push('Météo de route non calculée : voir TEMSI et WINTEM');
+    if (b.ens && !b.ens.err && b.ens.both >= 80) r.fav.push(`${b.ens.both} % des scénarios ECMWF favorables sur toute la route`);
+    const h = (+b.depT - now) / 36e5; if (h > 48) r.inc.push(`Vol dans ${Math.round(h / 24)} jours : prévision à refaire la veille et le jour même`);
+    r.chk.push(...src.rows.filter((x) => !x.ok).map((x) => `${x.src} : ${x.why}`), 'NOTAM, SUP AIP, AZBA, TEMSI et WINTEM officiels (SOFIA-Briefing, aviation.meteo.fr) avant le vol');
+    return r;
+  }
+  console.assert((() => { const now = Date.parse('2026-12-21T12:00:00Z'), r = briefSynth({ depT: new Date(now + 5 * 864e5), wxRoute: { pts: [{ along: 5, level: 0, why: [] }, { along: 9, level: 1, why: ['rafales 26 kt'], at: new Date(now) }] } },
+    ['⛔ Zone R1 active', 'Météo en route : VFR marginal (rafales 26 kt).', 'Prévision incertaine : les modèles divergent', 'Survol d\'agglomération trop bas', 'Relief indisponible (limite quotidienne)'], { rows: [{ src: 'NOTAM', ok: false, why: 'non chargés' }] }, now);
+    return r.deg.length === 2 && /^VFR marginal vers 9 NM/.test(r.deg[1]) && r.vig.length === 1 && r.inc.length === 2 && /5 jours/.test(r.inc[1]) && /^Relief/.test(r.chk[0]) && r.chk[1] === 'NOTAM : non chargés' && r.chk.length === 3 && /~50 %/.test(r.fav[0]); })(), 'briefSynth');
+  const BRIEF5 = [['deg', 'Dégradations', 'bad'], ['vig', 'Vigilance', 'mid'], ['inc', 'Incertitudes', 'mid'], ['chk', 'À vérifier', 'mid'], ['fav', 'Favorable', 'ok']];
+  const briefHtml = (r) => `<div class="brief5"><h4>Synthèse du briefing</h4>${BRIEF5.map(([k, l, q]) => `<div class="b5"><b><span class="q q-${r[k].length ? q : k === 'fav' ? 'mid' : 'ok'}">${l}</span> ${r[k].length || 'rien'}</b>
+    ${r[k].length ? `<ul>${r[k].slice(0, 4).map((x) => `<li>${esc(x)}</li>`).join('')}${r[k].length > 4 ? `<li>et ${r[k].length - 4} de plus (onglet Sécurité)</li>` : ''}</ul>` : ''}</div>`).join('')}</div>`;
   function summaryHtml(b, sfx = '', top = {}) {
     const al = alertsOf(b);
     const nt = b.night;
@@ -4361,6 +4436,7 @@
       <h4>Route ${b.ids.join(' → ')}</h4>
       <p class="meta">${esc(b.f.ac.reg)} ${esc(b.f.T.label)} · ${esc(b.f.rg.name)} (${b.f.tas} kt, ${b.f.ff} L/h) · ${b.f.ft} ft</p>
       ${dataAgeHtml(b)}
+      ${briefHtml(briefSynth(b, al, sourcesOf(b)))}
       <table class="legs"><tr><th>Branche</th><th>Alt.</th><th>Alt. séc.</th><th>Rm</th><th>Dist</th><th>Vent</th><th>Cm</th><th>Tps</th><th>Carb.</th></tr>
       ${b.legs.map((l) => `<tr><td>${l.from}→${l.to}</td><td>${l.ft || b.f.ft}</td><td>${l.safe ? l.safe.alt : '–'}</td><td>${r3(l.tm)}°</td><td>${l.dist.toFixed(0)}</td>
         <td>${l.wind ? `${r3(l.wind.dir)}/${Math.round(l.wind.spd)}` : '–'}</td><td>${r3(l.hm)}°</td><td>${l.min}'</td><td>${l.fuel} L</td></tr>`).join('')}
@@ -4545,7 +4621,7 @@
   A.prepCalc = { legsPlan, climbExtra, massBalance, fuelLines, outsideHours, fuelAt };   // pour le vol de référence de tests/test_site.js
   // outils repris par prep-coupes.js, prep-envol.js et prep-docs.js (chargés juste après) ; VAC est chargé plus tard, d'où une fonction
   Object.assign(PV, {
-    $, airfieldPhoto, alertsOf, bearing, callPoints, CHECK_ITEMS, checkKey, deadReckoning, destPt, distNm, diversions, download, esc, fuelLines, glideGaps, hhmm, histSave, icaoRoute, inPoly, isGrass, landmarksOf, latin, loadMargins, MODELS, MOUNTAIN_RULES, omFetch, parseAlt, pnrEtp, polyRouteDist, r3, rad, radioCard, resolvePt, routeDist, routeMarks, routePosAt, semiCircular, store, sunTimes, TAXI_L, tripCost, turnBacks, utc, vacAt, verdict, vfrOf, WXCOL, WXTXT,
+    $, airfieldPhoto, alertsOf, bearing, sourcesOf, callPoints, CHECK_ITEMS, checkKey, deadReckoning, destPt, distNm, diversions, download, esc, fuelLines, glideGaps, hhmm, histSave, icaoRoute, inPoly, isGrass, landmarksOf, latin, loadMargins, MODELS, MOUNTAIN_RULES, omFetch, parseAlt, pnrEtp, polyRouteDist, r3, rad, radioCard, resolvePt, routeDist, routeMarks, routePosAt, semiCircular, store, sunTimes, TAXI_L, tripCost, turnBacks, utc, vacAt, verdict, vfrOf, WXCOL, WXTXT,
     vac: () => VAC,
   });
 })();

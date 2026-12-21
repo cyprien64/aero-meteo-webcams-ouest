@@ -523,7 +523,11 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 101, items: [
+  const NEWS = { v: 102, items: [
+    'Le bouton « État » de la barre s\'appelle maintenant « Données ». « Quoi de neuf » montre d\'abord les 3 nouveautés récentes, et la visite guidée présente la barre des sections.',
+    'Formulaire : case « Avec retour au départ » visible, boutons Aujourd\'hui / Demain / Samedi. Avant le calcul, une ligne montre l\'avion, les masses et le carburant utilisés, et signale ceux qui sont par défaut.',
+    'Résultat : durée de vol et durée avec escales séparées, raison du verdict orange, heure locale et heure Z. Un bouton mène à la synthèse du briefing, où les zones de parachutage sont regroupées en une ligne.',
+    'Recherche : la touche Entrée ouvre le premier résultat, et le bon terrain arrive en tête.',
     'Préparation : le verdict tient compte du centrage. Hors limites au décollage ou à l\'atterrissage : « Ne pas partir ». Centrage non calculé ou non vérifiable : « À surveiller ».',
     'Vent : le secteur variable des METAR (ex. 240V300) est aussi lu dans les METAR collectés par le site. Le vent traversier « pire cas », la rose des pistes et tes minimums en tiennent compte.',
     'Lisibilité : textes de 11 px minimum, zones de fermeture plus grandes, pastilles d\'état lisibles en thème clair. Sur téléphone, la fiche prend la hauteur de son contenu et la barre du haut montre qu\'elle défile.',

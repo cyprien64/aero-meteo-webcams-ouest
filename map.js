@@ -421,6 +421,9 @@
   console.assert(['LFBP 171200Z 24010KT CAVOK 12/10 Q1012', 'LFBP 171200Z 24010KT 9999 OVC003 12/10 Q1012', 'LFBP 171200Z AUTO 24010KT //// BKN/// 12/10 Q1012', 'LFBP 171200Z 24010KT 3000 BKN/// 12/10 Q1012']
     .map((r) => parseMetar(r).fltCat).join() === 'VFR,LIFR,UNK,IFR', 'parseMetar : catégories de vol');
   console.assert(parseMetar('LFBP 171200Z 24012G25KT 200V280 9999 FEW030 12/10 Q1012').wvar.join() === '200,280' && parseMetar('LFBP 171200Z 24012KT 9999 12/10 Q1012').wvar === undefined, 'parseMetar : secteur dddVddd');
+  // secteur variable dddVddd relu dans le texte brut : les METAR au format aviationweather (collecte) n'ont pas de champ wvar
+  function wvarOf(raw) { const v = /\s(\d{3})V(\d{3})(?=\s|$)/.exec(raw || ''); return v ? [+v[1], +v[2]] : undefined; }
+  console.assert(wvarOf('LFBP 211200Z 28012KT 240V320 9999 FEW030 12/10 Q1012').join() === '240,320' && wvarOf('LFBP 211200Z 28012KT 9999 12/10 Q1012') === undefined && wvarOf(undefined) === undefined, 'wvarOf');
   // période de validité d'un TAF (groupe JJHH/JJHH après l'heure d'émission), en secondes Unix ; la fin se compte depuis le début (TAF de 30 h, fin de mois)
   const tafValid = (raw, start = (d, h) => toUnix(d, h, 0)) => {
     const v = /\b(\d\d)(\d\d)\/(\d\d)(\d\d)\b/.exec(String(raw).replace(/^.*?\d{6}Z/, '')); if (!v) return {};
@@ -471,6 +474,7 @@
         const keep = aptByIcao[m.icaoId] || /^LE/.test(m.icaoId);
         if (!keep) continue;
         if (!/^(VFR|MVFR|IFR|LIFR|UNK)$/.test(m.fltCat)) delete m.fltCat;   // catégorie inconnue : jamais insérée telle quelle dans le HTML (classe, texte)
+        if (!m.wvar) m.wvar = wvarOf(m.rawOb);
         if (!metars[m.icaoId] || metars[m.icaoId].obsTime < m.obsTime) metars[m.icaoId] = m;
       }
       for (const t of tf) if (!tafs[t.icaoId] || tafs[t.icaoId].issueTime < t.issueTime) tafs[t.icaoId] = t;

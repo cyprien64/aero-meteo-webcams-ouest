@@ -483,7 +483,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 90, items: [
+  const NEWS = { v: 91, items: [
+    'Vent traversier : le vent traversier démontré de l\'avion (manuel de vol) est donné comme une information, plus comme une limite. Chaque piste montre aussi le pire cas : direction ±10°, secteur variable du METAR (ex. « 200V280 ») et rafales. Seule ta limite personnelle (minimums d\'une fiche terrain) arrête la préparation.',
     '« Où voler ? » marche dès la première fois (départ = ton terrain de l\'accueil) : la liste s\'affiche devant toi, touche un terrain pour préparer le vol, change la durée en un toucher (30 min à 2 h).',
     'Nouveau : un guide d\'utilisation illustré, pour bien débuter. Il explique chaque fonction pas à pas, avec des captures d\'écran sur iPhone et sur Mac. Pour l\'ouvrir : bouton « ? », puis « Guide d\'utilisation illustré ».',
     'Préparation : bouton « 📤 Envoyer vers mon appli » (SDVFR Next, SkyDemon : GPX ; ForeFlight, Garmin Pilot : .fpl ; Mach7 : route copiée). La feuille de partage s\'ouvre si le navigateur le permet, sinon le fichier est téléchargé.',

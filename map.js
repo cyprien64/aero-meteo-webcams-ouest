@@ -380,6 +380,7 @@
       const x = tok[i]; let r;
       if (/^(TEMPO|BECMG|NOSIG|RMK)$/.test(x)) break;
       if ((r = /^(\d{3}|VRB)(\d{2,3})(G(\d{2,3}))?(KT|MPS)$/.exec(x))) { const k = r[5] === 'MPS' ? 1.944 : 1; m.wdir = r[1] === 'VRB' ? 'VRB' : +r[1]; m.wspd = Math.round(+r[2] * k); if (r[4]) m.wgst = Math.round(+r[4] * k); continue; }
+      if ((r = /^(\d{3})V(\d{3})$/.exec(x))) { m.wvar = [+r[1], +r[2]]; continue; }   // direction variable (secteur dans le sens horaire)
       if (x === 'CAVOK') { vis = 10000; continue; }
       if ((r = /^(\d{4})(NDV)?$/.exec(x)) && vis == null) { vis = +r[1]; continue; }
       if ((r = /^(FEW|SCT|BKN|OVC|VV)(\d{3}|\/\/\/)/.exec(x))) { m.clouds.push({ cover: r[1] === 'VV' ? 'OVX' : r[1], base: r[2] === '///' ? null : +r[2] * 100 }); continue; }
@@ -397,6 +398,7 @@
   }
   console.assert(['LFBP 171200Z 24010KT CAVOK 12/10 Q1012', 'LFBP 171200Z 24010KT 9999 OVC003 12/10 Q1012', 'LFBP 171200Z AUTO 24010KT //// BKN/// 12/10 Q1012', 'LFBP 171200Z 24010KT 3000 BKN/// 12/10 Q1012']
     .map((r) => parseMetar(r).fltCat).join() === 'VFR,LIFR,UNK,IFR', 'parseMetar : catégories de vol');
+  console.assert(parseMetar('LFBP 171200Z 24012G25KT 200V280 9999 FEW030 12/10 Q1012').wvar.join() === '200,280' && parseMetar('LFBP 171200Z 24012KT 9999 12/10 Q1012').wvar === undefined, 'parseMetar : secteur dddVddd');
   // période de validité d'un TAF (groupe JJHH/JJHH après l'heure d'émission), en secondes Unix ; la fin se compte depuis le début (TAF de 30 h, fin de mois)
   const tafValid = (raw, start = (d, h) => toUnix(d, h, 0)) => {
     const v = /\b(\d\d)(\d\d)\/(\d\d)(\d\d)\b/.exec(String(raw).replace(/^.*?\d{6}Z/, '')); if (!v) return {};
@@ -833,16 +835,16 @@
     if (n(mins.vis) != null && vis == null) out.push('visibilité inconnue (capteur) : non vérifiée');
     const w = Math.max(m.wspd || 0, m.wgst || 0);
     if (n(mins.wind) != null && w > n(mins.wind)) out.push(`vent ${w} kt > ${n(mins.wind)} kt`);
-    if (n(mins.xw) != null && qfus.length && (Number.isFinite(m.wdir) || m.wdir === 'VRB')) {   // vent variable : compté entièrement de travers
-      const x = m.wdir === 'VRB' ? w : Math.min(...qfus.map((h) => Math.round(Math.abs(w * Math.sin((m.wdir - h) * Math.PI / 180)))));
-      if (x > n(mins.xw)) out.push(`travers ${x} kt > ${n(mins.xw)} kt (meilleure piste)`);
+    if (n(mins.xw) != null && qfus.length && (Number.isFinite(m.wdir) || m.wdir === 'VRB')) {   // pire cas de la meilleure piste (xwWorst) : vent variable compté entièrement de travers
+      const x = Math.min(...qfus.map((h) => xwWorst(m, h).xw));
+      if (x > n(mins.xw)) out.push(`travers ${x} kt > ${n(mins.xw)} kt (meilleure piste, pire cas)`);
     }
     return out;
   }
-  console.assert(minimaCheck(parseMetar('LFBP 171200Z 24015G25KT 9999 BKN012 12/10 Q1012'), { ceil: 1500, vis: 5, wind: 20, xw: 10 }, [270, 90]).join('|') === 'plafond 1200 ft < 1500 ft|vent 25 kt > 20 kt|travers 12 kt > 10 kt (meilleure piste)'
+  console.assert(minimaCheck(parseMetar('LFBP 171200Z 24015G25KT 9999 BKN012 12/10 Q1012'), { ceil: 1500, vis: 5, wind: 20, xw: 10 }, [270, 90]).join('|') === 'plafond 1200 ft < 1500 ft|vent 25 kt > 20 kt|travers 16 kt > 10 kt (meilleure piste, pire cas)'
     && !minimaCheck(parseMetar('LFBP 171200Z 24005KT CAVOK 12/10 Q1012'), { ceil: 1500, vis: 5, wind: 20, xw: 10 }, [270]).length
     && !minimaCheck(parseMetar('LFBP 171200Z 24030KT 2000 OVC003 12/10 Q1012'), {}, [270]).length
-    && minimaCheck(parseMetar('LFBP 171200Z VRB08KT CAVOK 12/10 Q1012'), { xw: 5 }, [270]).join() === 'travers 8 kt > 5 kt (meilleure piste)'
+    && minimaCheck(parseMetar('LFBP 171200Z VRB08KT CAVOK 12/10 Q1012'), { xw: 5 }, [270]).join() === 'travers 8 kt > 5 kt (meilleure piste, pire cas)'
     && minimaCheck(parseMetar('LFBP 171200Z AUTO 24005KT //// BKN/// 12/10 Q1012'), { ceil: 1500, vis: 5 }, [270]).join('|') === 'plafond inconnu (capteur) : non vérifié|visibilité inconnue (capteur) : non vérifiée', 'minimaCheck');
   // texte de l'en-tête des minimums : sans METAR on ne peut rien vérifier (et on le dit)
   function minsSummary(set, bad, hasMetar) {
@@ -891,13 +893,31 @@
     return `<p class="meta ad-trend"${t.v === 'dégradation' ? ' style="color:var(--warn-text)"' : ''}>${{ amélioration: '↗', dégradation: '↘', variable: '↕', stable: '→' }[t.v]} Tendance sur ${t.h} h (${t.n} METAR) : <b>${t.v}</b>${t.items.length ? ' — ' + esc(t.items.join(', ')) : ''}</p>`;
   }
   // vent dans l'axe de chaque piste (QFU) : face (+) / arrière (−), travers (+ de droite), travers en rafale ; la plus face au vent en premier
+  // wx / wt : pire travers et pire vent arrière (xwWorst), à côté des composantes classiques qu'un pilote calcule à la main
   function rwyComps(m, q) {
     return q.map((h) => {
-      const r = (m.wdir - h) * Math.PI / 180;
-      return { h, hw: Math.round(m.wspd * Math.cos(r)), xw: Math.round(m.wspd * Math.sin(r)), gx: m.wgst ? Math.abs(Math.round(m.wgst * Math.sin(r))) : null };
+      const r = (m.wdir - h) * Math.PI / 180, w = xwWorst(m, h);
+      return { h, hw: Math.round(m.wspd * Math.cos(r)), xw: Math.round(m.wspd * Math.sin(r)), gx: m.wgst ? Math.abs(Math.round(m.wgst * Math.sin(r))) : null, wx: w.xw, wt: w.tail };
     }).sort((x, y) => y.hw - x.hw);
   }
-  console.assert(JSON.stringify(rwyComps({ wdir: 240, wspd: 10, wgst: 20 }, [130, 310])) === '[{"h":310,"hw":3,"xw":-9,"gx":19},{"h":130,"hw":-3,"xw":9,"gx":19}]', 'rwyComps');
+  console.assert(JSON.stringify(rwyComps({ wdir: 240, wspd: 10, wgst: 20 }, [130, 310])) === '[{"h":310,"hw":3,"xw":-9,"gx":19,"wx":20,"wt":0},{"h":130,"hw":-3,"xw":9,"gx":19,"wx":20,"wt":10}]', 'rwyComps');
+  // Pire cas sur une piste de QFU h : direction ±10° (marge choisie par le site, pas une règle) et secteur dddVddd du METAR, à la vitesse des rafales.
+  // Vent variable (VRB) : tout peut être de travers ou arrière. Renvoie des kt arrondis : xw (travers), tail (arrière, 0 si jamais arrière).
+  function xwWorst(m, h) {
+    const v = Math.max(m.wspd || 0, m.wgst || 0), XW_MARGIN = 10;   // dans la fonction : minimaCheck l'appelle avant cette ligne (assert)
+    if (m.wdir === 'VRB') return { xw: v, tail: v };
+    if (typeof m.wdir !== 'number' || !Number.isFinite(m.wdir)) return { xw: null, tail: null };
+    const ranges = [[m.wdir - XW_MARGIN, m.wdir + XW_MARGIN]];
+    if (m.wvar) ranges.push([m.wvar[0], m.wvar[1] < m.wvar[0] ? m.wvar[1] + 360 : m.wvar[1]]);   // 350V030 : de 350 à 390°
+    let xw = 0, tail = 0;
+    for (const [a, b] of ranges) for (let d = a; d <= b; d++) { const r = (d - h) * Math.PI / 180; xw = Math.max(xw, Math.abs(v * Math.sin(r))); tail = Math.max(tail, -v * Math.cos(r)); }
+    return { xw: Math.round(xw), tail: Math.round(tail) };
+  }
+  console.assert((() => {
+    const s = xwWorst({ wdir: 240, wspd: 12, wgst: 20, wvar: [200, 280] }, 310), wrap = xwWorst({ wdir: 10, wspd: 16, wvar: [350, 30] }, 90), plain = xwWorst({ wdir: 240, wspd: 10 }, 270);
+    return s.xw === 20 && s.tail === 7 && wrap.xw === 16 && xwWorst({ wdir: 10, wspd: 16, wvar: [350, 30] }, 360).xw === 8 && plain.xw === 6 && plain.tail === 0
+      && JSON.stringify(xwWorst({ wdir: 'VRB', wspd: 8 }, 270)) === '{"xw":8,"tail":8}' && xwWorst({}, 270).xw === null && xwWorst({ wdir: '', wspd: 10 }, 270).xw === null;
+  })(), 'xwWorst : secteur dddVddd, passage par le nord, VRB');
   // comparaison de terrains : textes d'une colonne (METAR, meilleure piste, TAF des 6 h, minimums de minimaCheck, tendance)
   function cmpCells(m, rawTaf, qfus, mins, trend, now = Date.now()) {
     const R = { VFR: 0, MVFR: 1, IFR: 2, LIFR: 3 }, set = ['ceil', 'vis', 'wind', 'xw'].some((k) => mins[k] !== '' && mins[k] != null);
@@ -914,15 +934,15 @@
     o.vis = m.visib == null ? 'non indiquée' : String(m.visib).includes('+') ? '≥ 10 km' : `${String(Math.round(parseFloat(m.visib) * 16.09) / 10).replace('.', ',')} km`;
     o.ceil = c ? (c.base != null ? `${c.base} ft` : 'inconnu') : cl.length || /\b(CAVOK|NSC|SKC|CLR|NCD)\b/.test(m.rawOb) ? 'aucun' : 'non indiqué';
     const b = qfus.length && Number.isFinite(m.wdir) && m.wspd ? rwyComps(m, qfus)[0] : null;
-    o.rwy = !qfus.length ? 'pistes non connues' : b ? `QFU ${String(b.h).padStart(3, '0')} : ${b.hw >= 0 ? 'face' : 'arrière'} ${Math.abs(b.hw)}, travers ${Math.abs(b.xw)} kt${b.gx ? ` (rafales ${b.gx})` : ''}` : 'toutes les pistes (vent faible ou variable)';
+    o.rwy = !qfus.length ? 'pistes non connues' : b ? `QFU ${String(b.h).padStart(3, '0')} : ${b.hw >= 0 ? 'face' : 'arrière'} ${Math.abs(b.hw)}, travers ${Math.abs(b.xw)} kt${b.gx ? ` (rafales ${b.gx})` : ''}, pire cas ${b.wx} kt` : 'toutes les pistes (vent faible ou variable)';
     return o;
   }
   console.assert((() => {
     const now = Date.UTC(2026, 11, 17, 12, 10), m = { ...parseMetar('LFBP 171200Z 24015G25KT 9999 BKN012 12/10 Q1012'), obsTime: Date.UTC(2026, 11, 17, 12) / 1000 };
     const o = cmpCells(m, 'TAF LFBP 171100Z 1712/1812 24010KT 9999 SCT030 TEMPO 1714/1716 3000 BR', [130, 310], { ceil: 1500, xw: 10 }, null, now);
     const n = cmpCells(null, '', [], {}, null, now);
-    return o.cat === 'MVFR' && o.age === '12:00 UTC, il y a 10 min' && o.wind === '240° 15 kt rafales 25' && o.vis === '≥ 10 km' && o.ceil === '1200 ft' && o.rwy === 'QFU 310 : face 5, travers 14 kt (rafales 23)'
-      && o.taf === 'IFR au pire' && o.bad && o.mins === 'hors : plafond 1200 ft < 1500 ft, travers 23 kt > 10 kt (meilleure piste)' && o.trend === '—'
+    return o.cat === 'MVFR' && o.age === '12:00 UTC, il y a 10 min' && o.wind === '240° 15 kt rafales 25' && o.vis === '≥ 10 km' && o.ceil === '1200 ft' && o.rwy === 'QFU 310 : face 5, travers 14 kt (rafales 23), pire cas 25 kt'
+      && o.taf === 'IFR au pire' && o.bad && o.mins === 'hors : plafond 1200 ft < 1500 ft, travers 25 kt > 10 kt (meilleure piste, pire cas)' && o.trend === '—'
       && n.cat === '' && n.age === 'pas de METAR' && n.taf === 'pas de TAF' && n.mins === 'non réglés';
   })(), 'cmpCells');
   function cmpHtml(ids) {
@@ -1050,19 +1070,19 @@
     if (!q.length || m.wdir == null || m.wdir === 'VRB' || !m.wspd) return '';
     const h = q.sort((x, y) => Math.cos((m.wdir - y) * Math.PI / 180) - Math.cos((m.wdir - x) * Math.PI / 180))[0];
     const r = (m.wdir - h) * Math.PI / 180, hw = Math.round(m.wspd * Math.cos(r)), xw = Math.abs(Math.round(m.wspd * Math.sin(r)));
-    const rn = String(Math.round(h / 10) % 36 || 36).padStart(2, '0');
+    const rn = String(Math.round(h / 10) % 36 || 36).padStart(2, '0'), wx = xwWorst(m, h).xw;
     return `<div class="rwy-box"><svg class="rwy-dia" viewBox="0 0 64 64" aria-hidden="true">
       <g transform="rotate(${h} 32 32)"><rect x="27" y="8" width="10" height="48" rx="2" class="rd-rwy"/><path d="M32 12v40" class="rd-axis"/></g>
-      <g transform="rotate(${m.wdir} 32 32)"><path d="M32 2v14M27.5 11 32 17l4.5-6" class="rd-wind"/></g>
-      </svg><small>Piste ${rn}<br>${hw >= 0 ? 'face' : 'arrière'} ${Math.abs(hw)} kt<br>travers ${xw} kt</small></div>`;
+      ${(m.wvar || []).map((d) => `<g transform="rotate(${d} 32 32)"><path d="M32 2v12" class="rd-var"/></g>`).join('')}<g transform="rotate(${m.wdir} 32 32)"><path d="M32 2v14M27.5 11 32 17l4.5-6" class="rd-wind"/></g>
+      </svg><small>Piste ${rn}<br>${hw >= 0 ? 'face' : 'arrière'} ${Math.abs(hw)} kt<br>travers ${xw} kt${wx > xw ? `<br>pire cas ${wx} kt${m.wgst ? ' (rafales)' : ''}` : ''}</small></div>`;
   }
   // Vent dans l'axe de chaque piste (QFU de la VAC) : face / arrière et travers, rafales comprises
   function rwyWindHtml(icao, m) {
     const e = escaleOf(icao), q = ((e && e.qfu) || []).map(Number).filter((x) => x > 0);
     if (!q.length || m.wdir == null) return '';
-    if (m.wdir === 'VRB' || !m.wspd) return `<p class="meta">Vent ${m.wdir === 'VRB' ? 'variable' : 'calme'} ${m.wspd || 0} kt : toutes les pistes.</p>`;
-    const rows = rwyComps(m, q);
-    return `<table class="rwy-w"><caption>Vent dans l'axe des pistes (la plus face au vent en premier)</caption>${rows.map((x, i) => `<tr${i === 0 ? ' class="best"' : ''}><td>QFU ${String(x.h).padStart(3, '0')}</td><td>${x.hw >= 0 ? 'face' : '<b style="color:#ff6b6b">arrière</b>'} ${Math.abs(x.hw)} kt</td><td>travers ${Math.abs(x.xw)} kt ${x.xw ? (x.xw > 0 ? 'de droite' : 'de gauche') : ''}${x.gx ? ` (rafales ${x.gx})` : ''}</td></tr>`).join('')}</table>`;
+    if (m.wdir === 'VRB' || !m.wspd) return `<p class="meta">Vent ${m.wdir === 'VRB' ? 'variable' : 'calme'} ${m.wspd || 0} kt${m.wgst ? ` rafales ${m.wgst}` : ''} : toutes les pistes${m.wdir === 'VRB' ? `, travers ou arrière possible jusqu'à ${xwWorst(m, 0).xw} kt` : ''}.</p>`;
+    const rows = rwyComps(m, q), why = ['direction ±10° (marge du site)', m.wvar && `secteur ${String(m.wvar[0]).padStart(3, '0')}–${String(m.wvar[1]).padStart(3, '0')}°`, m.wgst && 'rafales'].filter(Boolean).join(', ');
+    return `<table class="rwy-w"><caption>Vent dans l'axe des pistes (la plus face au vent en premier) · pire cas : ${why}</caption>${rows.map((x, i) => `<tr${i === 0 ? ' class="best"' : ''}><td>QFU ${String(x.h).padStart(3, '0')}</td><td>${x.hw >= 0 ? 'face' : '<b style="color:#ff6b6b">arrière</b>'} ${Math.abs(x.hw)} kt${x.wt > Math.max(0, -x.hw) ? ` (arrière jusqu'à ${x.wt})` : ''}</td><td>travers ${Math.abs(x.xw)} kt ${x.xw ? (x.xw > 0 ? 'de droite' : 'de gauche') : ''}${x.gx ? ` (rafales ${x.gx})` : ''} · pire cas ${x.wx} kt</td></tr>`).join('')}</table>`;
   }
   // Terrains favoris : boutons en haut du panneau (catégorie de vol + vent)
   const favs = () => store.get('favs', ['LFBP']).filter((i) => /^[A-Z0-9]{4}$/.test(i));   // codes OACI seulement : un favori venu d'une sauvegarde piégée n'entre pas dans le HTML
@@ -1853,7 +1873,7 @@
   // ---------- API interne pour le module de préparation de vol (flightprep.js) ----------
   window.AWW = {
     map, L, esc, openWin, getLive, getJSON, distKm, IS_EXT, fmtT, fl, isActive, notamColor, altFt,
-    metars, tafs, aptByIcao, APTS, SOURCES, minimaCheck,
+    metars, tafs, aptByIcao, APTS, SOURCES, minimaCheck, xwWorst,
     showStack: (la, lo, t) => showStack(la, lo, t),
     get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,
     showPanel(title, html) { showList(title, html); },

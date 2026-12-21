@@ -24,7 +24,7 @@ const b64 = (s) => Buffer.from(s, 'utf8').toString('base64').replace(/\+/g, '-')
 const problems = [];
 
 async function run(name) {
-  const browser = name === 'chrome' ? await pw.chromium.launch({ channel: 'chrome' }) : await pw[name].launch();
+  const browser = name === 'chrome' ? await pw.chromium.launch({ channel: 'chrome' }) : await pw[name].launch(process.env.CHROMIUM_PATH && name === 'chromium' ? { executablePath: process.env.CHROMIUM_PATH } : {});
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
   await ctx.addInitScript((layers) => { try { localStorage.setItem('aww.layers', JSON.stringify(layers)); localStorage.setItem('aww.base', JSON.stringify('oaci')); localStorage.setItem('aww.tourDone', '1'); } catch { /* stockage refusé */ } }, ALL_LAYERS);
   // Open-Meteo : « limite atteinte » (jamais de vraie requête) ; tout autre site extérieur : coupé
@@ -55,8 +55,9 @@ async function run(name) {
   const ok = await prep.waitForSelector('[role=tab][data-tab=res]', { timeout: 60000 }).then(() => true, () => false);
   if (!ok) say('préparation Pau → Biarritz : pas de résultat en 60 s');
   else {
-    const r = await prep.evaluate(() => ({ legs: document.querySelectorAll('table.legs tr').length, txt: /Route LFBP\b[^\n]*LFBZ/i.test(document.body.innerText) }));
+    const r = await prep.evaluate(() => { const ids = [...document.querySelectorAll('[id]')].map((e) => e.id); return { legs: document.querySelectorAll('table.legs tr').length, txt: /Route LFBP\b[^\n]*LFBZ/i.test(document.body.innerText), dup: [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))] }; });
     if (r.legs < 2 || !r.txt) say(`préparation Pau → Biarritz incomplète (${r.legs} lignes de log de nav)`);
+    if (r.dup.length) say(`identifiants en double (un bouton peut ne rien faire) : ${r.dup.join(', ')}`);   // un id en double : le clic est relié au premier élément, le second bouton ne fait rien
   }
   // 3. avion sans bras de levier ni enveloppe (Grob D-EPDH, données à compléter) : le centrage doit être dit « non calculé », jamais bon
   const grob = await ctx.newPage();
@@ -75,7 +76,7 @@ async function run(name) {
 
 // app Claude (claude-app/site-app.html) : le site complet derrière le pont ; transport de test = fichiers locaux, Open-Meteo « limite atteinte »
 async function runApp(name) {
-  const browser = name === 'chrome' ? await pw.chromium.launch({ channel: 'chrome' }) : await pw[name === 'webkit' ? 'webkit' : 'chromium'].launch();
+  const browser = name === 'chrome' ? await pw.chromium.launch({ channel: 'chrome' }) : await pw[name === 'webkit' ? 'webkit' : 'chromium'].launch(process.env.CHROMIUM_PATH && name !== 'webkit' ? { executablePath: process.env.CHROMIUM_PATH } : {});
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
   await ctx.addInitScript((layers) => { window.AWW_APP_TEST = true; try { localStorage.setItem('aww.layers', JSON.stringify(layers)); localStorage.setItem('aww.tourDone', '1'); } catch { /* stockage refusé */ } }, ALL_LAYERS);
   await ctx.route((u) => !u.href.startsWith(`http://localhost:${PORT}/`), (r) => r.abort());

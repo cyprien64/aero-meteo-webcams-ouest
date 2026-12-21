@@ -2878,15 +2878,16 @@
   console.assert(cgVerdict('out', 'ok') === 'out' && cgVerdict('ok', 'out') === 'out' && cgVerdict('unknown', 'ok') === 'unknown' && cgVerdict('ok', 'ok') === 'ok', 'cgVerdict');
   console.assert((() => { const pick = (st, wh, wa, n) => (st || wh ? 2 : wa || n > 12 ? 1 : 0); return pick(1, 0, 0, 1) === 2 && pick(0, 0, 1, 1) === 1 && pick(0, 0, 0, 3) === 0; })(), 'verdict niveaux');
   // phrase de tête du briefing : avis, deux raisons principales, durée
-  function oneLine(lv, reasons, min, nAll) {
+  function oneLine(lv, reasons, min, nAll, tot = min) {
     const head = ['Vol faisable', 'Vol possible avec prudence', 'Vol déconseillé en l\'état'][lv];
     const r = reasons.slice(0, 2).map((x) => x.replace(/\s+—.*$/, '').replace(/\s*\([^)]*\)/g, '').replace(/[.\s]+$/, ''));   // phrase courte : détails dans les onglets
     const more = nAll > 2 ? ` (${nAll - 2} autre${nAll > 3 ? 's' : ''} point${nAll > 3 ? 's' : ''} dans les onglets)` : '';
-    return `${head}${r.length ? ' : ' + r.join(' et ') + more : ', aucune alerte importante'}. ${hhmm(Math.round(min))} de vol.`;
+    const none = lv === 1 ? ' : aucune alerte précise, mais beaucoup de points à lire dans l\'onglet Sécurité' : ', aucune alerte importante';   // orange sans raison : le dire
+    return `${head}${r.length ? ' : ' + r.join(' et ') + more : none}. ${hhmm(Math.round(min))} de vol${tot - min >= 1 ? ` (${hhmm(Math.round(tot))} en tout avec l'escale)` : ''}.`;
   }
   console.assert(oneLine(1, ['vent traversier 14 kt à LFBZ', 'météo marginale sur la route'], 65, 4) === 'Vol possible avec prudence : vent traversier 14 kt à LFBZ et météo marginale sur la route (2 autres points dans les onglets). 1h05 de vol.'
     && oneLine(2, ['Zone R 40 A DAX (SFC – 2000ft AMSL) active pendant le vol (NOTAM R354/26) et traversée à 2500 ft — contourner.'], 38, 1) === 'Vol déconseillé en l\'état : Zone R 40 A DAX active pendant le vol et traversée à 2500 ft. 0h38 de vol.'
-    && oneLine(0, [], 40, 0) === 'Vol faisable, aucune alerte importante. 0h40 de vol.' && oneLine(2, ['carburant insuffisant (-3 L)'], 60, 1).startsWith('Vol déconseillé en l\'état : carburant insuffisant.'), 'oneLine');
+    && oneLine(0, [], 40, 0) === 'Vol faisable, aucune alerte importante. 0h40 de vol.' && oneLine(1, [], 62, 0, 107) === 'Vol possible avec prudence : aucune alerte précise, mais beaucoup de points à lire dans l\'onglet Sécurité. 1h02 de vol (1h47 en tout avec l\'escale).' && oneLine(2, ['carburant insuffisant (-3 L)'], 60, 1).startsWith('Vol déconseillé en l\'état : carburant insuffisant.'), 'oneLine');
   function verdictHtml(trip) {
     const V = trip.map(verdict), lv = Math.max(...V.map((v) => v.lv)), r = V.flatMap((v, i) => v.reasons.map((x) => (trip.length > 1 ? `étape ${i + 1} : ` : '') + x)).slice(0, 3);
     const lbl = ['On peut partir', 'À surveiller', 'Ne pas partir en l\'état'][lv], col = ['#34c759', '#ff9500', '#ff3b30'][lv];
@@ -2895,10 +2896,11 @@
     const ring = `<svg class="vring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" class="vr-bg"/><circle cx="40" cy="40" r="34" stroke="${col}" class="vr-fg" stroke-dasharray="${(C * pc / 100).toFixed(1)} ${C.toFixed(1)}"/>
       <text x="40" y="${e != null ? 44 : 49}" text-anchor="middle" class="vr-t">${e != null ? e + '%' : ['✓', '!', '✕'][lv]}</text>${e != null ? '<text x="40" y="57" text-anchor="middle" class="vr-s">VFR</text>' : ''}</svg>`;
     const dist = trip.reduce((x, b) => x + b.totDist, 0), nt = bN.night;
-    const facts = [['Départ', utc(b0.depT)], ['Arrivée', utc(bN.eta)], ['Trajet', `${dist.toFixed(0)} NM · ${hhmm(Math.round((bN.eta - b0.depT) / 6e4))}`], ...(nt ? [['Nuit aéro', utc(nt.night)]] : [])];
+    const fl = trip.reduce((x, b) => x + (b.eta - b.depT) / 6e4, 0), tot = (bN.eta - b0.depT) / 6e4, lt = (d) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });   // vol seul, puis total avec les escales
+    const facts = [['Départ (locale · Z)', `${lt(b0.depT)} · ${utc(b0.depT)}`], ['Arrivée (locale · Z)', `${lt(bN.eta)} · ${utc(bN.eta)}`], ['Trajet', `${dist.toFixed(0)} NM · ${hhmm(Math.round(fl))} de vol`], ...(tot - fl >= 1 ? [['En tout, escales comprises', hhmm(Math.round(tot))]] : []), ...(nt ? [['Nuit aéro', utc(nt.night)]] : [])];
     const nAll = V.reduce((x, v) => x + v.n, 0);
     return `<div class="verdict v${lv}">${ring}<div class="vd-txt"><b style="color:${col}">${lbl}</b>
-        <p class="vd-line">${esc(oneLine(lv, r, (bN.eta - b0.depT) / 6e4, nAll))}</p>
+        <p class="vd-line">${esc(oneLine(lv, r, fl, nAll, tot))}</p>
         <div class="vd-facts">${facts.map(([k, v]) => `<span><small>${k}</small>${esc(v)}</span>`).join('')}</div></div></div>
       <p class="meta">Synthèse automatique des alertes${e != null ? ` · anneau : probabilité VFR (${b0.ens.n} scénarios ECMWF)` : ''} : la décision reste celle du pilote (TEMSI, TAF, NOTAM du jour).</p>`;
   }
@@ -4457,13 +4459,14 @@
     if (b.ens && !b.ens.err && b.ens.both >= 80) r.fav.push(`${b.ens.both} % des scénarios ECMWF favorables sur toute la route`);
     const h = (+b.depT - now) / 36e5; if (h > 48) r.inc.push(`Vol dans ${Math.round(h / 24)} jours : prévision à refaire la veille et le jour même`);
     r.chk.push(...src.rows.filter((x) => !x.ok).map((x) => `${x.src} : ${x.why}`), 'NOTAM, SUP AIP, AZBA, TEMSI et WINTEM officiels (SOFIA-Briefing, aviation.meteo.fr) avant le vol');
+    r.partial = src.rows.some((x) => !x.ok) || r.chk.length > 1;   // « rien » ne veut pas dire « tout va bien » quand des données manquent
     return r;
   }
   console.assert((() => { const now = Date.parse('2026-12-21T12:00:00Z'), r = briefSynth({ depT: new Date(now + 5 * 864e5), wxRoute: { pts: [{ along: 5, level: 0, why: [] }, { along: 9, level: 1, why: ['rafales 26 kt'], at: new Date(now) }] } },
     ['⛔ Zone R1 active', 'Météo en route : VFR marginal (rafales 26 kt).', 'Prévision incertaine : les modèles divergent', 'Survol d\'agglomération trop bas', 'Relief indisponible (limite quotidienne)'], { rows: [{ src: 'NOTAM', ok: false, why: 'non chargés' }] }, now);
-    return r.deg.length === 2 && /^VFR marginal vers 9 NM/.test(r.deg[1]) && r.vig.length === 1 && r.inc.length === 2 && /5 jours/.test(r.inc[1]) && /^Relief/.test(r.chk[0]) && r.chk[1] === 'NOTAM : non chargés' && r.chk.length === 3 && /~50 %/.test(r.fav[0]); })(), 'briefSynth');
+    return r.deg.length === 2 && /^VFR marginal vers 9 NM/.test(r.deg[1]) && r.vig.length === 1 && r.inc.length === 2 && /5 jours/.test(r.inc[1]) && /^Relief/.test(r.chk[0]) && r.chk[1] === 'NOTAM : non chargés' && r.chk.length === 3 && /~50 %/.test(r.fav[0]) && r.partial === true; })(), 'briefSynth');
   const BRIEF5 = [['deg', 'Dégradations', 'bad'], ['vig', 'Vigilance', 'mid'], ['inc', 'Incertitudes', 'mid'], ['chk', 'À vérifier', 'mid'], ['fav', 'Favorable', 'ok']];
-  const briefHtml = (r) => `<div class="brief5"><h4>Synthèse du briefing</h4>${BRIEF5.map(([k, l, q]) => `<div class="b5"><b><span class="q q-${r[k].length ? q : k === 'fav' ? 'mid' : 'ok'}">${l}</span> ${r[k].length || 'rien'}</b>
+  const briefHtml = (r) => `<div class="brief5"><h4>Synthèse du briefing</h4>${BRIEF5.map(([k, l, q]) => `<div class="b5"><b><span class="q q-${r[k].length ? q : k === 'fav' || (r.partial && k !== 'chk') ? 'mid' : 'ok'}">${l}</span> ${r[k].length || (r.partial && k !== 'chk' && k !== 'fav' ? 'rien de détecté, mais données incomplètes (voir « À vérifier »)' : 'rien')}</b>
     ${r[k].length ? `<ul>${r[k].slice(0, 4).map((x) => `<li>${esc(x)}</li>`).join('')}${r[k].length > 4 ? `<li>et ${r[k].length - 4} de plus (onglet Sécurité)</li>` : ''}</ul>` : ''}</div>`).join('')}</div>`;
   function summaryHtml(b, sfx = '', top = {}) {
     const al = alertsOf(b);

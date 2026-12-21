@@ -5,7 +5,7 @@
   const A = window.AWW, PV = A && A.prep;
   if (!PV) return;
   const { map } = A;
-  const { $, callPoints, esc, glideGaps, hhmm, inPoly, omFetch, parseAlt, pnrEtp, polyRouteDist, rad, routePosAt, sunTimes, turnBacks, utc, WXCOL, WXTXT } = PV;
+  const { $, callPoints, esc, glideGaps, hhmm, inPoly, omFetch, parseAlt, pnrEtp, polyRouteDist, rad, routePosAt, store, sunTimes, turnBacks, utc, WXCOL, WXTXT } = PV;
 
   // ================================================================== coupe verticale
   // couleurs des espaces par classe, proches des cartes OACI / applications de navigation
@@ -37,14 +37,19 @@
     }
     const maxTer = Math.max(...profile.map((x) => x.ft));
     const total = profile[profile.length - 1].along;
-    const conflicts = segs.filter((sg) => {
+    return { profile, segs, maxTer, total, conflicts: conflictsOf(segs, total, cruiseFt) };
+  }
+  // espaces et zones pénétrés à une altitude (hors départ et arrivée) : repris par les boutons + / − de la coupe, sans nouveau calcul
+  function conflictsOf(segs, total, cruiseFt) {
+    return segs.filter((sg) => {
       if (sg.to <= 8 || sg.from >= total - 8) return false;   // CTR / zones au départ ou à l'arrivée : attendues
       const tmax = Math.max(0, ...sg.ter);
       const lo = sg.lower + (sg.aglL ? tmax : 0), up = sg.upper + (sg.aglU ? tmax : 0);
       return cruiseFt >= lo && cruiseFt <= up;
     });
-    return { profile, segs, maxTer, total: profile[profile.length - 1].along, conflicts };
   }
+  console.assert((() => { const sg = { name: 'TMA', from: 20, to: 40, lower: 1500, upper: 6500, ter: [300], aglL: false, aglU: false }, ctr = { ...sg, from: 0, to: 6 };
+    return conflictsOf([sg, ctr], 60, 2500).length === 1 && !conflictsOf([sg], 60, 1000).length && !conflictsOf([sg], 60, 7000).length; })(), 'conflictsOf');
   // profil de vol : altitude par branche avec montée (~400 ft/NM) et descente (~300 ft/NM) jusqu'au tour de piste d'arrivée
   function flightPath(b, alts) {
     const arr = (b.arrInfo ? b.arrInfo.elev : 0) + 1000, out = [[0, b.depElev || 0]];
@@ -116,27 +121,68 @@
       .filter(([nm]) => nm > 0 && nm < v.total).map(([nm, l, c, t]) => `<g><line x1="${X(nm).toFixed(1)}" x2="${X(nm).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="${c}" stroke-width="1.5" stroke-dasharray="3 3"/><text x="${(X(nm) + 3).toFixed(1)}" y="${T + 50}" font-size="10" font-weight="bold" fill="${c}">${l}</text><title>${t} (${nm.toFixed(0)} NM)</title></g>`).join('') : '';
     // nuit aéronautique : zone sombre à partir du point où l'on passerait après coucher + 30 min
     const nA = nightAlong(b), night = nA != null ? `<rect x="${X(nA)}" y="${T}" width="${X(v.total) - X(nA)}" height="${H - B - T}" fill="#1a237e" fill-opacity=".35"><title>nuit aéronautique à partir de ${nA.toFixed(0)} NM</title></rect><text x="${X(nA) + 3}" y="${T + 10}" font-size="9" fill="#9fa8da">🌙 nuit aéro</text>` : '';
+    // vent du modèle (GRAMET) au niveau le plus proche de l'altitude prévue, une flèche sur deux colonnes : la flèche va où le vent pousse
+    const wind = g.filter((c, k) => k % 2 === 0 && c.lv && c.lv.length).map((c) => {
+      const lv = c.lv.reduce((m, x) => (Math.abs(x.z - b.f.ft) < Math.abs(m.z - b.f.ft) ? x : m), c.lv[0]); if (lv.ws == null || lv.wd == null) return '';
+      const x = X(c.along).toFixed(1), y = (Y(b.f.ft) - 14).toFixed(1);
+      return `<g transform="translate(${x},${y})"><g transform="rotate(${(lv.wd + 180) % 360})"><path d="M0,7 V-7 M-3,-3 L0,-7 L3,-3" stroke="#ffd60a" stroke-width="1.6" fill="none"/></g><text y="-10" font-size="8" fill="#ffd60a" text-anchor="middle">${Math.round(lv.ws)}</text><title>Vent ${String(Math.round(lv.wd)).padStart(3, '0')}° ${Math.round(lv.ws)} kt vers ${Math.round(lv.z / 100) * 100} ft (modèle, ${esc(utc(c.at))})</title></g>`;
+    }).join('');
+    const rain = g.filter((c) => c.rr >= 0.1).map((c) => `<rect x="${(X(c.along) - 3).toFixed(1)}" y="${(H - B - Math.min(30, c.rr * 8)).toFixed(1)}" width="6" height="${Math.min(30, c.rr * 8).toFixed(1)}" fill="#40a9ff" fill-opacity=".75"><title>Précipitations ${c.rr} mm/h (modèle, ${esc(utc(c.at))})</title></rect>`).join('');
+    // observé : nuages des METAR du départ, de l'arrivée (un point par couche, base au-dessus du terrain)
+    const obs = [[b.depInfo, 0], [b.arrInfo, v.total]].filter(([t]) => t && A.metars[t.id] && A.aptByIcao[t.id]).flatMap(([t, nm]) => {
+      const m = A.metars[t.id], el = +A.aptByIcao[t.id].elev || 0, hhm = m.obsTime ? new Date(m.obsTime * 1000).toISOString().slice(11, 16) + 'Z' : '?';
+      return (m.clouds || []).filter((c) => c.base != null && el + c.base <= top).map((c) => `<circle cx="${(X(nm) + (nm ? -6 : 6)).toFixed(1)}" cy="${Y(el + c.base).toFixed(1)}" r="4.5" fill="#fff" stroke="#000" stroke-width="1.2"><title>Observé (METAR ${esc(t.id)} ${hhm}) : ${esc(c.cover)} à ${c.base} ft sol, soit ~${el + c.base} ft</title></circle>`);
+    }).join('');
     const ac = opts.pos ? `<g transform="translate(${X(opts.pos.nm).toFixed(1)},${Y(opts.pos.ft).toFixed(1)})"><circle r="6" fill="#00e5ff" stroke="#000"/><line x1="0" x2="0" y1="6" y2="${(H - B - Y(opts.pos.ft)).toFixed(1)}" stroke="#00e5ff" stroke-dasharray="2 2"/></g>` : '';
-    return `<svg ${opts.id ? `id="${opts.id}"` : ''} viewBox="0 0 ${W} ${H}" width="100%" xmlns="http://www.w3.org/2000/svg" style="background:${C.bg};border-radius:6px;display:block;touch-action:pan-y" font-family="Helvetica, Arial, sans-serif">
-      <rect width="${W}" height="${H}" fill="${C.bg}"/>${grid.join('')}${night}${clouds}${asp}${iso}<path d="${ter}" fill="#8d6e63"/>${cruise}${best}${calls}${tb}${ppm}${(b.fields || []).map((x) => `<path d="M${X(x.along).toFixed(1)},${H - B - 1} l-5,-9 h10 z" fill="#2ecc40"><title>Champ ${x.L} × ${x.W} m à ${x.along.toFixed(0)} NM</title></path>`).join('')}${glideGaps(b).map((g) => `<rect x="${X(g.from).toFixed(1)}" y="${H - B - 4}" width="${Math.max(2, X(g.to) - X(g.from)).toFixed(1)}" height="4" fill="#ff3b30"><title>Hors de portée de plané d'un terrain de ${g.from.toFixed(0)} à ${g.to.toFixed(0)} NM (il faudrait ${g.need} ft)</title></rect>`).join('')}${b.osmObst ? b.osmObst.turbines.filter((t) => t.top).map((t) => `<line x1="${X(t.along).toFixed(1)}" x2="${X(t.along).toFixed(1)}" y1="${Y(t.top - t.ft).toFixed(1)}" y2="${Y(t.top).toFixed(1)}" stroke="#00e5ff" stroke-width="2"><title>Éolienne ${t.ft} ft (sommet ~${t.top} ft)</title></line>`).join('') + b.osmObst.lines.map((l) => `<text x="${X(l.along).toFixed(1)}" y="${(Y(l.gnd) - 4).toFixed(1)}" font-size="13" text-anchor="middle">⚡<title>Ligne haute tension${l.kv ? ' ' + l.kv + ' kV' : ''} à ${l.along.toFixed(0)} NM</title></text>`).join('') : ''}${mk.join('')}${wx}${ac}
+    return `<svg ${opts.id ? `id="${opts.id}" data-h="${esc(store.get('vpHide', []).join(' '))}"` : ''} viewBox="0 0 ${W} ${H}" width="100%" xmlns="http://www.w3.org/2000/svg" style="background:${C.bg};border-radius:6px;display:block;touch-action:pan-y" font-family="Helvetica, Arial, sans-serif">
+      <rect width="${W}" height="${H}" fill="${C.bg}"/>${grid.join('')}${night}<g class="L-cld">${clouds}</g><g class="L-asp">${asp}</g><g class="L-cld">${iso}</g><g class="L-rr">${rain}</g><path d="${ter}" fill="#8d6e63"/>${cruise}${best}<g class="L-wind">${wind}</g><g class="L-obs">${obs}</g>${calls}${tb}${ppm}${(b.fields || []).map((x) => `<path d="M${X(x.along).toFixed(1)},${H - B - 1} l-5,-9 h10 z" fill="#2ecc40"><title>Champ ${x.L} × ${x.W} m à ${x.along.toFixed(0)} NM</title></path>`).join('')}${glideGaps(b).map((g) => `<rect x="${X(g.from).toFixed(1)}" y="${H - B - 4}" width="${Math.max(2, X(g.to) - X(g.from)).toFixed(1)}" height="4" fill="#ff3b30"><title>Hors de portée de plané d'un terrain de ${g.from.toFixed(0)} à ${g.to.toFixed(0)} NM (il faudrait ${g.need} ft)</title></rect>`).join('')}${b.osmObst ? b.osmObst.turbines.filter((t) => t.top).map((t) => `<line x1="${X(t.along).toFixed(1)}" x2="${X(t.along).toFixed(1)}" y1="${Y(t.top - t.ft).toFixed(1)}" y2="${Y(t.top).toFixed(1)}" stroke="#00e5ff" stroke-width="2"><title>Éolienne ${t.ft} ft (sommet ~${t.top} ft) : OpenStreetMap, non officiel</title></line>`).join('') + b.osmObst.lines.map((l) => `<text x="${X(l.along).toFixed(1)}" y="${(Y(l.gnd) - 4).toFixed(1)}" font-size="13" text-anchor="middle">⚡<title>Ligne haute tension${l.kv ? ' ' + l.kv + ' kV' : ''} à ${l.along.toFixed(0)} NM : OpenStreetMap, non officiel</title></text>`).join('') : ''}${mk.join('')}<g class="L-wx">${wx}</g>${ac}
       <line class="vp-cur" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="#ffd60a" stroke-width="1" visibility="hidden"/></svg>`;
   }
   function profileSvg(v, b, sfx = '') {
     if (!v) return '';
     const conf = new Set(v.conflicts), pad = v.total / Math.max(1, v.profile.length - 1) / 2, best = cutGeom(v, b).opt;
     const nA = nightAlong(b), nt = b.night, marg = nt ? Math.round((nt.night - b.eta) / 6e4) : null;
+    const hide = new Set(store.get('vpHide', []));
     return `<div class="vp-wrap">${cutSvg(v, b, { id: 'pf-vp' + sfx })}
+      <div class="vp-ctl row"><span class="vp-alt" role="group" aria-label="Altitude de croisière à essayer"><button type="button" class="btn" data-alt="-500" aria-label="500 ft plus bas">−</button> <b data-alt-v>${b.f.ft} ft</b> <button type="button" class="btn" data-alt="500" aria-label="500 ft plus haut">+</button></span>
+        ${VP_LAYERS.map(([k, l]) => `<label class="vp-l"><input type="checkbox" data-vpl="${k}"${hide.has(k) ? '' : ' checked'}> ${l}</label>`).join('')}</div>
+      <p class="meta" data-alt-msg${sfx}></p>
       <div class="meta" id="pf-vpinfo${sfx}" style="min-height:2.6em">Survole ou touche la coupe pour voir le relief et les espaces à cet endroit (le point s'affiche aussi sur la carte). <button class="btn" id="pf-vp-big${sfx}">Agrandir</button></div>
       ${nt ? `<p class="meta">${nA != null ? `🌙 <b>Nuit aéronautique à partir de ${nA.toFixed(0)} NM</b>` : `☀️ Vol de jour : arrivée ${utc(b.eta)}, nuit aéro à ${esc(b.f.arr)} ${utc(nt.night)}`}${marg != null && marg > 0 ? ` — marge ${hhmm(marg)} : départ au plus tard ${utc(nt.latestDep)}` : ''}.</p>` : ''}
       <p class="meta"><span style="color:#ff2bd6">━</span> profil prévu${best ? ` · <span style="color:#2ecc40">╌</span> profil conseillé` : ''} · <span style="color:#4fc3f7">╌</span> isotherme 0 °C · nuages en gris (rouge clair : givrage possible) ·
-        espaces : <span style="color:${ASP_COL.A}">A</span> <span style="color:${ASP_COL.C}">C</span> <span style="color:${ASP_COL.D}">D</span> <span style="color:${ASP_COL.E}">E</span>, zones <span style="color:#ff3b30">AZBA</span> <span style="color:#d81b60">P</span> <span style="color:#8e24aa">R</span> <span style="color:#fb8c00">D</span> · contour rouge = traversé à l'altitude prévue · 📞 = appeler pour la clairance (5 NM avant).</p></div>
+        espaces : <span style="color:${ASP_COL.A}">A</span> <span style="color:${ASP_COL.C}">C</span> <span style="color:${ASP_COL.D}">D</span> <span style="color:${ASP_COL.E}">E</span>, zones <span style="color:#ff3b30">AZBA</span> <span style="color:#d81b60">P</span> <span style="color:#8e24aa">R</span> <span style="color:#fb8c00">D</span> · contour rouge = traversé à l'altitude prévue · 📞 = appeler pour la clairance (5 NM avant). · <b>styles</b> : trait plein = prévu (modèle), pointillé = interpolé ou conseillé, ⚪ = observé (METAR) · <span style="color:#ffd60a">↑</span> vent du modèle à l'altitude prévue (kt) · <span style="color:#40a9ff">▮</span> précipitations (modèle)</p></div>
       ${v.segs.length ? `<details><summary><b>Espaces et zones traversés</b> (${v.segs.length})</summary><table class="legs"><tr><th>Espace</th><th>De – à (NM)</th><th>Limites</th><th>Fréquence</th></tr>
         ${[...v.segs].sort((x, y) => x.from - y.from).map((sg) => `<tr${conf.has(sg) ? ' style="color:#ff6b6b;font-weight:bold"' : ''}><td style="text-align:left">${esc(sg.name)}</td><td>${Math.max(0, sg.from - pad).toFixed(0)} – ${Math.min(v.total, sg.to + pad).toFixed(0)}</td><td>${esc(sg.lowerS || sg.lower)} – ${esc(sg.upperS || sg.upper)}</td><td>${esc(sg.freq || '–')}</td></tr>`).join('')}</table></details>` : ''}`;
   }
+  // calques de la coupe (masqués : retenus sur l'appareil) ; trait plein = prévu, pointillé = interpolé, point = observé
+  const VP_LAYERS = [['asp', 'Espaces et zones'], ['cld', 'Nuages et 0 °C'], ['wind', 'Vent'], ['rr', 'Précipitations'], ['obs', 'Observé (METAR)'], ['wx', 'Météo de route']];
+  // altitude essayée avec + / − : espaces pénétrés et marge sur le relief recalculés sur place ; temps, carburant et vent ne changent pas
+  function altTry(v, b, ft) {
+    const conf = conflictsOf(v.segs, v.total, ft), marg = ft - v.maxTer;
+    return { v: { ...v, conflicts: conf }, b: { ...b, f: { ...b.f, ft }, legs: b.legs.map((l) => ({ ...l, ft })) },
+      msg: `À ${ft} ft : ${conf.length ? `pénètre ${conf.map((c) => c.name).slice(0, 4).join(', ')}${conf.length > 4 ? ` et ${conf.length - 4} autre(s)` : ''} (espace contrôlé : clairance ; zone P, R ou RTBA : à éviter ou activité à vérifier)` : 'aucun espace ni zone pénétré hors départ et arrivée'} · marge sur le point le plus haut sous la route ${marg} ft${marg < 1000 ? ' (moins de 1000 ft)' : ''}.` };
+  }
+  console.assert((() => { const v = { segs: [{ name: 'TMA', from: 20, to: 40, lower: 3500, upper: 6500, ter: [300] }], total: 60, maxTer: 1800, conflicts: [] }, b = { f: { ft: 2500 }, legs: [{ ft: 2500 }] };
+    const lo = altTry(v, b, 3000), hi = altTry(v, b, 4000);
+    return !lo.v.conflicts.length && /marge .* 1200 ft\./.test(lo.msg) && hi.v.conflicts.length === 1 && /pénètre TMA/.test(hi.msg) && hi.b.legs[0].ft === 4000 && b.f.ft === 2500 && /moins de 1000 ft/.test(altTry(v, b, 2500).msg); })(), 'altTry');
   // curseur sur la coupe : relief et espaces à la position survolée
   function bindProfile(b, sfx) {
     const sv0 = $('#pf-vp' + sfx); if (!sv0 || !b.vprofile) return;
     cursorOn(b, sv0, $('#pf-vpinfo' + sfx));
+    const wrap = sv0.closest('.vp-wrap');
+    wrap.querySelectorAll('[data-vpl]').forEach((c) => c.addEventListener('change', () => {
+      const h = new Set(store.get('vpHide', [])); if (c.checked) h.delete(c.dataset.vpl); else h.add(c.dataset.vpl);
+      store.set('vpHide', [...h]); const sv = $('#pf-vp' + sfx); if (sv) sv.setAttribute('data-h', [...h].join(' '));
+    }));
+    let ft = b.f.ft;
+    wrap.querySelectorAll('[data-alt]').forEach((bt) => bt.addEventListener('click', () => {
+      ft = Math.max(500, Math.min(12000, ft + parseInt(bt.dataset.alt, 10)));
+      const t = altTry(b.vprofile, b, ft), sv = $('#pf-vp' + sfx);
+      if (sv) sv.outerHTML = cutSvg(t.v, t.b, { id: 'pf-vp' + sfx });
+      const sv2 = $('#pf-vp' + sfx); if (sv2) cursorOn({ ...t.b, vprofile: t.v }, sv2, $('#pf-vpinfo' + sfx));
+      wrap.querySelector('[data-alt-v]').textContent = `${ft} ft`;
+      wrap.querySelector(`[data-alt-msg${sfx}]`).textContent = ft === b.f.ft ? '' : `${t.msg} Temps, carburant, vent et tableau des espaces ci-dessous restent ceux de ${b.f.ft} ft : relance le calcul à cette altitude.`;
+    }));
     // en grand : bandeau en bas de l'écran, sur toute la largeur (comme les applications de navigation)
     $('#pf-vp-big' + sfx).addEventListener('click', () => {
       document.getElementById('vp-big')?.remove();
@@ -158,7 +204,13 @@
       const sp = v.segs.filter((sg) => nm >= sg.from - 1.5 && nm <= sg.to + 1.5).map((sg) => `${sg.name} ${sg.lower + (sg.aglL ? p.ft : 0)}–${sg.upper + (sg.aglU ? p.ft : 0)} ft`);
       let acc = 0; const lg = b.legs.find((l) => (acc += l.dist) >= nm) || b.legs[b.legs.length - 1];
       cur.setAttribute('x1', x); cur.setAttribute('x2', x); cur.setAttribute('visibility', 'visible');
-      info.innerHTML = `<b>${nm.toFixed(0)} NM</b> (${esc(lg.from)}→${esc(lg.to)}) · relief ${p.ft} ft · ${sp.length ? esc(sp.join(' · ')) : 'classe G (hors espaces et zones)'}`;
+      // météo : point de calcul le plus proche (prévu s'il est à moins de 2 NM, sinon le plus proche, entre deux points) et niveau GRAMET le plus proche de l'altitude
+      const wp = ((b.wxRoute && b.wxRoute.pts) || []).reduce((m, q) => (!m || Math.abs(q.along - nm) < Math.abs(m.along - nm) ? q : m), null);
+      const gc = b.gramet && !b.gramet.err ? b.gramet.cols.reduce((m, q) => (!m || Math.abs(q.along - nm) < Math.abs(m.along - nm) ? q : m), null) : null;
+      const gl = gc && gc.lv.length ? gc.lv.reduce((m, x) => (Math.abs(x.z - b.f.ft) < Math.abs(m.z - b.f.ft) ? x : m), gc.lv[0]) : null;
+      const met = [wp && `${WXTXT[wp.level]}${wp.why.length ? ` (${wp.why.join(', ')})` : ''}, ${Math.abs(wp.along - nm) <= 2 ? 'prévu' : `point de calcul le plus proche à ${Math.abs(wp.along - nm).toFixed(0)} NM`} ${utc(wp.at)}`,
+        gl && gl.ws != null && `vent ${String(Math.round(gl.wd)).padStart(3, '0')}°/${Math.round(gl.ws)} kt et ${Math.round(gl.T)} °C vers ${Math.round(gl.z / 100) * 100} ft (modèle)`].filter(Boolean);
+      info.innerHTML = `<b>${nm.toFixed(0)} NM</b> (${esc(lg.from)}→${esc(lg.to)}) · relief ${p.ft} ft <small>(modèle de terrain)</small> · ${sp.length ? esc(sp.join(' · ')) : 'classe G (hors espaces et zones)'} <small>(SIA)</small>${met.length ? `<br>Météo : ${esc(met.join(' · '))} <small>(Open-Meteo)</small>` : ''}`;
     };
     sv.addEventListener('pointermove', show); sv.addEventListener('pointerdown', show);
     // lien avec la carte : le point survolé s'affiche sur la route ; un clic centre la carte dessus

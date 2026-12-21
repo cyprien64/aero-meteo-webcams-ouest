@@ -850,3 +850,6 @@ table.legs.where td:first-child .btn { padding: 4px 10px; font-weight: 700; }
 /* synthèse du briefing en 5 rubriques (résultat de la préparation) */
 .brief5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px 10px; margin: 8px 0; }
 .brief5 h4 { grid-column: 1 / -1; margin: 0; } .b5 { font-size: 12.5px; } .b5 ul { margin: 3px 0 0; padding-left: 16px; } .b5 li { margin: 1px 0; }
+/* coupe verticale : calques à cocher, altitude à essayer */
+svg[data-h~="asp"] .L-asp, svg[data-h~="cld"] .L-cld, svg[data-h~="wind"] .L-wind, svg[data-h~="rr"] .L-rr, svg[data-h~="obs"] .L-obs, svg[data-h~="wx"] .L-wx { display: none; }
+.vp-ctl { flex-wrap: wrap; gap: 4px 10px; align-items: center; margin: 4px 0; font-size: 12.5px; } .vp-alt .btn { min-width: 34px; padding: 2px 8px; } .vp-l { white-space: nowrap; }

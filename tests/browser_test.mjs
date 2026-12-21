@@ -6,6 +6,7 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
+import { deflateSync, crc32 } from 'node:zlib';
 
 const ROOT = process.argv[2] || '_site', PORT = +(process.argv[3] || 8790);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.pdf': 'application/pdf', '.xlsx': 'application/octet-stream' };
@@ -20,6 +21,11 @@ const server = createServer(async (req, res) => {
 let pw;
 try { pw = await import('playwright'); } catch { pw = await import('playwright-core'); }
 const ALL_LAYERS = Object.fromEntries(['metar', 'apt', 'camAero', 'cam', 'obs', 'wind', 'radar', 'vig', 'foudre', 'notam', 'supaip', 'asp', 'siv', 'zones', 'rtba', 'vfr'].map((k) => [k, true]));
+// relief simulé : tuile Terrarium unie à 150 m, fabriquée ici (aucune requête extérieure), pour que la coupe verticale existe dans le test
+const TILE = (() => { const ch = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const c = Buffer.alloc(4); c.writeUInt32BE(crc32(Buffer.concat([Buffer.from(t), d])) >>> 0); return Buffer.concat([l, Buffer.from(t), d, c]); };
+  const hdr = Buffer.alloc(13); hdr.writeUInt32BE(256, 0); hdr.writeUInt32BE(256, 4); hdr.set([8, 2, 0, 0, 0], 8);
+  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array(256).fill([128, 150, 0]).flat())]);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), ch('IHDR', hdr), ch('IDAT', deflateSync(Buffer.concat(Array(256).fill(row)))), ch('IEND', Buffer.alloc(0))]); })();
 const b64 = (s) => Buffer.from(s, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const problems = [];
 
@@ -29,7 +35,8 @@ async function run(name) {
   await ctx.addInitScript((layers) => { try { localStorage.setItem('aww.layers', JSON.stringify(layers)); localStorage.setItem('aww.base', JSON.stringify('oaci')); localStorage.setItem('aww.tourDone', '1'); } catch { /* stockage refusé */ } }, ALL_LAYERS);
   // Open-Meteo : « limite atteinte » (jamais de vraie requête) ; tout autre site extérieur : coupé
   await ctx.route((u) => !u.href.startsWith(`http://localhost:${PORT}/`), (r) => (/open-meteo\.com/.test(r.request().url())
-    ? r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true,"reason":"Daily API request limit exceeded (test)"}' }) : r.abort()));
+    ? r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true,"reason":"Daily API request limit exceeded (test)"}' })
+    : /elevation-tiles-prod/.test(r.request().url()) ? r.fulfill({ status: 200, contentType: 'image/png', body: TILE }) : r.abort()));
   // un onglet par étape, laissé ouvert jusqu'à la fin : quitter une page pendant un chargement différé de la carte (vac.json, points VFR : au repos ou 1,5 s après l'ouverture)
   // fait écrire à WebKit « Fetch API cannot load … due to access control checks », compté à tort comme une erreur JavaScript
   const errs = [];
@@ -59,13 +66,19 @@ async function run(name) {
     if (r.legs < 2 || !r.txt) say(`préparation Pau → Biarritz incomplète (${r.legs} lignes de log de nav)`);
     if (r.dup.length) say(`identifiants en double (un bouton peut ne rien faire) : ${r.dup.join(', ')}`);   // un id en double : le clic est relié au premier élément, le second bouton ne fait rien
     // bouton « Profil » de la barre : montre le profil vertical du résultat ouvert (son onglet)
-    prep.once('dialog', (dl) => dl.dismiss());   // sans relief (Open-Meteo coupé en test) : message, le résultat reste ouvert
+    prep.once('dialog', (dl) => dl.dismiss());   // sans relief : message, le résultat reste ouvert
     const pv = await prep.evaluate(() => { const b = document.getElementById('btn-prof'); if (!b) return 'sans bouton'; b.click(); const sv = document.querySelector('#detail [id^="pf-vp"]');
-      if (!sv) return document.querySelector('#detail .tab[data-tab="res"]') ? '' : 'le résultat a été remplacé';
-      return sv.closest('.tabp') && !sv.closest('.tabp').classList.contains('on') ? 'onglet du profil non ouvert' : ''; });
+      if (!sv) return document.querySelector('#detail .tab[data-tab="res"]') ? 'pas de coupe verticale malgré le relief simulé' : 'le résultat a été remplacé';
+      if (sv.closest('.tabp') && !sv.closest('.tabp').classList.contains('on')) return 'onglet du profil non ouvert';
+      // coupe : calque masqué, altitude essayée (+ 1000 ft) redessinée avec son message
+      const w = sv.closest('.vp-wrap'), c = w.querySelector('[data-vpl="asp"]'); if (!c) return 'coupe sans calques';
+      c.click(); const hid = /\basp\b/.test(document.querySelector('#detail [id^="pf-vp"]').getAttribute('data-h') || ''); c.click();
+      if (!hid) return 'calque « Espaces et zones » non masqué';
+      const up = w.querySelector('[data-alt="500"]'); up.click(); up.click();
+      return /^À \d+ ft : /.test(w.querySelector('p.meta[class]') && [...w.querySelectorAll('p.meta')].map((p) => p.textContent).find((t) => /^À \d+ ft : /.test(t)) || '') ? '' : 'altitude essayée sans message'; });
     if (pv) say(`bouton Profil : ${pv}`);
     // synthèse du briefing en 5 rubriques, et page « Sources et validités » du PDF (construit ici sans le télécharger)
-    if (!/Synthèse du briefing[\s\S]*Dégradations[\s\S]*À vérifier/i.test(await prep.evaluate(() => document.getElementById('detail').innerText))) say('résultat sans synthèse du briefing en 5 rubriques');
+    if (!/Synthèse du briefing[\s\S]*Dégradations[\s\S]*À vérifier/i.test(await prep.evaluate(() => (document.querySelector('#detail [data-tabp="res"]') || {}).textContent || ''))) say('résultat sans synthèse du briefing en 5 rubriques');
     const pdf = await prep.evaluate(async () => {
       for (const src of ['lib/pdf/jspdf.umd.min.js', 'lib/pdf/jspdf.plugin.autotable.min.js']) await new Promise((ok, ko) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => ko(new Error(src)); document.head.appendChild(e); });
       const buf = await Promise.race([window.AWW.prep.buildPdf(window.AWW_LASTTRIP[0], () => {}, { raw: true }), new Promise((_, ko) => setTimeout(() => ko(new Error('plus de 90 s')), 90000))]);

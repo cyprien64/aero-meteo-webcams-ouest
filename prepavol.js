@@ -890,10 +890,15 @@
   function shiftDay(val, kind, now = new Date()) {
     const m = /^\d{4}-\d\d-\d\dT(\d\d:\d\d)/.exec(val || ''), d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     d.setDate(d.getDate() + (kind === 'tomorrow' ? 1 : kind === 'sat' ? (6 - d.getDay() + 7) % 7 : 0));
-    return `${localInput(d).slice(0, 10)}T${m ? m[1] : '09:00'}`;
+    const out = `${localInput(d).slice(0, 10)}T${m ? m[1] : '09:00'}`;
+    if (out >= localInput(now)) return out;
+    const nx = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1);   // heure déjà passée aujourd'hui : l'heure pleine suivante (23:59 au plus tard)
+    return nx.getDate() === now.getDate() ? localInput(nx) : `${localInput(now).slice(0, 10)}T23:59`;
   }
   console.assert(shiftDay('2026-12-21T14:30', 'sat', new Date(2026, 11, 21)) === '2026-12-26T14:30' && shiftDay('2026-12-26T08:00', 'sat', new Date(2026, 11, 26)) === '2026-12-26T08:00'
-    && shiftDay('2026-12-21T14:30', 'tomorrow', new Date(2026, 11, 31)) === '2027-01-01T14:30' && shiftDay('', 'today', new Date(2026, 11, 21)) === '2026-12-21T09:00', 'shiftDay');
+    && shiftDay('2026-12-21T14:30', 'tomorrow', new Date(2026, 11, 31)) === '2027-01-01T14:30' && shiftDay('', 'today', new Date(2026, 11, 21)) === '2026-12-21T09:00'
+    && shiftDay('2026-12-26T09:30', 'today', new Date(2026, 11, 21, 15, 20)) === '2026-12-21T16:00' && shiftDay('2026-12-26T09:30', 'today', new Date(2026, 11, 21, 23, 40)) === '2026-12-21T23:59'
+    && shiftDay('2026-12-26T18:00', 'today', new Date(2026, 11, 21, 15, 20)) === '2026-12-21T18:00', 'shiftDay');
 
   function regimeOptions(reg, sel) {
     const ac = FLEET.find((x) => x.reg === reg) || FLEET[0]; const T = TYPES[ac.type];
@@ -918,7 +923,7 @@
         <label>Point de sortie (départ)<select id="pf-exit"><option value="auto">Auto (le plus direct)</option><option value="none">Aucun (direct)</option></select></label>
         <label>Point d'entrée (arrivée)<select id="pf-entry"><option value="auto">Auto (le plus direct)</option><option value="none">Aucun (direct)</option></select></label>
         <label>Départ (heure locale)<input id="pf-time" type="datetime-local" value="${localInput(next)}">${tzWarn() ? `<span class="warn" style="display:block">${esc(tzWarn())}</span>` : ''}</label>
-        <div class="full row pf-days" role="group" aria-label="Choisir le jour du départ"><button type="button" class="btn" data-day="today">Aujourd'hui</button><button type="button" class="btn" data-day="tomorrow">Demain</button><button type="button" class="btn" data-day="sat">Samedi</button></div>
+        <div class="full row pf-days" role="group" aria-label="Choisir le jour du départ"><button type="button" class="btn" data-day="today">Aujourd'hui</button><button type="button" class="btn" data-day="tomorrow">Demain</button><button type="button" class="btn" data-day="sat">Samedi</button><span class="meta" id="pf-days-note" role="status"></span></div>
         <label>Dégagement (destination finale) <button type="button" class="pick-btn" data-pick="pf-alt" title="Choisir sur la carte">📍</button><input id="pf-alt" list="apt-list" value="${esc(f.alt || '')}" placeholder="LFRD" autocomplete="off"></label>
         <div class="full" id="pf-adcheck"></div>
         <label>Couloir (NM de part et d'autre)<input id="pf-cor" type="number" min="2" max="30" value="${esc(f.cor || 10)}"></label>
@@ -1019,7 +1024,7 @@
       $('#pf-immat').placeholder = ac.reg;
       $('#pf-acnote').textContent = ac.note || T.source ? `ℹ️ ${[ac.note, T.source && 'Données : ' + T.source].filter(Boolean).join(' — ')}` : '';
     };
-    document.querySelectorAll('.pf-days [data-day]').forEach((b) => b.addEventListener('click', () => { const i = $('#pf-time'); i.value = shiftDay(i.value, b.dataset.day); i.dispatchEvent(new Event('change', { bubbles: true })); }));
+    document.querySelectorAll('.pf-days [data-day]').forEach((b) => b.addEventListener('click', () => { const i = $('#pf-time'), was = i.value; i.value = shiftDay(was, b.dataset.day); const nt = $('#pf-days-note'); if (nt) nt.textContent = was && was.slice(11, 16) !== i.value.slice(11, 16) ? `Heure déjà passée : départ à ${i.value.slice(11, 16)}.` : ''; i.dispatchEvent(new Event('change', { bubbles: true })); }));
     $('#pf-reg').addEventListener('change', (e) => {
       $('#pf-regime').innerHTML = regimeOptions(e.target.value);
       $('#pf-empty').value = (FLEET.find((x) => x.reg === e.target.value) || {}).empty || '';

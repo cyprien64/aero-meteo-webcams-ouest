@@ -523,7 +523,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 103, items: [
+  const NEWS = { v: 104, items: [
+    'Formulaire : si l\'heure choisie est déjà passée, « Aujourd\'hui » propose l\'heure pleine suivante et le dit. Le résumé précise « chargement 90 kg (pilote, passagers, bagages) » et le carburant.',
     '« Où voler ? » se règle directement dans son écran (jour, heure) et affiche une carte lisible par terrain sur téléphone.',
     'Météo des terrains : la frise du TAF a une légende de couleurs (VFR, MVFR, IFR expliqués), se lit au lecteur d\'écran, et la validité du TAF indique le jour.',
     'En thème clair, les interrupteurs sont bleus.',

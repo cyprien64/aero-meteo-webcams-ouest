@@ -2895,6 +2895,7 @@
     return `<div class="verdict v${lv}">${ring}<div class="vd-txt"><b style="color:${col}">${lbl}</b>
         <p class="vd-line">${esc(oneLine(lv, r, (bN.eta - b0.depT) / 6e4, nAll))}</p>
         <div class="vd-facts">${facts.map(([k, v]) => `<span><small>${k}</small>${esc(v)}</span>`).join('')}</div></div></div>
+      <p class="meta"><button type="button" class="btn" data-brief-go>Voir la synthèse du briefing ↓</button></p>
       <p class="meta">Synthèse automatique des alertes${e != null ? ` · anneau : probabilité VFR (${b0.ens.n} scénarios ECMWF)` : ''} : la décision reste celle du pilote (TEMSI, TAF, NOTAM du jour).</p>`;
   }
   // ---------- scénario « et si » (41) : départ décalé, passager en plus, vent plus fort ; recalcul local sans réseau
@@ -4359,6 +4360,7 @@
     const all = [...t.parentElement.querySelectorAll('.tab')], n = all[(all.indexOf(t) + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length];
     e.preventDefault(); n.focus(); n.click();
   });
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-brief-go]')) { const t = document.querySelector('.brief5'); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); } });   // le verdict mène à la synthèse du briefing
   document.addEventListener('click', (e) => {   // étapes du formulaire
     const t = e.target.closest('[data-step], [data-goto-step]'); if (!t) return;
     const n = t.dataset.step || t.dataset.gotoStep;
@@ -4385,6 +4387,14 @@
     return r[0].txt === 'METAR LFBP il y a 20 min' && !r[0].old && r[1].old && r[2].old && /absent/.test(r[2].txt) && !r[3].old && !r[4].old
       && /copie gardée/.test(c.txt) && /il y a 4 h/.test(c.txt) && c.fallback && c.old; })(), 'dataAge');
   const dataAgeHtml = (b) => { const r = dataAge(b.dataAt, b.wxFallback ? 'secours : prévision des terrains publiée' : b.wxMetno ? `service de secours${b.windErr ? ', vent en altitude indisponible' : ''}` : b.windErr ? 'vent en altitude indisponible' : null); return r.length ? `<p class="meta data-age">Données : ${r.map((x) => `<span${x.old || x.fallback ? ' class="old"' : ''}>${esc(x.txt)}</span>`).join(' · ')} · sources : <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>${b.wxMetno ? ', <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a>' : ''} (CC BY 4.0), METAR / TAF, NOTAM et SUP AIP du SIA</p>` : ''; };
+  // synthèse : les zones de parachutage / voltige proches de la route en une seule ligne (le détail reste dans l'onglet Sécurité)
+  function groupZones(al) {
+    const z = al.filter((x) => /^Zone de [a-zé]+ \d+ /.test(x)); if (z.length < 2) return al;
+    const kinds = [...new Set(z.map((x) => /^Zone de ([a-zé]+)/.exec(x)[1]))], nums = z.map((x) => /^Zone de [a-zé]+ (\d+)/.exec(x)[1]), ppr = [...new Set(z.flatMap((x) => x.match(/PPR [A-Z]+(?: [A-Z]+)? APP/g) || []))];
+    return [...al.filter((x) => !z.includes(x)), `${z.length} zones de ${kinds.join(' / ')} à moins de 3 NM de la route (n° ${nums.join(', ')})${ppr.length ? ` : ${ppr.join(', ')}` : ''} : détail dans l'onglet Sécurité`];
+  }
+  console.assert((() => { const a = ['⛔ Zone R1', 'Zone de parachutage 307 WRIGHT à 1.0 NM de la route (jusqu\'à FL 195, H24.) — PPR PYRENEES APP. Actual activity', 'Zone de parachutage 329 BAYONNE à 2.1 NM de la route — PPR BIARRITZ APP.'], g = groupZones(a);
+    return g.length === 2 && g[0] === '⛔ Zone R1' && g[1] === '2 zones de parachutage à moins de 3 NM de la route (n° 307, 329) : PPR PYRENEES APP, PPR BIARRITZ APP : détail dans l\'onglet Sécurité' && groupZones(a.slice(0, 2)).length === 2; })(), 'groupZones');
   // ---------- Briefing en 5 rubriques et « Sources et validités » : rien de nouveau n'est calculé, on range ce que la préparation a déjà
   // secteurs dégradés de la route : points consécutifs « marginal » ou « défavorable » regroupés, une raison par type (la pire)
   function degradedSectors(pts) {
@@ -4472,7 +4482,7 @@
       <h4>Route ${b.ids.join(' → ')}</h4>
       <p class="meta">${esc(b.f.ac.reg)} ${esc(b.f.T.label)} · ${esc(b.f.rg.name)} (${b.f.tas} kt, ${b.f.ff} L/h) · ${b.f.ft} ft</p>
       ${dataAgeHtml(b)}
-      ${briefHtml(briefSynth(b, al, sourcesOf(b)))}
+      ${briefHtml(briefSynth(b, groupZones(al), sourcesOf(b)))}
       <table class="legs"><tr><th>Branche</th><th>Alt.</th><th>Alt. séc.</th><th>Rm</th><th>Dist</th><th>Vent</th><th>Cm</th><th>Tps</th><th>Carb.</th></tr>
       ${b.legs.map((l) => `<tr><td>${l.from}→${l.to}</td><td>${l.ft || b.f.ft}</td><td>${l.safe ? l.safe.alt : '–'}</td><td>${r3(l.tm)}°</td><td>${l.dist.toFixed(0)}</td>
         <td>${l.wind ? `${r3(l.wind.dir)}/${Math.round(l.wind.spd)}` : '–'}</td><td>${r3(l.hm)}°</td><td>${l.min}'</td><td>${l.fuel} L</td></tr>`).join('')}

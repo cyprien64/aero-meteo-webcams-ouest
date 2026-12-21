@@ -45,7 +45,7 @@ Sources : audit d'ergonomie du 20/12 (4 captures : iPhone formulaire, iPhone ré
 ### 3.1. Vue d'ensemble
 
 ```
-EN-TÊTE (toujours)  recherche · heure UTC · pastille « données à jour »
+EN-TÊTE (toujours)  recherche (loupe sur iPhone) · pastille d'état avec l'heure UTC dedans
 
 1. CARTE
    ├─ Aujourd'hui (feuille d'accueil)
@@ -101,6 +101,12 @@ EN-TÊTE (toujours)  recherche · heure UTC · pastille « données à jour »
 | **iPad** | Rail vertical à gauche (mêmes 5 entrées + libellés). | Panneau latéral à droite (fiche, résultat), la carte reste visible. |
 | **Mac** | Rail vertical à gauche, avec libellés. Raccourcis clavier (`/` recherche, `Échap` ferme). | Panneau latéral gauche ou droit ; le résultat peut occuper 2 colonnes. |
 
+**En-tête (décidé avec Graphisme).** Sur iPhone : la recherche est une **loupe** qui s'étend au toucher ; l'**heure UTC est dans la pastille d'état** (« ✓ À jour · 14:05Z »). Sur iPad et Mac, la recherche reste un champ visible. L'heure UTC reste donc toujours affichée, et un clic sur la pastille ouvre « État des données ».
+
+**Pastille d'état : jamais la couleur seule.** Trois états, chacun avec un symbole et un mot court : ✓ **À jour** · ! **À vérifier** · ✕ **En panne**. Lisible en plein soleil, et pour un daltonien.
+
+**Feuille du bas à 3 hauteurs** (réduite, mi-écran, plein écran) : poignée visible ; la hauteur réduite ne recouvre jamais la barre du bas.
+
 Pourquoi **Préparer** est au centre et plus gros : c'est l'action n° 1 du site (le parcours du pilote). La barre actuelle le faisait déjà (bouton rond à gauche) : on garde l'idée.
 
 ### 3.3. Le résultat d'une préparation
@@ -114,6 +120,10 @@ RÉSULTAT d'un vol                                     [ ‹ Modifier ]  « LFBP
  3. Barre d'actions : [ Briefing PDF ]  [ Envoyer à mon appli ]  [ Partager ]  [ Plus ▾ ]
  4. Onglets : Résumé · Météo · Sécurité · Route · Terrains · Radio    (Sécurité passe de 6e à 3e)
 ```
+
+**Deux décisions prises avec Graphisme.**
+- **Onglets** : 6 onglets ne tiennent pas à 390 px. Choix : **défilement horizontal avec fondu**, l'onglet actif ramené dans la vue (un peu de JS côté Technique). On n'utilise pas « 4 onglets + Plus » : cela cacherait Sécurité, Terrains ou Radio, alors que le pilote lit le plus souvent Résumé → Météo → Sécurité → Route. Pour ne rien rater, la synthèse dit « 2 alertes → Sécurité » (lien) et l'onglet Sécurité garde sa pastille de nombre.
+- **Barre d'action** (PDF · Envoyer · Partager · Plus) : sur iPhone, elle **remplace la barre du bas** pendant l'écran Résultat, et une flèche en haut ramène à Préparer. Raison : on ne peut pas empiler la barre du bas, la feuille et la barre d'action. Sur iPad et Mac, le rail reste et la barre d'action est en tête du panneau.
 
 Les ex-« 8 boutons » se rangent par intention, dans « Plus » et dans les onglets :
 
@@ -324,10 +334,21 @@ Contrôle : aucune des fonctions des 25 chapitres du guide ne manque de place da
 | **#52** (libellés de la barre, regroupement des boutons sur téléphone) | **Intégrée à la refonte** : les 5 destinations remplacent la barre à 7 sections ; les noms sont fixés dans la partie 6. Ne plus traiter séparément. |
 | **#55** (PDF de 46 pages pour 1 h de vol) | Briefing **court / complet** dans « Emporter ». Contenu du court à valider par l'utilisateur. |
 | **#56** (synthèse sous le verdict) | Ordre du résultat (partie 3.3). À finir sur `main` seulement si presque prêt. |
-| #51 / PR #70 (« Où voler ? ») | `Préparer > Où voler ?`, les cartes par terrain restent. |
+| #51 / PR #70 (« Où voler ? ») | `Préparer > Où voler ?`, les cartes par terrain restent ; chaque carte porte une **pastille de catégorie avec le mot** (VFR / MVFR / IFR / LIFR), pas seulement des points colorés. À faire dans le nouveau graphisme. |
 | #54 (Quoi de neuf, visite) | Nouveautés et visite sous « Aide et données » ; la visite passe à 5 étapes. |
 | #78 (date de webcam sans année) | Corrigé avant la rubrique Webcams, qui s'en sert. |
 | #48 à #50, #53, #57 (formulaire, défauts, recherche, TAF, verdict) | Déjà sur `main`, conservés tels quels. |
+
+---
+
+## 7 bis. Contraintes visuelles retenues (Graphisme, 21/12)
+
+1. Barre du bas : 5 entrées de 78 px à 390 px, icône + libellé de 11 px au moins, zone tactile de 44 px, marge de sécurité iPhone. « Préparer » est mis en avant par sa **forme** (plein, légèrement surélevé), pas par l'orange : l'orange est réservé à ce qui demande de l'attention.
+2. En-tête : loupe + heure UTC dans la pastille (partie 3.2).
+3. Pastille d'état : symbole + mot, jamais la couleur seule.
+4. Onglets du résultat : défilement avec fondu, onglet actif ramené dans la vue.
+5. Barre d'action : remplace la barre du bas sur l'écran Résultat (iPhone).
+6. Feuille du bas à 3 hauteurs ; pastille de catégorie avec le mot sur chaque carte de « Où voler ? ».
 
 ---
 

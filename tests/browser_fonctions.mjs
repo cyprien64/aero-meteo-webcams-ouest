@@ -62,6 +62,10 @@ for (const name of (process.env.BROWSERS || 'chromium,webkit').split(',')) {
     const dsh = await page.evaluate(() => ({ t: (document.querySelector('.dash-grid') || {}).innerText || '', w: document.documentElement.scrollWidth, vw: innerWidth }));
     if (!/LFBT/.test(dsh.t) || !/METAR \d\d:\d\d UTC, il y a/.test(dsh.t)) say(`${tag} : tableau de bord incomplet : ${dsh.t.slice(0, 160).replace(/\s+/g, ' ')}`);
     if (dsh.w > dsh.vw + 2) say(`${tag} : tableau de bord : défilement horizontal (${dsh.w} > ${dsh.vw})`);
+    // état des données (même module) : cycle AIRAC et tableau des fichiers
+    await page.click('#detail [data-state]'); await page.waitForSelector('.st-t', { timeout: 15000 }).catch(() => say(`${tag} : état des données sans tableau`));
+    const sta = await page.evaluate(() => document.getElementById('detail').innerText);
+    if (!/Cycle AIRAC en vigueur : du \d{4}-\d\d-\d\d/.test(sta) || !/METAR/.test(sta)) say(`${tag} : état des données incomplet`);
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${name}-${mobile ? 'm' : 'd'}.png` });
     errs.forEach(say);
     console.log(`${name} ${tag} : tendance « ${f.trend} », comparaison ${c.t ? 'affichée' : 'ABSENTE'}, ${errs.length} erreur(s)`);

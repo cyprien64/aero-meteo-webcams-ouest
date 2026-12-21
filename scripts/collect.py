@@ -22,7 +22,7 @@ import time
 import unicodedata
 import urllib.parse
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'data', 'live')
@@ -1678,14 +1678,52 @@ def collect_fires():
         fallback('fires.json')
 
 
+def airac(today):
+    """Cycle AIRAC calculé (cycles de 28 jours depuis le 25/01/2024) : début, fin (veille du suivant), suivant."""
+    ref = date(2024, 1, 25)
+    d = ref + timedelta(days=28 * ((today - ref).days // 28))
+    return {'debut': d.isoformat(), 'fin': (d + timedelta(days=27)).isoformat(), 'suivant': (d + timedelta(days=28)).isoformat()}
+
+
+assert airac(date(2026, 12, 21)) == {'debut': '2026-11-26', 'fin': '2026-12-23', 'suivant': '2026-12-24'} and airac(date(2026, 12, 24))['debut'] == '2026-12-24'
+
+
+def journal_events(prev, files, prev_cycle, cycle, t):
+    """Événements du journal technique : changement d'état d'un fichier (réussi, échec, suspect…) et nouveau cycle AIRAC.
+    Les passages sans changement ne sont pas notés (un passage toutes les 15 min remplirait le journal)."""
+    def kind(s):   # mêmes niveaux que la page (sec-dash.js, fileRow)
+        return 'ok' if not s or s.startswith(('ok', 'repris', 'gardé')) else 'gardée' if s.startswith('échec (version') else s.split(' ')[0]
+    ev = [{'t': t, 'f': n, 'e': f"{(prev.get(n) or {}).get('state') or 'état inconnu'} → {f['state']}"}
+          for n, f in sorted(files.items()) if n in prev and kind((prev.get(n) or {}).get('state')) != kind(f['state'])]
+    if prev_cycle and prev_cycle != cycle:
+        ev.append({'t': t, 'f': 'AIRAC', 'e': f'nouveau cycle du {cycle} (avant : {prev_cycle})'})
+    return ev
+
+
+assert [e['e'] for e in journal_events({'a.json': {'state': 'échec'}}, {'a.json': {'state': 'échec (version précédente conservée)'}}, None, 'X', 'T')] == ['échec → échec (version précédente conservée)']
+assert journal_events({'a.json': {'state': 'ok'}, 'b.json': {'state': 'gardé (collecte lente)'}}, {'a.json': {'state': 'échec'}, 'b.json': {'state': 'repris (inchangé)'}, 'c.json': {'state': 'ok'}},
+                      '2026-11-26', '2026-12-24', 'T') == [{'t': 'T', 'f': 'a.json', 'e': 'ok → échec'}, {'t': 'T', 'f': 'AIRAC', 'e': 'nouveau cycle du 2026-12-24 (avant : 2026-11-26)'}]
+
+
 def write_status():
-    prev, prev_run = {}, None
+    prev, prev_run, old, events = {}, None, {}, []
     if FALLBACK_URL:
         try:
             old = json.loads(get(f'{FALLBACK_URL}/data/live/status.json', timeout=30))
             prev, prev_run = old.get('files', {}), old.get('run')
         except Exception:  # noqa: BLE001
             prev = {}
+        try:
+            events = json.loads(get(f'{FALLBACK_URL}/data/live/journal.json', timeout=30)).get('events') or []
+        except Exception:  # noqa: BLE001
+            events = None
+    if events is None or not FALLBACK_URL:
+        # shortcut: site publié illisible : on repart de la copie locale (celle de git, peut-être en retard) plutôt que d'effacer le journal
+        try:
+            with open(os.path.join(OUT, 'journal.json'), encoding='utf-8') as f:
+                events = json.load(f).get('events') or []
+        except Exception:  # noqa: BLE001
+            events = []
     files = {}
     for name in set(prev) | set(STATUS):
         st = STATUS.get(name, 'non exécuté')
@@ -1693,8 +1731,18 @@ def write_status():
         files[name] = {'state': st, 'last_ok': last_ok}
         if not last_ok:   # jamais réussi : 'prev_missing' = le passage précédent le savait déjà (health.py n'alerte qu'une fois)
             files[name]['prev_missing'] = name in prev and not (prev[name] or {}).get('last_ok')
+        if name in ('vac.json', 'zones.json', 'airspaces.json', 'special.json', 'escale.json') and os.path.exists(os.path.join(OUT, name)):
+            try:   # cycle AIRAC des données publiées : la page signale un ancien cycle
+                with open(os.path.join(OUT, name), encoding='utf-8') as f:
+                    files[name]['cycle'] = json.load(f).get('cycle')
+            except Exception:  # noqa: BLE001
+                pass
+    cyc = airac(NOW.date())
+    events = (events + journal_events(prev, files, (old.get('airac') or {}).get('debut'), cyc['debut'], NOW.isoformat()))[-50:]
+    with open(os.path.join(OUT, 'journal.json'), 'w', encoding='utf-8') as f:
+        json.dump({'generated': NOW.isoformat(), 'events': events}, f, ensure_ascii=False, separators=(',', ':'))
     with open(os.path.join(OUT, 'status.json'), 'w', encoding='utf-8') as f:
-        json.dump({'run': NOW.isoformat(), 'prev_run': prev_run, 'files': files}, f, ensure_ascii=False, indent=1)
+        json.dump({'run': NOW.isoformat(), 'prev_run': prev_run, 'airac': cyc, 'files': files}, f, ensure_ascii=False, indent=1)
     print('État :', {k: v['state'] for k, v in files.items()})
 
 

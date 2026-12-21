@@ -841,3 +841,7 @@ table.legs.where td:first-child .btn { padding: 4px 10px; font-weight: 700; }
 .rwy-an { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; } .rwy-an .rwy-w { flex: 1 1 240px; }
 .rwy-rose { width: 120px; height: 120px; flex: 0 0 120px; } .rr-c { fill: none; stroke: var(--line2); } .rr-rwy { fill: #3a3a3c; stroke: #fff; stroke-width: .6; } .rr-best { fill: #2d6a3e; stroke: #a6e36b; stroke-width: .8; }
 .rr-var { fill: rgba(10,132,255,.18); stroke: #0a84ff; stroke-width: .6; stroke-dasharray: 2 2; }
+/* état des données */
+.st-t { width: 100%; border-collapse: collapse; font-size: 13px; } .st-t caption { text-align: left; font-size: 12px; opacity: .8; padding-bottom: 4px; }
+.st-t th, .st-t td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line2); vertical-align: top; }
+.st-j { padding-left: 18px; font-size: 13px; max-height: 40vh; overflow: auto; }

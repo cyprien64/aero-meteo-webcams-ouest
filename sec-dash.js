@@ -90,7 +90,7 @@
         <select data-f="km" aria-label="Rayon">${[25, 50, 100, 150].map((k) => opt(String(k), `${k} km`, String(f.km))).join('')}</select>` : ''}
         <select data-f="cat" aria-label="Catégorie">${opt('', 'Toutes catégories', f.cat)}${['VFR', 'MVFR', 'IFR', 'LIFR'].map((k) => opt(k, k, f.cat)).join('')}</select>
         <select data-f="need" aria-label="Données présentes">${opt('', 'METAR ou TAF', f.need)}${opt('metar', 'Avec METAR', f.need)}${opt('taf', 'Avec TAF', f.need)}${opt('both', 'METAR et TAF', f.need)}</select></div>
-      <p class="meta">Âge : vert ≤ 45 min, orange ≤ 90 min, rouge au-delà (seuils du site). Frise TAF simplifiée : le TAF fait foi. ${ids.length} terrain(s).</p>
+      <p class="meta">Âge : vert ≤ 45 min, orange ≤ 90 min, rouge au-delà (seuils du site). Frise TAF simplifiée : le TAF fait foi. ${ids.length} terrain(s). <button type="button" class="btn" data-state>État des données</button></p>
       ${ids.length ? `<div class="dash-grid">${ids.map((i) => cardHtml(i)).join('')}</div>` : `<p>${f.mode === 'favs' ? 'Aucun favori : ★ dans la fiche d\'un terrain pour en ajouter, ou choisis « Autour de… ».' : 'Aucun terrain avec METAR ou TAF dans ce rayon.'}</p>`}`;
     A.showPanel('Météo des terrains', html);
     const box = document.getElementById('detail'); box.classList.add('wide');
@@ -103,6 +103,47 @@
       (g) => { pos = [g.coords.latitude, g.coords.longitude]; A.store.set('dashF', { ...filt(), ref: 'POS' }); render(); },
       () => { p.textContent = '📍 Position refusée'; }, { timeout: 10000, maximumAge: 300000 }));
     box.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => A.showAerodrome(b.dataset.open)));
+    box.querySelector('[data-state]').addEventListener('click', () => state());
   }
-  window.AWW_DASH = { open: render };
+  // ---------- État des données : cycle AIRAC, fraîcheur et fiabilité de chaque fichier collecté, journal technique
+  // cycle AIRAC calculé (28 jours depuis le 25/01/2024), le même que scripts/collect.py (airac)
+  function airac(now = Date.now()) {
+    const ref = Date.UTC(2024, 0, 25), D = 864e5, n = Math.floor((now - ref) / (28 * D)), iso = (t) => new Date(t).toISOString().slice(0, 10);
+    return { debut: iso(ref + n * 28 * D), fin: iso(ref + (n * 28 + 27) * D), suivant: iso(ref + (n + 1) * 28 * D) };
+  }
+  console.assert(JSON.stringify(airac(Date.parse('2026-12-21T12:00:00Z'))) === '{"debut":"2026-11-26","fin":"2026-12-23","suivant":"2026-12-24"}'
+    && airac(Date.parse('2026-12-24T00:00:00Z')).debut === '2026-12-24', 'airac');
+  // deux axes : fraîcheur (âge de la dernière collecte réussie / seuil du site) et fiabilité (dernier essai, cycle AIRAC)
+  function fileRow(name, f, lim, cyc, now = Date.now()) {
+    const age = f && f.last_ok ? (now - Date.parse(f.last_ok)) / 36e5 : Infinity, st = (f && f.state) || 'absent';
+    const fresh = age <= lim ? 'ok' : age <= 2 * lim ? 'mid' : 'bad';
+    let rel = /^(ok|repris|gardé)/.test(st) ? 'ok' : /^(suspect|échec \(version)/.test(st) ? 'mid' : 'bad', relWhy = st;
+    if (f && f.cycle && cyc && f.cycle < cyc.debut) { rel = 'bad'; relWhy = `cycle AIRAC du ${f.cycle}, ancien : à vérifier sur le SIA`; }
+    return { name, age, fresh, rel, relWhy };
+  }
+  console.assert((() => { const now = Date.parse('2026-12-21T12:00:00Z'), cyc = airac(now);
+    const a = fileRow('metar.json', { state: 'ok', last_ok: '2026-12-21T11:00:00Z' }, 3, cyc, now), b = fileRow('metar.json', { state: 'échec', last_ok: '2026-12-21T07:00:00Z' }, 3, cyc, now);
+    const c = fileRow('vac.json', { state: 'repris (inchangé)', last_ok: '2026-12-20T02:00:00Z', cycle: '2026-10-29' }, 480, cyc, now), d = fileRow('x.json', null, 3, cyc, now);
+    return a.fresh === 'ok' && a.rel === 'ok' && b.fresh === 'mid' && b.rel === 'bad' && c.fresh === 'ok' && c.rel === 'bad' && /ancien/.test(c.relWhy) && d.fresh === 'bad' && d.rel === 'bad'; })(), 'fileRow');
+  const agoH = (h) => (!Number.isFinite(h) ? (h === Infinity ? 'jamais' : 'inconnu') : h < 1 ? `il y a ${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `il y a ${Math.round(h)} h` : `il y a ${Math.round(h / 24)} jours`);
+  async function state() {
+    A.showPanel('État des données', '<p class="meta" data-st-wait>Lecture de l\'état de la collecte…</p>');
+    const [st, q, jr] = await Promise.all([A.getLive('status.json').catch(() => null), A.getJSON('data/quality.json', 'default').catch(() => ({ fichiers: {} })), A.getLive('journal.json').catch(() => null)]);
+    const box = document.getElementById('detail');
+    if (box.hidden || !box.querySelector('[data-st-wait]')) return;   // un autre panneau a été ouvert pendant la lecture
+    const cyc = airac(), now = Date.now(), lbl = { ok: 'bon', mid: st ? 'à surveiller' : 'inconnu', bad: 'à vérifier' };
+    const runH = st && st.run ? (now - Date.parse(st.run)) / 36e5 : Infinity;
+    const rows = Object.entries(q.fichiers || {}).map(([n, x]) => ({ ...(st ? fileRow(n, st.files && st.files[n], x.h, cyc, now) : { age: NaN, fresh: 'mid', rel: 'mid', relWhy: 'état de la collecte illisible' }), nom: x.nom, h: x.h }));
+    const ev = ((jr && jr.events) || []).slice().reverse();
+    const nm = (f) => ((q.fichiers || {})[f] || {}).nom || f;
+    A.showPanel('État des données', `
+      <p><b>Cycle AIRAC en vigueur</b> : du ${cyc.debut} au ${cyc.fin} · prochain le ${cyc.suivant} (calcul des cycles de 28 jours ; le SIA fait foi).</p>
+      <p>Dernière collecte : <span class="q q-${runH <= 1 ? 'ok' : runH <= 2 ? 'mid' : 'bad'}">${st && st.run ? `${new Date(st.run).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}, ${agoH(runH)}` : 'inconnue (état de la collecte illisible)'}</span></p>
+      <table class="st-t"><caption>Fraîcheur : dernière collecte réussie comparée au seuil du site (pas réglementaire). Fiabilité : dernier essai et cycle AIRAC.</caption>
+        <tr><th>Donnée</th><th>Fraîcheur</th><th>Fiabilité</th></tr>
+        ${rows.map((r) => `<tr><td>${esc(r.nom)}</td><td><span class="q q-${r.fresh}">${lbl[r.fresh]}</span> ${agoH(r.age)} <small>(seuil ${r.h < 48 ? r.h + ' h' : r.h / 24 + ' j'})</small></td><td><span class="q q-${r.rel}">${lbl[r.rel]}</span> <small>${esc(r.relWhy)}</small></td></tr>`).join('')}</table>
+      <h4>Journal technique</h4>
+      ${ev.length ? `<ul class="st-j">${ev.map((e) => `<li><small>${esc(new Date(e.t).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }))}</small> ${esc(nm(e.f))} : ${esc(e.e)}</li>`).join('')}</ul>` : '<p class="meta">Aucun changement noté (le journal note seulement les pannes, les reprises et les nouveaux cycles AIRAC).</p>'}`);
+  }
+  window.AWW_DASH = { open: render, state };
 })();

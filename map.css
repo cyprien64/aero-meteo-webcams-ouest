@@ -361,7 +361,7 @@ table.ms td.dv { color: #ffb340; font-weight: 700; }
   /* fondu à droite tant qu'il reste des boutons à faire défiler ; il se range derrière le dernier bouton en fin de course */
   #topbar::after { content: ''; flex: 0 0 26px; align-self: stretch; position: sticky; right: 0; margin-left: -6px; background: linear-gradient(to right, transparent, var(--glass-solid) 85%); pointer-events: none; border-radius: 0 14px 14px 0; }
   #panel { top: auto; bottom: 8px; left: 8px; width: calc(100% - 16px); max-height: 46%; }
-  #detail { top: calc(74px + var(--sat)); left: calc(8px + var(--sal)); right: calc(8px + var(--sar)); bottom: calc(8px + var(--sab)); width: auto; max-height: calc(100% - 82px - var(--sat) - var(--sab)); }
+  #detail { top: calc(74px + var(--sat)); left: calc(8px + var(--sal)); right: calc(8px + var(--sar)); bottom: auto; width: auto; max-height: calc(100% - 82px - var(--sat) - var(--sab)); }   /* hauteur selon le contenu, défilement au-delà */
   #loadbar { top: calc(74px + var(--sat)); }
   .leaflet-top.leaflet-left { left: 0; top: auto; }
   .leaflet-control-zoom { display: none; }

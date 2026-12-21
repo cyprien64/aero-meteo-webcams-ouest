@@ -984,6 +984,7 @@
   }
   function showAerodrome(icao, fly = true) {
     const a = aptByIcao[icao]; if (!a) return;
+    detail.classList.remove('wide');
     openedIcao = icao;
     if (escLite) loadEscaleFull().catch((e) => console.warn('escale', e));   // la fiche se redessine à l'arrivée du détail
     const m = metars[icao], t = tafs[icao];
@@ -1300,9 +1301,10 @@
     try { const loc = JSON.parse(localStorage.getItem('aww.fee.' + icao) || 'null'); if (loc && loc.tarif) return { ...loc, source: 'saisie personnelle' }; } catch { /* ignore */ }
     return FEES[icao] && FEES[icao].tarif ? FEES[icao] : null;
   }
+  let camSt = null;   // dernier contrôle des webcams (heure des images : imgs[url].lm), lu par le tableau de bord
   async function loadCamStatus() {
     try {
-      const st = await getLive('cams_status.json');
+      const st = camSt = await getLive('cams_status.json');
       const dead = st.dead || {}, when = (st.checked || '').slice(0, 10), frozen = st.frozen || {};
       const fd = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' });
       const svgFrozen = (fill) => svgCam(fill).replace('<svg ', '<svg style="filter:sepia(1) saturate(4) hue-rotate(-20deg)" ');
@@ -1554,7 +1556,7 @@
   }
 
   function showList(title, html) {
-    openedIcao = null;
+    openedIcao = null; detail.classList.remove('wide');   // « wide » : tableau de bord (sec-dash.js), remis après
     detailBody.innerHTML = `<h3>${esc(title)}</h3>${html}`;
     bindDocLinks(detailBody);
     detailBody.querySelectorAll('[data-flyto]').forEach((b) => b.addEventListener('click', () => {
@@ -1895,7 +1897,8 @@
   // ---------- API interne pour le module de préparation de vol (flightprep.js) ----------
   window.AWW = {
     map, L, esc, openWin, getLive, getJSON, distKm, IS_EXT, fmtT, fl, isActive, notamColor, altFt,
-    metars, tafs, aptByIcao, APTS, SOURCES, minimaCheck, xwWorst,
+    metars, tafs, metHist, aptByIcao, APTS, SOURCES, minimaCheck, xwWorst, cmpCells, metarTrend, tafBarHtml, tafHtml, favs, showAerodrome: (i) => showAerodrome(i),
+    get camStatus() { return camSt; },
     showStack: (la, lo, t) => showStack(la, lo, t),
     get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,
     showPanel(title, html) { showList(title, html); },

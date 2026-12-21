@@ -88,6 +88,16 @@ async function run(name) {
       return /SOURCES ET VALIDIT/.test(new TextDecoder('latin1').decode(buf)) ? '' : 'page « Sources et validités » absente';
     }).catch((e) => `erreur : ${e.message}`);
     if (pdf) say(`PDF du briefing : ${pdf}`);
+    // « Comparer les routes » sur la vraie route : les lignes ajoutées (vent dans l'axe, météo, alertes, NOTAM, SUP) s'affichent sans erreur
+    const cr = await prep.evaluate(async () => {
+      const b = document.querySelector('#detail [id^="pf-routes"]'); if (!b) return 'bouton absent'; b.click();
+      for (let i = 0; i < 180; i++) { const h = [...document.querySelectorAll('#pf-out h4')].find((x) => /Comparaison des routes/.test(x.textContent));
+        if (h) { const t = h.nextElementSibling ? h.nextElementSibling.textContent : ''; return /Préparée/.test(t) && /Vent moyen dans l'axe/.test(t) && /NOTAM en route/.test(t) && /SUP AIP/.test(t) ? '' : 'lignes manquantes'; }
+        const pg = (document.getElementById('pf-prog') || {}).textContent || ''; if (/Error|undefined|is not|null/.test(pg)) return `erreur : ${pg}`;
+        await new Promise((ok) => setTimeout(ok, 500)); }
+      return 'pas de tableau en 90 s';
+    });
+    if (cr) say(`Comparer les routes : ${cr}`);
   }
   // 3. avion sans bras de levier ni enveloppe (Grob D-EPDH, données à compléter) : le centrage doit être dit « non calculé », jamais bon
   const grob = await ctx.newPage();

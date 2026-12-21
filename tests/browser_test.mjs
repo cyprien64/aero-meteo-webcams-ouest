@@ -58,6 +58,12 @@ async function run(name) {
     const r = await prep.evaluate(() => { const ids = [...document.querySelectorAll('[id]')].map((e) => e.id); return { legs: document.querySelectorAll('table.legs tr').length, txt: /Route LFBP\b[^\n]*LFBZ/i.test(document.body.innerText), dup: [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))] }; });
     if (r.legs < 2 || !r.txt) say(`préparation Pau → Biarritz incomplète (${r.legs} lignes de log de nav)`);
     if (r.dup.length) say(`identifiants en double (un bouton peut ne rien faire) : ${r.dup.join(', ')}`);   // un id en double : le clic est relié au premier élément, le second bouton ne fait rien
+    // bouton « Profil » de la barre : montre le profil vertical du résultat ouvert (son onglet)
+    prep.once('dialog', (dl) => dl.dismiss());   // sans relief (Open-Meteo coupé en test) : message, le résultat reste ouvert
+    const pv = await prep.evaluate(() => { const b = document.getElementById('btn-prof'); if (!b) return 'sans bouton'; b.click(); const sv = document.querySelector('#detail [id^="pf-vp"]');
+      if (!sv) return document.querySelector('#detail .tab[data-tab="res"]') ? '' : 'le résultat a été remplacé';
+      return sv.closest('.tabp') && !sv.closest('.tabp').classList.contains('on') ? 'onglet du profil non ouvert' : ''; });
+    if (pv) say(`bouton Profil : ${pv}`);
   }
   // 3. avion sans bras de levier ni enveloppe (Grob D-EPDH, données à compléter) : le centrage doit être dit « non calculé », jamais bon
   const grob = await ctx.newPage();

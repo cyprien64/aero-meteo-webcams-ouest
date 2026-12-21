@@ -102,7 +102,8 @@
     if (p) p.addEventListener('click', () => navigator.geolocation && navigator.geolocation.getCurrentPosition(
       (g) => { pos = [g.coords.latitude, g.coords.longitude]; A.store.set('dashF', { ...filt(), ref: 'POS' }); render(); },
       () => { p.textContent = '📍 Position refusée'; }, { timeout: 10000, maximumAge: 300000 }));
-    box.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => A.showAerodrome(b.dataset.open)));
+    // la fiche reçoit le code lu dans la liste des terrains, jamais le texte de la page (il finit dans le HTML de la fiche)
+    box.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => { const a = A.aptByIcao[b.dataset.open]; if (a) A.showAerodrome(a.icao); }));
     box.querySelector('[data-state]').addEventListener('click', () => state());
   }
   // ---------- État des données : cycle AIRAC, fraîcheur et fiabilité de chaque fichier collecté, journal technique
@@ -145,5 +146,28 @@
       <h4>Journal technique</h4>
       ${ev.length ? `<ul class="st-j">${ev.map((e) => `<li><small>${esc(new Date(e.t).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }))}</small> ${esc(nm(e.f))} : ${esc(e.e)}</li>`).join('')}</ul>` : '<p class="meta">Aucun changement noté (le journal note seulement les pannes, les reprises et les nouveaux cycles AIRAC).</p>'}`);
   }
-  window.AWW_DASH = { open: render, state };
+  // ---------- Pistes : choisir un terrain, sa fiche s'ouvre sur « Analyse des pistes »
+  function runways() {
+    const fv = A.favs().filter((i) => A.aptByIcao[i]);
+    A.showPanel('Analyse des pistes', `<p class="meta">Choisis un terrain : sa fiche s'ouvre sur l'analyse des pistes (VAC du SIA croisées avec OurAirports, vent du METAR, ta limite personnelle).</p>
+      ${fv.length ? `<div class="row">${fv.map((i) => `<button type="button" class="btn" data-rwy="${esc(i)}">${esc(i)}</button>`).join(' ')}</div>` : ''}
+      <div class="dash-f"><input data-rwy-q placeholder="OACI, ex. LFBP" maxlength="8" size="8" aria-label="Code OACI du terrain"><button type="button" class="btn" data-rwy-go>Ouvrir</button></div><p class="meta" data-rwy-msg></p>`);
+    const box = document.getElementById('detail'), q = box.querySelector('[data-rwy-q]');
+    const go = (i) => {
+      const a = A.aptByIcao[i];
+      if (!a) { box.querySelector('[data-rwy-msg]').textContent = `${i || '?'} : terrain inconnu de la carte.`; return; }
+      i = a.icao; A.showAerodrome(i);   // code de la liste des terrains, pas le texte tapé (il finit dans le HTML de la fiche)
+      // la fiche est redessinée quand les pistes OurAirports arrivent : on y retourne quelques fois, sauf si l'utilisateur a bougé ou changé de fiche
+      let moved = false; const stop = () => { moved = true; };
+      ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach((ev) => box.addEventListener(ev, stop, { once: true, passive: true }));
+      [150, 700, 1600].forEach((ms) => setTimeout(() => {
+        const h = [...box.querySelectorAll('h4')].find((x) => /Analyse des pistes/.test(x.textContent));
+        if (h && !moved && !box.hidden && box.textContent.includes(i)) h.scrollIntoView({ block: 'start' });
+      }, ms));
+    };
+    box.querySelectorAll('[data-rwy]').forEach((b) => b.addEventListener('click', () => go(b.dataset.rwy)));
+    box.querySelector('[data-rwy-go]').addEventListener('click', () => go(q.value.trim().toUpperCase()));
+    q.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(q.value.trim().toUpperCase()); });
+  }
+  window.AWW_DASH = { open: render, state, runways };
 })();

@@ -1243,13 +1243,22 @@
   // ---------- Recherche ----------
   const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const results = $('#results');
+  // recherche : aérodromes d'abord ; puis code exact, nom qui commence par la saisie, mot entier, début de mot, le reste
+  function rankHits(list, q) {
+    const words = q.split(/\s+/), qq = q.replace(/-/g, ' ');
+    const score = (l) => { const t = l.split(' '), ico = /^[a-z]{2}[a-z0-9]{2}$/.test(t[0]), n = (ico ? t.slice(1).join(' ') : l).replace(/-/g, ' '), pad = ` ${l.replace(/-/g, ' ')}`;
+      return ico && t[0] === q ? 0 : `${n} `.startsWith(`${qq} `) ? 1 : `${pad} `.includes(` ${qq} `) ? 2 : n.startsWith(qq) ? 3 : pad.includes(` ${qq}`) ? 4 : 5; };
+    return list.map((x) => ({ x, l: norm(x.label) })).filter(({ l }) => words.every((w) => l.includes(w)))
+      .map((o) => ({ ...o, k: (o.x.sub === 'Aérodrome' ? 0 : 10) + score(o.l) })).sort((a, b) => a.k - b.k).map((o) => o.x);
+  }
+  console.assert((() => { const L = (label, sub = 'Aérodrome') => ({ label, sub }), r = rankHits([L('LFHE Romans - Saint-Paul'), L('Pau (webcam)', 'Webcam'), L('LFBP Pau Pyrénées'), L('LFOG Flers Saint-Paul')], 'pau');
+    return r.map((x) => x.label.slice(0, 4)).join() === 'LFBP,LFHE,LFOG,Pau ' && rankHits([L('LFBPX Autre'), L('LFBP Pau Pyrénées')], 'lfbp')[0].label === 'LFBP Pau Pyrénées'
+      && rankHits([L('Tarbes Lourdes', 'Webcam'), L('Lourdes-Centre', 'Webcam')], 'lourdes')[0].label === 'Lourdes-Centre' && rankHits([L('LFXX Saint-Pauline'), L('LFYY Saint-Paul')], 'saint-paul')[0].label === 'LFYY Saint-Paul'; })(), 'rankHits');
   $('#search').addEventListener('input', (e) => {
     const q = norm(e.target.value.trim());
     results.innerHTML = '';
     if (q.length < 2) return;
-    const words = q.split(/\s+/);
-    const hits = searchIndex.filter((x) => { const l = norm(x.label); return words.every((w) => l.includes(w)); })
-      .sort((a, b) => (a.sub === 'Aérodrome' ? -1 : 0) - (b.sub === 'Aérodrome' ? -1 : 0)).slice(0, 40);
+    const hits = rankHits(searchIndex, q).slice(0, 40);
     for (const h of hits) {
       const li = document.createElement('li');
       li.innerHTML = `<b>${esc(h.label)}</b> <span style="opacity:.6">· ${h.sub}</span>`;
@@ -1261,6 +1270,9 @@
       results.appendChild(li);
     }
   });
+
+  // Entrée ouvre le premier résultat, comme un clic
+  $('#search').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { const li = results.querySelector('li'); if (li) { e.preventDefault(); li.click(); e.target.blur(); } } });
 
   // Repère bien visible sur le résultat choisi (cercle pulsant + nom en grand pendant 10 s)
   const hiLayer = L.layerGroup().addTo(map);

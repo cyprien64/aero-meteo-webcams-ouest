@@ -59,6 +59,13 @@ async function run(name) {
   st.log.filter((l) => !(process.env.LIVE_PARTIAL && /Error: 404 data\/live\/|\[ERREUR\] (Sources de données|Vigilance) /.test(l))).forEach((l) => say(`journal : ${l}`));   // LIVE_PARTIAL : test de pull request, sans collecte (data/live du dépôt, incomplet)
 
   // 2. préparation Pau → Biarritz par lien partagé (départ dans 2 h)
+  // recherche : « pau » classe LFBP en tête et Entrée ouvre sa fiche
+  try {   // une erreur ici ne doit pas arrêter le reste du test navigateur
+    await page.evaluate(() => { const d = document.querySelector('#detail'); if (d && !d.hidden) document.querySelector('#detail-close').click(); });   // une fiche ouverte cache le panneau de recherche
+    await page.fill('#search', 'pau'); await page.keyboard.press('Enter'); await page.waitForTimeout(1500);
+    const sr = await page.evaluate(() => { const d = document.querySelector('#detail'); return !d.hidden && /LFBP/.test(d.innerText.slice(0, 80)); });
+    if (!sr) say('recherche « pau » + Entrée : la fiche LFBP ne s\'ouvre pas');
+  } catch (e) { say(`recherche « pau » + Entrée : ${e.message.split('\n')[0]}`); }
   const t = new Date(Date.now() + 2 * 3600e3); t.setUTCMinutes(0, 0, 0);
   const prep = await ctx.newPage();
   await prep.goto(`http://localhost:${PORT}/map.html?p=1#vol=${b64(JSON.stringify({ dep: 'LFBP', arr: 'LFBZ', ft: 2500, m1: 75, m2: 70, m3: 0, fuel: 80, time: t.toISOString() }))}`);

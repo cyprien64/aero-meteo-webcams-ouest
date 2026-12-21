@@ -847,3 +847,6 @@ table.legs.where td:first-child .btn { padding: 4px 10px; font-weight: 700; }
 .st-j { padding-left: 18px; font-size: 13px; max-height: 40vh; overflow: auto; }
 /* barre à 7 sections : plus serrée sur un écran peu haut (iPad paysage) */
 @media (min-width: 701px) and (max-height: 900px) { #topbar .tb { padding: 6px 2px; gap: 2px; } #topbar .tb-main { padding: 9px 4px; margin-bottom: 6px; } }
+/* synthèse du briefing en 5 rubriques (résultat de la préparation) */
+.brief5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px 10px; margin: 8px 0; }
+.brief5 h4 { grid-column: 1 / -1; margin: 0; } .b5 { font-size: 12.5px; } .b5 ul { margin: 3px 0 0; padding-left: 16px; } .b5 li { margin: 1px 0; }

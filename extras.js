@@ -528,7 +528,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 96, items: [
+  const NEWS = { v: 97, items: [
+    'Préparation : « Synthèse du briefing » en haut du résumé, en 5 rubriques (dégradations, vigilance, incertitudes, à vérifier, favorable). Les secteurs dégradés de la route sont regroupés (« de 40 à 65 NM : plafond bas »). Le PDF a une page « Sources et validités » : d\'où vient chaque donnée, quand elle a été émise, jusqu\'à quand elle vaut, et le cycle AIRAC à la date du vol.',
     'La barre des boutons a maintenant 7 sections : Couches (la carte), Terrains (leur météo), Pistes, Profil (vertical), Préparer, Historique (briefings) et État (des données). Les autres boutons restent à leur place.',
     'Nouveau : « État des données » (bouton « ? », ou dans « Météo des terrains ») : cycle AIRAC en vigueur et date du prochain, pour chaque donnée sa fraîcheur et sa fiabilité (dernier essai, ancien cycle AIRAC signalé), et le journal technique des pannes et reprises de la collecte.',
     'Fiche terrain : « Analyse des pistes ». Une rose montre les pistes, le vent, son secteur variable et la meilleure piste ; le tableau donne face, arrière et travers (classique et pire cas, ta limite personnelle). Les pistes de la VAC sont croisées avec OurAirports : vert si les deux sont d\'accord, orange sinon (à vérifier sur la VAC).',

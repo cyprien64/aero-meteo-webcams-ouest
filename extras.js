@@ -66,11 +66,12 @@
     const mk = (id, label, title, path, fn) => { const b = document.createElement('button'); b.id = id; b.className = 'tb'; b.title = title;
       b.innerHTML = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><span>${label}</span>`; b.addEventListener('click', fn); return b; };
     const lay = $('#btn-layers'), hist = $('#btn-hist');
+    if (hist) hist.title = 'Historique : tes briefings PDF et logs Excel déjà préparés, pour les refaire ou les rouvrir';
     if (lay && hist) {
-      lay.after(mk('btn-dash', 'Terrains', 'Météo des terrains : METAR, TAF, tendance, webcams', ICO_DASH, dashGo('open')),
+      lay.after(mk('btn-dash', 'Terrains', 'Météo des terrains (même écran que le bouton « Météo des terrains » de l\'accueil) : METAR, TAF, tendance, webcams', ICO_DASH, dashGo('open')),
         mk('btn-rwy', 'Pistes', 'Analyse des pistes d\'un terrain : vent dans l\'axe, rose, sources', 'M9 22 11 2h2l2 20M12 6v2M12 11v2M12 16v2', dashGo('runways')),
         mk('btn-prof', 'Profil', 'Profil vertical de la route préparée', 'M2 20h20M2 17l5-7 4 4 5-8 6 11', showProfile));
-      hist.after(mk('btn-state', 'État', 'État des données : cycle AIRAC, fraîcheur, journal technique', 'M3 12h4l3-8 4 16 3-8h4', dashGo('state')));
+      hist.after(mk('btn-state', 'Données', 'Données : cycle AIRAC, fraîcheur de chaque donnée, journal technique', 'M3 12h4l3-8 4 16 3-8h4', dashGo('state')));
     }
   }
   const loadPrep = window.AWW_loadPrep = () => window.AWW_PREP ? Promise.resolve() : swNew ? Promise.reject(new Error('nouvelle version : recharger la page')) : prepP || (prepP = window.AWW_LOG.task('Préparation de vol', () => addScript('data/aircraft.js').then(() => addScript('prepavol.js')).then(() => addScript('prep-coupes.js')).then(() => addScript('prep-envol.js')).then(() => addScript('prep-docs.js')))
@@ -414,6 +415,7 @@
   const STEPS = [
     ['#hello', 'Bienvenue', 'Carte de préparation des vols pour toute la France métropolitaine : webcams, METAR / TAF en direct, NOTAM, vigilance, espaces aériens, briefing PDF et log de nav. <b>C\'est un outil d\'aide</b> : il ne remplace pas la préparation réglementaire sur SOFIA-Briefing, le site du SIA et aviation.meteo.fr.'],
     ['#btn-prep', 'Préparer un vol', 'Départ, arrivée, avion : la route est calculée avec le vent, le relief, les zones, les NOTAM et la nuit. Tu obtiens un briefing PDF, le log de nav Excel du club et l\'envoi de la route vers ton appli de vol. Le bouton 📍 permet de choisir les terrains sur la carte.'],
+    ['#topbar', 'La barre des sections', '<b>Couches</b> : la carte. <b>Terrains</b> : la météo de tes terrains. <b>Pistes</b> : le vent sur chaque piste. <b>Profil</b> : la coupe verticale de ta route. <b>Préparer</b> : la préparation du vol. <b>Historique</b> : tes briefings. <b>Données</b> : la fraîcheur des données. Sur téléphone, fais défiler la barre du doigt.'],
     ['#map', 'Sur la carte', '<b>Clic</b> sur un point : sa fiche (METAR, webcams, NOTAM, carburant…). <b>Clic droit</b> (ou appui long) : les espaces aériens au-dessus et leurs règles. Les <b>pastilles numérotées</b> regroupent des points : clique ou zoome. <b>Météo / Navigation / Tout</b> changent l\'affichage, la recherche trouve un terrain (LFCP) ou une ville. Un souci ? <b>Signaler un problème</b> prépare le journal ; le bouton <b>?</b> relance cette visite. Chaque fonction est expliquée pas à pas, avec des images, dans le ' + guideLink('<b>guide d\'utilisation</b>') + '.'],
   ];
   let tourI = -1;
@@ -521,7 +523,10 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 100, items: [
+  const NEWS = { v: 101, items: [
+    'Préparation : le verdict tient compte du centrage. Hors limites au décollage ou à l\'atterrissage : « Ne pas partir ». Centrage non calculé ou non vérifiable : « À surveiller ».',
+    'Vent : le secteur variable des METAR (ex. 240V300) est aussi lu dans les METAR collectés par le site. Le vent traversier « pire cas », la rose des pistes et tes minimums en tiennent compte.',
+    'Lisibilité : textes de 11 px minimum, zones de fermeture plus grandes, pastilles d\'état lisibles en thème clair. Sur téléphone, la fiche prend la hauteur de son contenu et la barre du haut montre qu\'elle défile.',
     'METAR et TAF en direct par le relais du site (Cloudflare) au lieu d\'un appel de chaque navigateur à MET Norway : réponses partagées 5 min, et retour automatique à l\'appel direct si le relais ne répond pas.',
     'Une seule liste de 4 modèles (Météo-France, ECMWF, ICON, GFS) pour « Mesurer » et la confiance de la préparation (ECMWF y entre). Onglet Météo du résultat : « Modèles par branche » (vent à l\'altitude, base, pluie de chaque modèle). « Comparer les routes » montre aussi la route préparée, le vent moyen dans l\'axe, la météo de route, les alertes, les NOTAM et SUP AIP.',
     'Coupe verticale : calques à cocher (espaces et zones, nuages et 0 °C, vent, précipitations, observé METAR, météo de route), boutons − / + pour essayer une autre altitude (espaces pénétrés et marge sur le relief recalculés), et sous le curseur l\'origine de chaque valeur (modèle de terrain, SIA, Open-Meteo).',
@@ -582,9 +587,12 @@
     'Si le service météo Open-Meteo est bloqué, la préparation continue avec les prévisions publiées par le site, puis MET Norway.',
     'Le briefing indique l\'âge de chaque donnée (METAR, TAF, NOTAM, SUP AIP, météo de route), en orange si elle est ancienne.',
   ] };
+  // les 3 premières nouveautés d'abord, le reste derrière « Voir les autres » (une dizaine de paragraphes cachaient la carte sur téléphone)
+  const newsHtml = (items, n = 3) => `<ul class="news">${items.slice(0, n).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${items.length > n ? `<details class="news-more"><summary>Voir les ${items.length - n} autres nouveautés</summary><ul class="news">${items.slice(n).map((t) => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}`;
+  console.assert((() => { const h = newsHtml(['a', 'b', 'c', 'd<x>', 'e']); return (h.match(/<li>/g) || []).length === 5 && /Voir les 2 autres/.test(h) && h.indexOf('<details') > h.indexOf('<li>c') && h.includes('d&lt;x&gt;') && !/<details/.test(newsHtml(['a', 'b'])); })(), 'newsHtml');
   function showNews() {
     A.store.set('newsSeen', NEWS.v);
-    A.showPanel('Quoi de neuf ?', `<ul class="news">${NEWS.items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+    A.showPanel('Quoi de neuf ?', `${newsHtml(NEWS.items)}
       <div class="row"><button class="btn primary" id="news-help">Comment ça marche ?</button></div>`);
     $('#news-help').addEventListener('click', showHelp);
   }

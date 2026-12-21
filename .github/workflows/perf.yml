@@ -6,7 +6,7 @@ on:
     inputs:
       ref:
         description: Version de référence (commit, branche ou étiquette)
-        default: a961333
+        default: origin/main
   push:
     branches: ['technique/69-*']
 
@@ -23,8 +23,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Sites à comparer
+        env:
+          REF: ${{ github.event.inputs.ref || 'origin/main' }}
         run: |
-          git worktree add ../ref "${{ github.event.inputs.ref || 'a961333' }}"
+          git worktree add ../ref "$REF"
           for d in . ../ref; do (cd $d && mkdir _site && cp -r index.html map.html *.js *.css *.json app.webmanifest icons lib data _site/); done
       - name: Navigateurs
         run: (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock playwright@1.65.1 && npx playwright install chromium webkit > /dev/null)
@@ -32,6 +34,5 @@ jobs:
         run: |
           for s in ../ref/_site _site; do BROWSER=webkit node tests/perf_fluidite.mjs $s || true; done
           for s in ../ref/_site _site; do BROWSER=webkit MOBILE=1 node tests/perf_fluidite.mjs $s || true; done
-          for t in noanim noblur nofilter noanim,noblur,nofilter; do TWEAK=$t BROWSER=webkit node tests/perf_fluidite.mjs _site || true; done
       - name: Mesure Chromium
         run: for s in ../ref/_site _site; do node tests/perf_fluidite.mjs $s || true; done

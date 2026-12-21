@@ -977,6 +977,7 @@
         <div class="full step-nav"><button type="button" class="btn" data-goto-step="2">‹ Avion et chargement</button></div>
       </div>
       </div>
+      <p class="meta pf-defaults" id="pf-defaults"></p>
       <div class="prep-actions">
         <button class="btn primary" id="pf-calc">Calculer la route</button>
         <button class="btn" id="pf-pdf">Briefing PDF + log Excel</button>
@@ -1006,6 +1007,11 @@
         store.set('arms.' + ac.reg, cur);
       }));
     };
+    let seen2 = store.get('loadSeen', false);   // une fois l'étape 2 ouverte sur cet appareil, on ne signale plus le chargement comme « par défaut »
+    const defs = () => { const p = $('#pf-defaults'); if (!p) return; const g = (i) => +($(i).value || 0); const t = loadText({ reg: $('#pf-reg').value, m1: g('#pf-m1'), m2: g('#pf-m2'), m3: g('#pf-m3'), m4: g('#pf-m4'), fuel: g('#pf-fuel') });
+      p.innerHTML = `Chargement utilisé : <b>${esc(t)}</b>${seen2 ? '' : ' <span class="warn">(valeurs par défaut, non vérifiées)</span>'} <button type="button" class="btn" data-goto-step="2">Changer</button>`; };
+    $('#pf-formwrap').addEventListener('click', (e) => { if (e.target.closest('[data-step="2"], [data-goto-step="2"]')) { seen2 = true; store.set('loadSeen', true); defs(); } });   // délégué : le bouton « Changer » est recréé à chaque mise à jour
+    ['#pf-reg', '#pf-m1', '#pf-m2', '#pf-m3', '#pf-m4', '#pf-fuel'].forEach((i) => $(i).addEventListener('input', defs)); $('#pf-reg').addEventListener('change', defs); defs();
     const syncAux = () => {
       fillArms();
       const ac = FLEET.find((x) => x.reg === $('#pf-reg').value), T = TYPES[ac.type];
@@ -1305,8 +1311,12 @@
   // (« Mettre à jour », « Surveiller », curseur du départ simulé), qui ne doit pas faire perdre sa place à l'utilisateur.
   const whereHome = (favs, apts) => favs.find((x) => typeof x === 'string' && apts[x]) || 'LFBP';
   console.assert(whereHome([], { LFBP: 1 }) === 'LFBP' && whereHome(['XXXX', 'LFCP'], { LFCP: 1 }) === 'LFCP' && whereHome([{ name: 'nav' }], {}) === 'LFBP', 'whereHome');
-  const sumText = (f) => f.where ? `Où voler ? depuis ${f.dep} · ${f.where} min max · départ ${String(f.time || '').slice(11, 16) || '?'}` : `${f.dep || '?'} → ${f.local ? 'vol local' : [f.arr, ...String(f.stages || '').split(/\s+/).filter(Boolean)].join(' → ')} · ${f.ft} ft · départ ${String(f.time || '').slice(11, 16) || '?'}`;
+  // chargement utilisé pour le calcul, montré avant « Calculer » (les valeurs par défaut ne doivent pas passer inaperçues)
+  const loadText = (f) => `${f.reg} · pilote ${f.m1} kg · avant ${f.m2} kg · arrière ${f.m3} kg · bagages ${f.m4} kg · carburant ${f.fuel} L`;
+  console.assert(loadText({ reg: 'F-HAFF', m1: 80, m2: 0, m3: 0, m4: 10, fuel: 100 }) === 'F-HAFF · pilote 80 kg · avant 0 kg · arrière 0 kg · bagages 10 kg · carburant 100 L', 'loadText');
+  const sumText = (f) => f.where ? `Où voler ? depuis ${f.dep} · ${f.where} min max · départ ${String(f.time || '').slice(11, 16) || '?'}` : `${f.dep || '?'} → ${f.local ? 'vol local' : [f.arr, ...String(f.stages || '').split(/\s+/).filter(Boolean)].join(' → ')} · ${f.ft} ft · départ ${String(f.time || '').slice(11, 16) || '?'}${f.reg ? ` · ${f.reg} · ${(+f.m1 || 0) + (+f.m2 || 0) + (+f.m3 || 0) + (+f.m4 || 0)} kg · ${+f.fuel || 0} L` : ''}`;
   console.assert(sumText({ dep: 'LFBP', arr: 'LFBZ', stages: '', ft: 2500, time: '2026-12-20T14:00' }) === 'LFBP → LFBZ · 2500 ft · départ 14:00'
+    && sumText({ dep: 'LFBP', arr: 'LFBZ', ft: 2500, time: '2026-12-20T14:00', reg: 'F-HAFF', m1: 80, m2: 0, m3: 0, m4: 10, fuel: 100 }) === 'LFBP → LFBZ · 2500 ft · départ 14:00 · F-HAFF · 90 kg · 100 L'
     && sumText({ dep: 'LFBP', local: true, ft: 1500, time: '' }) === 'LFBP → vol local · 1500 ft · départ ?'
     && sumText({ dep: 'LFBP', where: 60, time: '2026-12-20T14:00' }) === 'Où voler ? depuis LFBP · 60 min max · départ 14:00', 'sumText');
   function showForm() { const wrap = $('#pf-formwrap'), bar = $('#pf-sumbar'); if (wrap) wrap.hidden = false; if (bar) bar.hidden = true; }

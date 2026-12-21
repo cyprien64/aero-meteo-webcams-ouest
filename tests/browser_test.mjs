@@ -60,6 +60,7 @@ async function run(name) {
 
   // 2. préparation Pau → Biarritz par lien partagé (départ dans 2 h)
   // recherche : « pau » classe LFBP en tête et Entrée ouvre sa fiche
+  await page.evaluate(() => { const d = document.querySelector('#detail'); if (d && !d.hidden) document.querySelector('#detail-close').click(); });   // une fiche ouverte cache le panneau de recherche
   await page.fill('#search', 'pau'); await page.keyboard.press('Enter'); await page.waitForTimeout(1500);
   const sr = await page.evaluate(() => { const d = document.querySelector('#detail'); return !d.hidden && /LFBP/.test(d.innerText.slice(0, 80)); });
   if (!sr) say('recherche « pau » + Entrée : la fiche LFBP ne s\'ouvre pas');

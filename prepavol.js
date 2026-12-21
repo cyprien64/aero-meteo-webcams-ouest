@@ -1068,8 +1068,10 @@
       } catch (e) { if (my === runSeq) { prog.textContent = '⚠️ ' + e.message; showForm(); } }
     });
     $('#pf-out').addEventListener('click', (e) => {
+      const dy = e.target.closest('[data-where-day]'); if (dy) { $('#pf-time').value = shiftDay($('#pf-time').value, dy.dataset.whereDay); $('#pf-where').click(); return; }
       const m = e.target.closest('[data-where-min]'); if (m) { $('#pf-where-min').value = m.dataset.whereMin; $('#pf-where').click(); return; }
       const x = e.target.closest('[data-goto]'); if (!x) return; $('#pf-arr').value = x.dataset.goto; $('#pf-wps').value = ''; $('#pf-stages').value = ''; $('#pf-alt').value = ''; showNext = true; run(false); });
+    $('#pf-out').addEventListener('change', (e) => { if (e.target.id === 'where-hour' && /^\d\d:\d\d$/.test(e.target.value)) { $('#pf-time').value = `${$('#pf-time').value.slice(0, 10)}T${e.target.value}`; $('#pf-where').click(); } });   // l'heure choisie dans « Où voler ? » relance la recherche
     ['#pf-dep', '#pf-arr', '#pf-alt', '#pf-stages', '#pf-wps', '#pf-reg'].forEach((x) => $(x) && $(x).addEventListener('change', adCheckHtml));
     loadAip().then(adCheckHtml).catch(() => {});
     // navs enregistrées (sur cet appareil) : tout le formulaire sauf l'heure
@@ -3513,6 +3515,16 @@
   // minutes d'aller : distance / vitesse sol (vent de face retranché, 30 kt au moins) + 10 min de départ et d'arrivée
   const whereMin = (d, tas, wspd, wdir, trk) => d / Math.max(30, tas - wspd * Math.cos(rad(wdir - trk))) * 60 + 10;
   console.assert(Math.round(whereMin(105, 105, 0, 0, 90)) === 70 && Math.round(whereMin(100, 105, 25, 90, 90)) === 85, 'whereMin : vent de face compté');
+  // raisons météo d'un terrain : une seule par sorte, la pire valeur (plafond et nuages bas comptent ensemble)
+  function whyShort(list) {
+    const K = [['orages', /orage/], ['plafond', /^(plafond|nuages bas) ~(\d+)/], ['visi', /^visi ([\d.]+)/], ['rafales', /^rafales (\d+)/], ['pluie', /^pluie ([\d.]+)/], ['base', /^base ~(\d+)/]], best = {};
+    for (const t of list) { const k = K.find(([, re]) => re.test(t)); if (!k) { best[t] = [t, 0]; continue; }
+      const n = +(/([\d.]+)/.exec(t) || [0, 0])[1], low = k[0] === 'plafond' || k[0] === 'visi' || k[0] === 'base';
+      if (!best[k[0]] || (low ? n < best[k[0]][1] : n > best[k[0]][1])) best[k[0]] = [t, n]; }
+    return [...K.map(([k]) => best[k]), ...Object.keys(best).filter((k) => !K.some(([n]) => n === k)).map((k) => best[k])].filter(Boolean).map((x) => x[0]);
+  }
+  console.assert(whyShort(['nuages bas ~1200 ft sol', 'base ~1600 ft < croisière', 'nuages bas ~1600 ft sol', 'plafond ~800 ft sol', 'base ~1400 ft < croisière', 'visi 6.5 km', 'visi 4.2 km']).join('|') === 'plafond ~800 ft sol|visi 4.2 km|base ~1400 ft < croisière'
+    && whyShort(['rafales 25 kt', 'rafales 31 kt', 'météo inconnue']).join('|') === 'rafales 31 kt|météo inconnue' && whyShort([]).length === 0, 'whyShort');
   async function whereToFly(f, maxMin, say) {
     const a0 = A.aptByIcao[f.dep]; if (!a0) throw new Error('Indique un terrain de départ connu.');
     const depT = new Date(f.time); if (isNaN(depT)) throw new Error('Heure de départ invalide.');
@@ -3557,13 +3569,15 @@
     keep.sort((x, y) => x.score - y.score || y.d - x.d);
     const dot = (l) => `<span style="color:${WXCOL[l.level]}">●</span>`;
     return `<h4>Où voler au départ de ${esc(f.dep)} (${utc(depT)}, ${maxMin} min aller au plus, ${Math.round(f.tas)} kt)</h4>
-      <p class="meta">Du plus favorable au moins favorable. <b>Touche un terrain</b> pour préparer ce vol. Départ, heure ou avion : « ✎ Modifier » en haut.</p>
+      <p class="meta">Du plus favorable au moins favorable, selon la météo prévue pour un départ <b>${depT.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'numeric' })} à ${localInput(depT).slice(11)}</b> (heure locale, ${utc(depT)}). <b>Touche un terrain</b> pour préparer ce vol.</p>
+      <div class="row where-day" role="group" aria-label="Jour et heure du départ">Départ : ${[['today', "Aujourd'hui"], ['tomorrow', 'Demain'], ['sat', 'Samedi']].map(([k, l]) => `<button type="button" class="btn" data-where-day="${k}">${l}</button>`).join('')} <input type="time" id="where-hour" value="${localInput(depT).slice(11)}" aria-label="Heure locale du départ"></div>
       <div class="row where-min">Temps aller max : ${[30, 45, 60, 90, 120].map((m) => `<button type="button" class="btn${m === maxMin ? ' primary' : ''}" data-where-min="${m}">${m} min</button>`).join('')}</div>
-      <table class="legs where"><tr><th>Terrain</th><th>Météo route</th><th>Arrivée</th><th>Aller</th><th>NM</th><th style="text-align:left">À savoir</th></tr>
-      ${keep.slice(0, 25).map((x) => { const why = [...new Set([...x.wm.why, ...x.wa.why])], note = [x.mins === null ? 'minimums non vérifiés (météo inconnue), à vérifier' : x.mins.length && `⚠️ hors de mes minimums (prévision) : ${x.mins.join(' ; ')}`, x.closed && `fermé à ${utc(x.eta)} (${x.closed.win})`, x.pz && `zone P ${x.pz.id} sur la ligne directe`, x.rwy && x.rwy.why[0], x.fee && x.fee.tarif && `taxe ${x.fee.tarif}`].filter(Boolean);
-        return `<tr><td style="text-align:left"><button type="button" class="btn" data-goto="${esc(x.a.icao)}" title="Préparer ce vol">${esc(x.a.icao)} ›</button> ${esc(x.a.name)}</td><td title="${esc(x.wm.why.join(', '))}">${dot(x.wm)}</td><td title="${esc(x.wa.why.join(', '))}">${dot(x.wa)}</td><td>${Math.round(x.min)}′</td><td>${x.d.toFixed(0)}</td>
-          <td style="text-align:left">${esc([...why, ...note].join(' · ') || 'rien de signalé')}</td></tr>`; }).join('')}</table>
-      <p class="meta">Ligne directe, vent prévu au milieu de la route compté quand il est connu, 10 min ajoutées pour le départ et l'arrivée. Météo : prévision Open-Meteo au milieu de la route et à l'arrivée (● vert favorable, orange marginal, rouge défavorable). Zones R / D, AZBA et NOTAM sont vérifiés en cliquant « Préparer ».${minsSet ? ' Mes minimums personnels sont comparés à cette prévision (plafond estimé d\'après l\'écart température / point de rosée, vent à 10 m), pas au TAF : à vérifier. Hors minimums = classé en dernier.' : ''}</p>`;
+      <ul class="where-list">
+      ${keep.slice(0, 25).map((x) => { const why = whyShort([...x.wm.why, ...x.wa.why]), note = [x.mins === null ? 'minimums non vérifiés (météo inconnue), à vérifier' : x.mins.length && `⚠️ hors de mes minimums (prévision) : ${x.mins.join(' ; ')}`, x.closed && `fermé à ${utc(x.eta)} (${x.closed.win})`, x.pz && `zone P ${x.pz.id} sur la ligne directe`, x.rwy && x.rwy.why[0], x.fee && x.fee.tarif && `taxe ${x.fee.tarif}`].filter(Boolean);
+        return `<li><button type="button" class="btn" data-goto="${esc(x.a.icao)}" title="Préparer ce vol">${esc(x.a.icao)} ›</button> <b>${esc(x.a.name)}</b>
+          <span class="where-meta"><span title="Météo au milieu de la route : ${esc(x.wm.why.join(', ') || 'rien de signalé')}">${dot(x.wm)}</span> <span title="Météo à l'arrivée : ${esc(x.wa.why.join(', ') || 'rien de signalé')}">${dot(x.wa)}</span> ${Math.round(x.min)} min · ${x.d.toFixed(0)} NM</span>
+          <span class="where-note">${esc([...why, ...note].join(' · ') || 'rien de signalé')}</span></li>`; }).join('')}</ul>
+      <p class="meta">Ligne directe, vent prévu au milieu de la route compté quand il est connu, 10 min ajoutées pour le départ et l'arrivée. Météo : prévision Open-Meteo au milieu de la route et à l'arrivée (● vert favorable, orange marginal, rouge défavorable ; premier point = milieu de la route, second = arrivée). Zones R / D, AZBA et NOTAM sont vérifiés en cliquant « Préparer ».${minsSet ? ' Mes minimums personnels sont comparés à cette prévision (plafond estimé d\'après l\'écart température / point de rosée, vent à 10 m), pas au TAF : à vérifier. Hors minimums = classé en dernier.' : ''}</p>`;
   }
 
   // ================================================================== mode entraînement : nav tirée au hasard, à préparer seul puis à comparer

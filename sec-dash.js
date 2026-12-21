@@ -102,7 +102,8 @@
     if (p) p.addEventListener('click', () => navigator.geolocation && navigator.geolocation.getCurrentPosition(
       (g) => { pos = [g.coords.latitude, g.coords.longitude]; A.store.set('dashF', { ...filt(), ref: 'POS' }); render(); },
       () => { p.textContent = '📍 Position refusée'; }, { timeout: 10000, maximumAge: 300000 }));
-    box.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => A.showAerodrome(b.dataset.open)));
+    // la fiche reçoit le code lu dans la liste des terrains, jamais le texte de la page (il finit dans le HTML de la fiche)
+    box.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => { const a = A.aptByIcao[b.dataset.open]; if (a) A.showAerodrome(a.icao); }));
     box.querySelector('[data-state]').addEventListener('click', () => state());
   }
   // ---------- État des données : cycle AIRAC, fraîcheur et fiabilité de chaque fichier collecté, journal technique
@@ -147,8 +148,9 @@
       <div class="dash-f"><input data-rwy-q placeholder="OACI, ex. LFBP" maxlength="8" size="8" aria-label="Code OACI du terrain"><button type="button" class="btn" data-rwy-go>Ouvrir</button></div><p class="meta" data-rwy-msg></p>`);
     const box = document.getElementById('detail'), q = box.querySelector('[data-rwy-q]');
     const go = (i) => {
-      if (!A.aptByIcao[i]) { box.querySelector('[data-rwy-msg]').textContent = `${i || '?'} : terrain inconnu de la carte.`; return; }
-      A.showAerodrome(i);
+      const a = A.aptByIcao[i];
+      if (!a) { box.querySelector('[data-rwy-msg]').textContent = `${i || '?'} : terrain inconnu de la carte.`; return; }
+      i = a.icao; A.showAerodrome(i);   // code de la liste des terrains, pas le texte tapé (il finit dans le HTML de la fiche)
       // la fiche est redessinée quand les pistes OurAirports arrivent : on y retourne quelques fois, sauf si l'utilisateur a bougé ou changé de fiche
       let moved = false; const stop = () => { moved = true; };
       ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach((ev) => box.addEventListener(ev, stop, { once: true, passive: true }));

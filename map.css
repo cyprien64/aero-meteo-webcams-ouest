@@ -570,7 +570,7 @@ body:has(#tslider) #update-bar, body:has(#tslider) #remind-bar { bottom: 150px; 
 .help-ico { display: inline-flex; vertical-align: -4px; width: 22px; height: 22px; align-items: center; justify-content: center; border-radius: 7px; background: var(--blue, #0a84ff); margin-right: 2px; }
 .help-ico .ico { width: 15px; height: 15px; color: #fff; stroke: #fff; }
 .news { margin: 6px 0 10px; padding-left: 4px; list-style: none; }
-.news li { margin: 7px 0; line-height: 1.4; }
+.news li { margin: 7px 0; line-height: 1.4; } .news-more { margin: 4px 0 10px; } .news-more summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 
 #btn-log[data-issues]:not([data-issues=""])::after { content: attr(data-issues); display: inline-block; margin-left: 6px; min-width: 16px; padding: 0 4px; border-radius: 99px; background: #ff9500; color: #000; font-size: 10px; line-height: 16px; text-align: center; }
 

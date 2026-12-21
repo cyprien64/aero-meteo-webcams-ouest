@@ -14,7 +14,7 @@ Sources : audit d'ergonomie du 20/12 (4 captures : iPhone formulaire, iPhone ré
 
 | # | Constat | Conséquence pour la structure |
 |---|---|---|
-| 1 | La barre du haut compte **12 boutons** (Préparer, Couches, Terrains, Pistes, Profil, Mesurer, Historique, Données, Mon carnet, Effacer, 3 vues, Thème). Sur iPhone il faut la faire défiler ; 5 boutons seulement se voient. | Pas plus de **5 destinations** visibles en permanence. |
+| 1 | La barre du haut compte **14 boutons** (Préparer, Couches, Terrains, Pistes, Profil, Mesurer, Historique, Données, Mon carnet, Effacer, 3 vues, Thème). Sur iPhone il faut la faire défiler ; environ 5 se voient à la fois. | Pas plus de **5 destinations** visibles en permanence. |
 | 2 | Les boutons mélangent des **lieux** (Terrains, Pistes), des **outils** (Mesurer, Effacer) et des **réglages** (Thème, Données). | Trois familles distinctes : on va quelque part, on utilise un outil, on règle. |
 | 3 | Sur iPhone, **plusieurs fenêtres se superposent** : curseur « Départ simulé », boîte d'erreur « Sources de données : échec », formulaire. La boîte d'erreur cache la carte. | Une seule feuille ouverte à la fois ; les erreurs deviennent une **pastille d'état** qui n'empêche rien. |
 | 4 | Le formulaire est un seul long écran (points de sortie et d'entrée, couloir, éviter, altitudes par branche…) alors qu'un vol simple demande 3 champs. | **Essentiel visible, avancé replié.** |
@@ -77,7 +77,7 @@ EN-TÊTE (toujours)  recherche · heure UTC · pastille « données à jour »
    ├─ Mes préparations (historique : refaire, rouvrir PDF et Excel)
    ├─ Mon carnet (en ligne, pilotes invités) · carnet récent de l'étape 3
    ├─ Mon profil pilote (nom, licence, médical, nuit, expérience récente, mes minimums)
-   ├─ Mes avions (régimes, masse à vide, bras de levier et enveloppe de centrage)
+   ├─ Mes avions (masse à vide, bras de levier et enveloppe de centrage mémorisés)
    ├─ Mes données (sauvegarder, restaurer, installer l'appli, hors ligne)
    └─ Réglages (thème clair / sombre / auto)
 
@@ -130,7 +130,7 @@ Une rubrique n'est créée que si elle améliore vraiment l'usage et ne casse ri
 
 | Rubrique | Justification | Coût / risque |
 |---|---|---|
-| **Météo > Webcams** | Les webcams sont la raison d'être du site (« Webcams Ouest »), mais n'ont **aucune page** : le pilote doit deviner qu'il faut cliquer une icône. Parcours « consulter les webcams » : 3 clics aujourd'hui (couche, zoom, clic) contre 1 avec une galerie. | Données déjà là (`sources.js`, `cams_status.json`, date d'image). Ajouter la date **avec l'année** (#78). Vue nouvelle à coder, sans calcul. |
+| **Météo > Webcams** | Les webcams sont la raison d'être du site (« Webcams Ouest »), mais n'ont **aucune page** : le pilote doit deviner qu'il faut cliquer une icône. Parcours « consulter les webcams » : aujourd'hui, repérer une icône sur la carte, zoomer, cliquer ; avec une galerie, un seul geste. | Données déjà là (`sources.js`, `cams_status.json`, date d'image). Ajouter la date **avec l'année** (#78). Vue nouvelle à coder, sans calcul. |
 | **Moi** (regroupement) | Cinq choses personnelles sont dispersées : historique, carnet, minimums (dans la fiche d'un terrain), avion (bras de levier au fond de l'étape 3), sauvegarde (dans l'aide). Aucune n'est nouvelle : on les **rassemble**. | Faible : ce sont des écrans existants, déplacés. |
 | **Aujourd'hui** (feuille d'accueil de Carte) | Existe déjà (panneau « Bonjour » + tuiles + favoris). On lui donne un nom et on la fait **remonter en tête**, au lieu des 7 rubriques de couches. | Aucun : c'est le panneau actuel réordonné. |
 | *Pastille d'état des données* | Remplace la boîte d'erreur qui masque la carte (audit du 20/12) et le bouton « Données ». Un point vert, orange ou rouge, un clic ouvre « État des données ». | Reprend la logique actuelle de `log.js` ; seule la présentation change. |
@@ -266,7 +266,7 @@ Sources : `map.html`, `extras.js` (barre et aide), `map.js` (fiche, couches), `s
 | Comparer 2 ou 3 terrains | **Météo > Comparer des terrains** |
 | Mes minimums personnels (plafond, visibilité, vent, travers) | **Moi > Mon profil pilote > Mes minimums** ↑ ; lien « Régler mes minimums » conservé dans la fiche |
 | Tableau « Météo des terrains » (cartes par terrain, vent sur 24 h, webcam) | **Météo > Mes terrains** |
-| Analyse des pistes (code OACI, rose, sources) | **Météo > Pistes** ; aussi bouton dans la fiche |
+| Analyse des pistes (code OACI, rose, sources) | **Météo > Pistes** ; lien « Pistes de ce terrain » à prévoir dans la fiche |
 
 ### 6.5. Préparer un vol et son résultat
 

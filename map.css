@@ -10,6 +10,9 @@
   --VFR: #2ecc40; --MVFR: #2f8cff; --IFR: #ff4136; --LIFR: #e040fb; --UNK: #9aa;
   --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px);
   --link: #7cc0ff; --on: #30d158; --blue: #0a6fd6; --warn-text: #ffb21e;
+  /* états de donnée (pastilles) et catégories de vol : une valeur par thème */
+  --ok-bg: #1f4d2a; --ok-fg: #c9f5d3; --mid-bg: #5a3d00; --mid-fg: #ffd98a; --bad-bg: #5c1a1a; --bad-fg: #ffc4c4;
+  --cat-vfr: #a6e36b; --cat-mvfr: #0a84ff; --cat-ifr: #ff453a; --cat-lifr: #bf5af2; --cat-unk: #8a8f94;
 }
 
 /* ================================================================ base */
@@ -386,6 +389,8 @@ details.sec { border-radius: 16px; padding: 2px 14px 12px; }
   --card: rgba(118,118,128,.10); --card-h: rgba(118,118,128,.18); --line2: rgba(0,0,0,.08);
   --glass: rgba(255,255,255,.98); --glass-solid: #fff; --glass-line: rgba(0,0,0,.07); --sec-line: rgba(0,0,0,.07);
   --link: #0066cc; --on: #34c759; --blue: #0a66d6; --field: rgba(118,118,128,.12); --warn-text: #a85d00;
+  --ok-bg: #d4f0da; --ok-fg: #14532d; --mid-bg: #ffe6b0; --mid-fg: #6b3f00; --bad-bg: #ffd9d6; --bad-fg: #8c1d18;
+  --cat-vfr: #1e8a3a; --cat-mvfr: #0a66d6; --cat-ifr: #d4221b; --cat-lifr: #9b35c9; --cat-unk: #6e6e73;
 }
 :root[data-theme="light"] .glass, :root[data-theme="light"] .leaflet-tooltip.tip, :root[data-theme="light"] #loadbar, :root[data-theme="light"] #pick-banner {
   box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 6px 20px rgba(0,0,0,.08) !important; color: var(--text); }
@@ -829,13 +834,13 @@ table.legs.where td:first-child .btn { padding: 4px 10px; font-weight: 700; }
 .dash-f { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; } .dash-f select, .dash-f input { min-height: 36px; width: auto; flex: 1 1 130px; margin: 0; } .dash-f input { flex-basis: 70px; }
 .dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
 .dash-card { border: 1px solid var(--line2); border-left-width: 5px; border-radius: 12px; padding: 8px 10px; background: var(--card); min-width: 0; }
-.dash-card[data-cat="VFR"] { border-left-color: #a6e36b; } .dash-card[data-cat="MVFR"] { border-left-color: #0a84ff; } .dash-card[data-cat="IFR"] { border-left-color: #ff453a; } .dash-card[data-cat="LIFR"] { border-left-color: #bf5af2; }
+.dash-card[data-cat="VFR"] { border-left-color: var(--cat-vfr); } .dash-card[data-cat="MVFR"] { border-left-color: var(--cat-mvfr); } .dash-card[data-cat="IFR"] { border-left-color: var(--cat-ifr); } .dash-card[data-cat="LIFR"] { border-left-color: var(--cat-lifr); }
 .dash-card header { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .dash-card .linkish { background: none; border: 0; color: inherit; font: inherit; padding: 0; text-align: left; cursor: pointer; }
 .dash-card dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 4px 0; font-size: 13px; } .dash-card dt { color: var(--muted); } .dash-card dd { margin: 0; }
-.q { display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: 12px; } .q-ok { background: #1f4d2a; color: #c9f5d3; } .q-mid { background: #5a3d00; color: #ffd98a; } .q-bad { background: #5c1a1a; color: #ffc4c4; }
+.q { display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: 12px; } .q-ok { background: var(--ok-bg); color: var(--ok-fg); } .q-mid { background: var(--mid-bg); color: var(--mid-fg); } .q-bad { background: var(--bad-bg); color: var(--bad-fg); }
 .dash-spark { width: 100%; height: 44px; margin-top: 4px; } .dash-spark polyline { fill: none; stroke: #0a84ff; stroke-width: 1.5; } .dash-spark circle { fill: #ff9f0a; }
-.dash-spark text { fill: var(--muted); font: 8px system-ui, sans-serif; } .dash-spark rect.c-VFR { fill: #a6e36b; } .dash-spark rect.c-MVFR { fill: #0a84ff; } .dash-spark rect.c-IFR { fill: #ff453a; } .dash-spark rect.c-LIFR { fill: #bf5af2; } .dash-spark rect.c-UNK { fill: #8a8f94; }
+.dash-spark text { fill: var(--muted); font: 8px system-ui, sans-serif; } .dash-spark rect.c-VFR { fill: var(--cat-vfr); } .dash-spark rect.c-MVFR { fill: var(--cat-mvfr); } .dash-spark rect.c-IFR { fill: var(--cat-ifr); } .dash-spark rect.c-LIFR { fill: var(--cat-lifr); } .dash-spark rect.c-UNK { fill: var(--cat-unk); }
 .dash-cam { margin: 6px 0 0; } .dash-cam img { width: 100%; max-height: 140px; object-fit: cover; border-radius: 8px; } .dash-cam figcaption { font-size: 12px; color: var(--muted); }
 /* analyse des pistes (fiche terrain) */
 .rwy-an { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; } .rwy-an .rwy-w { flex: 1 1 240px; }

@@ -50,6 +50,19 @@ LIVE=1 node connector/test.mjs
 
 (mêmes outils sur les vraies données du site, pour voir les réponses)
 
+## Relais METAR / TAF du site (route `/metar`, gratuit)
+
+`GET /metar?ids=LFBP,LFBZ` renvoie `{"metar": "...", "taf": "...", "at": "..."}` : les textes bruts de MET Norway
+(`api.met.no/weatherapi/tafmetar/1.0`), demandés par le Worker avec un User-Agent qui identifie le site, comme le demandent
+les conditions d'utilisation de MET Norway. Les réponses sont gardées 5 min en mémoire : tous les visiteurs partagent les mêmes appels.
+Codes acceptés : LF.. et LE.. seulement, 300 au plus (sinon 400). met.no en panne ou METAR vide : 502 JSON, rien n'est gardé ;
+TAF seul en panne : METAR renvoyés, gardés 1 min. Au plus 60 appels à met.no par heure et par IP (réponses gardées non comptées), sinon 429.
+
+La carte demande d'abord ce relais (toutes les 5 min, une requête par visiteur ouvert) ; s'il ne répond pas
+(route pas encore déployée, Worker en panne), elle appelle met.no directement, comme avant.
+Après la fusion de cette route : **relancer `npx wrangler@4.165.0 deploy`** dans `connector`, sinon le site reste en appel direct.
+Vérifier ensuite dans le navigateur : `https://aero-meteo-mcp.aero-meteo-ouest.workers.dev/metar?ids=LFBP` doit afficher du JSON avec un METAR.
+
 ## Assistant IA du site (route `/explain`, gratuit)
 
 Le même Worker répond aussi à `POST /explain` avec `{"icao":"LFBP"}` : il lit lui-même le METAR, le TAF et les NOTAM

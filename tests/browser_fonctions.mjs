@@ -29,9 +29,13 @@ for (const name of (process.env.BROWSERS || 'chromium,webkit').split(',')) {
     const ctx = await browser.newContext(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' } : { viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
     await ctx.addInitScript(() => { try { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.newsSeen', '999'); localStorage.setItem('aww.favs', JSON.stringify(['LFBT'])); localStorage.setItem('aww.minima', JSON.stringify({ ceil: 1000, vis: '', wind: '', xw: 10 })); } catch { /* stockage refusé */ } });
     await ctx.route(/data\/live\/escale\.json/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: ESCALE }));
+    // ordinateur : le relais du Worker répond ; iPhone : relais absent (route pas encore déployée : 405), repli sur met.no
+    const hits = { relay: 0, metno: 0 };
     await ctx.route((u) => !u.href.startsWith(`http://localhost:${PORT}/`), (r) => {
       const u = r.request().url();
       if (/open-meteo\.com/.test(u)) return r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true,"reason":"test"}' });
+      if (/workers\.dev\/metar\?ids=/.test(u)) { hits.relay++; return mobile ? r.fulfill({ status: 405, body: 'Method Not Allowed' }) : r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ metar: METARS, taf: '', at: new Date().toISOString() }) }); }
+      if (/api\.met\.no/.test(u)) hits.metno++;
       if (/api\.met\.no\/weatherapi\/tafmetar\/1\.0\/metar\.txt/.test(u)) return r.fulfill({ status: 200, contentType: 'text/plain', body: METARS });
       if (/api\.met\.no\/weatherapi\/tafmetar\/1\.0\/taf\.txt/.test(u)) return r.fulfill({ status: 200, contentType: 'text/plain', body: '' });
       return r.abort();
@@ -40,6 +44,9 @@ for (const name of (process.env.BROWSERS || 'chromium,webkit').split(',')) {
     page.on('pageerror', (e) => errs.push(`erreur JavaScript : ${e.message}`));
     await page.goto(`http://localhost:${PORT}/map.html`);
     await page.waitForFunction(() => window.AWW && window.AWW.metars.LFBP && /direct/.test(document.body.innerText), null, { timeout: 30000 }).catch(() => say(`${tag} : METAR simulés non chargés`));
+    if (!hits.relay) say(`${tag} : relais METAR du Worker jamais appelé`);
+    if (!mobile && hits.metno) say(`${tag} : met.no appelé alors que le relais a répondu`);
+    if (mobile && !hits.metno) say(`${tag} : relais absent, mais pas de repli sur met.no`);
     await page.keyboard.press('/');
     const s = page.locator('input[type=search], #search, input[placeholder*="herch"]').first();
     await s.fill('LFBP'); await page.waitForTimeout(500); await page.getByText('LFBP Pau Pyrénées').first().click(); await page.waitForTimeout(1500);

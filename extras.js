@@ -447,7 +447,7 @@
   if (navigator.storage && navigator.storage.persist && backupKeys().some((k) => /pilots|arms\.|note/.test(k))) navigator.storage.persisted().then((p) => p || navigator.storage.persist()).catch(() => {});
   function showHelp() {
     A.showPanel('Comment préparer une nav', `
-      <div class="row"><button class="btn primary" id="help-tour">Visite guidée des boutons</button> ${guideLink('Guide d\'utilisation illustré', 'btn')} <button class="btn" id="help-news">Nouveautés</button></div>
+      <div class="row"><button class="btn primary" id="help-tour">Visite guidée des boutons</button> ${guideLink('Guide d\'utilisation illustré', 'btn')} <button class="btn" id="help-news">Nouveautés</button> <button class="btn" id="help-state">État des données</button></div>
       <h4>1. Remplir le formulaire</h4>
       <p>${icon('#btn-prep')} <b>Préparer un vol</b>, puis 3 étapes : <b>Trajet</b> (départ, arrivée, points tournants ; 📍 pour choisir sur la carte), <b>Avion et chargement</b> (immatriculation, masses, carburant), <b>Pilote</b>. Le bouton <b>Calculer la route</b> lance le calcul.</p>
       <h4>2. Lire le briefing</h4>
@@ -470,6 +470,7 @@
       <figure class="sign"><img src="icons/signature.jpg" width="200" height="135" alt="Insigne de Cyprien Agulhon"><figcaption>Conçu et réalisé par <b>Cyprien Agulhon</b></figcaption></figure>`);
     $('#help-tour').addEventListener('click', () => { $('#detail-close').click(); startTour(); });
     $('#help-news').addEventListener('click', () => showNews());
+    $('#help-state').addEventListener('click', () => loadDash().then(() => window.AWW_DASH.state()).catch((e) => { console.warn('état des données', e); alert(swNew ? 'Nouvelle version installée : recharge la page.' : 'L\'état des données n\'a pas pu se charger (réseau ?). Réessaie dans un instant.'); }));
     $('#help-backup').addEventListener('click', () => window.AWW_backup());
     $('#help-restore').addEventListener('click', () => window.AWW_restore());
     const ib = $('#help-install');
@@ -494,7 +495,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 94, items: [
+  const NEWS = { v: 95, items: [
+    'Nouveau : « État des données » (bouton « ? », ou dans « Météo des terrains ») : cycle AIRAC en vigueur et date du prochain, pour chaque donnée sa fraîcheur et sa fiabilité (dernier essai, ancien cycle AIRAC signalé), et le journal technique des pannes et reprises de la collecte.',
     'Fiche terrain : « Analyse des pistes ». Une rose montre les pistes, le vent, son secteur variable et la meilleure piste ; le tableau donne face, arrière et travers (classique et pire cas, ta limite personnelle). Les pistes de la VAC sont croisées avec OurAirports : vert si les deux sont d\'accord, orange sinon (à vérifier sur la VAC).',
     'Nouveau : « Météo des terrains », un tableau de bord de tes favoris (ou des terrains autour d\'un terrain ou de ta position) : METAR décodé et son âge (vert, orange, rouge), TAF heure par heure avec ses évolutions, heure d\'émission et validité, vent des dernières 24 h, webcam la plus proche avec l\'heure de son image.',
     'Fiabilité : quand le site affiche une copie gardée sur l\'appareil (hors ligne, réseau lent ou serveur météo saturé), il le dit maintenant, avec l\'heure de la copie, sous l\'état des METAR et dans la ligne « Données » de la préparation. Les sources météo sont citées (Open-Meteo, MET Norway, SIA), et les seuils « données anciennes » sont les mêmes partout (data/quality.json).',

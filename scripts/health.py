@@ -5,7 +5,7 @@ import json, os, sys
 from datetime import datetime, timezone
 
 # heures sans succès tolérées : un seul fichier de seuils, lu aussi par map.js (data/quality.json)
-LIMITS = {k: v['h'] for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'quality.json'), encoding='utf-8'))['fichiers'].items()}
+LIMITS = {k: v['h'] for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'quality.json'), encoding='utf-8'))['fichiers'].items() if v.get('email')}
 
 
 def check(st, now):

@@ -2867,10 +2867,15 @@
     crossWinds(b).filter((x) => (x.max && x.worst >= x.max * .8) || (x.pmax != null && x.worst > x.pmax)).forEach((x) => warn.push(`vent traversier jusqu'à ${Math.round(x.worst)} kt à ${x.t.id}`));
     const wx = (b.wxRoute && b.wxRoute.worst) || 0; if (wx === 2) why.push('météo défavorable sur la route'); else if (wx === 1) warn.push('météo marginale sur la route');
     if (b.mb.mass > b.f.T.mtow) why.push(`masse ${Math.round(b.mb.mass)} kg > ${b.f.T.mtow} kg`);
+    const cg = cgVerdict(b.mb.status(b.mb.cg, b.mb.mass), b.mb.ldgCg != null ? b.mb.status(b.mb.ldgCg, b.landMass) : 'ok');
+    if (cg === 'out') why.push('centrage hors limites'); else if (cg === 'unknown') warn.push('centrage non vérifié');
     const reasons = [...stop.map((x) => x.replace(/^⛔\s*/, '')), ...why, ...warn];
     const lv = stop.length || why.length ? 2 : warn.length || al.length > 12 ? 1 : 0;
     return { lv, reasons: reasons.slice(0, 3), n: reasons.length };
   }
+  // centrage pour le verdict : hors limites (décollage ou atterrissage) → déconseillé, non vérifié → prudence
+  function cgVerdict(dep, ldg) { return dep === 'out' || ldg === 'out' ? 'out' : dep === 'unknown' ? 'unknown' : 'ok'; }
+  console.assert(cgVerdict('out', 'ok') === 'out' && cgVerdict('ok', 'out') === 'out' && cgVerdict('unknown', 'ok') === 'unknown' && cgVerdict('ok', 'ok') === 'ok', 'cgVerdict');
   console.assert((() => { const pick = (st, wh, wa, n) => (st || wh ? 2 : wa || n > 12 ? 1 : 0); return pick(1, 0, 0, 1) === 2 && pick(0, 0, 1, 1) === 1 && pick(0, 0, 0, 3) === 0; })(), 'verdict niveaux');
   // phrase de tête du briefing : avis, deux raisons principales, durée
   function oneLine(lv, reasons, min, nAll) {

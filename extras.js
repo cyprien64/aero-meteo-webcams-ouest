@@ -66,11 +66,12 @@
     const mk = (id, label, title, path, fn) => { const b = document.createElement('button'); b.id = id; b.className = 'tb'; b.title = title;
       b.innerHTML = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><span>${label}</span>`; b.addEventListener('click', fn); return b; };
     const lay = $('#btn-layers'), hist = $('#btn-hist');
+    if (hist) hist.title = 'Historique : tes briefings PDF et logs Excel déjà préparés, pour les refaire ou les rouvrir';
     if (lay && hist) {
-      lay.after(mk('btn-dash', 'Terrains', 'Météo des terrains : METAR, TAF, tendance, webcams', ICO_DASH, dashGo('open')),
+      lay.after(mk('btn-dash', 'Terrains', 'Météo des terrains (même écran que le bouton « Météo des terrains » de l\'accueil) : METAR, TAF, tendance, webcams', ICO_DASH, dashGo('open')),
         mk('btn-rwy', 'Pistes', 'Analyse des pistes d\'un terrain : vent dans l\'axe, rose, sources', 'M9 22 11 2h2l2 20M12 6v2M12 11v2M12 16v2', dashGo('runways')),
         mk('btn-prof', 'Profil', 'Profil vertical de la route préparée', 'M2 20h20M2 17l5-7 4 4 5-8 6 11', showProfile));
-      hist.after(mk('btn-state', 'État', 'État des données : cycle AIRAC, fraîcheur, journal technique', 'M3 12h4l3-8 4 16 3-8h4', dashGo('state')));
+      hist.after(mk('btn-state', 'Données', 'Données : cycle AIRAC, fraîcheur de chaque donnée, journal technique', 'M3 12h4l3-8 4 16 3-8h4', dashGo('state')));
     }
   }
   const loadPrep = window.AWW_loadPrep = () => window.AWW_PREP ? Promise.resolve() : swNew ? Promise.reject(new Error('nouvelle version : recharger la page')) : prepP || (prepP = window.AWW_LOG.task('Préparation de vol', () => addScript('data/aircraft.js').then(() => addScript('prepavol.js')).then(() => addScript('prep-coupes.js')).then(() => addScript('prep-envol.js')).then(() => addScript('prep-docs.js')))

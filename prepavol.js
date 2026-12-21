@@ -886,6 +886,14 @@
   // ================================================================== formulaire
   const aptOptions = () => A.APTS.map((a) => `<option value="${a.icao}">${esc(a.name)}</option>`).join('');
   const localInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  // raccourcis de date du formulaire : même heure, jour = aujourd'hui, demain ou le prochain samedi (aujourd'hui s'il est samedi)
+  function shiftDay(val, kind, now = new Date()) {
+    const m = /^\d{4}-\d\d-\d\dT(\d\d:\d\d)/.exec(val || ''), d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    d.setDate(d.getDate() + (kind === 'tomorrow' ? 1 : kind === 'sat' ? (6 - d.getDay() + 7) % 7 : 0));
+    return `${localInput(d).slice(0, 10)}T${m ? m[1] : '09:00'}`;
+  }
+  console.assert(shiftDay('2026-12-21T14:30', 'sat', new Date(2026, 11, 21)) === '2026-12-26T14:30' && shiftDay('2026-12-26T08:00', 'sat', new Date(2026, 11, 26)) === '2026-12-26T08:00'
+    && shiftDay('2026-12-21T14:30', 'tomorrow', new Date(2026, 11, 31)) === '2027-01-01T14:30' && shiftDay('', 'today', new Date(2026, 11, 21)) === '2026-12-21T09:00', 'shiftDay');
 
   function regimeOptions(reg, sel) {
     const ac = FLEET.find((x) => x.reg === reg) || FLEET[0]; const T = TYPES[ac.type];
@@ -905,10 +913,12 @@
       <div class="prep-form pf-step on" data-stepp="1">
         <label>Départ <button type="button" class="pick-btn" data-pick="pf-dep" title="Choisir sur la carte">📍</button><input id="pf-dep" list="apt-list" value="${esc(f.dep || '')}" placeholder="LFBP" autocomplete="off"></label>
         <label>Arrivée <button type="button" class="pick-btn" data-pick="pf-arr" title="Choisir sur la carte">📍</button><input id="pf-arr" list="apt-list" value="${esc(f.arr || '')}" placeholder="LFRN" autocomplete="off"></label>
+        <label class="full"><input id="pf-rt" type="checkbox" ${f.rt ? 'checked' : ''}> Avec retour au départ (aller-retour)</label>
         <label class="full">Points tournants (terrains OACI ou points VFR comme BP-N, optionnel) <button type="button" class="pick-btn" data-pick="pf-wps" title="Choisir sur la carte">📍</button> <span class="meta">📍 puis clic sur la carte pour ajouter un point</span><input id="pf-wps" value="${esc(f.wps || '')}" placeholder="LFBX BI-N"></label>
         <label>Point de sortie (départ)<select id="pf-exit"><option value="auto">Auto (le plus direct)</option><option value="none">Aucun (direct)</option></select></label>
         <label>Point d'entrée (arrivée)<select id="pf-entry"><option value="auto">Auto (le plus direct)</option><option value="none">Aucun (direct)</option></select></label>
         <label>Départ (heure locale)<input id="pf-time" type="datetime-local" value="${localInput(next)}">${tzWarn() ? `<span class="warn" style="display:block">${esc(tzWarn())}</span>` : ''}</label>
+        <div class="full row pf-days" role="group" aria-label="Choisir le jour du départ"><button type="button" class="btn" data-day="today">Aujourd'hui</button><button type="button" class="btn" data-day="tomorrow">Demain</button><button type="button" class="btn" data-day="sat">Samedi</button></div>
         <label>Dégagement (destination finale) <button type="button" class="pick-btn" data-pick="pf-alt" title="Choisir sur la carte">📍</button><input id="pf-alt" list="apt-list" value="${esc(f.alt || '')}" placeholder="LFRD" autocomplete="off"></label>
         <div class="full" id="pf-adcheck"></div>
         <label>Couloir (NM de part et d'autre)<input id="pf-cor" type="number" min="2" max="30" value="${esc(f.cor || 10)}"></label>
@@ -917,9 +927,8 @@
           <option value="easy" ${f.avoid === 'easy' ? 'selected' : ''}>Route « VFR facile » : P, RTBA, ZRT, R / D actives et espaces C / D</option>
           <option value="p" ${f.avoid === 'p' ? 'selected' : ''}>Zones P seulement</option>
           <option value="none" ${f.avoid === 'none' ? 'selected' : ''}>Ne rien contourner</option></select></label>
-        <details class="full more"><summary>Escales, aller-retour, vol local</summary><div class="prep-form">
+        <details class="full more"><summary>Escales, vol local, options</summary><div class="prep-form">
         <label class="full">Escales suivantes (aller-retour, voyage : ex. « LFCH LFBP »)<input id="pf-stages" value="${esc(f.stages || '')}" placeholder="vide = vol simple ; LFBP pour revenir au départ" autocomplete="off"></label>
-        <label><input id="pf-rt" type="checkbox" ${f.rt ? 'checked' : ''}> Aller-retour (retour au départ ajouté)</label>
         <label><input id="pf-local" type="checkbox" ${f.local ? 'checked' : ''}> Vol local (pas d'arrivée ailleurs)</label>
         <label>Vol local : durée (min) / rayon (NM)<span class="row"><input id="pf-ldur" type="number" min="10" max="300" step="10" value="${esc(f.ldur || 60)}" style="width:70px"><input id="pf-lrad" type="number" min="3" max="40" value="${esc(f.lrad || 15)}" style="width:60px"></span></label>
         <label>Prix du carburant aux escales (€/L, option)<input id="pf-fuelprice" type="number" min="0" max="10" step="0.01" value="${esc(f.fuelPrice || '')}"></label>
@@ -968,6 +977,7 @@
         <div class="full step-nav"><button type="button" class="btn" data-goto-step="2">‹ Avion et chargement</button></div>
       </div>
       </div>
+      <p class="meta pf-defaults" id="pf-defaults"></p>
       <div class="prep-actions">
         <button class="btn primary" id="pf-calc">Calculer la route</button>
         <button class="btn" id="pf-pdf">Briefing PDF + log Excel</button>
@@ -997,6 +1007,11 @@
         store.set('arms.' + ac.reg, cur);
       }));
     };
+    let seen2 = store.get('loadSeen', false);   // une fois l'étape 2 ouverte sur cet appareil, on ne signale plus le chargement comme « par défaut »
+    const defs = () => { const p = $('#pf-defaults'); if (!p) return; const g = (i) => +($(i).value || 0); const t = loadText({ reg: $('#pf-reg').value, m1: g('#pf-m1'), m2: g('#pf-m2'), m3: g('#pf-m3'), m4: g('#pf-m4'), fuel: g('#pf-fuel') });
+      p.innerHTML = `Chargement utilisé : <b>${esc(t)}</b>${seen2 ? '' : ' <span class="warn">(valeurs par défaut, non vérifiées)</span>'} <button type="button" class="btn" data-goto-step="2">Changer</button>`; };
+    $('#pf-formwrap').addEventListener('click', (e) => { if (e.target.closest('[data-step="2"], [data-goto-step="2"]')) { seen2 = true; store.set('loadSeen', true); defs(); } });   // délégué : le bouton « Changer » est recréé à chaque mise à jour
+    ['#pf-reg', '#pf-m1', '#pf-m2', '#pf-m3', '#pf-m4', '#pf-fuel'].forEach((i) => $(i).addEventListener('input', defs)); $('#pf-reg').addEventListener('change', defs); defs();
     const syncAux = () => {
       fillArms();
       const ac = FLEET.find((x) => x.reg === $('#pf-reg').value), T = TYPES[ac.type];
@@ -1004,6 +1019,7 @@
       $('#pf-immat').placeholder = ac.reg;
       $('#pf-acnote').textContent = ac.note || T.source ? `ℹ️ ${[ac.note, T.source && 'Données : ' + T.source].filter(Boolean).join(' — ')}` : '';
     };
+    document.querySelectorAll('.pf-days [data-day]').forEach((b) => b.addEventListener('click', () => { const i = $('#pf-time'); i.value = shiftDay(i.value, b.dataset.day); i.dispatchEvent(new Event('change', { bubbles: true })); }));
     $('#pf-reg').addEventListener('change', (e) => {
       $('#pf-regime').innerHTML = regimeOptions(e.target.value);
       $('#pf-empty').value = (FLEET.find((x) => x.reg === e.target.value) || {}).empty || '';
@@ -1052,8 +1068,10 @@
       } catch (e) { if (my === runSeq) { prog.textContent = '⚠️ ' + e.message; showForm(); } }
     });
     $('#pf-out').addEventListener('click', (e) => {
+      const dy = e.target.closest('[data-where-day]'); if (dy) { $('#pf-time').value = shiftDay($('#pf-time').value, dy.dataset.whereDay); $('#pf-where').click(); return; }
       const m = e.target.closest('[data-where-min]'); if (m) { $('#pf-where-min').value = m.dataset.whereMin; $('#pf-where').click(); return; }
       const x = e.target.closest('[data-goto]'); if (!x) return; $('#pf-arr').value = x.dataset.goto; $('#pf-wps').value = ''; $('#pf-stages').value = ''; $('#pf-alt').value = ''; showNext = true; run(false); });
+    $('#pf-out').addEventListener('change', (e) => { if (e.target.id === 'where-hour' && /^\d\d:\d\d$/.test(e.target.value)) { $('#pf-time').value = `${$('#pf-time').value.slice(0, 10)}T${e.target.value}`; $('#pf-where').click(); } });   // l'heure choisie dans « Où voler ? » relance la recherche
     ['#pf-dep', '#pf-arr', '#pf-alt', '#pf-stages', '#pf-wps', '#pf-reg'].forEach((x) => $(x) && $(x).addEventListener('change', adCheckHtml));
     loadAip().then(adCheckHtml).catch(() => {});
     // navs enregistrées (sur cet appareil) : tout le formulaire sauf l'heure
@@ -1295,8 +1313,12 @@
   // (« Mettre à jour », « Surveiller », curseur du départ simulé), qui ne doit pas faire perdre sa place à l'utilisateur.
   const whereHome = (favs, apts) => favs.find((x) => typeof x === 'string' && apts[x]) || 'LFBP';
   console.assert(whereHome([], { LFBP: 1 }) === 'LFBP' && whereHome(['XXXX', 'LFCP'], { LFCP: 1 }) === 'LFCP' && whereHome([{ name: 'nav' }], {}) === 'LFBP', 'whereHome');
-  const sumText = (f) => f.where ? `Où voler ? depuis ${f.dep} · ${f.where} min max · départ ${String(f.time || '').slice(11, 16) || '?'}` : `${f.dep || '?'} → ${f.local ? 'vol local' : [f.arr, ...String(f.stages || '').split(/\s+/).filter(Boolean)].join(' → ')} · ${f.ft} ft · départ ${String(f.time || '').slice(11, 16) || '?'}`;
+  // chargement utilisé pour le calcul, montré avant « Calculer » (les valeurs par défaut ne doivent pas passer inaperçues)
+  const loadText = (f) => `${f.reg} · pilote ${f.m1} kg · avant ${f.m2} kg · arrière ${f.m3} kg · bagages ${f.m4} kg · carburant ${f.fuel} L`;
+  console.assert(loadText({ reg: 'F-HAFF', m1: 80, m2: 0, m3: 0, m4: 10, fuel: 100 }) === 'F-HAFF · pilote 80 kg · avant 0 kg · arrière 0 kg · bagages 10 kg · carburant 100 L', 'loadText');
+  const sumText = (f) => f.where ? `Où voler ? depuis ${f.dep} · ${f.where} min max · départ ${String(f.time || '').slice(11, 16) || '?'}` : `${f.dep || '?'} → ${f.local ? 'vol local' : [f.arr, ...String(f.stages || '').split(/\s+/).filter(Boolean)].join(' → ')} · ${f.ft} ft · départ ${String(f.time || '').slice(11, 16) || '?'}${f.reg ? ` · ${f.reg} · ${(+f.m1 || 0) + (+f.m2 || 0) + (+f.m3 || 0) + (+f.m4 || 0)} kg · ${+f.fuel || 0} L` : ''}`;
   console.assert(sumText({ dep: 'LFBP', arr: 'LFBZ', stages: '', ft: 2500, time: '2026-12-20T14:00' }) === 'LFBP → LFBZ · 2500 ft · départ 14:00'
+    && sumText({ dep: 'LFBP', arr: 'LFBZ', ft: 2500, time: '2026-12-20T14:00', reg: 'F-HAFF', m1: 80, m2: 0, m3: 0, m4: 10, fuel: 100 }) === 'LFBP → LFBZ · 2500 ft · départ 14:00 · F-HAFF · 90 kg · 100 L'
     && sumText({ dep: 'LFBP', local: true, ft: 1500, time: '' }) === 'LFBP → vol local · 1500 ft · départ ?'
     && sumText({ dep: 'LFBP', where: 60, time: '2026-12-20T14:00' }) === 'Où voler ? depuis LFBP · 60 min max · départ 14:00', 'sumText');
   function showForm() { const wrap = $('#pf-formwrap'), bar = $('#pf-sumbar'); if (wrap) wrap.hidden = false; if (bar) bar.hidden = true; }
@@ -2878,15 +2900,16 @@
   console.assert(cgVerdict('out', 'ok') === 'out' && cgVerdict('ok', 'out') === 'out' && cgVerdict('unknown', 'ok') === 'unknown' && cgVerdict('ok', 'ok') === 'ok', 'cgVerdict');
   console.assert((() => { const pick = (st, wh, wa, n) => (st || wh ? 2 : wa || n > 12 ? 1 : 0); return pick(1, 0, 0, 1) === 2 && pick(0, 0, 1, 1) === 1 && pick(0, 0, 0, 3) === 0; })(), 'verdict niveaux');
   // phrase de tête du briefing : avis, deux raisons principales, durée
-  function oneLine(lv, reasons, min, nAll) {
+  function oneLine(lv, reasons, min, nAll, tot = min) {
     const head = ['Vol faisable', 'Vol possible avec prudence', 'Vol déconseillé en l\'état'][lv];
     const r = reasons.slice(0, 2).map((x) => x.replace(/\s+—.*$/, '').replace(/\s*\([^)]*\)/g, '').replace(/[.\s]+$/, ''));   // phrase courte : détails dans les onglets
     const more = nAll > 2 ? ` (${nAll - 2} autre${nAll > 3 ? 's' : ''} point${nAll > 3 ? 's' : ''} dans les onglets)` : '';
-    return `${head}${r.length ? ' : ' + r.join(' et ') + more : ', aucune alerte importante'}. ${hhmm(Math.round(min))} de vol.`;
+    const none = lv === 1 ? ' : aucune alerte précise, mais beaucoup de points à lire dans l\'onglet Sécurité' : ', aucune alerte importante';   // orange sans raison : le dire
+    return `${head}${r.length ? ' : ' + r.join(' et ') + more : none}. ${hhmm(Math.round(min))} de vol${tot - min >= 1 ? ` (${hhmm(Math.round(tot))} en tout avec l'escale)` : ''}.`;
   }
   console.assert(oneLine(1, ['vent traversier 14 kt à LFBZ', 'météo marginale sur la route'], 65, 4) === 'Vol possible avec prudence : vent traversier 14 kt à LFBZ et météo marginale sur la route (2 autres points dans les onglets). 1h05 de vol.'
     && oneLine(2, ['Zone R 40 A DAX (SFC – 2000ft AMSL) active pendant le vol (NOTAM R354/26) et traversée à 2500 ft — contourner.'], 38, 1) === 'Vol déconseillé en l\'état : Zone R 40 A DAX active pendant le vol et traversée à 2500 ft. 0h38 de vol.'
-    && oneLine(0, [], 40, 0) === 'Vol faisable, aucune alerte importante. 0h40 de vol.' && oneLine(2, ['carburant insuffisant (-3 L)'], 60, 1).startsWith('Vol déconseillé en l\'état : carburant insuffisant.'), 'oneLine');
+    && oneLine(0, [], 40, 0) === 'Vol faisable, aucune alerte importante. 0h40 de vol.' && oneLine(1, [], 62, 0, 107) === 'Vol possible avec prudence : aucune alerte précise, mais beaucoup de points à lire dans l\'onglet Sécurité. 1h02 de vol (1h47 en tout avec l\'escale).' && oneLine(2, ['carburant insuffisant (-3 L)'], 60, 1).startsWith('Vol déconseillé en l\'état : carburant insuffisant.'), 'oneLine');
   function verdictHtml(trip) {
     const V = trip.map(verdict), lv = Math.max(...V.map((v) => v.lv)), r = V.flatMap((v, i) => v.reasons.map((x) => (trip.length > 1 ? `étape ${i + 1} : ` : '') + x)).slice(0, 3);
     const lbl = ['On peut partir', 'À surveiller', 'Ne pas partir en l\'état'][lv], col = ['#34c759', '#ff9500', '#ff3b30'][lv];
@@ -2895,11 +2918,13 @@
     const ring = `<svg class="vring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" class="vr-bg"/><circle cx="40" cy="40" r="34" stroke="${col}" class="vr-fg" stroke-dasharray="${(C * pc / 100).toFixed(1)} ${C.toFixed(1)}"/>
       <text x="40" y="${e != null ? 44 : 49}" text-anchor="middle" class="vr-t">${e != null ? e + '%' : ['✓', '!', '✕'][lv]}</text>${e != null ? '<text x="40" y="57" text-anchor="middle" class="vr-s">VFR</text>' : ''}</svg>`;
     const dist = trip.reduce((x, b) => x + b.totDist, 0), nt = bN.night;
-    const facts = [['Départ', utc(b0.depT)], ['Arrivée', utc(bN.eta)], ['Trajet', `${dist.toFixed(0)} NM · ${hhmm(Math.round((bN.eta - b0.depT) / 6e4))}`], ...(nt ? [['Nuit aéro', utc(nt.night)]] : [])];
+    const fl = trip.reduce((x, b) => x + (b.eta - b.depT) / 6e4, 0), tot = (bN.eta - b0.depT) / 6e4, lt = (d) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });   // vol seul, puis total avec les escales
+    const facts = [['Départ (locale · Z)', `${lt(b0.depT)} · ${utc(b0.depT)}`], ['Arrivée (locale · Z)', `${lt(bN.eta)} · ${utc(bN.eta)}`], ['Trajet', `${dist.toFixed(0)} NM · ${hhmm(Math.round(fl))} de vol`], ...(tot - fl >= 1 ? [['En tout, escales comprises', hhmm(Math.round(tot))]] : []), ...(nt ? [['Nuit aéro', utc(nt.night)]] : [])];
     const nAll = V.reduce((x, v) => x + v.n, 0);
     return `<div class="verdict v${lv}">${ring}<div class="vd-txt"><b style="color:${col}">${lbl}</b>
-        <p class="vd-line">${esc(oneLine(lv, r, (bN.eta - b0.depT) / 6e4, nAll))}</p>
+        <p class="vd-line">${esc(oneLine(lv, r, fl, nAll, tot))}</p>
         <div class="vd-facts">${facts.map(([k, v]) => `<span><small>${k}</small>${esc(v)}</span>`).join('')}</div></div></div>
+      <p class="meta"><button type="button" class="btn" data-brief-go>Voir la synthèse du briefing ↓</button></p>
       <p class="meta">Synthèse automatique des alertes${e != null ? ` · anneau : probabilité VFR (${b0.ens.n} scénarios ECMWF)` : ''} : la décision reste celle du pilote (TEMSI, TAF, NOTAM du jour).</p>`;
   }
   // ---------- scénario « et si » (41) : départ décalé, passager en plus, vent plus fort ; recalcul local sans réseau
@@ -3490,6 +3515,16 @@
   // minutes d'aller : distance / vitesse sol (vent de face retranché, 30 kt au moins) + 10 min de départ et d'arrivée
   const whereMin = (d, tas, wspd, wdir, trk) => d / Math.max(30, tas - wspd * Math.cos(rad(wdir - trk))) * 60 + 10;
   console.assert(Math.round(whereMin(105, 105, 0, 0, 90)) === 70 && Math.round(whereMin(100, 105, 25, 90, 90)) === 85, 'whereMin : vent de face compté');
+  // raisons météo d'un terrain : une seule par sorte, la pire valeur (plafond et nuages bas comptent ensemble)
+  function whyShort(list) {
+    const K = [['orages', /orage/], ['plafond', /^(plafond|nuages bas) ~(\d+)/], ['visi', /^visi ([\d.]+)/], ['rafales', /^rafales (\d+)/], ['pluie', /^pluie ([\d.]+)/], ['base', /^base ~(\d+)/]], best = {};
+    for (const t of list) { const k = K.find(([, re]) => re.test(t)); if (!k) { best[t] = [t, 0]; continue; }
+      const n = +(/([\d.]+)/.exec(t) || [0, 0])[1], low = k[0] === 'plafond' || k[0] === 'visi' || k[0] === 'base';
+      if (!best[k[0]] || (low ? n < best[k[0]][1] : n > best[k[0]][1])) best[k[0]] = [t, n]; }
+    return [...K.map(([k]) => best[k]), ...Object.keys(best).filter((k) => !K.some(([n]) => n === k)).map((k) => best[k])].filter(Boolean).map((x) => x[0]);
+  }
+  console.assert(whyShort(['nuages bas ~1200 ft sol', 'base ~1600 ft < croisière', 'nuages bas ~1600 ft sol', 'plafond ~800 ft sol', 'base ~1400 ft < croisière', 'visi 6.5 km', 'visi 4.2 km']).join('|') === 'plafond ~800 ft sol|visi 4.2 km|base ~1400 ft < croisière'
+    && whyShort(['rafales 25 kt', 'rafales 31 kt', 'météo inconnue']).join('|') === 'rafales 31 kt|météo inconnue' && whyShort([]).length === 0, 'whyShort');
   async function whereToFly(f, maxMin, say) {
     const a0 = A.aptByIcao[f.dep]; if (!a0) throw new Error('Indique un terrain de départ connu.');
     const depT = new Date(f.time); if (isNaN(depT)) throw new Error('Heure de départ invalide.');
@@ -3534,13 +3569,15 @@
     keep.sort((x, y) => x.score - y.score || y.d - x.d);
     const dot = (l) => `<span style="color:${WXCOL[l.level]}">●</span>`;
     return `<h4>Où voler au départ de ${esc(f.dep)} (${utc(depT)}, ${maxMin} min aller au plus, ${Math.round(f.tas)} kt)</h4>
-      <p class="meta">Du plus favorable au moins favorable. <b>Touche un terrain</b> pour préparer ce vol. Départ, heure ou avion : « ✎ Modifier » en haut.</p>
+      <p class="meta">Du plus favorable au moins favorable, selon la météo prévue pour un départ <b>${depT.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'numeric' })} à ${localInput(depT).slice(11)}</b> (heure locale, ${utc(depT)}). <b>Touche un terrain</b> pour préparer ce vol.</p>
+      <div class="row where-day" role="group" aria-label="Jour et heure du départ">Départ : ${[['today', "Aujourd'hui"], ['tomorrow', 'Demain'], ['sat', 'Samedi']].map(([k, l]) => `<button type="button" class="btn" data-where-day="${k}">${l}</button>`).join('')} <input type="time" id="where-hour" value="${localInput(depT).slice(11)}" aria-label="Heure locale du départ"></div>
       <div class="row where-min">Temps aller max : ${[30, 45, 60, 90, 120].map((m) => `<button type="button" class="btn${m === maxMin ? ' primary' : ''}" data-where-min="${m}">${m} min</button>`).join('')}</div>
-      <table class="legs where"><tr><th>Terrain</th><th>Météo route</th><th>Arrivée</th><th>Aller</th><th>NM</th><th style="text-align:left">À savoir</th></tr>
-      ${keep.slice(0, 25).map((x) => { const why = [...new Set([...x.wm.why, ...x.wa.why])], note = [x.mins === null ? 'minimums non vérifiés (météo inconnue), à vérifier' : x.mins.length && `⚠️ hors de mes minimums (prévision) : ${x.mins.join(' ; ')}`, x.closed && `fermé à ${utc(x.eta)} (${x.closed.win})`, x.pz && `zone P ${x.pz.id} sur la ligne directe`, x.rwy && x.rwy.why[0], x.fee && x.fee.tarif && `taxe ${x.fee.tarif}`].filter(Boolean);
-        return `<tr><td style="text-align:left"><button type="button" class="btn" data-goto="${esc(x.a.icao)}" title="Préparer ce vol">${esc(x.a.icao)} ›</button> ${esc(x.a.name)}</td><td title="${esc(x.wm.why.join(', '))}">${dot(x.wm)}</td><td title="${esc(x.wa.why.join(', '))}">${dot(x.wa)}</td><td>${Math.round(x.min)}′</td><td>${x.d.toFixed(0)}</td>
-          <td style="text-align:left">${esc([...why, ...note].join(' · ') || 'rien de signalé')}</td></tr>`; }).join('')}</table>
-      <p class="meta">Ligne directe, vent prévu au milieu de la route compté quand il est connu, 10 min ajoutées pour le départ et l'arrivée. Météo : prévision Open-Meteo au milieu de la route et à l'arrivée (● vert favorable, orange marginal, rouge défavorable). Zones R / D, AZBA et NOTAM sont vérifiés en cliquant « Préparer ».${minsSet ? ' Mes minimums personnels sont comparés à cette prévision (plafond estimé d\'après l\'écart température / point de rosée, vent à 10 m), pas au TAF : à vérifier. Hors minimums = classé en dernier.' : ''}</p>`;
+      <ul class="where-list">
+      ${keep.slice(0, 25).map((x) => { const why = whyShort([...x.wm.why, ...x.wa.why]), note = [x.mins === null ? 'minimums non vérifiés (météo inconnue), à vérifier' : x.mins.length && `⚠️ hors de mes minimums (prévision) : ${x.mins.join(' ; ')}`, x.closed && `fermé à ${utc(x.eta)} (${x.closed.win})`, x.pz && `zone P ${x.pz.id} sur la ligne directe`, x.rwy && x.rwy.why[0], x.fee && x.fee.tarif && `taxe ${x.fee.tarif}`].filter(Boolean);
+        return `<li><button type="button" class="btn" data-goto="${esc(x.a.icao)}" title="Préparer ce vol">${esc(x.a.icao)} ›</button> <b>${esc(x.a.name)}</b>
+          <span class="where-meta"><span title="Météo au milieu de la route : ${esc(x.wm.why.join(', ') || 'rien de signalé')}">${dot(x.wm)}</span> <span title="Météo à l'arrivée : ${esc(x.wa.why.join(', ') || 'rien de signalé')}">${dot(x.wa)}</span> ${Math.round(x.min)} min · ${x.d.toFixed(0)} NM</span>
+          <span class="where-note">${esc([...why, ...note].join(' · ') || 'rien de signalé')}</span></li>`; }).join('')}</ul>
+      <p class="meta">Ligne directe, vent prévu au milieu de la route compté quand il est connu, 10 min ajoutées pour le départ et l'arrivée. Météo : prévision Open-Meteo au milieu de la route et à l'arrivée (● vert favorable, orange marginal, rouge défavorable ; premier point = milieu de la route, second = arrivée). Zones R / D, AZBA et NOTAM sont vérifiés en cliquant « Préparer ».${minsSet ? ' Mes minimums personnels sont comparés à cette prévision (plafond estimé d\'après l\'écart température / point de rosée, vent à 10 m), pas au TAF : à vérifier. Hors minimums = classé en dernier.' : ''}</p>`;
   }
 
   // ================================================================== mode entraînement : nav tirée au hasard, à préparer seul puis à comparer
@@ -4364,6 +4401,7 @@
     const all = [...t.parentElement.querySelectorAll('.tab')], n = all[(all.indexOf(t) + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length];
     e.preventDefault(); n.focus(); n.click();
   });
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-brief-go]')) { const t = document.querySelector('.brief5'); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); } });   // le verdict mène à la synthèse du briefing
   document.addEventListener('click', (e) => {   // étapes du formulaire
     const t = e.target.closest('[data-step], [data-goto-step]'); if (!t) return;
     const n = t.dataset.step || t.dataset.gotoStep;
@@ -4390,6 +4428,14 @@
     return r[0].txt === 'METAR LFBP il y a 20 min' && !r[0].old && r[1].old && r[2].old && /absent/.test(r[2].txt) && !r[3].old && !r[4].old
       && /copie gardée/.test(c.txt) && /il y a 4 h/.test(c.txt) && c.fallback && c.old; })(), 'dataAge');
   const dataAgeHtml = (b) => { const r = dataAge(b.dataAt, b.wxFallback ? 'secours : prévision des terrains publiée' : b.wxMetno ? `service de secours${b.windErr ? ', vent en altitude indisponible' : ''}` : b.windErr ? 'vent en altitude indisponible' : null); return r.length ? `<p class="meta data-age">Données : ${r.map((x) => `<span${x.old || x.fallback ? ' class="old"' : ''}>${esc(x.txt)}</span>`).join(' · ')} · sources : <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>${b.wxMetno ? ', <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a>' : ''} (CC BY 4.0), METAR / TAF, NOTAM et SUP AIP du SIA</p>` : ''; };
+  // synthèse : les zones de parachutage / voltige proches de la route en une seule ligne (le détail reste dans l'onglet Sécurité)
+  function groupZones(al) {
+    const z = al.filter((x) => /^Zone de [a-zé]+ \d+ /.test(x)); if (z.length < 2) return al;
+    const kinds = [...new Set(z.map((x) => /^Zone de ([a-zé]+)/.exec(x)[1]))], nums = z.map((x) => /^Zone de [a-zé]+ (\d+)/.exec(x)[1]), ppr = [...new Set(z.flatMap((x) => x.match(/PPR [A-Z]+(?: [A-Z]+)? APP/g) || []))];
+    return [...al.filter((x) => !z.includes(x)), `${z.length} zones de ${kinds.join(' / ')} à moins de 3 NM de la route (n° ${nums.join(', ')})${ppr.length ? ` : ${ppr.join(', ')}` : ''} : détail dans l'onglet Sécurité`];
+  }
+  console.assert((() => { const a = ['⛔ Zone R1', 'Zone de parachutage 307 WRIGHT à 1.0 NM de la route (jusqu\'à FL 195, H24.) — PPR PYRENEES APP. Actual activity', 'Zone de parachutage 329 BAYONNE à 2.1 NM de la route — PPR BIARRITZ APP.'], g = groupZones(a);
+    return g.length === 2 && g[0] === '⛔ Zone R1' && g[1] === '2 zones de parachutage à moins de 3 NM de la route (n° 307, 329) : PPR PYRENEES APP, PPR BIARRITZ APP : détail dans l\'onglet Sécurité' && groupZones(a.slice(0, 2)).length === 2; })(), 'groupZones');
   // ---------- Briefing en 5 rubriques et « Sources et validités » : rien de nouveau n'est calculé, on range ce que la préparation a déjà
   // secteurs dégradés de la route : points consécutifs « marginal » ou « défavorable » regroupés, une raison par type (la pire)
   function degradedSectors(pts) {
@@ -4457,13 +4503,14 @@
     if (b.ens && !b.ens.err && b.ens.both >= 80) r.fav.push(`${b.ens.both} % des scénarios ECMWF favorables sur toute la route`);
     const h = (+b.depT - now) / 36e5; if (h > 48) r.inc.push(`Vol dans ${Math.round(h / 24)} jours : prévision à refaire la veille et le jour même`);
     r.chk.push(...src.rows.filter((x) => !x.ok).map((x) => `${x.src} : ${x.why}`), 'NOTAM, SUP AIP, AZBA, TEMSI et WINTEM officiels (SOFIA-Briefing, aviation.meteo.fr) avant le vol');
+    r.partial = src.rows.some((x) => !x.ok) || r.chk.length > 1;   // « rien » ne veut pas dire « tout va bien » quand des données manquent
     return r;
   }
   console.assert((() => { const now = Date.parse('2026-12-21T12:00:00Z'), r = briefSynth({ depT: new Date(now + 5 * 864e5), wxRoute: { pts: [{ along: 5, level: 0, why: [] }, { along: 9, level: 1, why: ['rafales 26 kt'], at: new Date(now) }] } },
     ['⛔ Zone R1 active', 'Météo en route : VFR marginal (rafales 26 kt).', 'Prévision incertaine : les modèles divergent', 'Survol d\'agglomération trop bas', 'Relief indisponible (limite quotidienne)'], { rows: [{ src: 'NOTAM', ok: false, why: 'non chargés' }] }, now);
-    return r.deg.length === 2 && /^VFR marginal vers 9 NM/.test(r.deg[1]) && r.vig.length === 1 && r.inc.length === 2 && /5 jours/.test(r.inc[1]) && /^Relief/.test(r.chk[0]) && r.chk[1] === 'NOTAM : non chargés' && r.chk.length === 3 && /~50 %/.test(r.fav[0]); })(), 'briefSynth');
+    return r.deg.length === 2 && /^VFR marginal vers 9 NM/.test(r.deg[1]) && r.vig.length === 1 && r.inc.length === 2 && /5 jours/.test(r.inc[1]) && /^Relief/.test(r.chk[0]) && r.chk[1] === 'NOTAM : non chargés' && r.chk.length === 3 && /~50 %/.test(r.fav[0]) && r.partial === true; })(), 'briefSynth');
   const BRIEF5 = [['deg', 'Dégradations', 'bad'], ['vig', 'Vigilance', 'mid'], ['inc', 'Incertitudes', 'mid'], ['chk', 'À vérifier', 'mid'], ['fav', 'Favorable', 'ok']];
-  const briefHtml = (r) => `<div class="brief5"><h4>Synthèse du briefing</h4>${BRIEF5.map(([k, l, q]) => `<div class="b5"><b><span class="q q-${r[k].length ? q : k === 'fav' ? 'mid' : 'ok'}">${l}</span> ${r[k].length || 'rien'}</b>
+  const briefHtml = (r) => `<div class="brief5"><h4>Synthèse du briefing</h4>${BRIEF5.map(([k, l, q]) => `<div class="b5"><b><span class="q q-${r[k].length ? q : k === 'fav' || (r.partial && k !== 'chk') ? 'mid' : 'ok'}">${l}</span> ${r[k].length || (r.partial && k !== 'chk' && k !== 'fav' ? 'rien de détecté, mais données incomplètes (voir « À vérifier »)' : 'rien')}</b>
     ${r[k].length ? `<ul>${r[k].slice(0, 4).map((x) => `<li>${esc(x)}</li>`).join('')}${r[k].length > 4 ? `<li>et ${r[k].length - 4} de plus (onglet Sécurité)</li>` : ''}</ul>` : ''}</div>`).join('')}</div>`;
   function summaryHtml(b, sfx = '', top = {}) {
     const al = alertsOf(b);
@@ -4477,7 +4524,7 @@
       <h4>Route ${b.ids.join(' → ')}</h4>
       <p class="meta">${esc(b.f.ac.reg)} ${esc(b.f.T.label)} · ${esc(b.f.rg.name)} (${b.f.tas} kt, ${b.f.ff} L/h) · ${b.f.ft} ft</p>
       ${dataAgeHtml(b)}
-      ${briefHtml(briefSynth(b, al, sourcesOf(b)))}
+      ${briefHtml(briefSynth(b, groupZones(al), sourcesOf(b)))}
       <table class="legs"><tr><th>Branche</th><th>Alt.</th><th>Alt. séc.</th><th>Rm</th><th>Dist</th><th>Vent</th><th>Cm</th><th>Tps</th><th>Carb.</th></tr>
       ${b.legs.map((l) => `<tr><td>${l.from}→${l.to}</td><td>${l.ft || b.f.ft}</td><td>${l.safe ? l.safe.alt : '–'}</td><td>${r3(l.tm)}°</td><td>${l.dist.toFixed(0)}</td>
         <td>${l.wind ? `${r3(l.wind.dir)}/${Math.round(l.wind.spd)}` : '–'}</td><td>${r3(l.hm)}°</td><td>${l.min}'</td><td>${l.fuel} L</td></tr>`).join('')}

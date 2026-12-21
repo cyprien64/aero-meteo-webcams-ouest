@@ -20,7 +20,7 @@ const FIX = {
 };
 const live = process.env.LIVE === '1';
 if (!live) globalThis.fetch = async (u) => { const k = Object.keys(FIX).find((x) => String(u).endsWith(x)); return k ? new Response(typeof FIX[k] === 'string' ? FIX[k] : JSON.stringify(FIX[k])) : new Response('', { status: 404 }); };
-const { default: worker, distNm, courseDeg, inPoly, aiCache } = await import('./worker.js');
+const { default: worker, distNm, courseDeg, inPoly, aiCache, metarIds, metCache, METNO_UA } = await import('./worker.js');
 
 const call = async (body) => { const r = await worker.fetch(new Request('https://x/mcp', { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } })); return r.status === 202 ? null : r.json(); };
 const tool = async (name, args = {}) => (await call({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } })).result;
@@ -85,4 +85,46 @@ assert.equal((await call({ jsonrpc: '2.0', id: 5, method: 'initialize', params: 
 assert.equal((await tool('aerodrome', null)).isError, true, 'arguments: null : erreur propre');
 const big = await worker.fetch(new Request('https://x/mcp', { method: 'POST', body: JSON.stringify(Array.from({ length: 11 }, (_, i) => ({ jsonrpc: '2.0', id: i, method: 'ping' }))) }));
 assert.equal(big.status, 400, 'lot de plus de 10 requêtes refusé');
-console.log('OK : connecteur (protocole MCP, 6 outils et /explain) vérifié sur les données d\'exemple.');
+// relais METAR /metar (met.no simulé : aucun appel réseau, même avec LIVE=1)
+{
+  const realFetch = globalThis.fetch, seen = []; let down = false;
+  globalThis.fetch = async (u, init) => { seen.push({ u: String(u), ua: init && init.headers && init.headers['User-Agent'] });
+    if (down) return new Response('', { status: 503 });
+    return new Response(/metar\.txt/.test(String(u)) ? 'LFBP 211200Z 24010KT CAVOK 12/05 Q1020=' : 'TAF LFBP 211100Z 2112/2212 24010KT CAVOK='); };
+  const get = async (q) => { const r = await worker.fetch(new Request(`https://x/metar?ids=${q}`)); return { status: r.status, d: await r.json(), cors: r.headers.get('Access-Control-Allow-Origin') }; };
+  assert.deepEqual(metarIds('lfbz, LFBP,LFBP'), ['LFBP', 'LFBZ'], 'codes triés, sans doublon');
+  assert.equal(metarIds('LFBP,EGLL'), null, 'code hors France / Espagne refusé');
+  assert.equal(metarIds('LFBP,LF%2F'), null, 'code mal formé refusé');
+  assert.equal((await get('LFBP,KJFK')).status, 400, '/metar : code refusé -> 400');
+  assert.equal((await get('')).status, 400, '/metar sans code -> 400');
+  metCache.clear(); seen.length = 0;
+  const a = await get('LFBZ,LFBP');
+  assert.equal(a.status, 200); assert.equal(a.cors, '*', 'CORS ouvert');
+  assert.match(a.d.metar, /^LFBP 211200Z/); assert.match(a.d.taf, /^TAF LFBP/);
+  assert.equal(seen.length, 2, 'un appel METAR et un appel TAF');
+  assert.ok(seen.every((x) => x.ua === METNO_UA && /github\.com/.test(x.ua)), 'User-Agent identifié envoyé à met.no');
+  assert.ok(seen.every((x) => x.u.includes('icao=LFBP,LFBZ')), 'codes triés dans la requête');
+  const b = await get('LFBP,LFBZ');
+  assert.equal(seen.length, 2, 'même liste dans un autre ordre : réponse gardée, pas de nouvel appel'); assert.equal(b.d.cached, true);
+  metCache.clear(); seen.length = 0; let tafDown = true;
+  const f0 = globalThis.fetch; globalThis.fetch = async (u, init) => (tafDown && /taf\.txt/.test(String(u)) ? new Response('', { status: 503 }) : f0(u, init));
+  const t1 = await get('LFBP');
+  assert.equal(t1.status, 200); assert.equal(t1.d.taf, '', 'TAF en panne : METAR seuls');
+  await get('LFBP'); assert.equal(seen.filter((x) => /metar\.txt/.test(x.u)).length, 1, 'TAF en panne : réponse gardée quand même (1 min)');
+  globalThis.fetch = f0; tafDown = false;
+  metCache.clear();
+  const ip = (n) => worker.fetch(new Request(`https://x/metar?ids=LF${String.fromCharCode(65 + (n % 26))}${String.fromCharCode(65 + Math.floor(n / 26))}`, { headers: { 'CF-Connecting-IP': '9.9.9.9' } }));
+  const codes = []; for (let n = 0; n < 61; n++) codes.push((await ip(n)).status);
+  assert.equal(codes.filter((x) => x === 200).length, 60); assert.equal(codes[60], 429, 'plus de 60 appels à met.no par heure et par IP -> 429');
+  metCache.clear(); down = true;
+  const c = await get('LFBP');
+  assert.equal(c.status, 502, 'met.no en panne -> 502'); assert.ok(c.d.error);
+  assert.equal(metCache.size, 0, 'panne : rien gardé');
+  down = false; assert.equal((await get('LFBP')).status, 200, 'met.no revenu : relais rétabli');
+  metCache.clear(); const f1 = globalThis.fetch; globalThis.fetch = async (u) => new Response(/metar\.txt/.test(String(u)) ? '' : 'TAF LFBP');
+  const e = await get('LFBP'); globalThis.fetch = f1;
+  assert.equal(e.status, 502, 'METAR vide -> 502 (pas « aucun METAR »)'); assert.equal(metCache.size, 0, 'METAR vide : rien gardé');
+  assert.equal((await worker.fetch(new Request('https://x/metar?ids=LFBP', { method: 'POST' }))).status, 400, 'POST /metar : pas le relais (JSON-RPC)');
+  globalThis.fetch = realFetch;
+}
+console.log('OK : connecteur (protocole MCP, 6 outils, /explain et relais /metar) vérifié sur les données d\'exemple.');

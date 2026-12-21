@@ -430,12 +430,23 @@
   };
   console.assert((() => { const st = (d, h) => Date.UTC(2026, 11, +d, +h) / 1000, a = tafValid('TAF LFBP 171700Z 1718/1818 24010KT 9999', st), b = tafValid('TAF LFBP 311700Z 3118/0124 24010KT', st);
     return a.validTimeFrom === Date.UTC(2026, 11, 17, 18) / 1000 && a.validTimeTo === Date.UTC(2026, 11, 18, 18) / 1000 && b.validTimeTo === Date.UTC(2027, 0, 2, 0) / 1000 && !tafValid('TAF LFBP 171700Z NIL', st).validTimeFrom; })(), 'tafValid');
+  // relais du Worker (connector/worker.js, GET /metar) : le navigateur n'appelle plus met.no ; réponse non conforme -> erreur (jamais « aucun METAR »)
+  const metarRelayUrl = (u, ids) => (u ? `${u.replace(/\/+$/, '')}/metar?ids=${ids.join(',')}` : '');
+  console.assert(metarRelayUrl('https://a.workers.dev/', ['LFBP', 'LFBZ']) === 'https://a.workers.dev/metar?ids=LFBP,LFBZ' && metarRelayUrl('', ['LFBP']) === '', 'metarRelayUrl');
+  async function viaRelay(ids) {
+    const url = metarRelayUrl(IA_URL, ids); if (!url) throw new Error('pas de relais');
+    const r = await fetch(url, AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : {});
+    if (!r.ok) throw new Error(`relais HTTP ${r.status}`);
+    const d = await r.json(); if (!d || typeof d.metar !== 'string') throw new Error('relais : réponse inattendue');
+    return [d.metar, typeof d.taf === 'string' ? d.taf : ''];
+  }
   async function liveMetNo(ids) {
     const q = ids.join(',');
-    const [mt, tf] = await Promise.all([
+    // shortcut: appel direct à met.no si le relais manque (route /metar pas encore déployée, Worker en panne) ; à retirer une fois le relais vérifié en ligne
+    const [mt, tf] = await viaRelay(ids).catch((e) => { console.warn('relais METAR indisponible, appel direct à met.no :', e.message); return Promise.all([
       fetch(`https://api.met.no/weatherapi/tafmetar/1.0/metar.txt?icao=${q}`).then((r) => r.ok ? r.text() : ''),
       fetch(`https://api.met.no/weatherapi/tafmetar/1.0/taf.txt?icao=${q}`).then((r) => r.ok ? r.text() : '').catch(() => ''),
-    ]);
+    ]); });
     const met = [], taf = [];
     mt.split(/=\s*\n?/).map((l) => l.trim()).filter(Boolean).forEach((l) => { const m = parseMetar(l); if (m) met.push(m); });
     tf.split(/=\s*\n?/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).forEach((l) => {

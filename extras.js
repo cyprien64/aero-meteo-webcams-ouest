@@ -521,7 +521,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 99, items: [
+  const NEWS = { v: 100, items: [
+    'METAR et TAF en direct par le relais du site (Cloudflare) au lieu d\'un appel de chaque navigateur à MET Norway : réponses partagées 5 min, et retour automatique à l\'appel direct si le relais ne répond pas.',
     'Une seule liste de 4 modèles (Météo-France, ECMWF, ICON, GFS) pour « Mesurer » et la confiance de la préparation (ECMWF y entre). Onglet Météo du résultat : « Modèles par branche » (vent à l\'altitude, base, pluie de chaque modèle). « Comparer les routes » montre aussi la route préparée, le vent moyen dans l\'axe, la météo de route, les alertes, les NOTAM et SUP AIP.',
     'Coupe verticale : calques à cocher (espaces et zones, nuages et 0 °C, vent, précipitations, observé METAR, météo de route), boutons − / + pour essayer une autre altitude (espaces pénétrés et marge sur le relief recalculés), et sous le curseur l\'origine de chaque valeur (modèle de terrain, SIA, Open-Meteo).',
     'Préparation : « Synthèse du briefing » en haut du résumé, en 5 rubriques (dégradations, vigilance, incertitudes, à vérifier, favorable). Les secteurs dégradés de la route sont regroupés (« de 40 à 65 NM : plafond bas »). Le PDF a une page « Sources et validités » : d\'où vient chaque donnée, quand elle a été émise, jusqu\'à quand elle vaut, et le cycle AIRAC à la date du vol.',

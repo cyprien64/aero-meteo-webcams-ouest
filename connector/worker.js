@@ -242,11 +242,52 @@ async function explain(req, env, H) {
     return out({ error: 'Assistant IA indisponible pour le moment (quota gratuit atteint ou service en panne). Lis les messages d\'origine.' }, 503); }
 }
 
+// ---------- relais METAR / TAF du site : GET /metar?ids=LFBP,LFBZ -> { metar, taf, at } (textes bruts de MET Norway)
+// le navigateur n'appelle plus api.met.no : un seul client, identifié par son User-Agent (conditions de MET Norway), et des réponses gardées 5 min
+const METNO = 'https://api.met.no/weatherapi/tafmetar/1.0';
+export const METNO_UA = 'aero-meteo-webcams-ouest/1.0 https://github.com/cyprien64/aero-meteo-webcams-ouest';
+const MET_TTL = 5 * 60 * 1000, MET_MAX = 300;   // ~120 terrains envoyés par le site (décembre 2026)
+const MET_LIMIT = 60;   // appels à met.no par heure et par IP (les réponses gardées ne comptent pas) ; au-delà le site repasse en appel direct
+const metCount = new Map();
+let metHour = '';
+// shortcut: mémoire propre à chaque instance du Worker ; suffisant pour limiter les appels à met.no, à passer à caches.default si besoin
+export const metCache = new Map();
+// codes OACI français ou espagnols seulement, sans doublon, triés (même clé de cache quel que soit l'ordre) ; sinon null (pas de relais ouvert à tout)
+export function metarIds(q) {
+  const ids = [...new Set(String(q || '').toUpperCase().split(',').map((x) => x.trim()).filter(Boolean))].sort();
+  return ids.length && ids.length <= MET_MAX && ids.every((x) => /^(LF|LE)[A-Z]{2}$/.test(x)) ? ids : null;
+}
+async function metarRelay(req, H) {
+  const out = (o, status = 200) => Response.json(o, { status, headers: H });
+  const ids = metarIds(new URL(req.url).searchParams.get('ids'));
+  if (!ids) return out({ error: `Codes OACI attendus (LF.. ou LE.., ${MET_MAX} au plus), séparés par des virgules.` }, 400);
+  const k = ids.join(','), hit = metCache.get(k);
+  if (hit && Date.now() - hit.t < hit.ttl) return out({ ...hit.v, cached: true });
+  // shortcut: compteur en mémoire, propre à chaque instance du Worker (comme /explain) ; il évite surtout qu'un seul client fasse bloquer le User-Agent du site
+  const hour = new Date().toISOString().slice(0, 13), ip = req.headers.get('CF-Connecting-IP') || '?';
+  if (hour !== metHour || metCount.size > 5000) { metHour = hour; metCount.clear(); }
+  const used = metCount.get(ip) || 0;
+  if (used >= MET_LIMIT) return out({ error: `Limite de ${MET_LIMIT} demandes par heure atteinte.` }, 429);
+  metCount.set(ip, used + 1);
+  const get = async (f) => { const r = await fetch(`${METNO}/${f}.txt?icao=${k}`, { headers: { 'User-Agent': METNO_UA }, signal: AbortSignal.timeout(6000) });
+    if (!r.ok) throw new Error(`${f} : HTTP ${r.status}`); return r.text(); };
+  try {
+    let tafOk = true;
+    const [metar, taf] = await Promise.all([get('metar'), get('taf').catch(() => { tafOk = false; return ''; })]);   // TAF absent : les METAR restent utiles
+    if (!metar.trim()) throw new Error('metar : réponse vide');   // jamais « aucun METAR » gardé 5 min : le site repasse en appel direct
+    const v = { metar, taf, at: new Date().toISOString() };
+    if (metCache.size >= 50) metCache.delete(metCache.keys().next().value);
+    metCache.set(k, { t: Date.now(), ttl: tafOk ? MET_TTL : 60 * 1000, v });   // TAF en panne : réponse gardée 1 min seulement
+    return out(v);
+  } catch (e) { console.error('metar', e && e.message); return out({ error: 'MET Norway indisponible pour le moment.' }, 502); }
+}
+
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version' };
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (new URL(req.url).pathname === '/explain') return explain(req, env, CORS);
+    if (new URL(req.url).pathname === '/metar' && req.method === 'GET') return metarRelay(req, CORS);
     if (req.method === 'GET') return new Response('Connecteur MCP Aéro Météo : à ajouter dans Claude (Réglages > Connecteurs) avec cette adresse.', { status: 405, headers: { ...CORS, Allow: 'POST', 'Content-Type': 'text/plain; charset=utf-8' } });
     if (req.method !== 'POST') return new Response(null, { status: 405, headers: CORS });
     let body;

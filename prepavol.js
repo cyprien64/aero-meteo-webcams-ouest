@@ -886,6 +886,14 @@
   // ================================================================== formulaire
   const aptOptions = () => A.APTS.map((a) => `<option value="${a.icao}">${esc(a.name)}</option>`).join('');
   const localInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  // raccourcis de date du formulaire : même heure, jour = aujourd'hui, demain ou le prochain samedi (aujourd'hui s'il est samedi)
+  function shiftDay(val, kind, now = new Date()) {
+    const m = /^\d{4}-\d\d-\d\dT(\d\d:\d\d)/.exec(val || ''), d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    d.setDate(d.getDate() + (kind === 'tomorrow' ? 1 : kind === 'sat' ? (6 - d.getDay() + 7) % 7 : 0));
+    return `${localInput(d).slice(0, 10)}T${m ? m[1] : '09:00'}`;
+  }
+  console.assert(shiftDay('2026-12-21T14:30', 'sat', new Date(2026, 11, 21)) === '2026-12-26T14:30' && shiftDay('2026-12-26T08:00', 'sat', new Date(2026, 11, 26)) === '2026-12-26T08:00'
+    && shiftDay('2026-12-21T14:30', 'tomorrow', new Date(2026, 11, 31)) === '2027-01-01T14:30' && shiftDay('', 'today', new Date(2026, 11, 21)) === '2026-12-21T09:00', 'shiftDay');
 
   function regimeOptions(reg, sel) {
     const ac = FLEET.find((x) => x.reg === reg) || FLEET[0]; const T = TYPES[ac.type];
@@ -905,10 +913,12 @@
       <div class="prep-form pf-step on" data-stepp="1">
         <label>Départ <button type="button" class="pick-btn" data-pick="pf-dep" title="Choisir sur la carte">📍</button><input id="pf-dep" list="apt-list" value="${esc(f.dep || '')}" placeholder="LFBP" autocomplete="off"></label>
         <label>Arrivée <button type="button" class="pick-btn" data-pick="pf-arr" title="Choisir sur la carte">📍</button><input id="pf-arr" list="apt-list" value="${esc(f.arr || '')}" placeholder="LFRN" autocomplete="off"></label>
+        <label class="full"><input id="pf-rt" type="checkbox" ${f.rt ? 'checked' : ''}> Avec retour au départ (aller-retour)</label>
         <label class="full">Points tournants (terrains OACI ou points VFR comme BP-N, optionnel) <button type="button" class="pick-btn" data-pick="pf-wps" title="Choisir sur la carte">📍</button> <span class="meta">📍 puis clic sur la carte pour ajouter un point</span><input id="pf-wps" value="${esc(f.wps || '')}" placeholder="LFBX BI-N"></label>
         <label>Point de sortie (départ)<select id="pf-exit"><option value="auto">Auto (le plus direct)</option><option value="none">Aucun (direct)</option></select></label>
         <label>Point d'entrée (arrivée)<select id="pf-entry"><option value="auto">Auto (le plus direct)</option><option value="none">Aucun (direct)</option></select></label>
         <label>Départ (heure locale)<input id="pf-time" type="datetime-local" value="${localInput(next)}">${tzWarn() ? `<span class="warn" style="display:block">${esc(tzWarn())}</span>` : ''}</label>
+        <div class="full row pf-days" role="group" aria-label="Choisir le jour du départ"><button type="button" class="btn" data-day="today">Aujourd'hui</button><button type="button" class="btn" data-day="tomorrow">Demain</button><button type="button" class="btn" data-day="sat">Samedi</button></div>
         <label>Dégagement (destination finale) <button type="button" class="pick-btn" data-pick="pf-alt" title="Choisir sur la carte">📍</button><input id="pf-alt" list="apt-list" value="${esc(f.alt || '')}" placeholder="LFRD" autocomplete="off"></label>
         <div class="full" id="pf-adcheck"></div>
         <label>Couloir (NM de part et d'autre)<input id="pf-cor" type="number" min="2" max="30" value="${esc(f.cor || 10)}"></label>
@@ -917,9 +927,8 @@
           <option value="easy" ${f.avoid === 'easy' ? 'selected' : ''}>Route « VFR facile » : P, RTBA, ZRT, R / D actives et espaces C / D</option>
           <option value="p" ${f.avoid === 'p' ? 'selected' : ''}>Zones P seulement</option>
           <option value="none" ${f.avoid === 'none' ? 'selected' : ''}>Ne rien contourner</option></select></label>
-        <details class="full more"><summary>Escales, aller-retour, vol local</summary><div class="prep-form">
+        <details class="full more"><summary>Escales, vol local, options</summary><div class="prep-form">
         <label class="full">Escales suivantes (aller-retour, voyage : ex. « LFCH LFBP »)<input id="pf-stages" value="${esc(f.stages || '')}" placeholder="vide = vol simple ; LFBP pour revenir au départ" autocomplete="off"></label>
-        <label><input id="pf-rt" type="checkbox" ${f.rt ? 'checked' : ''}> Aller-retour (retour au départ ajouté)</label>
         <label><input id="pf-local" type="checkbox" ${f.local ? 'checked' : ''}> Vol local (pas d'arrivée ailleurs)</label>
         <label>Vol local : durée (min) / rayon (NM)<span class="row"><input id="pf-ldur" type="number" min="10" max="300" step="10" value="${esc(f.ldur || 60)}" style="width:70px"><input id="pf-lrad" type="number" min="3" max="40" value="${esc(f.lrad || 15)}" style="width:60px"></span></label>
         <label>Prix du carburant aux escales (€/L, option)<input id="pf-fuelprice" type="number" min="0" max="10" step="0.01" value="${esc(f.fuelPrice || '')}"></label>
@@ -1004,6 +1013,7 @@
       $('#pf-immat').placeholder = ac.reg;
       $('#pf-acnote').textContent = ac.note || T.source ? `ℹ️ ${[ac.note, T.source && 'Données : ' + T.source].filter(Boolean).join(' — ')}` : '';
     };
+    document.querySelectorAll('.pf-days [data-day]').forEach((b) => b.addEventListener('click', () => { const i = $('#pf-time'); i.value = shiftDay(i.value, b.dataset.day); i.dispatchEvent(new Event('change', { bubbles: true })); }));
     $('#pf-reg').addEventListener('change', (e) => {
       $('#pf-regime').innerHTML = regimeOptions(e.target.value);
       $('#pf-empty').value = (FLEET.find((x) => x.reg === e.target.value) || {}).empty || '';

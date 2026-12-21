@@ -2888,7 +2888,7 @@
   function verdict(b) {
     const al = alertsOf(b), stop = al.filter((x) => /^⛔/.test(x)), why = [], warn = [];
     const imp = b.optAlt ? b.optAlt.plan.filter((c) => c.hard.length) : [];
-    if (imp.length) why.push(`${imp.length} branche(s) sans altitude possible (${imp[0].lg.from}→${imp[0].lg.to} : ${imp[0].hard[0].why})`);
+    if (imp.length) why.push(`${imp.length} branche${imp.length > 1 ? 's' : ''} sans altitude possible (${imp[0].lg.from}→${imp[0].lg.to} : ${imp[0].hard[0].why})`);
     const F = fuelLines(b); if (F.margin < 0) why.push(`carburant insuffisant (${F.margin} L)`);
     perfWorst(b).filter((x) => !x.ok).forEach((x) => warn.push(`${x.t.id} : piste juste au plus défavorable (${x.need} m pour ${x.t.len} m)`));
     crossWinds(b).filter((x) => (x.max && x.worst >= x.max * .8) || (x.pmax != null && x.worst > x.pmax)).forEach((x) => warn.push(`vent traversier jusqu'à ${Math.round(x.worst)} kt à ${x.t.id}`));
@@ -2907,13 +2907,14 @@
   // phrase de tête du briefing : avis, deux raisons principales, durée
   function oneLine(lv, reasons, min, nAll, tot = min) {
     const head = ['Vol faisable', 'Vol possible avec prudence', 'Vol déconseillé en l\'état'][lv];
-    const r = reasons.slice(0, 2).map((x) => x.replace(/\s+—.*$/, '').replace(/\s*\([^)]*\)/g, '').replace(/[.\s]+$/, ''));   // phrase courte : détails dans les onglets
+    const r = reasons.slice(0, 2).map((x) => x.replace(/\s+—.*$/, '').replace(/\s*\((?:[^()]|\([^()]*\))*\)/g, '').replace(/[.\s]+$/, ''));   // phrase courte : détails dans les onglets
     const more = nAll > 2 ? ` (${nAll - 2} autre${nAll > 3 ? 's' : ''} point${nAll > 3 ? 's' : ''} dans les onglets)` : '';
     const none = lv === 1 ? ' : aucune alerte précise, mais beaucoup de points à lire dans l\'onglet Sécurité' : ', aucune alerte importante';   // orange sans raison : le dire
     return `${head}${r.length ? ' : ' + r.join(' et ') + more : none}. ${hhmm(Math.round(min))} de vol${tot - min >= 1 ? ` (${hhmm(Math.round(tot))} en tout avec l'escale)` : ''}.`;
   }
   console.assert(oneLine(1, ['vent traversier 14 kt à LFBZ', 'météo marginale sur la route'], 65, 4) === 'Vol possible avec prudence : vent traversier 14 kt à LFBZ et météo marginale sur la route (2 autres points dans les onglets). 1h05 de vol.'
     && oneLine(2, ['Zone R 40 A DAX (SFC – 2000ft AMSL) active pendant le vol (NOTAM R354/26) et traversée à 2500 ft — contourner.'], 38, 1) === 'Vol déconseillé en l\'état : Zone R 40 A DAX active pendant le vol et traversée à 2500 ft. 0h38 de vol.'
+    && oneLine(2, ['2 branches sans altitude possible (LFBP→BP-W : nuages (base ~1400 ft))', 'météo défavorable sur la route'], 30, 2).startsWith('Vol déconseillé en l\'état : 2 branches sans altitude possible et météo défavorable sur la route.')
     && oneLine(0, [], 40, 0) === 'Vol faisable, aucune alerte importante. 0h40 de vol.' && oneLine(1, [], 62, 0, 107) === 'Vol possible avec prudence : aucune alerte précise, mais beaucoup de points à lire dans l\'onglet Sécurité. 1h02 de vol (1h47 en tout avec l\'escale).' && oneLine(2, ['carburant insuffisant (-3 L)'], 60, 1).startsWith('Vol déconseillé en l\'état : carburant insuffisant.'), 'oneLine');
   function verdictHtml(trip) {
     const V = trip.map(verdict), lv = Math.max(...V.map((v) => v.lv)), r = V.flatMap((v, i) => v.reasons.map((x) => (trip.length > 1 ? `étape ${i + 1} : ` : '') + x)).slice(0, 3);

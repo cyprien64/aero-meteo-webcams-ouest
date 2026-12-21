@@ -211,7 +211,8 @@
         <tr><td>Sans vent</td><td>${Math.round(noWind)} min</td><td>${hm(new Date(t0.getTime() + noWind * 6e4))}</td></tr>
         ${totMin.map((x) => `<tr><td>${esc(x.n)}</td><td${worst && x.m === worst.m ? ' class="dv"' : ''}>${Math.floor(x.min / 60)} h ${pad(Math.round(x.min % 60))}</td><td>${hm(new Date(t0.getTime() + x.min * 6e4))}</td></tr>`).join('')}</table>
         ${worst ? `<p class="meta">Le plus pessimiste : <b>${esc(worst.n)}</b> (${Math.round(worst.min)} min) — prévoir le carburant sur ce cas.</p>` : ''}
-        ${legs.some((l) => l.diverge) ? '<div class="warn">Sur au moins une branche les modèles ne sont pas d\'accord : compare avec la carte WINTEM / TEMSI d\'aviation.meteo.fr et garde une marge.</div>' : '<div class="okk">Les 4 modèles sont cohérents sur ce trajet.</div>'}`;
+        ${legs.some((l) => l.diverge) ? '<div class="warn">Sur au moins une branche les modèles ne sont pas d\'accord : compare avec la carte WINTEM / TEMSI d\'aviation.meteo.fr et garde une marge.</div>' : '<div class="okk">Les 4 modèles sont cohérents sur ce trajet.</div>'}
+        <p class="meta">Prévision obtenue à ${hm(new Date())} · données <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0).</p>`;
       out.innerHTML = ms.res;
     } catch (e) { console.warn('mesure vent', e); out.innerHTML = `<div class="warn">Vent indisponible : ${esc(e.message)}</div>`; }
   }
@@ -483,7 +484,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 91, items: [
+  const NEWS = { v: 92, items: [
+    'Fiabilité : quand le site affiche une copie gardée sur l\'appareil (hors ligne, réseau lent ou serveur météo saturé), il le dit maintenant, avec l\'heure de la copie, sous l\'état des METAR et dans la ligne « Données » de la préparation. Les sources météo sont citées (Open-Meteo, MET Norway, SIA), et les seuils « données anciennes » sont les mêmes partout (data/quality.json).',
     'Vent traversier : le vent traversier démontré de l\'avion (manuel de vol) est donné comme une information, plus comme une limite. Chaque piste montre aussi le pire cas : direction ±10°, secteur variable du METAR (ex. « 200V280 ») et rafales. Seule ta limite personnelle (minimums d\'une fiche terrain) arrête la préparation.',
     '« Où voler ? » marche dès la première fois (départ = ton terrain de l\'accueil) : la liste s\'affiche devant toi, touche un terrain pour préparer le vol, change la durée en un toucher (30 min à 2 h).',
     'Nouveau : un guide d\'utilisation illustré, pour bien débuter. Il explique chaque fonction pas à pas, avec des captures d\'écran sur iPhone et sur Mac. Pour l\'ouvrir : bouton « ? », puis « Guide d\'utilisation illustré ».',

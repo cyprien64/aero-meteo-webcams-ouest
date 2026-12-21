@@ -3,6 +3,7 @@
 Livrable de l'équipe Expérience utilisateur, issue #80, branche `redesign`.
 État : brouillon pour relecture (Graphisme, Audit, Pilotage), puis validation de l'utilisateur.
 Rien dans le code du site n'est changé par ce document.
+Maquettes de structure (page privée claude.ai, sans graphisme) : https://claude.ai/artifact/PV1nGqbwveEuVE8LxfGth9 : plan du site, Carte / Aujourd'hui, Préparer, Résultat, Webcams (iPhone 390 px) et rail + panneau + carte (Mac).
 
 Contraintes de la refonte respectées : l'ancien graphisme et ses menus restent tels quels ; ces menus-ci n'existent que dans le nouveau graphisme (`redesign/shell.js`) ; **rien n'est supprimé** (voir le tableau d'inventaire, partie 6) ; la logique de calcul ne change pas.
 

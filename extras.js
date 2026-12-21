@@ -34,11 +34,44 @@
   let dashP = null;
   const loadDash = () => window.AWW_DASH ? Promise.resolve() : swNew ? Promise.reject(new Error('nouvelle version : recharger la page'))
     : dashP || (dashP = addScript('sec-dash.js').then(() => { if (!window.AWW_DASH) throw new Error('sec-dash.js non chargé'); }).catch((e) => { dashP = null; throw e; }));
+  const dashGo = (fn) => () => loadDash().then(() => {
+    if (typeof window.AWW_DASH[fn] !== 'function') throw Object.assign(new Error(`sec-dash.js sans ${fn} (ancienne version en cache)`), { old: true });
+    return window.AWW_DASH[fn]();
+  }, (e) => { throw Object.assign(e, { net: true }); }).catch((e) => {
+    console.warn('sec-dash.js', fn, e);
+    alert(swNew || e.old ? 'Nouvelle version installée : recharge la page.' : e.net ? 'Cette page n\'a pas pu se charger (réseau ?). Réessaie dans un instant.' : `Cette page a rencontré une erreur : ${e.message}`);
+  });
+  const ICO_DASH = 'M4 20V10M10 20V4M16 20v-7M22 20H2';
   {
     const q = document.querySelector('.quick'), b = document.createElement('button');
     b.id = 'q-dash'; b.title = 'METAR, TAF, tendance et webcams de tes terrains favoris ou autour d\'un terrain';
-    b.innerHTML = '<b><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></b>Météo des terrains';
-    if (q) { q.appendChild(b); b.addEventListener('click', () => loadDash().then(() => window.AWW_DASH.open()).catch((e) => { console.warn('tableau de bord', e); alert(swNew ? 'Nouvelle version installée : recharge la page.' : 'Le tableau de bord n\'a pas pu se charger (réseau ?). Réessaie dans un instant.'); })); }
+    b.innerHTML = `<b><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO_DASH}"/></svg></b>Météo des terrains`;
+    if (q) { q.appendChild(b); b.addEventListener('click', dashGo('open')); }
+  }
+  // Profil vertical : celui du résultat ouvert (onglet qui le contient), sinon comment l'obtenir
+  function showProfile() {
+    const d = $('#detail'), sv = !d.hidden && d.querySelector('[id^="pf-vp"]');
+    if (sv) {
+      const p = sv.closest('.tabp'), t = p && !p.classList.contains('on') && p.closest('.tabwrap')?.querySelector(`.tab[data-tab="${p.dataset.tabp}"]`);
+      if (t) t.click();
+      sv.scrollIntoView({ block: 'center' }); return;
+    }
+    if (!d.hidden && d.querySelector('.tab[data-tab="res"]')) { alert('Pas de profil vertical pour ce résultat : le relief n\'a pas pu être chargé (Open-Meteo injoignable ?). Relance le calcul plus tard.'); return; }   // garder le résultat ouvert
+    A.showPanel('Profil vertical', `<p>Le profil vertical (relief, espaces aériens, zones, nuages et altitude choisie) est dans le résultat d'une préparation de vol. Ouvre un résultat, puis ce bouton y mène directement.</p>
+      <div class="row"><button class="btn primary" data-go="#btn-prep">Préparer un vol</button> <button class="btn" data-go="#btn-hist">Reprendre une préparation</button></div>`);
+    d.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => $(b.dataset.go).click()));
+  }
+  // 7 sections dans la barre : Carte (Couches), Terrains (météo), Pistes, Profil, Préparer, Briefing (Historique), État ; les boutons existants restent
+  {
+    const mk = (id, label, title, path, fn) => { const b = document.createElement('button'); b.id = id; b.className = 'tb'; b.title = title;
+      b.innerHTML = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><span>${label}</span>`; b.addEventListener('click', fn); return b; };
+    const lay = $('#btn-layers'), hist = $('#btn-hist');
+    if (lay && hist) {
+      lay.after(mk('btn-dash', 'Terrains', 'Météo des terrains : METAR, TAF, tendance, webcams', ICO_DASH, dashGo('open')),
+        mk('btn-rwy', 'Pistes', 'Analyse des pistes d\'un terrain : vent dans l\'axe, rose, sources', 'M9 22 11 2h2l2 20M12 6v2M12 11v2M12 16v2', dashGo('runways')),
+        mk('btn-prof', 'Profil', 'Profil vertical de la route préparée', 'M2 20h20M2 17l5-7 4 4 5-8 6 11', showProfile));
+      hist.after(mk('btn-state', 'État', 'État des données : cycle AIRAC, fraîcheur, journal technique', 'M3 12h4l3-8 4 16 3-8h4', dashGo('state')));
+    }
   }
   const loadPrep = window.AWW_loadPrep = () => window.AWW_PREP ? Promise.resolve() : swNew ? Promise.reject(new Error('nouvelle version : recharger la page')) : prepP || (prepP = window.AWW_LOG.task('Préparation de vol', () => addScript('data/aircraft.js').then(() => addScript('prepavol.js')).then(() => addScript('prep-coupes.js')).then(() => addScript('prep-envol.js')).then(() => addScript('prep-docs.js')))
     .then(() => { if (window.AWW_PREP) return; prepP = null; alert('La préparation de vol n\'a pas pu se charger (réseau ?). Réessaie dans un instant.'); throw new Error('prepavol.js non chargé'); }));   // LOG.task ne rejette jamais : on regarde le drapeau
@@ -470,7 +503,7 @@
       <figure class="sign"><img src="icons/signature.jpg" width="200" height="135" alt="Insigne de Cyprien Agulhon"><figcaption>Conçu et réalisé par <b>Cyprien Agulhon</b></figcaption></figure>`);
     $('#help-tour').addEventListener('click', () => { $('#detail-close').click(); startTour(); });
     $('#help-news').addEventListener('click', () => showNews());
-    $('#help-state').addEventListener('click', () => loadDash().then(() => window.AWW_DASH.state()).catch((e) => { console.warn('état des données', e); alert(swNew ? 'Nouvelle version installée : recharge la page.' : 'L\'état des données n\'a pas pu se charger (réseau ?). Réessaie dans un instant.'); }));
+    $('#help-state').addEventListener('click', dashGo('state'));
     $('#help-backup').addEventListener('click', () => window.AWW_backup());
     $('#help-restore').addEventListener('click', () => window.AWW_restore());
     const ib = $('#help-install');
@@ -495,7 +528,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 95, items: [
+  const NEWS = { v: 96, items: [
+    'La barre des boutons a maintenant 7 sections : Couches (la carte), Terrains (leur météo), Pistes, Profil (vertical), Préparer, Historique (briefings) et État (des données). Les autres boutons restent à leur place.',
     'Nouveau : « État des données » (bouton « ? », ou dans « Météo des terrains ») : cycle AIRAC en vigueur et date du prochain, pour chaque donnée sa fraîcheur et sa fiabilité (dernier essai, ancien cycle AIRAC signalé), et le journal technique des pannes et reprises de la collecte.',
     'Fiche terrain : « Analyse des pistes ». Une rose montre les pistes, le vent, son secteur variable et la meilleure piste ; le tableau donne face, arrière et travers (classique et pire cas, ta limite personnelle). Les pistes de la VAC sont croisées avec OurAirports : vert si les deux sont d\'accord, orange sinon (à vérifier sur la VAC).',
     'Nouveau : « Météo des terrains », un tableau de bord de tes favoris (ou des terrains autour d\'un terrain ou de ta position) : METAR décodé et son âge (vert, orange, rouge), TAF heure par heure avec ses évolutions, heure d\'émission et validité, vent des dernières 24 h, webcam la plus proche avec l\'heure de son image.',

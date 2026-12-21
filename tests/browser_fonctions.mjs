@@ -62,6 +62,20 @@ for (const name of (process.env.BROWSERS || 'chromium,webkit').split(',')) {
     const dsh = await page.evaluate(() => ({ t: (document.querySelector('.dash-grid') || {}).innerText || '', w: document.documentElement.scrollWidth, vw: innerWidth }));
     if (!/LFBT/.test(dsh.t) || !/METAR \d\d:\d\d UTC, il y a/.test(dsh.t)) say(`${tag} : tableau de bord incomplet : ${dsh.t.slice(0, 160).replace(/\s+/g, ' ')}`);
     if (dsh.w > dsh.vw + 2) say(`${tag} : tableau de bord : défilement horizontal (${dsh.w} > ${dsh.vw})`);
+    // barre : 7 sections (4 boutons ajoutés par extras.js), Pistes ouvre la fiche sur l'analyse
+    const rail = await page.evaluate(() => ['btn-layers', 'btn-dash', 'btn-rwy', 'btn-prof', 'btn-prep', 'btn-hist', 'btn-state'].filter((i) => !document.getElementById(i)));
+    if (rail.length) say(`${tag} : barre sans ${rail.join(', ')}`);
+    await page.evaluate(() => document.getElementById('btn-rwy').click()); await page.waitForSelector('#detail [data-rwy-q]', { timeout: 15000 }).catch(() => say(`${tag} : Pistes sans choix de terrain`));
+    await page.fill('#detail [data-rwy-q]', 'lfbp'); await page.press('#detail [data-rwy-q]', 'Enter');
+    await page.waitForFunction(() => /Analyse des pistes/i.test(document.getElementById('detail').innerText), null, { timeout: 15000 }).catch(() => say(`${tag} : Pistes n'ouvre pas la fiche LFBP`));
+    await page.evaluate(() => document.getElementById('btn-prof').click());
+    if (!/Profil vertical/.test(await page.evaluate(() => document.getElementById('detail').innerText))) say(`${tag} : Profil sans explication`);
+    // résultat factice (onglets de prepavol.js) : « Profil » ouvre l'onglet qui contient le profil
+    const pOn = await page.evaluate(async () => { await window.AWW_loadPrep();
+      window.AWW.showPanel('Résultat (test)', '<div class="tabwrap"><div class="tabs" role="tablist"><button type="button" class="tab on" data-tab="res">R</button><button type="button" class="tab" data-tab="route">Route</button></div><div class="tabp on" data-tabp="res">x</div><div class="tabp" data-tabp="route"><svg id="pf-vp-0"></svg></div></div>');
+      document.getElementById('btn-prof').click(); return document.querySelector('#detail [data-tabp="route"]').classList.contains('on'); });
+    if (!pOn) say(`${tag} : Profil n'ouvre pas l'onglet du profil`);
+    await page.evaluate(() => document.getElementById('q-dash').click()); await page.waitForSelector('#detail [data-state]', { timeout: 15000 });
     // état des données (même module) : cycle AIRAC et tableau des fichiers
     await page.click('#detail [data-state]'); await page.waitForSelector('.st-t', { timeout: 15000 }).catch(() => say(`${tag} : état des données sans tableau`));
     const sta = await page.evaluate(() => document.getElementById('detail').innerText);

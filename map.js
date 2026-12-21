@@ -776,12 +776,24 @@
     console.assert(!tafHours('TAF LFXX 171100Z NIL=').length && !tafHours('TAF AMD LFXX 171500Z 1712/1812 CNL=').length, 'tafHours NIL / CNL');
     console.assert(tafHours('TAF KXXX 171100Z 1712/1714 24010KT 5SM BR OVC050', Date.UTC(2026, 11, 17, 11))[0].c === 'MVFR', 'tafHours 5SM');
   }
+  const CAT_WORD = { VFR: 'bonnes conditions (VFR)', MVFR: 'VFR marginal (MVFR)', IFR: 'mauvaises conditions (IFR)', LIFR: 'très mauvaises conditions (LIFR)' };
+  // la frise en phrases (lecteur d'écran et écran tactile, sans info-bulle) : « de 12 h à 6 h UTC : VFR marginal (liseré IFR) »
+  function tafBarText(H) {
+    const out = []; let a = null;
+    H.forEach((x, k) => {
+      if (!a || a.c !== x.c || a.t !== x.t) { a = { c: x.c, t: x.t, from: x.h, to: x.h + 36e5 }; out.push(a); } else a.to = x.h + 36e5;
+      if (k === H.length - 1) a.to = x.h + 36e5;
+    });
+    const d0 = H.length ? Math.floor(H[0].h / 864e5) : 0, hh = (t) => `${new Date(t).getUTCHours()} h UTC${Math.floor(t / 864e5) === d0 ? '' : Math.floor(t / 864e5) === d0 + 1 ? ' le lendemain' : ` (J+${Math.floor(t / 864e5) - d0})`}`;
+    return out.map((g) => `de ${hh(g.from)} à ${hh(g.to)} : ${CAT_WORD[g.c] || g.c}${g.t ? `, temporairement ${CAT_WORD[g.t] || g.t}` : ''}`).join(' ; ');
+  }
+  console.assert(tafBarText([{ h: 12 * 36e5, c: 'MVFR', t: null }, { h: 13 * 36e5, c: 'MVFR', t: null }, { h: 14 * 36e5, c: 'VFR', t: 'IFR' }]) === 'de 12 h UTC à 14 h UTC : VFR marginal (MVFR) ; de 14 h UTC à 15 h UTC : bonnes conditions (VFR), temporairement mauvaises conditions (IFR)' && /à 0 h UTC le lendemain/.test(tafBarText([{ h: 23 * 36e5, c: 'VFR', t: null }])), 'tafBarText');
   function tafBarHtml(raw) {
     const H = tafHours(raw), now = Date.now(); if (!H.length) return '';
-    return `<div class="taf-bar" aria-hidden="true">${H.map((x) => {
+    return `<div class="taf-bar" role="img" aria-label="Prévision TAF heure par heure : ${esc(tafBarText(H))}">${H.map((x) => {
       const hh = new Date(x.h).getUTCHours();
       return `<div class="c-${x.c}${x.h + 36e5 <= now ? ' past' : ''}" title="${hh} h UTC : ${x.c}${x.t ? ` (temporairement ${x.t})` : ''}">${x.t ? `<i class="c-${x.t}"></i>` : ''}${hh % 3 ? '' : `<small>${hh}</small>`}</div>`;
-    }).join('')}</div><p class="meta taf-leg">Heures UTC · liseré = TEMPO / PROB · lecture simplifiée, le TAF fait foi.</p>`;
+    }).join('')}</div><p class="meta taf-leg">Heures UTC. <b class="lg c-VFR"></b> vert : bonnes conditions (VFR) · <b class="lg c-MVFR"></b> bleu : VFR marginal (MVFR) · <b class="lg c-IFR"></b> rouge : mauvaises conditions (IFR) · <b class="lg c-LIFR"></b> violet : très mauvaises (LIFR) · liseré en haut = TEMPO / PROB (temporaire) · lecture simplifiée, le TAF fait foi.</p>`;
   }
   const tafHtml = (raw) => { const p = tafPlain(raw); return p.length ? `<ul class="taf-plain">${p.map((g) => `<li><b>${esc(g.k)}</b>${g.v.length ? ' : ' + esc(g.v.join(', ')) : ''}</li>`).join('')}</ul>` : `<p class="taf-plain">${esc(raw)}</p>`; };
 
@@ -1171,11 +1183,11 @@
     const R = { VFR: 0, MVFR: 1, IFR: 2, LIFR: 3 }, c = (M[i] || {}).fltCat, n = (AD[i] || []).filter((x) => x.isNew).length;
     const w = (T[i] ? tafHours(T[i], now) : []).filter((x) => x.h + 36e5 > now && x.h < now + 6 * 36e5)
       .flatMap((x) => [x.c, x.t]).reduce((a, y) => (R[y] > R[a] ? y : a), 'VFR');
-    return [/^(MVFR|IFR|LIFR)$/.test(c) ? `${i} en ${c}` : '', R[w] > (R[c] ?? 0) ? `${i} : ${w} prévu d'ici 6 h (TAF)` : '',
+    return [/^(MVFR|IFR|LIFR)$/.test(c) ? `${i} en ${c}` : '', R[w] > (R[c] ?? 0) ? `${i} : passage en ${CAT_WORD[w] || w} prévu d'ici 6 h (TAF)` : '',
       n ? `${i} : ${n} NOTAM nouveau${n > 1 ? 'x' : ''}` : ''].filter(Boolean);
   });
   console.assert(favAlerts(['LFBP', 'LFBZ', 'LFXX'], { LFBP: { fltCat: 'IFR' }, LFBZ: { fltCat: 'VFR' } }, { LFBZ: [{ isNew: true }, { isNew: true }, {}] }).join('|') === 'LFBP en IFR|LFBZ : 2 NOTAM nouveaux', 'favAlerts');
-  console.assert(favAlerts(['LFBP'], { LFBP: { fltCat: 'VFR' } }, {}, { LFBP: 'TAF LFBP 171100Z 1712/1812 24010KT 9999 SCT030 TEMPO 1714/1716 3000 BR' }, Date.UTC(2026, 11, 17, 12)).join('|') === 'LFBP : IFR prévu d\'ici 6 h (TAF)'
+  console.assert(favAlerts(['LFBP'], { LFBP: { fltCat: 'VFR' } }, {}, { LFBP: 'TAF LFBP 171100Z 1712/1812 24010KT 9999 SCT030 TEMPO 1714/1716 3000 BR' }, Date.UTC(2026, 11, 17, 12)).join('|') === 'LFBP : passage en mauvaises conditions (IFR) prévu d\'ici 6 h (TAF)'
     && !favAlerts(['LFBP'], { LFBP: { fltCat: 'VFR' } }, {}, { LFBP: 'TAF LFBP 171100Z 1712/1812 24010KT 9999 SCT030 TEMPO 1720/1722 3000 BR' }, Date.UTC(2026, 11, 17, 12)).length, 'favAlerts TAF 6 h');
   // favoris sans METAR quand des minimums personnels sont réglés : on ne peut rien vérifier, on le dit
   const favsNoMetar = (list, M, mins) => ['ceil', 'vis', 'wind', 'xw'].some((k) => mins && mins[k] !== '' && mins[k] != null) ? list.filter((i) => !M[i]) : [];

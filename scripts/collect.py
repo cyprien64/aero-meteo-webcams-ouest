@@ -9,7 +9,9 @@ Produit dans data/live/ :
 Bibliothèque standard uniquement. Utilisé par la GitHub Action (.github/workflows/pages.yml).
 Si une source échoue et que FALLBACK_URL est défini, la dernière version publiée est reprise.
 """
+import csv
 import html
+import io
 import math
 import http.cookiejar
 import json
@@ -53,7 +55,7 @@ STATUS = {}   # état de chaque fichier pour la surveillance (status.json)
 # tronquée ; on garde alors la version publiée plutôt que d'écraser de bonnes données par un fichier presque vide.
 MIN_ITEMS = {'metar.json': ('data', 5), 'taf.json': ('data', 3), 'notam.json': ('fir', 10), 'supaip.json': ('data', 10),
              'vac.json': ('data', 100), 'zones.json': ('data', 100), 'airspaces.json': ('data', 100), 'escale.json': ('data', 100), 'escale_idx.json': ('data', 100),
-             'special.json': ('act', 20), 'adwx.json': ('data', 200),
+             'special.json': ('act', 20), 'adwx.json': ('data', 200), 'runways.json': ('data', 300),
              # 'ad' = terrains ayant au moins un NOTAM (dict : len = nombre de clés) : ~105 en temps normal, seuil prudent à 30
              'notam_ad.json': ('ad', 30), 'notam_idx.json': ('ad', 30)}
 
@@ -1356,7 +1358,7 @@ MANUAL_CONTACTS = os.path.join(ROOT, 'data', 'contacts.json')
 def escale_of(icao, v, osm):
     """Fiche escale d'un terrain ; une VAC mal lue ne fait pas échouer toute la collecte (fiche réduite à ce que la VAC donne sûrement)."""
     try:
-        return with_manual(icao, {**(v.get('escale') or {}), **ppr_contacts(v), 'qfu': v.get('qfu') or [], 'freqs': v.get('freqs') or [],
+        return with_manual(icao, {**(v.get('escale') or {}), **ppr_contacts(v), 'qfu': v.get('qfu') or [], 'rwy': v.get('rwy') or [], 'surface': v.get('surface') or [], 'freqs': v.get('freqs') or [],
                                   'pratique': vie_pratique(v), 'osm': osm.get(icao, {})})
     except Exception as e:  # noqa: BLE001
         print('  escale', icao, ': fiche réduite', e)
@@ -1623,6 +1625,43 @@ def collect_adwx():
         fallback('adwx.json')
 
 
+OURAIRPORTS = 'https://davidmegginson.github.io/ourairports-data/runways.csv'
+
+
+def runways_from_csv(text):
+    """Pistes des terrains français (LFxx) d'OurAirports (domaine public) : identifiants, caps vrais des deux bouts,
+    longueur et largeur en m, revêtement, fermée. Croisées sur la fiche terrain avec les VAC du SIA, qui font foi."""
+    out = {}
+    for r in csv.DictReader(io.StringIO(text)):
+        icao = r.get('airport_ident') or ''
+        if not re.fullmatch(r'LF[A-Z]{2}', icao):
+            continue
+        def num(k):
+            try:
+                return float(r.get(k) or '')
+            except ValueError:
+                return None
+        ft = lambda k: round(num(k) * 0.3048) if num(k) else None
+        out.setdefault(icao, []).append({'id': f"{r.get('le_ident') or '?'}/{r.get('he_ident') or '?'}", 'h': [num('le_heading_degT'), num('he_heading_degT')],
+                                         'l': ft('length_ft'), 'w': ft('width_ft'), 's': r.get('surface') or '', 'closed': r.get('closed') == '1'})
+    return out
+
+
+assert runways_from_csv('"airport_ident","length_ft","width_ft","surface","closed","le_ident","le_heading_degT","he_ident","he_heading_degT"\n'
+                        '"LFBP",8202,148,"ASP",0,"13",125,"31",305\n"EGLL",12000,150,"ASP",0,"09L",90,"27R",270\n"LFXX",,,"GRS",1,"08",,"26",\n') == {
+    'LFBP': [{'id': '13/31', 'h': [125.0, 305.0], 'l': 2500, 'w': 45, 's': 'ASP', 'closed': False}],
+    'LFXX': [{'id': '08/26', 'h': [None, None], 'l': None, 'w': None, 's': 'GRS', 'closed': True}]}
+
+
+def collect_runways():
+    print('Pistes (OurAirports)')
+    try:
+        save('runways.json', {'generated': NOW.isoformat(), 'source': 'OurAirports (domaine public) : ' + OURAIRPORTS, 'data': runways_from_csv(get(OURAIRPORTS, timeout=90))})
+    except Exception as e:  # noqa: BLE001
+        print('  ', e)
+        fallback('runways.json')
+
+
 def collect_fires():
     print('Feux actifs (FIRMS)')
     la0, lo0, la1, lo1 = map(float, BBOX.split(','))
@@ -1661,7 +1700,7 @@ def write_status():
 
 # collecte lente (VAC, zones, OSM, webcams) : une fois par nuit et à chaque modification du code ;
 # la collecte rapide (toutes les 15 min) republie ses fichiers tels quels, sans toucher à leur date de dernier succès
-SLOW_FILES = ['vac.json', 'zones.json', 'airspaces.json', 'special.json', 'cams_status.json', 'osm_near.json']
+SLOW_FILES = ['vac.json', 'zones.json', 'airspaces.json', 'special.json', 'cams_status.json', 'osm_near.json', 'runways.json']
 FAST = ['metar', 'notam', 'supaip', 'fees', 'pratique', 'vigilance', 'fires', 'adwx']
 
 
@@ -1670,12 +1709,12 @@ def keep(name):
     STATUS[name] = 'gardé (collecte lente)' if ok else 'échec (fichier de la collecte lente introuvable)'
 
 
-assert set(FAST) < {'metar', 'notam', 'supaip', 'aip', 'special', 'cams', 'fees', 'pratique', 'vigilance', 'fires', 'adwx'}
+assert set(FAST) < {'metar', 'notam', 'supaip', 'aip', 'special', 'cams', 'fees', 'pratique', 'vigilance', 'fires', 'adwx', 'runways'}
 
 
 if __name__ == '__main__':
     fast = sys.argv[1:] == ['fast']
-    what = FAST if fast else (sys.argv[1:] or ['metar', 'notam', 'supaip', 'aip', 'special', 'cams', 'fees', 'pratique', 'vigilance', 'fires', 'adwx'])
+    what = FAST if fast else (sys.argv[1:] or ['metar', 'notam', 'supaip', 'aip', 'special', 'cams', 'fees', 'pratique', 'vigilance', 'fires', 'adwx', 'runways'])
     if fast:
         print('Collecte rapide : fichiers de la collecte lente repris de la version publiée')
         for f in SLOW_FILES:
@@ -1702,6 +1741,8 @@ if __name__ == '__main__':
         collect_fires()
     if 'adwx' in what:
         collect_adwx()
+    if 'runways' in what:
+        collect_runways()
     if os.path.exists(os.path.join(OUT, 'vac.json')):   # extrait léger pour la carte (carburant, paiement) : 700 ko -> quelques dizaines
         vac = json.load(open(os.path.join(OUT, 'vac.json'), encoding='utf-8'))
         if 'osm' in what or not sys.argv[1:]:

@@ -370,7 +370,7 @@
   // rafraîchis automatiquement par la GitHub Action (les API officielles bloquent le CORS).
   const IS_EXT = !!(window.chrome && chrome.runtime && chrome.runtime.id);
   const CFG = window.AWW_CONFIG || {};
-  const STATIC_LIVE = ['zones.json', 'airspaces.json', 'vac.json', 'escale.json', 'escale_idx.json', 'cams_status.json', 'vfr_points.json'];
+  const STATIC_LIVE = ['zones.json', 'airspaces.json', 'vac.json', 'escale.json', 'escale_idx.json', 'cams_status.json', 'vfr_points.json', 'runways.json'];
   async function getLive(name) {
     const bases = IS_EXT && CFG.liveUrl ? [CFG.liveUrl.replace(/\/$/, '') + '/', ''] : [''];
     let last;
@@ -1100,12 +1100,54 @@
       </svg><small>Piste ${rn}<br>${hw >= 0 ? 'face' : 'arrière'} ${Math.abs(hw)} kt<br>travers ${xw} kt${wx > xw ? `<br>pire cas ${wx} kt${m.wgst ? ' (rafales)' : ''}` : ''}</small></div>`;
   }
   // Vent dans l'axe de chaque piste (QFU de la VAC) : face / arrière et travers, rafales comprises
+  // ---------- Analyse des pistes : VAC du SIA (font foi) croisées avec OurAirports (domaine public, collecte de nuit), vent du METAR
+  let RWYS = null, rwysP = null, rwysErr = false;
+  const loadRunways = () => rwysP || (rwysP = getLive('runways.json').then((d) => { RWYS = (d && d.data) || {}; }).catch((e) => { RWYS = {}; rwysErr = true; console.warn('pistes OurAirports', e); })
+    .then(() => { if (openedIcao) showAerodrome(openedIcao, false); }));
+  // qualité : vert = pistes de la VAC et d'OurAirports qui se correspondent (orientation, longueur) ; orange = une seule source ou désaccord ; rouge = rien
+  // oaSt : 'ok' (fichier lu), 'wait' (en chargement), 'err' (indisponible)
+  function rwyQuality(qfus, dims, oa, oaSt = 'ok') {
+    const all = oa || [], open = all.filter((r) => !r.closed);
+    if (!qfus.length && !open.length) return all.length ? { q: 'mid', why: 'OurAirports : pistes fermées, pas de QFU lu dans la VAC : à vérifier sur la VAC' } : { q: 'bad', why: 'aucune donnée de piste' };
+    if (!open.length) return { q: 'mid', why: all.length ? 'VAC seule : OurAirports donne ces pistes fermées, à vérifier sur la VAC' : oaSt === 'wait' ? 'VAC seule (OurAirports en chargement)' : oaSt === 'err' ? 'VAC seule (OurAirports indisponible)' : 'VAC seule (terrain absent d\'OurAirports)' };
+    if (!qfus.length) return { q: 'mid', why: 'OurAirports seul, pas de QFU lu dans la VAC : à vérifier sur la VAC' };
+    const hd = (r, i) => r.h[i] ?? ((parseInt(r.id.split('/')[i], 10) * 10) || null), dif = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+    const match = (q, r) => [0, 1].some((i) => hd(r, i) != null && dif(q, hd(r, i)) <= 10);
+    const headOk = qfus.every((q) => open.some((r) => match(q, r))) && open.every((r) => qfus.some((q) => match(q, r)));   // dans les deux sens
+    const lens = dims.map((d) => +(/^\s*(\d{3,4})/.exec(String(d).replace(/(\d)[\s.\u202f\u00a0](?=\d{3}\b)/g, '$1')) || [])[1]).filter(Boolean);   // « 1 200 x 30 »
+    const lenOk = !lens.length || !open.some((r) => r.l) || lens.every((l) => open.some((r) => r.l && Math.abs(r.l - l) <= 0.1 * l));
+    return headOk && lenOk ? { q: 'ok', why: 'VAC du SIA confirmée par OurAirports' } : { q: 'mid', why: `VAC et OurAirports en désaccord (${headOk ? 'longueur' : 'orientation ou nombre de pistes'}) : à vérifier sur la VAC` };
+  }
+  console.assert((() => { const oa = [{ id: '13/31', h: [125, 305], l: 2500, w: 45, s: 'ASP' }];
+    return rwyQuality([125, 305], ['2500 x 45'], oa).q === 'ok' && rwyQuality([125, 305], ['1800 x 30'], oa).q === 'mid' && /longueur/.test(rwyQuality([125, 305], ['1800 x 30'], oa).why)
+      && rwyQuality([125, 305], ['1 800 x 30'], oa).q === 'mid' && rwyQuality([125, 305], ['2 500 x 45'], oa).q === 'ok'
+      && rwyQuality([90, 270], [], oa).q === 'mid' && rwyQuality([125], [], []).q === 'mid' && rwyQuality([], [], []).q === 'bad' && /chargement/.test(rwyQuality([125], [], [], 'wait').why)
+      && rwyQuality([5, 185], [], [{ id: '36/18', h: [null, null], l: null }]).q === 'ok' && /fermées/.test(rwyQuality([125], [], [{ ...oa[0], closed: true }]).why)
+      && rwyQuality([125, 305], [], [...oa, { id: '04/22', h: [40, 220], l: 800 }]).q === 'mid'; })(), 'rwyQuality');
+  // rose : pistes (meilleure en vert), flèche du vent, secteur variable dddVddd, vent et rafales
+  function rwyRose(q, m, best) {
+    const C = 50, R = 42, pt = (a, r = R) => `${(C + r * Math.sin(a * Math.PI / 180)).toFixed(1)},${(C - r * Math.cos(a * Math.PI / 180)).toFixed(1)}`;
+    const axes = [...new Set(q.map((h) => h % 180))];
+    let sec = '';
+    if (m.wvar) { const a0 = m.wvar[0], a1 = m.wvar[1] < a0 ? m.wvar[1] + 360 : m.wvar[1]; sec = `<path class="rr-var" d="M${C},${C} L${pt(a0)} A${R},${R} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${pt(a1)} Z"/>`; }
+    const wind = Number.isFinite(m.wdir) && m.wspd ? `<g transform="rotate(${m.wdir} ${C} ${C})"><path class="rd-wind" d="M${C} 4v22M${C - 5} 19l5 7 5-7"/></g>` : '';
+    return `<svg class="rwy-rose" viewBox="0 0 100 100" role="img" aria-label="Rose des pistes et du vent"><circle cx="${C}" cy="${C}" r="${R}" class="rr-c"/>${sec}
+      ${axes.map((a) => `<rect x="${C - 3}" y="${C - 34}" width="6" height="68" rx="1" transform="rotate(${a} ${C} ${C})" class="${best != null && best % 180 === a ? 'rr-best' : 'rr-rwy'}"/>`).join('')}
+      ${wind}<text x="${C}" y="98" text-anchor="middle" class="rd-t">${m.wdir === 'VRB' ? 'VRB' : Number.isFinite(m.wdir) ? String(m.wdir).padStart(3, '0') + '°' : ''} ${m.wspd ?? '?'}${m.wgst ? 'G' + m.wgst : ''} kt</text></svg>`;
+  }
+  console.assert(/rr-var/.test(rwyRose([125, 305], { wdir: 240, wspd: 12, wvar: [200, 280] }, 305)) && /rr-best/.test(rwyRose([125, 305], { wdir: 240, wspd: 12 }, 305))
+    && /A42,42 0 0 1/.test(rwyRose([90], { wdir: 10, wspd: 8, wvar: [350, 30] }, 90)) && !/rd-wind/.test(rwyRose([90], { wdir: 'VRB', wspd: 3 }, null)), 'rwyRose');
   function rwyWindHtml(icao, m) {
     const e = escaleOf(icao), q = ((e && e.qfu) || []).map(Number).filter((x) => x > 0);
-    if (!q.length || m.wdir == null) return '';
-    if (m.wdir === 'VRB' || !m.wspd) return `<p class="meta">Vent ${m.wdir === 'VRB' ? 'variable' : 'calme'} ${m.wspd || 0} kt${m.wgst ? ` rafales ${m.wgst}` : ''} : toutes les pistes${m.wdir === 'VRB' ? `, travers ou arrière possible jusqu'à ${xwWorst(m, 0).xw} kt` : ''}.</p>`;
+    if (RWYS === null) loadRunways();
+    const oa = (RWYS || {})[icao] || [], dims = (e && e.rwy) || [], qa = rwyQuality(q, dims, oa, RWYS === null ? 'wait' : rwysErr ? 'err' : 'ok'), mins = store.get('minima', {}), lim = mins.xw !== '' && mins.xw != null && Number.isFinite(+mins.xw) ? +mins.xw : null;
+    const src = `<p class="meta"><span class="q q-${qa.q}">${esc(qa.why)}</span>${dims.length || (e && e.surface || []).length ? ` · VAC : ${esc([dims.join(', '), ((e && e.surface) || []).join(' / ')].filter(Boolean).join(' · '))}` : ''}${oa.length ? ` · OurAirports : ${oa.map((r) => esc(`${r.id} ${r.l ? `${r.l} × ${r.w || '?'} m` : ''} ${r.s}${r.closed ? ' (fermée)' : ''}`)).join(', ')}` : ''}</p>`;
+    const head = `<h4>Analyse des pistes</h4>${src}`;
+    if (!q.length || m.wdir == null) return q.length || oa.length ? head : '';
+    const note = `<p class="meta">Vent du METAR en degrés vrais, QFU magnétiques (écart de déclinaison couvert par la marge de ±10°). Vent traversier démontré de ton avion : information du manuel de vol, pas une limite réglementaire.${lim != null ? ` Ta limite personnelle : ${lim} kt.` : ''}</p>`;
+    if (m.wdir === 'VRB' || !m.wspd) return head + `<div class="rwy-an">${rwyRose(q, m, null)}<p class="meta">Vent ${m.wdir === 'VRB' ? 'variable' : 'calme'} ${m.wspd || 0} kt${m.wgst ? ` rafales ${m.wgst}` : ''} : toutes les pistes${m.wdir === 'VRB' ? `, travers ou arrière possible jusqu'à ${xwWorst(m, 0).xw} kt` : ''}${lim != null && m.wdir === 'VRB' && xwWorst(m, 0).xw > lim ? ` : <b style="color:#ff6b6b">au-delà de ta limite</b>` : ''}.</p></div>` + note;
     const rows = rwyComps(m, q), why = ['direction ±10° (marge du site)', m.wvar && `secteur ${String(m.wvar[0]).padStart(3, '0')}–${String(m.wvar[1]).padStart(3, '0')}°`, m.wgst && 'rafales'].filter(Boolean).join(', ');
-    return `<table class="rwy-w"><caption>Vent dans l'axe des pistes (la plus face au vent en premier) · pire cas : ${why}</caption>${rows.map((x, i) => `<tr${i === 0 ? ' class="best"' : ''}><td>QFU ${String(x.h).padStart(3, '0')}</td><td>${x.hw >= 0 ? 'face' : '<b style="color:#ff6b6b">arrière</b>'} ${Math.abs(x.hw)} kt${x.wt > Math.max(0, -x.hw) ? ` (arrière jusqu'à ${x.wt})` : ''}</td><td>travers ${Math.abs(x.xw)} kt ${x.xw ? (x.xw > 0 ? 'de droite' : 'de gauche') : ''}${x.gx ? ` (rafales ${x.gx})` : ''} · pire cas ${x.wx} kt</td></tr>`).join('')}</table>`;
+    return head + `<div class="rwy-an">${rwyRose(q, m, rows[0].h)}<table class="rwy-w"><caption>Vent dans l'axe des pistes (la plus face au vent en premier) · pire cas : ${why}</caption>${rows.map((x, i) => `<tr${i === 0 ? ' class="best"' : ''}><td>QFU ${String(x.h).padStart(3, '0')}</td><td>${x.hw >= 0 ? 'face' : '<b style="color:#ff6b6b">arrière</b>'} ${Math.abs(x.hw)} kt${x.wt > Math.max(0, -x.hw) ? ` (arrière jusqu'à ${x.wt})` : ''}</td><td>travers ${Math.abs(x.xw)} kt ${x.xw ? (x.xw > 0 ? 'de droite' : 'de gauche') : ''}${x.gx ? ` (rafales ${x.gx})` : ''} · pire cas ${lim != null && x.wx > lim ? `<b style="color:#ff6b6b">${x.wx} kt &gt; ta limite</b>` : `${x.wx} kt`}</td></tr>`).join('')}</table></div>` + note;
   }
   // Terrains favoris : boutons en haut du panneau (catégorie de vol + vent)
   const favs = () => store.get('favs', ['LFBP']).filter((i) => /^[A-Z0-9]{4}$/.test(i));   // codes OACI seulement : un favori venu d'une sauvegarde piégée n'entre pas dans le HTML

@@ -523,7 +523,10 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 102, items: [
+  const NEWS = { v: 103, items: [
+    '« Où voler ? » se règle directement dans son écran (jour, heure) et affiche une carte lisible par terrain sur téléphone.',
+    'Météo des terrains : la frise du TAF a une légende de couleurs (VFR, MVFR, IFR expliqués), se lit au lecteur d\'écran, et la validité du TAF indique le jour.',
+    'En thème clair, les interrupteurs sont bleus.',
     'Le bouton « État » de la barre s\'appelle maintenant « Données ». « Quoi de neuf » montre d\'abord les 3 nouveautés récentes, et la visite guidée présente la barre des sections.',
     'Formulaire : case « Avec retour au départ » visible, boutons Aujourd\'hui / Demain / Samedi. Avant le calcul, une ligne montre l\'avion, les masses et le carburant utilisés, et signale ceux qui sont par défaut.',
     'Résultat : durée de vol et durée avec escales séparées, raison du verdict orange, heure locale et heure Z. Un bouton mène à la synthèse du briefing, où les zones de parachutage sont regroupées en une ligne.',

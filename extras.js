@@ -528,7 +528,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 97, items: [
+  const NEWS = { v: 98, items: [
+    'Coupe verticale : calques à cocher (espaces et zones, nuages et 0 °C, vent, précipitations, observé METAR, météo de route), boutons − / + pour essayer une autre altitude (espaces pénétrés et marge sur le relief recalculés), et sous le curseur l\'origine de chaque valeur (modèle de terrain, SIA, Open-Meteo).',
     'Préparation : « Synthèse du briefing » en haut du résumé, en 5 rubriques (dégradations, vigilance, incertitudes, à vérifier, favorable). Les secteurs dégradés de la route sont regroupés (« de 40 à 65 NM : plafond bas »). Le PDF a une page « Sources et validités » : d\'où vient chaque donnée, quand elle a été émise, jusqu\'à quand elle vaut, et le cycle AIRAC à la date du vol.',
     'La barre des boutons a maintenant 7 sections : Couches (la carte), Terrains (leur météo), Pistes, Profil (vertical), Préparer, Historique (briefings) et État (des données). Les autres boutons restent à leur place.',
     'Nouveau : « État des données » (bouton « ? », ou dans « Météo des terrains ») : cycle AIRAC en vigueur et date du prochain, pour chaque donnée sa fraîcheur et sa fiabilité (dernier essai, ancien cycle AIRAC signalé), et le journal technique des pannes et reprises de la collecte.',

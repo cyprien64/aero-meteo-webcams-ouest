@@ -898,7 +898,7 @@
     A.showPanel('Préparation de vol', `
       <p class="meta">Route directe entre les terrains (codes OACI), contournement automatique des zones interdites et des RTBA actives.</p>
       <datalist id="apt-list">${aptOptions()}</datalist>
-      ${store.get('favs', []).length ? `<div class="row" style="margin:4px 0"><label>⭐ Mes navs <select id="pf-fav"><option value="">— choisir —</option>${store.get('favs', []).map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('')}</select></label><button type="button" class="btn" id="pf-fav-del">️</button></div>` : ''}
+      ${store.get('favs', []).length ? `<div class="row" style="margin:4px 0"><label>⭐ Mes navs <select id="pf-fav"><option value="">— choisir —</option>${store.get('favs', []).map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('')}</select></label><button type="button" class="btn" id="pf-fav-del" title="Supprimer la nav choisie">Supprimer</button></div>` : ''}
       <div id="pf-sumbar" class="pf-sumbar" hidden></div>
       <div id="pf-formwrap">
       <div class="steps" role="tablist"><button type="button" class="step on" data-step="1"><i>1</i>Trajet</button><button type="button" class="step" data-step="2"><i>2</i>Avion et chargement</button><button type="button" class="step" data-step="3"><i>3</i>Pilote</button></div>
@@ -1042,11 +1042,18 @@
     $('#pf-xlsx').addEventListener('click', () => { showNext = true; run('xlsx'); });
     $('#pf-train').addEventListener('click', trainingStart);
     $('#pf-where').addEventListener('click', async () => {
-      const prog = $('#pf-prog'), my = ++runSeq;
-      try { const h = await whereToFly(readForm(), +$('#pf-where-min').value || 60, (t) => { if (my === runSeq) prog.textContent = t; }); if (my === runSeq) { $('#pf-out').innerHTML = h; prog.textContent = ''; } }
-      catch (e) { if (my === runSeq) prog.textContent = '⚠️ ' + e.message; }
+      const prog = $('#pf-prog'), my = ++runSeq, dep = $('#pf-dep');
+      // premier essai, formulaire vide : départ = terrain de l'accueil (1er terrain ★, LFBP sinon), comme la carte « Bonjour »
+      if (!A.aptByIcao[dep.value.trim().toUpperCase()]) dep.value = whereHome(A.store.get('favs', []), A.aptByIcao);
+      prog.textContent = 'Recherche des destinations…'; prog.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      try {
+        const f = readForm(), min = +$('#pf-where-min').value || 60, h = await whereToFly(f, min, (t) => { if (my === runSeq) prog.textContent = t; });
+        if (my === runSeq) { $('#pf-out').innerHTML = h; prog.textContent = ''; $('#pf-more').open = false; showResult({ ...f, where: min }, true); }
+      } catch (e) { if (my === runSeq) { prog.textContent = '⚠️ ' + e.message; showForm(); } }
     });
-    $('#pf-out').addEventListener('click', (e) => { const x = e.target.closest('[data-goto]'); if (!x) return; $('#pf-arr').value = x.dataset.goto; $('#pf-wps').value = ''; $('#pf-stages').value = ''; $('#pf-alt').value = ''; run(false); });
+    $('#pf-out').addEventListener('click', (e) => {
+      const m = e.target.closest('[data-where-min]'); if (m) { $('#pf-where-min').value = m.dataset.whereMin; $('#pf-where').click(); return; }
+      const x = e.target.closest('[data-goto]'); if (!x) return; $('#pf-arr').value = x.dataset.goto; $('#pf-wps').value = ''; $('#pf-stages').value = ''; $('#pf-alt').value = ''; showNext = true; run(false); });
     ['#pf-dep', '#pf-arr', '#pf-alt', '#pf-stages', '#pf-wps', '#pf-reg'].forEach((x) => $(x) && $(x).addEventListener('change', adCheckHtml));
     loadAip().then(adCheckHtml).catch(() => {});
     // navs enregistrées (sur cet appareil) : tout le formulaire sauf l'heure
@@ -1286,14 +1293,19 @@
   // résultat montré tout de suite : formulaire replié en une ligne « LFBP → LFBZ · 2500 ft · 14:00 ✎ Modifier », puis défilement jusqu'au verdict.
   // Seulement après un clic sur Calculer / PDF / Excel ou un premier résultat (lien partagé, rappel) : jamais pendant un recalcul en arrière-plan
   // (« Mettre à jour », « Surveiller », curseur du départ simulé), qui ne doit pas faire perdre sa place à l'utilisateur.
-  const sumText = (f) => `${f.dep || '?'} → ${f.local ? 'vol local' : [f.arr, ...String(f.stages || '').split(/\s+/).filter(Boolean)].join(' → ')} · ${f.ft} ft · départ ${String(f.time || '').slice(11, 16) || '?'}`;
+  const whereHome = (favs, apts) => favs.find((x) => typeof x === 'string' && apts[x]) || 'LFBP';
+  console.assert(whereHome([], { LFBP: 1 }) === 'LFBP' && whereHome(['XXXX', 'LFCP'], { LFCP: 1 }) === 'LFCP' && whereHome([{ name: 'nav' }], {}) === 'LFBP', 'whereHome');
+  const sumText = (f) => f.where ? `Où voler ? depuis ${f.dep} · ${f.where} min max · départ ${String(f.time || '').slice(11, 16) || '?'}` : `${f.dep || '?'} → ${f.local ? 'vol local' : [f.arr, ...String(f.stages || '').split(/\s+/).filter(Boolean)].join(' → ')} · ${f.ft} ft · départ ${String(f.time || '').slice(11, 16) || '?'}`;
   console.assert(sumText({ dep: 'LFBP', arr: 'LFBZ', stages: '', ft: 2500, time: '2026-12-20T14:00' }) === 'LFBP → LFBZ · 2500 ft · départ 14:00'
-    && sumText({ dep: 'LFBP', local: true, ft: 1500, time: '' }) === 'LFBP → vol local · 1500 ft · départ ?', 'sumText');
-  function showResult(f) {
-    const wrap = $('#pf-formwrap'), bar = $('#pf-sumbar'); if (!wrap || !bar) return;
+    && sumText({ dep: 'LFBP', local: true, ft: 1500, time: '' }) === 'LFBP → vol local · 1500 ft · départ ?'
+    && sumText({ dep: 'LFBP', where: 60, time: '2026-12-20T14:00' }) === 'Où voler ? depuis LFBP · 60 min max · départ 14:00', 'sumText');
+  function showForm() { const wrap = $('#pf-formwrap'), bar = $('#pf-sumbar'); if (wrap) wrap.hidden = false; if (bar) bar.hidden = true; }
+  function showResult(f, show) {
+    const wrap = $('#pf-formwrap'), bar = $('#pf-sumbar'); if (!wrap || !bar || (!show && bar.hidden)) return;
     bar.innerHTML = `<b>${esc(sumText(f))}</b><button type="button" class="btn" id="pf-edit">✎ Modifier</button>`;
+    $('#pf-edit').addEventListener('click', () => { showForm(); wrap.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+    if (!show) return;
     bar.hidden = false; wrap.hidden = true;
-    $('#pf-edit').addEventListener('click', () => { wrap.hidden = false; bar.hidden = true; wrap.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
     bar.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
   async function run(makePdf) {
@@ -1304,7 +1316,7 @@
       if (makePdf) { prog.textContent = 'Chargement des outils PDF / Excel…'; await needLibs(); }
       const f = readForm();
       lastForm = f;
-      if (f.local && f.dep && A.aptByIcao[f.dep]) { prog.textContent = 'Vol local : météo, espaces et carburant…'; const h = await localPrep(f); if (my === runSeq) { out.innerHTML = h; prog.textContent = ''; if (show) showResult(f); } return; }
+      if (f.local && f.dep && A.aptByIcao[f.dep]) { prog.textContent = 'Vol local : météo, espaces et carburant…'; const h = await localPrep(f); if (my === runSeq) { out.innerHTML = h; prog.textContent = ''; showResult(f, show); } return; }
       if (!f.dep || !f.arr) throw new Error('Indique un terrain de départ et un terrain d\'arrivée.');
       const trip = await buildTrip(f, (t) => { if (my === runSeq) prog.textContent = t; });
       if (my === runSeq) prog.textContent = 'Créneaux de départ…';
@@ -1330,7 +1342,7 @@
       const ck = $('#pf-check'); if (ck) ck.addEventListener('change', (e) => { const st = store.get(checkKey(trip[0]), []); st[+e.target.dataset.i] = e.target.checked; store.set(checkKey(trip[0]), st); });
       lastTrip = trip; window.AWW_LASTTRIP = trip;
       prog.textContent = '';
-      if (show) showResult(f);
+      showResult(f, show);
       const histId = makePdf ? Date.now() : null;
       if (makePdf) histStart(histId, trip);
       if (makePdf === 'pdf' || makePdf === true) {
@@ -1835,7 +1847,7 @@
   function sendToApp(b, k, btn) {
     const app = APPS.find((a) => a[0] === k) || APPS[0], fmt = appFormat(k), lbl = btn.textContent;
     const say = (t) => { btn.textContent = t; setTimeout(() => { btn.textContent = lbl; }, 5000); };
-    if (fmt === 'text') { navigator.clipboard.writeText(routeText(b)).then(() => say('Route copiée ✔ : colle-la dans Mach7'), () => say('Copie impossible : recopie la route de l\'onglet Route')); return; }
+    if (fmt === 'text') { navigator.clipboard.writeText(routeText(b)).then(() => say('Route copiée ✔ : à ressaisir dans Mach7'), () => say('Copie impossible : recopie la route de l\'onglet Route')); return; }
     const f = fmt === 'fpl' ? PV.fplFile(b) : PV.gpxFile(b), file = new File([f.text], f.name, { type: f.type });
     const save = () => { download(new Blob([f.text], { type: f.type }), f.name); say(`Fichier ${fmt.toUpperCase()} téléchargé : ouvre-le avec ${app[1]}`); };
     if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: f.name }).then(() => say('Envoyé ✔'), (e) => { if (!e || e.name !== 'AbortError') save(); });
@@ -3493,10 +3505,12 @@
     keep.sort((x, y) => x.score - y.score || y.d - x.d);
     const dot = (l) => `<span style="color:${WXCOL[l.level]}">●</span>`;
     return `<h4>Où voler au départ de ${esc(f.dep)} (${utc(depT)}, ${maxMin} min aller au plus, ${Math.round(f.tas)} kt)</h4>
-      <table class="legs"><tr><th>Terrain</th><th>NM</th><th>Aller</th><th>Route</th><th>Arrivée</th><th style="text-align:left">À savoir</th><th></th></tr>
+      <p class="meta">Du plus favorable au moins favorable. <b>Touche un terrain</b> pour préparer ce vol. Départ, heure ou avion : « ✎ Modifier » en haut.</p>
+      <div class="row where-min">Temps aller max : ${[30, 45, 60, 90, 120].map((m) => `<button type="button" class="btn${m === maxMin ? ' primary' : ''}" data-where-min="${m}">${m} min</button>`).join('')}</div>
+      <table class="legs where"><tr><th>Terrain</th><th>Météo route</th><th>Arrivée</th><th>Aller</th><th>NM</th><th style="text-align:left">À savoir</th></tr>
       ${keep.slice(0, 25).map((x) => { const why = [...new Set([...x.wm.why, ...x.wa.why])], note = [x.mins === null ? 'minimums non vérifiés (météo inconnue), à vérifier' : x.mins.length && `⚠️ hors de mes minimums (prévision) : ${x.mins.join(' ; ')}`, x.closed && `fermé à ${utc(x.eta)} (${x.closed.win})`, x.pz && `zone P ${x.pz.id} sur la ligne directe`, x.rwy && x.rwy.why[0], x.fee && x.fee.tarif && `taxe ${x.fee.tarif}`].filter(Boolean);
-        return `<tr><td style="text-align:left"><b>${esc(x.a.icao)}</b> ${esc(x.a.name)}</td><td>${x.d.toFixed(0)}</td><td>${Math.round(x.min)}′</td><td title="${esc(x.wm.why.join(', '))}">${dot(x.wm)}</td><td title="${esc(x.wa.why.join(', '))}">${dot(x.wa)}</td>
-          <td style="text-align:left">${esc([...why, ...note].join(' · ') || 'rien de signalé')}</td><td><button class="btn" data-goto="${esc(x.a.icao)}">Préparer</button></td></tr>`; }).join('')}</table>
+        return `<tr><td style="text-align:left"><button type="button" class="btn" data-goto="${esc(x.a.icao)}" title="Préparer ce vol">${esc(x.a.icao)} ›</button> ${esc(x.a.name)}</td><td title="${esc(x.wm.why.join(', '))}">${dot(x.wm)}</td><td title="${esc(x.wa.why.join(', '))}">${dot(x.wa)}</td><td>${Math.round(x.min)}′</td><td>${x.d.toFixed(0)}</td>
+          <td style="text-align:left">${esc([...why, ...note].join(' · ') || 'rien de signalé')}</td></tr>`; }).join('')}</table>
       <p class="meta">Ligne directe, vent prévu au milieu de la route compté quand il est connu, 10 min ajoutées pour le départ et l'arrivée. Météo : prévision Open-Meteo au milieu de la route et à l'arrivée (● vert favorable, orange marginal, rouge défavorable). Zones R / D, AZBA et NOTAM sont vérifiés en cliquant « Préparer ».${minsSet ? ' Mes minimums personnels sont comparés à cette prévision (plafond estimé d\'après l\'écart température / point de rosée, vent à 10 m), pas au TAF : à vérifier. Hors minimums = classé en dernier.' : ''}</p>`;
   }
 
@@ -3507,7 +3521,7 @@
     if (!cand.length) { $('#pf-prog').textContent = 'Aucun terrain entre 35 et 80 NM.'; return; }
     const pick = cand[Math.floor(Math.random() * cand.length)].a, t = new Date(); t.setDate(t.getDate() + 1); t.setHours(10, 0, 0, 0);
     $('#pf-dep').value = dep; $('#pf-arr').value = pick.icao; $('#pf-wps').value = ''; $('#pf-stages').value = ''; $('#pf-alt').value = '';
-    $('#pf-exit').value = 'none'; $('#pf-entry').value = 'none'; $('#pf-time').value = localInput(t);
+    $('#pf-exit').value = 'none'; $('#pf-entry').value = 'none'; $('#pf-time').value = localInput(t); showForm();
     const F = [['rm', 'Route magnétique (°)'], ['dist', 'Distance (NM)'], ['cm', 'Cap magnétique (°)'], ['min', 'Temps de vol (min)'], ['fuel', 'Carburant d\'étape (L)'], ['safe', 'Altitude de sécurité (ft)']];
     $('#pf-out').innerHTML = `<div class="okk">🎲 <b>Exercice</b> : nav en direct <b>${esc(dep)} → ${esc(pick.icao)}</b> (${esc(pick.name)}), départ demain 10 h, avion et altitude du formulaire.
       Prépare-la seul (carte, vent prévu, tables), puis saisis tes valeurs et compare avec le calcul du site.</div>
@@ -4387,7 +4401,7 @@
       ${azbaHtml(b)}
       <h4>Exporter la route</h4>
       <div class="row"><button class="btn" id="pf-gpx${sfx}">GPX (SkyDemon, Garmin, etc.)</button><button class="btn" id="pf-fpl${sfx}">Garmin .fpl (ForeFlight, Garmin Pilot)</button></div>
-      <p class="meta">Plus simple : « 📤 Envoyer vers mon appli » dans le Résumé. SDVFR Next lit le GPX et le .fpl ; Mach7 n'importe pas de fichier (la route est copiée, à coller).</p>`,
+      <p class="meta">Plus simple : « 📤 Envoyer vers mon appli » dans le Résumé. SDVFR Next lit le GPX et le .fpl ; Mach7 n'annonce pas d'import de fichier (la liste des points est copiée, à ressaisir).</p>`,
       ad: `
       ${perfLine(b, sfx)}
       ${altHtml(b, sfx)}
@@ -4465,7 +4479,7 @@
         <div><b>${esc(e.title)}</b> · ${esc(e.reg)}</div>
         <div class="meta">Vol du ${esc(new Date(e.dep).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))} · préparé le ${esc(new Date(e.at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</div>
         <div class="row">${e.files.map((n, j) => `<button class="btn" data-hf="${i}:${j}">${/\.pdf$/.test(n) ? '📄 PDF' : '📊 Excel'}${e.files.filter((x) => x.slice(-4) === n.slice(-4)).length > 1 ? ' ' + esc(n.split('_')[2] || '') : ''}</button>`).join('')}
-          <button class="btn" data-redo="${i}">Refaire</button><button class="btn" data-del="${i}">️</button></div>
+          <button class="btn" data-redo="${i}">Refaire</button><button class="btn" data-del="${i}" title="Retirer ce vol de l'historique">Supprimer</button></div>
       </div>`).join('') + '<p class="meta small-print">Conservé sur cet appareil (25 dernières préparations).</p>' : '<p class="meta">Aucune préparation enregistrée : l\'historique se remplit à chaque génération de PDF ou de log Excel.</p>');
     const body = document.getElementById('detail-body');
     body.querySelectorAll('[data-hf]').forEach((x) => x.addEventListener('click', () => { const [i, j] = x.dataset.hf.split(':').map(Number); histFile(list[i].id, list[i].files[j]); }));

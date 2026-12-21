@@ -484,12 +484,13 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 91, items: [
+  const NEWS = { v: 92, items: [
     'Fiabilité : quand le site affiche une copie gardée sur l\'appareil (hors ligne, réseau lent ou serveur météo saturé), il le dit maintenant, avec l\'heure de la copie, sous l\'état des METAR et dans la ligne « Données » de la préparation. Les sources météo sont citées (Open-Meteo, MET Norway, SIA), et les seuils « données anciennes » sont les mêmes partout (data/quality.json).',
     'Vent traversier : le vent traversier démontré de l\'avion (manuel de vol) est donné comme une information, plus comme une limite. Chaque piste montre aussi le pire cas : direction ±10°, secteur variable du METAR (ex. « 200V280 ») et rafales. Seule ta limite personnelle (minimums d\'une fiche terrain) arrête la préparation.',
+    '« Où voler ? » marche dès la première fois (départ = ton terrain de l\'accueil) : la liste s\'affiche devant toi, touche un terrain pour préparer le vol, change la durée en un toucher (30 min à 2 h).',
     'Nouveau : un guide d\'utilisation illustré, pour bien débuter. Il explique chaque fonction pas à pas, avec des captures d\'écran sur iPhone et sur Mac. Pour l\'ouvrir : bouton « ? », puis « Guide d\'utilisation illustré ».',
-    'Préparation : bouton « 📤 Envoyer vers mon appli » (SDVFR Next, SkyDemon : GPX ; ForeFlight, Garmin Pilot : .fpl ; Mach7 : route copiée). Sur iPhone et iPad, la feuille de partage s\'ouvre directement.',
-    'Plus clair : après « Calculer la route », le formulaire se replie en une ligne et le résultat s\'affiche ; options rangées dans « Plus d\'options », messages d\'erreur en clair, visite guidée en 3 étapes, textes plus lisibles.',
+    'Préparation : bouton « 📤 Envoyer vers mon appli » (SDVFR Next, SkyDemon : GPX ; ForeFlight, Garmin Pilot : .fpl ; Mach7 : route copiée). La feuille de partage s\'ouvre si le navigateur le permet, sinon le fichier est téléchargé.',
+    'Plus clair : après « Calculer la route », le formulaire se replie en une ligne et le résultat s\'affiche ; options rangées dans « Plus d\'options », messages d\'erreur en clair, visite guidée en 3 étapes, textes plus lisibles, boutons « Supprimer » de l\'historique et de « Mes navs » de nouveau visibles.',
     'Outils : bouton « Assistant IA Info-Pilote », l\'assistant du magazine de la FFA, qui répond à partir de ses articles. Connexion par un lien reçu par e-mail ; vérifier ses réponses dans les textes officiels.',
     'App Mac : la connexion au carnet de vol en ligne marche (la clé API n\'était pas transmise). Dans l\'app, ne clique pas sur le lien reçu par e-mail : clic droit, « Copier le lien », puis colle-le dans le carnet.',
     'Zones temporaires des SUP AIP : les horaires « Horaires d\'été -01h00 » sont décalés d\'une heure pendant l\'heure d\'été (la zone n\'est plus annoncée libre alors qu\'elle est active). Deux SUP cachés à tort (hélistation de Brest, ZRT drone de Coubert) sont de nouveau affichés. Décollage et atterrissage : distances calculées avec l\'altitude-pression quand le QNH est bas (tableaux du manuel à vérifier).',

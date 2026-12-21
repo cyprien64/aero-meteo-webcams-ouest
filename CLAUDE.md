@@ -60,7 +60,8 @@ Chaque conversation a un domaine. Elle ne modifie pas le domaine d'une autre : e
 | **Pilotage** (`pilotage`) | Priorités, ordre et fusion des PR (seulement après le oui de l'utilisateur), `NEWS` et numéro de version, arbitrage quand deux conversations veulent le même fichier, tenue du Tableau de bord | `NEWS` (`extras.js`), ce fichier | Pas de gros développement |
 | **Technique** (`technique`) | Bugs, fiabilité, données et calculs (METAR/TAF, NOTAM, performances, masse et centrage, carburant), collecte, CI, hors ligne, vitesse, connecteur Claude, tests | `scripts/`, `.github/`, `connector/`, `sw.js`, `tests/`, `claude-app/`, `supabase/`, `data/*.js`, la logique de `map.js`, `prepavol.js`, `prep-*.js` | Pas de choix de couleurs ni de textes d'interface sans l'UX |
 | **Audit** (`audit`) | Vérifie tout le site et les PR des autres : bugs, sécurité, données fausses, cas limites, régressions, site en ligne. Transforme chaque problème en issue précise pour la bonne conversation. Relit les PR avant fusion. | les issues, les commentaires de PR | **Ne modifie jamais le code** |
-| **Expérience utilisateur** (`ux`) | Le parcours du pilote : ce qu'il cherche, dans quel ordre, en combien de clics, sur téléphone comme sur ordinateur. Textes, aide, guide, formulaires, accessibilité, navigation. | `guide.html`, `guide/`, `map.html`, les textes et l'organisation des panneaux dans le JS | Pas de logique de calcul, pas de couleurs ni de style |
+| **Expérience utilisateur** (`ux`) | Le parcours du pilote : ce qu'il cherche, dans quel ordre, en combien de clics, sur téléphone comme sur ordinateur. Textes et aide dans le site, formulaires, accessibilité, navigation. | `map.html`, les textes et l'organisation des panneaux dans le JS | Pas de logique de calcul, pas de couleurs ni de style, pas le guide |
+| **Guide** (`guide`) | Le guide d'utilisation illustré, pour les pilotes qui débutent : à jour après chaque changement important, clair, précis, sans jargon inutile, avec des captures qui correspondent au site en ligne. Ne décrit que ce qui existe vraiment sur `main`. | `guide.html`, `guide/` (captures) | Ne modifie pas le site lui-même : un défaut vu en faisant les captures devient une issue pour l'équipe concernée |
 | **Graphisme** (`graphisme`) | L'aspect visuel : couleurs, typographie, icônes, espacements, thème clair/sombre, style des couches de la carte, cohérence d'un écran à l'autre | `map.css`, `theme.js`, `icons/`, les styles de couches dans `map.js` | Pas de textes, pas de logique |
 
 ## Travailler ensemble
@@ -69,8 +70,15 @@ Chaque conversation a un domaine. Elle ne modifie pas le domaine d'une autre : e
    `gh -R cyprien64/aero-meteo-webcams-ouest issue list --limit 30` et `gh -R cyprien64/aero-meteo-webcams-ouest pr list`, puis lis le Tableau de bord.
 2. **Prendre un sujet** : il faut une issue avec le label de ton équipe. Crée-la si besoin. Ajoute le label `en-cours` et commente « Pris par <équipe> ». Ne prends jamais une issue `en-cours` d'une autre conversation.
 3. **Avant de modifier un fichier partagé** (`map.js`, `prepavol.js`, `map.css`, `extras.js`, `prep-*.js`), vérifie qu'aucune PR ouverte ne touche la même fonction : `gh pr diff <n> --name-only`. Si c'est le cas, préviens l'autre conversation (point 6) au lieu de foncer.
-4. **Une branche et une PR par issue.** Garde les PR petites. Avant d'envoyer : `git merge origin/main`, puis lance les tests. Dans la description, mets `Closes #<n>`, ce qui a été vérifié, et une ligne `Nouveauté : …` en français simple pour le Pilotage. Ne fusionne jamais toi-même.
+4. **Une branche et une PR par issue.** Garde les PR petites. Avant d'envoyer : `git merge origin/main`, puis lance les tests. Dans la description, mets :
+   - `Closes #<n>` ;
+   - ce qui a été vérifié ;
+   - une ligne `Nouveauté : …` en français simple, pour le Pilotage ;
+   - une ligne `Guide : …` qui dit ce qui change pour le pilote dans le guide d'utilisation, ou `Guide : rien`.
+   
+   Ne fusionne jamais toi-même.
 5. **Quelque chose qui concerne une autre équipe** : ouvre une issue avec son label. Mets un cas concret, le fichier et la ligne, et la correction proposée. Ne corrige pas à sa place.
 6. **Message direct**, seulement si c'est urgent ou si ça bloque (par exemple : « je change la signature de `parseMetar` ») : `SendMessage` avec l'identifiant de la conversation. L'annuaire est dans le `CLAUDE.md` du dossier parent. Relis-le au moment d'écrire, il peut avoir changé.
 7. **En fin de tâche** : commente l'issue en 3 lignes au plus (fait, vérifié, reste à faire). Dis-le à l'utilisateur en une ou deux lignes.
-8. **Économie** : ne relis pas ce que la carte du code ou une issue te donne déjà. Préfère `grep` et des lectures ciblées.
+8. **Après chaque fusion**, le Pilotage envoie au Guide la liste des PR fusionnées et leurs lignes `Guide :`. Le Guide regroupe ces changements dans une seule PR de mise à jour du guide. Les petits détails ne changent pas le guide : seulement ce qu'un pilote voit ou fait autrement.
+9. **Économie** : ne relis pas ce que la carte du code ou une issue te donne déjà. Préfère `grep` et des lectures ciblées.

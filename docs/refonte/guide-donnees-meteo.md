@@ -44,7 +44,7 @@ Pour chaque source : **(A)** à quelle fréquence elle est **émise** par l'orga
 |---|---|---|---|---|---|
 | **METAR** | NOAA Aviation Weather Center (AWC), puis MET Norway en direct | METAR AUTO toutes les 30 min en France (Météo-France) ; autres cas : **à vérifier** | ~15 min | **5 min** | 3 h (page) ; 90 min (dans un briefing) |
 | **TAF** | idem | TAF court (9 h) toutes les 3 h, TAF long (24 ou 30 h) toutes les 6 h (Météo-France) | ~15 min | 5 min | 8 h (page) ; 9 h (briefing) |
-| **SIGMET** | AWC (SIGMET internationaux) | selon l'événement | ~15 min | 10 min | pas de seuil propre |
+| **SIGMET** | AWC (SIGMET internationaux) | selon l'événement | ~15 min | **à chaque calcul de préparation** (la carte ne les affiche pas) | pas de seuil propre |
 | **Prévisions des modèles** (vent, nuages, route) | Open-Meteo | selon le modèle : toutes les 3 ou 6 h (partie 6) | adwx.json : toutes les 3 h | à la demande, gardées 30 min | 180 min (briefing) |
 | **NOTAM** | SOFIA-Briefing (SIA) | à chaque publication | ~15 min | 10 min | 6 h (page) ; 120 min (briefing) |
 | **SUP AIP** | SIA | à chaque publication | ~15 min | 10 min | 48 h |
@@ -194,14 +194,14 @@ L'analyse du vent sur les pistes croise **deux** sources : la **VAC** (qui fait 
 
 ---
 
-## 10. Radar, éclairs, vigilance, feux, satellite
+## 10. Radar, éclairs, vigilance, satellite, et les feux (alerte du briefing)
 
 | Couche | Ce que c'est | Source | Limite à connaître |
 |---|---|---|---|
 | **Radar de pluie** | intensité des précipitations sous forme d'images animées | RainViewer (API publique) | image valide **à l'heure de la cartouche** seulement ; ne dit rien de l'évolution. Conditions d'usage et cadence de mise à jour : **à vérifier** |
 | **Éclairs** | zones où l'imageur d'éclairs du satellite MTG a vu des éclairs (produit « surface accumulée ») | EUMETSAT | image intégrée sur ~5 min ; **couverture et délai : à vérifier** ; un orage peut s'être déplacé |
 | **Vigilance** | niveau de vigilance par département (jaune, orange, rouge) | Météo-France, via le flux **MeteoAlarm** (EUMETNET) | un département est grand : la vigilance n'est pas locale. **Licence MeteoAlarm et évolution de la vigilance au 1er sept. 2026 : à vérifier** |
-| **Feux actifs** | points chauds détectés par satellite sur 24 h | NASA FIRMS (VIIRS, MODIS) | un feu de forêt ou de culture ≠ une zone réglementée ; **conditions d'usage : à vérifier** |
+| **Feux actifs** | **alerte du briefing**, pas une couche de la carte : points chauds détectés par satellite sur 24 h, signalés s'ils sont à moins de 5 NM de la route (avec un repère sur la carte du briefing) | NASA FIRMS (VIIRS, MODIS) | un feu de forêt ou de culture ≠ une zone réglementée ; **conditions d'usage : à vérifier** |
 | **Satellite, foudre, TEMSI…** (liens) | pages externes (Météociel, Blitzortung, aviation.meteo.fr, SOFIA) | sites tiers | s'ouvrent hors du site |
 
 *Météo-France, dans son guide aviation, rappelle qu'une image satellite ou radar n'est représentative de la situation qu'à l'heure de validité de son cartouche, et ne donne pas directement l'évolution.*

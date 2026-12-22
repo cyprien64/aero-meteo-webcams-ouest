@@ -72,7 +72,8 @@ async function shoot(site, port) {
       await page.setViewportSize({ width: w, height: h });
       if (sel) { await settle(500); await show(sel); }
       for (const th of ['dark', 'light']) {
-        await page.evaluate((t) => { document.documentElement.dataset.theme = t; document.dispatchEvent(new Event('aww-theme')); }, th);
+        // passage par l'autre thème : force un nouveau dessin du texte (sinon la 1re image garde le lissage du premier affichage, variable d'un lancement à l'autre)
+        for (const t of [th === 'dark' ? 'light' : 'dark', th]) { await page.evaluate((x) => { document.documentElement.dataset.theme = x; document.dispatchEvent(new Event('aww-theme')); }, t); await settle(250); }
         await settle(700);
         shots[`${name}-${w}-${th}`] = await stable();
       }

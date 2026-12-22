@@ -12,7 +12,6 @@ html[data-skin="redesign"] #skin-back:focus-visible { outline: 2px solid #fff; o
 @font-face { font-family: "B612"; font-weight: 400; font-display: swap; src: url(assets/fonts/b612-400.woff2) format("woff2"); }
 @font-face { font-family: "B612"; font-weight: 700; font-display: swap; src: url(assets/fonts/b612-700.woff2) format("woff2"); }
 @font-face { font-family: "B612 Mono"; font-weight: 400; font-display: swap; src: url(assets/fonts/b612-mono-400.woff2) format("woff2"); }
-@font-face { font-family: "B612 Mono"; font-weight: 700; font-display: swap; src: url(assets/fonts/b612-mono-700.woff2) format("woff2"); }
 
 /* 1) JETONS — sombre par défaut ; clair = data-theme="light" ; plein soleil = data-sun="1" (posé en plus du clair) */
 html[data-skin="redesign"] {
@@ -27,7 +26,7 @@ html[data-skin="redesign"][data-theme="light"] { --aww-fond: #EEF2F5; --aww-pann
 }
 html[data-skin="redesign"][data-theme="light"][data-sun="1"] { --aww-fond: #FFFFFF; --aww-panneau: #FFFFFF; --aww-panneau-2: #F0F3F6; --aww-ligne: #0A1A2F; --aww-ligne-forte: #0A1A2F; --aww-texte: #000A1A; --aww-texte-2: #2B3A4D; --aww-action: #00555E; --aww-action-texte: #FFFFFF; --aww-bleu: #0846A0; --aww-turquoise: #00555E; --aww-attention: #9A3A00; --aww-attention-texte: #FFFFFF; --aww-ok-fond: #D4F0DA; --aww-ok-texte: #0B3B1F; --aww-verifier-fond: #FFE6B0; --aww-verifier-texte: #4D2D00; --aww-panne-fond: #FFD9D6; --aww-panne-texte: #6E1410; --aww-cat-vfr: #14602A; --aww-cat-mvfr: #0846A0; --aww-cat-ifr: #B8160F; --aww-cat-lifr: #7E1FA8; --aww-cat-texte: #FFFFFF; --aww-trait: 2px; --aww-coupe-axe: #2B3A4D; --aww-coupe-trait: #9A3A00;
 }
-/* Couleurs dessinées par le JS (AWW_col) : repris de l'ancien graphisme, valeurs identiques ; à revoir avec les maquettes des calques (J3). Volontairement non définies : --aww-coupe-a, -c, -d, -e, -g (partagées avec le PDF ; Technique doit d'abord les séparer). Valeurs simples seulement (pas de var() ni color-mix()) : le canvas ne les lit pas. */
+/* Couleurs dessinées par le JS (AWW_col) : repris de l'ancien graphisme, valeurs identiques ; à revoir avec les maquettes des calques (J3). Valeurs simples seulement (pas de var() ni color-mix()) : le canvas ne les lit pas. */
 html[data-skin="redesign"] {
   --aww-vent-1: #3cdc6c; --aww-vent-2: #c7f03c; --aww-vent-3: #ffb21e; --aww-vent-4: #ff5a1e; --aww-vent-5: #d11fd1; --aww-vent-inconnu: #9aa;
   --aww-vigilance-jaune: #ffd60a; --aww-vigilance-orange: #ff8a00; --aww-vigilance-rouge: #e3001b;
@@ -36,12 +35,16 @@ html[data-skin="redesign"] {
   --aww-esp-a: #c62828; --aww-esp-b: #ad1457; --aww-esp-c: #6a1b9a; --aww-esp-d: #1e88e5; --aww-esp-e: #43a047; --aww-esp-autre: #64b5f6; --aww-esp-rtba: #ff3b30; --aww-esp-zone-p: #d81b60; --aww-esp-zone-r: #8e24aa; --aww-esp-zone-d: #fb8c00; --aww-esp-siv: #66bb6a; --aww-esp-rmz: #00acc1; --aww-esp-tmz: #7e57c2;
 }
 
+/* Classes d'espace dans la coupe (écran). Sombre : sur fond #090E14 ; clair et plein soleil : sur fond blanc. Contraste 3:1 au moins (tracé, pas du texte). La classe D est bleue, la zone D (--aww-esp-zone-d) orange : deux couleurs distinctes. */
+html[data-skin="redesign"] { --aww-coupe-a: #FF6B63; --aww-coupe-c: #8C9BFF; --aww-coupe-d: #4DA3FF; --aww-coupe-e: #5FD07A; --aww-coupe-g: #93A4B5; }
+html[data-skin="redesign"][data-theme="light"] { --aww-coupe-a: #C62828; --aww-coupe-c: #3949AB; --aww-coupe-d: #0A5BC4; --aww-coupe-e: #2E7D32; --aww-coupe-g: #5F7185; }
+
 /* 2) COMPOSANTS — préfixe .aww-, uniquement des jetons */
 .aww-ico { width: 24px; height: 24px; flex: none; }
 .aww-surface { background: var(--aww-panneau); color: var(--aww-texte); font: 400 var(--aww-fs-4)/1.45 var(--aww-ff); }
 .aww-frame { border: var(--aww-trait) solid var(--aww-ligne-forte); border-top: 3px double var(--aww-ligne-forte); }   /* double trait de marge (carte OACI) */
 .aww-label { font: 700 var(--aww-fs-2)/1.2 var(--aww-ff); color: var(--aww-texte-2); letter-spacing: .04em; text-transform: uppercase; }
-.aww-num { font-family: var(--aww-ff-mono); font-variant-numeric: tabular-nums; }
+.aww-num { font-family: var(--aww-ff-mono); font-weight: 400; font-variant-numeric: tabular-nums; }   /* Mono : 400 seulement ; un chiffre en gras utilise B612 700 + tabular-nums */
 .aww-h1 { font: 700 var(--aww-fs-7)/1.1 var(--aww-ff); margin: 0; } .aww-h2 { font: 700 var(--aww-fs-6)/1.15 var(--aww-ff); margin: 0; } .aww-h3 { font: 700 var(--aww-fs-5)/1.2 var(--aww-ff); margin: 0; }
 .aww-muted { color: var(--aww-texte-2); }
 
@@ -59,11 +62,11 @@ html[data-skin="redesign"] {
 /* tuile de chiffre (vent, visibilité, QNH…) */
 .aww-tile { background: var(--aww-panneau); border: var(--aww-trait) solid var(--aww-ligne); padding: var(--aww-sp-2) var(--aww-sp-3); min-width: 0; }
 .aww-tile__label { font: 700 var(--aww-fs-2)/1.2 var(--aww-ff); color: var(--aww-texte-2); }
-.aww-tile__value { font: 700 var(--aww-fs-7)/1.1 var(--aww-ff-mono); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.aww-tile__value { font: 700 var(--aww-fs-7)/1.1 var(--aww-ff); font-variant-numeric: tabular-nums; margin-top: 2px; }
 .aww-tile__unit { font: 400 var(--aww-fs-3) var(--aww-ff-mono); color: var(--aww-texte-2); margin-left: var(--aww-sp-1); }
 
 /* catégorie de vol : toujours le MOT dans la pastille, jamais la couleur seule */
-.aww-cat { display: inline-block; padding: 2px var(--aww-sp-2); border-radius: var(--aww-r-0); font: 700 var(--aww-fs-3)/1.3 var(--aww-ff-mono); color: var(--aww-cat-texte); background: var(--aww-ligne-forte); }
+.aww-cat { display: inline-block; padding: 2px var(--aww-sp-2); border-radius: var(--aww-r-0); font: 700 var(--aww-fs-3)/1.3 var(--aww-ff); color: var(--aww-cat-texte); background: var(--aww-ligne-forte); }
 .aww-cat[data-cat="VFR"] { background: var(--aww-cat-vfr); } .aww-cat[data-cat="MVFR"] { background: var(--aww-cat-mvfr); }
 .aww-cat[data-cat="IFR"] { background: var(--aww-cat-ifr); } .aww-cat[data-cat="LIFR"] { background: var(--aww-cat-lifr); }
 
@@ -94,14 +97,16 @@ html[data-skin="redesign"] {
 .aww-tabs::after { content: ''; flex: 0 0 28px; position: sticky; right: 0; margin-left: -28px; background: linear-gradient(to right, transparent, var(--aww-fond-onglets, var(--aww-fond))); pointer-events: none; }   /* fondu : il reste des onglets à droite */
 .aww-tab { flex: none; min-height: var(--aww-cible); padding: 0 var(--aww-sp-4); border: 0; border-bottom: 3px solid transparent; background: none; color: var(--aww-texte-2); font: 700 var(--aww-fs-3)/1 var(--aww-ff); cursor: pointer; }
 .aww-tab[aria-selected="true"] { color: var(--aww-texte); border-bottom-color: var(--aww-action); }
-.aww-tab__n { margin-left: 6px; padding: 1px 6px; background: var(--aww-attention); color: var(--aww-attention-texte); font: 700 var(--aww-fs-2) var(--aww-ff-mono); }
+.aww-tab__n { margin-left: 6px; padding: 1px 6px; background: var(--aww-attention); color: var(--aww-attention-texte); font: 700 var(--aww-fs-2) var(--aww-ff); }
 
 /* navigation : barre du bas (téléphone), rail à gauche (iPad, Mac). « Préparer » : plein, pas orange */
 .aww-nav { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--aww-panneau); border-top: 3px double var(--aww-ligne-forte); padding-bottom: env(safe-area-inset-bottom, 0); }
 .aww-nav__item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: 6px 2px; color: var(--aww-texte); font: 700 var(--aww-fs-1)/1.1 var(--aww-ff); text-decoration: none; border: 0; background: none; cursor: pointer; }
 .aww-nav__item[aria-current="page"] { background: var(--aww-action); color: var(--aww-action-texte); }
-.aww-nav__item--principal { background: var(--aww-bleu); color: var(--aww-fond); }
-.aww-nav__item--principal[aria-current="page"] { background: var(--aww-action); color: var(--aww-action-texte); }
+.aww-nav__item--principal { position: relative; outline: 2px solid var(--aww-bleu); outline-offset: -6px; }   /* forme : cadre dans la case, pas de fond ; plein seulement s'il est ouvert */
+.aww-nav__item--principal::before { content: ''; position: absolute; top: 4px; left: 50%; width: 16px; height: 4px; margin-left: -8px; background: var(--aww-bleu); }
+.aww-nav__item--principal[aria-current="page"] { outline-color: var(--aww-action-texte); }
+.aww-nav__item--principal[aria-current="page"]::before { background: var(--aww-action-texte); }
 @media (min-width: 701px) { .aww-nav { position: fixed; inset: 0 auto 0 0; width: 84px; grid-template-columns: 1fr; grid-auto-rows: min-content; align-content: start; border-top: 0; border-right: 3px double var(--aww-ligne-forte); } }
 
 /* feuille du bas (3 hauteurs) : la poignée est toujours visible */

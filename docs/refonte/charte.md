@@ -87,13 +87,13 @@ Minimum exigé : 4,5:1 pour le texte, 3:1 pour les bordures de champ. Tout est a
 
 ### Couleurs dessinées par le JavaScript (`AWW_col`)
 `skin.css` définit toutes les variables `--aww-coupe-*`, `--aww-vent-*`, `--aww-vigilance-*`, `--aww-notam-*`, `--aww-esp-*`, `--aww-zone-*`, etc. attendues par `theme.js`. **Pour l'instant** seules celles de la **coupe** (fond, texte, axe, grille, trait) et le **relief** suivent la charte ; les autres reprennent **exactement** les valeurs de l'ancien graphisme (aucune régression). Leur reprise détaillée se fera avec les maquettes des calques (J3).
-**Non définies volontairement** : `--aww-coupe-a`, `-c`, `-d`, `-e`, `-g` (partagées avec le PDF, que Technique doit d'abord séparer ; le PDF garde ses couleurs actuelles). Les valeurs lues par le JavaScript sont des couleurs simples (hex ou `rgba()`), jamais `var()` ni `color-mix()` : le canvas ne les comprend pas.
+**Coupe (écran seulement)** : `--aww-coupe-a`, `-c`, `-d`, `-e`, `-g` ont une valeur en sombre et en clair (contraste ≥ 5:1) ; le PDF garde ses couleurs d'origine. La **classe D** de la coupe est bleue et la **zone D** (`--aww-esp-zone-d`) orange : deux teintes distinctes. Les valeurs lues par le JavaScript sont des couleurs simples (hex ou `rgba()`), jamais `var()` ni `color-mix()` : le canvas ne les comprend pas.
 Quand le mode plein soleil change, l'application doit émettre l'événement `aww-theme` pour que `AWW_col` relise les valeurs.
 
 ## 4. Typographie
 
-Polices **libres (OFL)**, hébergées sur le site : **B612** (texte) et **B612 Mono** (chiffres, METAR/TAF, codes OACI). B612 a été dessinée pour les écrans de cockpit : formes ouvertes, `I`, `l`, `1` distincts. Licence : `redesign/assets/fonts/OFL.txt`.
-**Deux graisses par police au plus** : 400 et 700. Pas d'italique.
+Polices **libres (OFL)**, hébergées sur le site : **B612** (texte et chiffres en gras) et **B612 Mono** (METAR/TAF, codes OACI, en 400 seulement). B612 a été dessinée pour les écrans de cockpit : formes ouvertes, `I`, `l`, `1` distincts. Licence : `redesign/assets/fonts/OFL.txt`.
+**Fichiers** : B612 400 et 700, B612 Mono 400, tous du paquet `@fontsource/b612` et `@fontsource/b612-mono` version **5.3.1** (OFL-1.1, sous-ensemble latin). La Mono 700 a été retirée pour le poids ; un chiffre en gras utilise B612 700 avec `tabular-nums` (les chiffres de B612 ont la même largeur : mesuré). **Deux graisses par police au plus** : 400 et 700. Pas d'italique.
 
 | Jeton | Taille | Usage |
 |---|---|---|
@@ -139,7 +139,7 @@ Règles :
 | `.aww-table` | tableau à points | libellé à gauche en gris, valeur à droite, chasse fixe |
 | `.aww-seg` | barre segmentée | catégories le long de la route |
 | `.aww-tabs` / `.aww-tab` / `__n` | onglets du résultat | défilement horizontal, fondu à droite, pastille de nombre orange ; l'onglet actif doit être ramené dans la vue (JS) |
-| `.aww-nav` / `__item` | barre du bas (téléphone), rail à gauche dès 701 px | 5 rubriques ; « Préparer » = forme pleine (`--principal`), pas orange ; rubrique courante = `aria-current="page"` |
+| `.aww-nav` / `__item` | barre du bas (téléphone), rail à gauche dès 701 px | 5 rubriques ; « Préparer » = cadre bleu dans sa case et petit repère en haut (`--principal`), jamais un fond de couleur ; une seule case est pleine à la fois : la rubrique ouverte ; rubrique courante = `aria-current="page"` |
 | `.aww-feuille` + `__poignee` | feuille du bas à 3 hauteurs | poignée toujours visible ; hauteur réduite sous la barre du bas |
 | `.aww-btn` (`--primaire`, `--attention`) | boutons | 44 px mini ; un seul bouton primaire par écran |
 | `.aww-field`, `.aww-chip` | champ, puce | champ 16 px ; puce active = `aria-pressed="true"` |
@@ -156,7 +156,7 @@ Accessibilité : vrais `<button>`, `<a>`, `<input>` + `<label>` ; focus visible 
 ## 9. Performance
 
 - **Aucun `filter` ni `box-shadow`** dans la charte, et **jamais sur les icônes de la carte** : sous Safari, 650 icônes avec `drop-shadow` font tomber le zoom à 9 images/s (mesure de Technique, PR #84). Une icône qui a besoin d'un halo le dessine dans son SVG.
-- Polices : 4 fichiers WOFF2 (sous-ensemble latin), `font-display: swap`. Pas de police tierce chargée depuis un autre site (CSP).
+- Polices : 3 fichiers WOFF2 (sous-ensemble latin), `font-display: swap`. Pas de police tierce chargée depuis un autre site (CSP).
 - Le nouveau graphisme a **son propre budget**, polices comprises ; celui de l'ancien (340 Ko) ne bouge pas. Mesuré par `node tests/size_budget.mjs` : les polices WOFF2 y sont **comptées** (telles quelles, sans compression) avec `skin.css` compressé ; budget 80 Ko. Chiffres dans la PR.
 
 ## 10. Règles pour les autres équipes

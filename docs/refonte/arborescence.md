@@ -165,7 +165,12 @@ Sur iPad et Mac, la carte reste visible à côté du panneau : rien ne se rédui
 
 ### 3.6. Bandeaux généraux
 
-Une **zone de bandeaux** unique, au-dessus de la barre du bas (ou de la barre d'action sur l'écran Résultat) et au-dessus de la feuille réduite. Quand la feuille est à mi-écran ou en plein écran, le bandeau se pose sur le bas de la feuille, sans jamais couvrir la barre du bas. **Un seul bandeau à la fois** ; les autres attendent, et leur **nombre est affiché** (« +2 »). Ordre :
+Une **zone de bandeaux** unique, au-dessus de la barre du bas (ou de la barre d'action sur l'écran Résultat) et au-dessus de la feuille réduite. Quand la feuille est à mi-écran ou en plein écran, le bandeau se pose sur le bas de la feuille, sans jamais couvrir la barre du bas. **Un seul bandeau à la fois**, à deux conditions, car un pilote ne doit pas rater une alerte :
+
+1. le bandeau affiché dit **combien d'autres attendent** (« +1 ») ;
+2. l'alerte **« météo dégradée » prend tout de suite la place** d'un bandeau moins important déjà affiché (3, 4 ou 5). Celui-ci retourne en attente, il n'est ni fermé ni marqué comme lu.
+
+Ordre d'importance :
 
 | Ordre | Bandeau | Boutons gardés |
 |---|---|---|
@@ -471,6 +476,12 @@ Les nouveaux menus n'utilisent ni `#prep`, ni `#vol=`, ni `#access_token=` pour 
 | Contenu du briefing court (#55) | Voir partie 7 | Utilisateur |
 | Nom de l'onglet 4 | **Moi** | Pilotage, avis UX et Audit |
 | Pistes | Sous-rubrique de **Météo**, avec un lien dans la fiche d'un terrain | Pilotage, avis UX et Audit |
+| Voyage à plusieurs étapes | Sélecteur « Voyage · Étape n » avec le nombre d'alertes de chaque étape (3.4) | Pilotage, avis UX et Audit |
+| Choix d'un point sur la carte (iPhone) | Feuille réduite pendant le choix (3.5), **sous réserve que Technique confirme la faisabilité** | Pilotage, avis UX et Audit |
+| Bandeaux | Un seul à la fois, avec les deux conditions de la partie 3.6 | Pilotage, avis UX et Audit |
+| Photo du terrain d'arrivée | **Onglet Terrains > Arrivée** (6.5) | Pilotage, avis UX et Audit |
+
+Les choix du Pilotage sont réversibles.
 
 **Contrainte : les clés de stockage ne changent pas.** Toutes les clés `aww.*`, dont `aww.prep2.*`, gardent leur nom et leur format. La sauvegarde, la restauration, l'historique, les favoris, les minimums, les profils, les notes, les taxes et la check-list en dépendent. Même règle pour les caches `aww-history`, `aww-briefings`, `aww-tiles`, `aww-offline-vac` et `aww-om` (documents, cartes et dernière météo hors ligne). Un pilote doit pouvoir passer de l'ancien au nouveau graphisme, et revenir, sans rien perdre. Une nouvelle préférence prend une **nouvelle** clé, jamais une clé existante.
 
@@ -478,7 +489,6 @@ Les nouveaux menus n'utilisent ni `#prep`, ni `#vol=`, ni `#access_token=` pour 
 
 - Le **graphisme** (icônes, couleurs, formes des feuilles) : Graphisme, maquettes détaillées (J3).
 - Le **code** : l'intégration passe par `redesign/shell.js` (Technique), les identifiants actuels (`btn-prep`, `btn-hist`, `pf-*`) restent pour ne rien casser et garder l'ancien graphisme intact.
-- **Choix acceptés par l'Audit le 22/12, Graphisme peut encore réagir à J3** : le sélecteur d'étapes avec son nombre d'alertes (3.4), la feuille réduite pendant un choix sur la carte (3.5), un seul bandeau à la fois avec le nombre en attente (3.6), la photo d'arrivée déplacée de Sécurité vers Terrains (6.5).
 - **Mesure du succès** (à vérifier à J4 sur Mac puis iPhone) : parcours 5.1 en 6 clics ou moins ; aucune fonction du tableau introuvable en 3 clics, **contrôlé aussi avec l'inventaire indépendant de l'Audit** ; aucune fenêtre ne se superpose à une autre sur iPhone.
 
 ---

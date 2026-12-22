@@ -31,7 +31,7 @@ Trois interdits : pas d'ombre ni de filtre (voir § 9), pas d'emoji à la place 
 
 ## 3. Couleurs
 
-Trois modes, un seul jeu de noms (`--aww-…`). **Sombre** par défaut (poste de pilotage) ; **clair** = `html[data-theme="light"]` ; **plein soleil** = clair + `html[data-sun="1"]` (contraste maximal, bordures de 2 px, aucune transparence).
+Trois modes, un seul jeu de noms (`--aww-…`). **Réglage** (Moi › Réglages, décision de l'Audit/Pilotage du 22/12) : un choix à quatre états — **Clair, Sombre, Auto, Plein soleil** — avec un aperçu de chaque mode ; « Plein soleil » n'est donc pas un interrupteur caché. **Sombre** par défaut (poste de pilotage) ; **clair** = `html[data-theme="light"]` ; **plein soleil** = clair + `html[data-sun="1"]` (contraste maximal, bordures de 2 px, aucune transparence).
 
 | Rôle | `--aww-…` | Sombre | Clair | Plein soleil |
 |---|---|---|---|---|
@@ -87,6 +87,10 @@ Minimum exigé : 4,5:1 pour le texte, 3:1 pour les bordures de champ. Tout est a
 
 ### Couleurs dessinées par le JavaScript (`AWW_col`)
 `skin.css` définit toutes les variables `--aww-coupe-*`, `--aww-vent-*`, `--aww-vigilance-*`, `--aww-notam-*`, `--aww-esp-*`, `--aww-zone-*`, etc. attendues par `theme.js`. **Pour l'instant** seules celles de la **coupe** (fond, texte, axe, grille, trait) et le **relief** suivent la charte ; les autres reprennent **exactement** les valeurs de l'ancien graphisme (aucune régression). Leur reprise détaillée se fera avec les maquettes des calques (J3).
+**Trait de mesure A → B** (`--aww-coupe-trait`) : **blanc** en sombre, **encre `#0A1A2F`** en clair (`#000A1A` en plein soleil). Ce n'est ni un orange (réservé à l'attention), ni une couleur d'espace ou de catégorie de vol : un trait « règle », neutre, qui se distingue de toutes les teintes de la carte. Les points gardent leur contour blanc ; si un fond de carte le rend illisible, ajouter un liseré de la couleur opposée (Technique).
+
+**Texte dans les coupes** (SVG et canvas, nouveau graphisme) : **11 px au minimum**, jamais 8 ou 9 px ; étiquettes d'altitude et d'espaces en B612 Mono 400 à 11 ou 12 px, interligne 1,2 ; si l'étiquette ne tient pas, la raccourcir ou la mettre en légende plutôt que réduire la taille.
+
 **Coupe (écran seulement)** : `--aww-coupe-a`, `-c`, `-d`, `-e`, `-g` ont une valeur en sombre et en clair (contraste ≥ 5:1) ; le PDF garde ses couleurs d'origine. La **classe D** de la coupe est bleue et la **zone D** (`--aww-esp-zone-d`) orange : deux teintes distinctes. Les valeurs lues par le JavaScript sont des couleurs simples (hex ou `rgba()`), jamais `var()` ni `color-mix()` : le canvas ne les comprend pas.
 Quand le mode plein soleil change, l'application doit émettre l'événement `aww-theme` pour que `AWW_col` relise les valeurs.
 

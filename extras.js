@@ -523,7 +523,11 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 104, items: [
+  const NEWS = { v: 106, items: [
+    'Sur Safari, le zoom de la carte est plus fluide quand beaucoup de couches sont affichées.',
+    'Grob G120A : consommations et vitesses de croisière reprises du manuel de vol (53 L/h à 65 %, au lieu de 45). La vitesse utilisée au club reste à vérifier.',
+    'Verdict : « 2 branches sans altitude possible » s\'écrit correctement, sans parenthèse en trop.',
+    'Le guide d\'utilisation illustré est à jour : barre à 7 sections, Météo des terrains, Données, analyse des pistes, synthèse du briefing, coupe verticale et « Où voler ? », avec 40 captures refaites.',
     'Formulaire : si l\'heure choisie est déjà passée, « Aujourd\'hui » propose l\'heure pleine suivante et le dit. Le résumé précise « chargement 90 kg (pilote, passagers, bagages) » et le carburant.',
     '« Où voler ? » se règle directement dans son écran (jour, heure) et affiche une carte lisible par terrain sur téléphone.',
     'Météo des terrains : la frise du TAF a une légende de couleurs (VFR, MVFR, IFR expliqués), se lit au lecteur d\'écran, et la validité du TAF indique le jour.',

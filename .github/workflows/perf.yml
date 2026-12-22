@@ -1,0 +1,36 @@
+name: Fluidité (mesure)
+
+# mesure à la demande : images par seconde et saccades dans WebKit (moteur de Safari) sur un Mac, version actuelle comparée à une version de référence
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Version de référence (commit, branche ou étiquette)
+        default: origin/main
+
+permissions:
+  contents: read
+
+jobs:
+  perf:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Sites à comparer
+        env:
+          REF: ${{ github.event.inputs.ref || 'origin/main' }}
+        run: |
+          git worktree add --detach ../ref "$(git rev-parse --verify --end-of-options "$REF^{commit}")"
+          for d in . ../ref; do (cd $d && mkdir _site && cp -r index.html map.html *.js *.css *.json app.webmanifest icons lib data _site/); done
+      - name: Navigateurs
+        run: (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock playwright@1.65.1 && npx playwright install chromium webkit > /dev/null)
+      - name: Mesure WebKit (Safari)
+        run: |
+          for s in ../ref/_site _site; do BROWSER=webkit node tests/perf_fluidite.mjs $s || true; done
+          for s in ../ref/_site _site; do BROWSER=webkit MOBILE=1 node tests/perf_fluidite.mjs $s || true; done
+      - name: Mesure Chromium
+        run: for s in ../ref/_site _site; do node tests/perf_fluidite.mjs $s || true; done

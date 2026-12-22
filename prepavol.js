@@ -2143,7 +2143,7 @@
     for (const z of allZones) {
       const d = polyRouteDist(z.poly, pts);
       if (d > f.cor) continue;
-      zones.push({ z, d, crossed: d === 0, below: vOverlap(z), gap: vGap(z), act: /^[RD]$/.test(z.type) && !z.rtba ? zoneStatus(z, t0, t1, N.fir || []) : null });
+      zones.push({ z, d, crossed: d === 0, below: vOverlap(z), gap: vGap(z), noGround: /ASFC|AGL/i.test(z.upper || '') && zoneGround.get(z) === null, act: /^[RD]$/.test(z.type) && !z.rtba ? zoneStatus(z, t0, t1, N.fir || []) : null });
     }
     zones.sort((a, b) => (a.z.type + a.z.id).localeCompare(b.z.type + b.z.id));
     const rtba = zones.filter((x) => x.z.rtba).map((x) => {
@@ -2620,6 +2620,7 @@
     // zone P encore traversée à l'altitude prévue après le contournement : bloquant (#111), avec sa cause
     b.zones.filter((x) => x.crossed && x.below && x.z.type === 'P').forEach((x) => {
       const inside = [b.pts[0], b.pts[b.pts.length - 1]].some((q) => inPoly(q, x.z.poly)), n = (b.near || []).find((y) => y.z.id === x.z.id && y.m == null && y.d > 0);
+      if (x.noGround) return al.push(pZoneUnknown(x.z));   // sol inconnu sous une limite ASFC/AGL : on ne sait pas si le vol passe au-dessus (#111, Audit)
       al.push(`⛔ Zone interdite ${x.z.id} ${x.z.name} (${x.z.lower} – ${x.z.upper}) ${zoneCross(b.f.ft, x.gap, x.z.lower, x.z.upper)}${n ? ` (point ${n.at} à ${n.d.toFixed(1).replace('.', ',')} NM de la zone : trop près pour la contourner)` : ''} — ${inside ? 'départ ou arrivée dans la zone : accord du gestionnaire nécessaire' : n ? 'changer d\'altitude ou de point de sortie' : 'contourner ou changer d\'altitude'}.`);
     });
     // contournement à marge réduite (point de la route à moins de 2 NM de la zone) : le dire, la marge habituelle est 2 NM
@@ -2934,6 +2935,8 @@
   console.assert(cgVerdict('out', 'ok') === 'out' && cgVerdict('ok', 'out') === 'out' && cgVerdict('unknown', 'ok') === 'unknown' && cgVerdict('ok', 'ok') === 'ok', 'cgVerdict');
   console.assert((() => { const pick = (st, wh, wa, n) => (st || wh ? 2 : wa || n > 12 ? 1 : 0); return pick(1, 0, 0, 1) === 2 && pick(0, 0, 1, 1) === 1 && pick(0, 0, 0, 3) === 0; })(), 'verdict niveaux');
   // zone dans la marge de 500 ft du calcul : dire « survolée » ou « passée dessous », pas « traversée » (le niveau d'alerte ne change pas, #108)
+  const pZoneUnknown = (z) => `⛔ Zone interdite ${z.id} ${z.name} (${z.lower} – ${z.upper}) : relief indisponible, impossible de vérifier si le vol passe au-dessus — relancer la préparation.`;
+  console.assert(pZoneUnknown({ id: 'P 204', name: 'L PAU', lower: 'SFC', upper: '500ft ASFC' }) === '⛔ Zone interdite P 204 L PAU (SFC – 500ft ASFC) : relief indisponible, impossible de vérifier si le vol passe au-dessus — relancer la préparation.', 'pZoneUnknown');
   function zoneCross(ft, gap, lower, upper) {
     if (gap > 0) return `survolée à ${ft} ft, ${gap} ft seulement au-dessus de sa limite (${upper})`;
     if (gap < 0) return `passée dessous à ${ft} ft, ${-gap} ft seulement sous sa base (${lower})`;

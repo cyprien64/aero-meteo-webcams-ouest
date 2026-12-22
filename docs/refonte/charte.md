@@ -169,7 +169,7 @@ Accessibilité : vrais `<button>`, `<a>`, `<input>` + `<label>` ; focus visible 
 - **Boutons de carte** : Couches, Outils puis zoom + / − dans une même colonne, en haut à droite, 44 px.
 - **Heures** : toujours suivies de **Z** (UTC) ou de **loc.** ; jamais une heure nue.
 - **Nombre d'alertes** : une seule définition partout = Dégradations + Vigilance (l'onglet Sécurité). Ce total est celui de l'onglet Sécurité et de la ligne « n alertes dont n bloquante » sous le verdict. **La pastille d'étape sépare les deux nombres : bloquantes d'abord, puis les autres** (« ⛔ 1 · ⚠ 8 » ; une étape sans alerte bloquante n'affiche que « ⚠ n »), pour qu'on ne lise jamais « 9 alertes bloquantes ».
-- **Vent traversier** : règle actuelle du site, sans seuil nouveau. La limite est le minimum personnel du pilote s'il l'a réglé, sinon le vent traversier démontré de l'avion (`crossWinds`, `prepavol.js`). Orange au-delà, aucune couleur en dessous.
+- **Vent traversier** (règle du site, UX #106) : **orange** quand le pire cas atteint **80 % du vent traversier démontré de l'avion** ou dépasse le minimum personnel du pilote ; **alerte bloquante** (⛔, rouge) quand le vent, **rafales comprises**, dépasse ce minimum. En dessous : aucune couleur. Dans la fiche d'un terrain, un traversier sans minimum réglé et sous 80 % du démontré n'a pas de couleur.
 - **Catégories (METAR/TAF)** : 8 km ou moins de visibilité = MVFR (`map.js:420`) ; ne pas écrire « encore VFR » en dessous de 9 km.
 - **Alerte bloquante** : écrite une seule fois, en entier, dans la carte du verdict (jamais coupée) ; la synthèse y renvoie.
 - **Bandeau « Météo dégradée »** : sur les autres écrans, jamais sur l'écran Résultat (où elle s'affiche sous le verdict).

@@ -98,8 +98,13 @@ EN-TÊTE (toujours)  recherche (loupe sur iPhone) · pastille d'état avec l'heu
 | Appareil | Navigation principale | Navigation secondaire |
 |---|---|---|
 | **iPhone** (390 px) | Barre d'onglets en bas : Carte · Météo · **Préparer** · Moi · Aide. | Dans une rubrique : liste de sous-rubriques en haut (puces défilantes) ou en liste. Feuille du bas à 3 hauteurs (réduite, mi-écran, plein écran) pour la fiche et le résultat. |
-| **iPad** | Rail vertical à gauche (mêmes 5 entrées + libellés). | Panneau latéral à droite (fiche, résultat), la carte reste visible. |
-| **Mac** | Rail vertical à gauche, avec libellés. Raccourcis clavier (`/` recherche, `Échap` ferme). | Panneau latéral gauche ou droit ; le résultat peut occuper 2 colonnes. |
+| **iPad** | **Barre en haut** (mêmes 5 entrées + libellés). | Panneau latéral à droite (fiche, résultat), la carte reste visible. |
+| **Mac** | **Barre en haut**, avec libellés. Raccourcis clavier (`/` recherche, `Échap` ferme). | Panneau latéral gauche ou droit ; le résultat peut occuper 2 colonnes. |
+
+**Place du menu (style « Carte + ciel », choisi par l'utilisateur le 22/12).** Les 5 rubriques sont **au même endroit et dans le même ordre sur tous les écrans** d'un appareil :
+
+- **iPhone** : barre du bas, sur la Carte comme sur le ciel. Seule exception : l'écran Résultat, où la barre d'action la remplace (partie 3.3).
+- **iPad et Mac** : barre en haut, au milieu. Elle **flotte** au-dessus de la carte dans la rubrique Carte, et elle est **posée sur le ciel** dans les autres écrans. Elle remplace le rail à gauche prévu au départ, qui prenait de la place sur la carte.
 
 **En-tête (décidé avec Graphisme).** Sur iPhone : la recherche est une **loupe** qui s'étend au toucher ; l'**heure UTC est dans la pastille d'état** (« ✓ À jour · 14:05Z »). Sur iPad et Mac, la recherche reste un champ visible. L'heure UTC reste donc toujours affichée, et un clic sur la pastille ouvre « État des données ».
 
@@ -138,7 +143,7 @@ Dès qu'une étape est « Ne pas partir en l'état », le voyage entier l'est. L
 
 **Deux décisions prises avec Graphisme.**
 - **Onglets** : 6 onglets ne tiennent pas à 390 px. Choix : **défilement horizontal avec fondu**, l'onglet actif ramené dans la vue (un peu de JS côté Technique). On n'utilise pas « 4 onglets + Plus » : cela cacherait Sécurité, Terrains ou Radio, alors que le pilote lit le plus souvent Résumé → Météo → Sécurité → Route. Pour ne rien rater, la synthèse dit « 2 alertes → Sécurité » (lien) et l'onglet Sécurité garde sa pastille de nombre.
-- **Barre d'action** (PDF · Envoyer · Partager · Plus) : sur iPhone, elle **remplace la barre du bas** pendant l'écran Résultat, et une flèche en haut ramène à Préparer. Raison : on ne peut pas empiler la barre du bas, la feuille et la barre d'action. Sur iPad et Mac, le rail reste et la barre d'action est en tête du panneau.
+- **Barre d'action** (PDF · Envoyer · Partager · Plus) : sur iPhone, elle **remplace la barre du bas** pendant l'écran Résultat, et une flèche en haut ramène à Préparer. Raison : on ne peut pas empiler la barre du bas, la feuille et la barre d'action. Sur iPad et Mac, le menu du haut reste et la barre d'action est en tête du panneau.
 
 Les ex-« 8 boutons » et la rangée de boutons de l'onglet Sécurité se rangent par intention, dans « Plus » et dans les onglets :
 
@@ -196,6 +201,59 @@ Ordre d'importance :
 - Un chargement normal ne montre pas de bandeau : la pastille d'état dit « Chargement ». Un échec allume la pastille **et** montre le bandeau 4, pour garder « Réessayer » à portée.
 - Le bandeau de plantage garde ses styles en ligne et ne dépend pas de `redesign/` : il doit s'afficher même si le nouveau graphisme n'a pas pu se charger.
 - Bon vol !, Cockpit et Mode en vol en plein écran : seuls les bandeaux 1 et 2 s'affichent.
+
+---
+
+### 3.7. Ce qui se voit, écran par écran
+
+Demande de l'utilisateur (22/12) : **plus d'infos visibles**, sans surcharge. Listes dans l'ordre, pour un iPhone de 390 × 844. Si tout ne tient pas, on garde l'ordre et les derniers éléments descendent ; on ne réduit pas les textes. Tout est déjà calculé par le site.
+
+**Carte** (carte plein écran, panneaux flottants)
+
+| Moment | Contenu |
+|---|---|
+| Sans toucher | Recherche ; pastille d'état et heure UTC ; Couches, Outils, zoom ; terrains (code et lettre de catégorie) ; feuille : nuit aéronautique, alerte des favoris s'il y en a une, 3 terrains sur une ligne chacun (code, nom, vent avec rafales, catégorie), boutons Préparer, Où voler ?, Météo des terrains |
+| Feuille montée | Visibilité et plafond des terrains, autres favoris, dernier briefing (date seule) |
+| Derrière un appui | Fiche du terrain ; État des données |
+
+**Résultat** (ciel)
+
+| Moment | Contenu |
+|---|---|
+| Sans toucher | ‹ Modifier, trajet et date ; verdict et raisons ; météo dégradée s'il y a lieu ; nombre d'alertes ⛔ et ⚠ ; étapes ; 6 chiffres : départ et arrivée (locale et Z), durée et distance, carburant requis / à bord, masse au décollage / maximum, nuit aéronautique ; barre d'action |
+| Premier défilement | Synthèse (5 rubriques : nombre et première ligne) ; bande météo de la route ; chance VFR ; les 6 onglets, qui restent ensuite collés en haut |
+| Derrière un appui | Texte complet de chaque rubrique ; Emporter, Suivre, Varier |
+
+**Fiche d'un terrain** (ciel)
+
+| Moment | Contenu |
+|---|---|
+| Sans toucher | ‹ retour, ★ ; code, nom, catégorie et sa phrase, âge du METAR ; en grand et à égalité : vent, visibilité, plafond ; en moyen : QNH, température et rosée, altitude-densité ; temps présent ; piste la plus face au vent ; tendance ; minimums dépassés ; Partir d'ici, Y aller |
+| Premier défilement | TAF heure par heure ; toutes les pistes ; fréquences ; NOTAM (nombre et premier) ; webcam avec date et année |
+| Derrière un appui | METAR et TAF bruts, escale et PPR, taxes, SUP AIP, espaces, balises, vie pratique, liens, carte VAC, Comparer, Expliquer (IA) |
+
+- Une donnée absente s'écrit « non indiqué » ou « — » : jamais 0, jamais une valeur devinée.
+- Un METAR de plus de 90 min porte « ancien, à vérifier », comme aujourd'hui.
+- Sans METAR, la fiche montre les stations les plus proches, sans grands chiffres.
+- Aucune phrase qui résume ou promet la journée (« Journée VFR correcte… ») : le site ne la calcule pas.
+
+### 3.8. Le ciel
+
+Le fond de ciel est une information pour l'œil. Il ne doit jamais rassurer à tort.
+
+| Écran | Le ciel suit |
+|---|---|
+| Fiche d'un terrain | Le METAR de ce terrain, s'il a **90 min au plus** |
+| Résultat | La prévision du vol affiché, au **point le plus mauvais** de la route, à l'heure de passage |
+| Liste de plusieurs terrains, ou écran sans terrain ni vol | Neutre |
+
+- **L'heure compte aussi** : jour ou nuit au terrain affiché, ou à l'heure du vol.
+- **Sans donnée récente, le ciel est neutre**, de jour ou de nuit. Cela vaut aussi pour un METAR ancien, des nuages non indiqués ou un capteur en panne (`////`), une météo de route non calculée, et une ancienne préparation rouverte hors ligne. **Jamais un beau ciel par défaut.**
+- Un ciel clair demande une donnée qui le dit (CAVOK, SKC, NSC, ou prévision favorable sans nuages bas). « Aucun nuage détecté » par un capteur automatique (NCD) ne suffit pas.
+- S'il y a plusieurs phénomènes, on montre le plus gênant : orage, puis neige, pluie, brouillard ou brume, ciel couvert, quelques nuages, ciel clair.
+- **Le ciel ne parle que de météo.** Un beau ciel peut aller avec « Ne pas partir en l'état » (zone active, carburant…) : le verdict reste donc sur un panneau opaque, avec son symbole et ses mots.
+- L'information est toujours écrite. Le ciel est décoratif pour un lecteur d'écran, et son origine est indiquée en petit : « Ciel : METAR LFBP 16:50Z », « Ciel : prévision du vol » ou « Ciel neutre : pas de donnée récente ».
+- Thème plein soleil : pas de ciel, un fond uni.
 
 ---
 
@@ -474,7 +532,7 @@ Les nouveaux menus n'utilisent ni `#prep`, ni `#vol=`, ni `#access_token=` pour 
 2. En-tête : loupe + heure UTC dans la pastille (partie 3.2).
 3. Pastille d'état : symbole + mot, jamais la couleur seule.
 4. Onglets du résultat : défilement avec fondu, onglet actif ramené dans la vue.
-5. Barre d'action : remplace la barre du bas sur l'écran Résultat (iPhone).
+5. Barre d'action : remplace la barre du bas sur l'écran Résultat (iPhone). Sur iPad et Mac, le menu est en haut (partie 3.2).
 6. Feuille du bas à 3 hauteurs ; pastille avec le mot sur chaque carte de « Où voler ? ».
 
 **Règle des mots météo** (corrigée le 22/12 : la première version demandait à tort VFR / MVFR / IFR / LIFR sur « Où voler ? »). Le mot dit d'où vient l'information :
@@ -513,6 +571,8 @@ Sans minimum réglé ni avion choisi, le vent traversier s'affiche sans couleur.
 | Choix d'un point sur la carte (iPhone) | Feuille réduite pendant le choix (3.5), **sous réserve que Technique confirme la faisabilité** | Pilotage, avis UX et Audit |
 | Bandeaux | Un seul à la fois, avec les deux conditions de la partie 3.6 | Pilotage, avis UX et Audit |
 | Photo du terrain d'arrivée | **Onglet Terrains > Arrivée** (6.5) | Pilotage, avis UX et Audit |
+| Style | **« Carte + ciel »** : carte plein écran avec panneaux flottants pour Carte ; ciel et grands chiffres pour la météo, la fiche et le résultat ; plus d'infos visibles (3.7) | Utilisateur |
+| Règle du ciel | Partie 3.8 | Pilotage, remarque UX |
 
 Les choix du Pilotage sont réversibles.
 
@@ -532,3 +592,4 @@ Les choix du Pilotage sont réversibles.
 - L'audit du 20/12 ne contient que 4 captures, sans texte : les constats 3 à 6 sont lus sur ces images.
 - La règle « un seul bandeau à la fois » et la feuille réduite demandent du code dans `redesign/shell.js` : faisabilité à confirmer par Technique.
 - Les numéros de ligne sont ceux de `redesign` au 22/12/2026.
+- Les listes de la partie 3.7 n'ont pas encore été essayées en maquette : la place réelle à 390 px est à vérifier.

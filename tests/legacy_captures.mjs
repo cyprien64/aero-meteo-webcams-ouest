@@ -1,6 +1,6 @@
 // Captures de l'ancien graphisme (LEGACY) : la refonte ne doit pas changer une seule image de l'ancien site.
 // Usage : node tests/legacy_captures.mjs <dossier des images> ref=<site de référence> nom=<site>[?requête] …
-//   Chaque site est photographié ; chaque série est comparée à la première (ref), image par image, au pixel près (bruit de rendu toléré : 40 pixels au plus, écart 8/255 au plus). Échec (code 1) au moindre écart.
+//   Chaque site est photographié ; chaque série est comparée à la première (ref), image par image, au pixel près, sans tolérance. Échec (code 1) au moindre écart.
 // 10 écrans × 1440 et 390 px × thèmes clair et sombre = 40 images. Écrans : carte (toutes les couches), formulaire, Météo des terrains, Données, Où voler ?,
 //   fiche LFBP (analyse des pistes et rose du vent, puis frise TAF), coupe A → B de la carte, résultat Pau → Biarritz (résumé, puis coupe verticale de la route).
 // Rendu figé : heure fixe, animations coupées, Open-Meteo « limite atteinte » (429), tout site extérieur coupé, fonds de carte unis.
@@ -43,9 +43,6 @@ function pixDiff(a, b) {
   return { n, max };
 }
 console.assert(JSON.stringify(pixDiff(solid([1, 2, 3]), solid([1, 2, 5]))) === '{"n":65536,"max":2}' && pixDiff(TILE, TILE).n === 0, 'pixDiff');
-// bruit de rendu toléré (CI : quelques pixels d'antialiasing qui varient d'un lancement à l'autre, ex. bord d'une icône sur la carte) ;
-// un changement de couleur, même d'une unité, touche tout un élément : des centaines de pixels, toujours détecté
-const NOISE_PX = 40, NOISE_LVL = 8;
 const SCENES = 10;
 const b64 = (s) => Buffer.from(s, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 // « nom=dossier?requête » → { name, dir, query }
@@ -57,7 +54,9 @@ console.assert(withQuery('map.html', '?skin=legacy') === 'map.html?skin=legacy' 
 
 let pw;
 try { pw = await import('playwright'); } catch { pw = await import('playwright-core'); }
-const browser = await pw.chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+// CHROMIUM_PATH : Chromium à utiliser (local) ; CHROMIUM_ARGS : options de lancement (essais de rendu stable en CI)
+const browser = await pw.chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args: (process.env.CHROMIUM_ARGS || '').split(/\s+/).filter(Boolean) });
+if (process.env.CHROMIUM_ARGS) console.log(`options de Chromium : ${process.env.CHROMIUM_ARGS}`);
 
 async function shoot(site, port) {
   const server = createServer(async (req, res) => {
@@ -138,7 +137,16 @@ for (const [i, a] of SITES.entries()) {
 await browser.close();
 const [ref, ...others] = runs, bad = [];
 if (Object.keys(ref.shots).length !== SCENES * 4) bad.push(`référence incomplète (${Object.keys(ref.shots).length}/${SCENES * 4} images)`);
-for (const o of others) for (const k of Object.keys(ref.shots)) if (!o.shots[k] || (!o.shots[k].equals(ref.shots[k]) && ((d) => { if (d.n <= NOISE_PX && d.max <= NOISE_LVL) { console.log(`bruit toléré : ${o.site.name} ${k} (${d.n} px, écart ${d.max})`); return false; } console.log(`écart : ${o.site.name} ${k} (${d.n} px, écart max ${d.max})`); return true; })(pixDiff(o.shots[k], ref.shots[k])))) bad.push(`${o.site.name}${o.site.query} : ${k}`);
+// comparaison exacte ; l'écart mesuré (pixels, plus grand écart de couleur) n'est qu'une indication pour le diagnostic.
+// Une série qui photographie le même site que ref (ex. main2) dit si le rendu lui-même est stable : un écart y vient du navigateur, pas du graphisme.
+for (const o of others) {
+  const same = o.site.dir === ref.site.dir && o.site.query === ref.site.query;
+  for (const k of Object.keys(ref.shots)) {
+    if (o.shots[k] && o.shots[k].equals(ref.shots[k])) continue;
+    const d = o.shots[k] ? pixDiff(o.shots[k], ref.shots[k]) : null;
+    bad.push(`${o.site.name}${o.site.query} : ${k}${d ? ` (${d.n} px, écart max ${d.max}/255)` : ' (absente)'}${same ? ' ← même site que ref : RENDU INSTABLE' : ''}`);
+  }
+}
 for (const r of runs) r.errs.forEach((e) => bad.push(`${r.site.name}${r.site.query} : erreur JS ${e}`));
 console.log(bad.length ? `ÉCHEC : ancien graphisme modifié ou incomplet\n- ${bad.join('\n- ')}` : `OK : ${others.length} série(s) identique(s) à la référence, ${SCENES * 4} images chacune`);
 process.exit(bad.length ? 1 : 0);

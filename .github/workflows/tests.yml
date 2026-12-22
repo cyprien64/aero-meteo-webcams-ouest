@@ -4,6 +4,11 @@ name: Tests
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      chromium_args:
+        description: "Captures : options de lancement de Chromium (essais de rendu stable), vide par défaut"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -75,7 +80,7 @@ jobs:
   legacy-captures:
     if: github.base_ref == 'redesign' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 50   # l'installation de Chromium et de ses paquets système peut prendre 15 min sur ubuntu
     steps:
       - uses: actions/checkout@v7
         with:
@@ -92,11 +97,16 @@ jobs:
           done
           rm -rf ../ref/_site/data/live && cp -r data/live ../ref/_site/data/   # mêmes données en direct des deux côtés
 
+      - name: Navigateur Chromium (Playwright)
+        timeout-minutes: 25
+        run: (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock playwright@1.65.1 && npx playwright install --with-deps chromium > /dev/null)
+
       - name: Captures de l'ancien graphisme (10 écrans dont fiche, rose, frise TAF et coupes ; 1440 et 390 px, clair et sombre)
         timeout-minutes: 20
-        run: |
-          (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock playwright@1.65.1 && npx playwright install --with-deps chromium > /dev/null)
-          node tests/legacy_captures.mjs captures ref=../ref/_site branche=_site 'legacy=_site?skin=legacy' 'retour=_site?skin=legacy'
+        env:
+          CHROMIUM_ARGS: ${{ inputs.chromium_args }}
+        # main2 : le site de main photographié une 2e fois ; s'il diffère de ref, c'est le rendu qui est instable, pas le graphisme
+        run: node tests/legacy_captures.mjs captures ref=../ref/_site main2=../ref/_site branche=_site 'legacy=_site?skin=legacy' 'retour=_site?skin=legacy'
 
       - name: Captures (pour regarder un écart)
         if: always()

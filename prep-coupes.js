@@ -10,15 +10,19 @@
   // ================================================================== coupe verticale
   // couleurs des espaces par classe, proches des cartes OACI / applications de navigation
   const skinCol = window.AWW_col;   // couleur du nouveau graphisme (variable CSS --aww-…) ou celle d'origine (theme.js)
-  const ASP_COL = { A: skinCol('--aww-coupe-a', '#d32f2f'), C: skinCol('--aww-coupe-c', '#3949ab'), D: skinCol('--aww-coupe-d', '#1e88e5'), E: skinCol('--aww-coupe-e', '#43a047'), G: skinCol('--aww-coupe-g', '#9e9e9e'), UNC: skinCol('--aww-coupe-g', '#9e9e9e') };
+  // couleurs d'origine des classes d'espace, gardées dans les données du profil (sg.color) : le PDF les dessine telles quelles et prep-docs.js les lit en hexadécimal
+  const ASP_COL = { A: '#d32f2f', C: '#3949ab', D: '#1e88e5', E: '#43a047', G: '#9e9e9e', UNC: '#9e9e9e' };
+  // à l'écran seulement : couleur du nouveau graphisme (--aww-coupe-a, -c, -d, -e, -g) si elle est définie, choisie au dessin
+  const aspCol = (k) => skinCol(`--aww-coupe-${k === 'UNC' ? 'g' : k.toLowerCase()}`, ASP_COL[k]);
+  console.assert(aspCol('D') === '#1e88e5' && aspCol('UNC') === '#9e9e9e', 'aspCol : couleurs d\'origine sans nouveau graphisme');
   function verticalProfile(profile, asp, zones, cruiseFt) {
     if (!profile.length) return null;
     const segs = [];
-    const add = (name, kind, lower, upper, color) => {
+    const add = (name, kind, lower, upper, color, cls = null) => {
       let cur = null;
       profile.forEach((pp, i) => {
         const inside = inPoly(pp.p, kind.poly);
-        if (inside && !cur) cur = { name, from: pp.along, to: pp.along, lower, upper, color, aglL: /ASFC|AGL/i.test(String(kind.lowerS)), aglU: /ASFC|AGL/i.test(String(kind.upperS)), ter: [], pts: [], lowerS: kind.lowerS, upperS: kind.upperS, freq: kind.freq };
+        if (inside && !cur) cur = { name, from: pp.along, to: pp.along, lower, upper, color, cls, aglL: /ASFC|AGL/i.test(String(kind.lowerS)), aglU: /ASFC|AGL/i.test(String(kind.upperS)), ter: [], pts: [], lowerS: kind.lowerS, upperS: kind.upperS, freq: kind.freq };
         if (inside) { cur.to = pp.along; cur.ter.push(pp.ft); cur.pts.push([pp.along, pp.ft]); }
         if ((!inside || i === profile.length - 1) && cur) { segs.push(cur); cur = null; }
       });
@@ -28,7 +32,7 @@
       const lo = parseAlt(s.lower), up = parseAlt(s.upper);
       if (lo === null || lo > 12000) continue;
       if (polyRouteDist(s.poly, profile.map((x) => x.p)) > 0) continue;
-      add(`${s.name} (${s.cls})`, { poly: s.poly, lowerS: s.lower, upperS: s.upper, freq: s.freq }, lo, Math.min(up ?? 12000, 12000), ASP_COL[s.cls] || '#9e9e9e');
+      add(`${s.name} (${s.cls})`, { poly: s.poly, lowerS: s.lower, upperS: s.upper, freq: s.freq }, lo, Math.min(up ?? 12000, 12000), ASP_COL[s.cls] || '#9e9e9e', ASP_COL[s.cls] ? s.cls : null);
     }
     for (const x of zones) {
       if (!x.crossed) continue;
@@ -87,13 +91,14 @@
     // espaces : polygone qui suit le relief quand la limite est en ASFC
     const conf = new Set(v.conflicts);
     const asp = v.segs.filter((sg) => sg.lower < top).map((sg) => {
+      const col = !lt && sg.cls ? aspCol(sg.cls) : sg.color;   // PDF (light) : couleur d'origine
       const pts = sg.pts.length > 1 ? sg.pts : [[sg.from - pad, sg.pts[0][1]], [sg.from + pad, sg.pts[0][1]]];
       const xs = pts.map(([a], k) => (k === 0 ? Math.max(0, a - pad) : k === pts.length - 1 ? Math.min(v.total, a + pad) : a));
       const up = pts.map(([, g], k) => `${X(xs[k]).toFixed(1)},${Y(sg.upper + (sg.aglU ? g : 0)).toFixed(1)}`), lo = pts.map(([, g], k) => `${X(xs[k]).toFixed(1)},${Y(sg.lower + (sg.aglL ? g : 0)).toFixed(1)}`).reverse();
       const x0 = X(xs[0]), x1 = X(xs[xs.length - 1]), lim = `${sg.lowerS || sg.lower} – ${sg.upperS || sg.upper}`;
-      const lbl = x1 - x0 > 60 ? `<text x="${(x0 + 3).toFixed(1)}" y="${(Y(Math.min(sg.upper + (sg.aglU ? Math.max(...sg.ter) : 0), top)) + 10).toFixed(1)}" font-size="9" fill="${sg.color}" font-weight="bold">${esc(sg.name.slice(0, Math.floor((x1 - x0) / 5.5)))}</text>`
-        + (x1 - x0 > 90 ? `<text x="${(x0 + 3).toFixed(1)}" y="${(Y(Math.min(sg.upper + (sg.aglU ? Math.max(...sg.ter) : 0), top)) + 20).toFixed(1)}" font-size="8" fill="${sg.color}">${esc(lim)}</text>` : '') : '';
-      return `<polygon points="${[...up, ...lo].join(' ')}" fill="${sg.color}" fill-opacity="${conf.has(sg) ? .3 : .14}" stroke="${conf.has(sg) ? '#ff3b30' : sg.color}" stroke-width="${conf.has(sg) ? 2 : 1}"><title>${esc(sg.name)} : ${esc(lim)}${sg.freq ? ' · ' + esc(sg.freq) : ''}</title></polygon>${lbl}`;
+      const lbl = x1 - x0 > 60 ? `<text x="${(x0 + 3).toFixed(1)}" y="${(Y(Math.min(sg.upper + (sg.aglU ? Math.max(...sg.ter) : 0), top)) + 10).toFixed(1)}" font-size="9" fill="${col}" font-weight="bold">${esc(sg.name.slice(0, Math.floor((x1 - x0) / 5.5)))}</text>`
+        + (x1 - x0 > 90 ? `<text x="${(x0 + 3).toFixed(1)}" y="${(Y(Math.min(sg.upper + (sg.aglU ? Math.max(...sg.ter) : 0), top)) + 20).toFixed(1)}" font-size="8" fill="${col}">${esc(lim)}</text>` : '') : '';
+      return `<polygon points="${[...up, ...lo].join(' ')}" fill="${col}" fill-opacity="${conf.has(sg) ? .3 : .14}" stroke="${conf.has(sg) ? '#ff3b30' : col}" stroke-width="${conf.has(sg) ? 2 : 1}"><title>${esc(sg.name)} : ${esc(lim)}${sg.freq ? ' · ' + esc(sg.freq) : ''}</title></polygon>${lbl}`;
     }).join('');
     // nuages (GRAMET : couches à plus de 50 %, en rouge clair si entre 0 et -15 °C) et isotherme 0 °C
     const g = b.gramet && !b.gramet.err ? b.gramet.cols : [];
@@ -152,7 +157,7 @@
       <div class="meta" id="pf-vpinfo${sfx}" style="min-height:2.6em">Survole ou touche la coupe pour voir le relief et les espaces à cet endroit (le point s'affiche aussi sur la carte). <button class="btn" id="pf-vp-big${sfx}">Agrandir</button></div>
       ${nt ? `<p class="meta">${nA != null ? `🌙 <b>Nuit aéronautique à partir de ${nA.toFixed(0)} NM</b>` : `☀️ Vol de jour : arrivée ${utc(b.eta)}, nuit aéro à ${esc(b.f.arr)} ${utc(nt.night)}`}${marg != null && marg > 0 ? ` — marge ${hhmm(marg)} : départ au plus tard ${utc(nt.latestDep)}` : ''}.</p>` : ''}
       <p class="meta"><span style="color:#ff2bd6">━</span> profil prévu${best ? ` · <span style="color:#2ecc40">╌</span> profil conseillé` : ''} · <span style="color:#4fc3f7">╌</span> isotherme 0 °C · nuages en gris (rouge clair : givrage possible) ·
-        espaces : <span style="color:${ASP_COL.A}">A</span> <span style="color:${ASP_COL.C}">C</span> <span style="color:${ASP_COL.D}">D</span> <span style="color:${ASP_COL.E}">E</span>, zones <span style="color:#ff3b30">AZBA</span> <span style="color:#d81b60">P</span> <span style="color:#8e24aa">R</span> <span style="color:#fb8c00">D</span> · contour rouge = traversé à l'altitude prévue · 📞 = appeler pour la clairance (5 NM avant). · <b>styles</b> : trait plein = prévu (modèle), pointillé = interpolé ou conseillé, ⚪ = observé (METAR) · <span style="color:#ffd60a">↑</span> vent du modèle à l'altitude prévue (kt) · <span style="color:#40a9ff">▮</span> précipitations (modèle)</p></div>
+        espaces : <span style="color:${aspCol('A')}">A</span> <span style="color:${aspCol('C')}">C</span> <span style="color:${aspCol('D')}">D</span> <span style="color:${aspCol('E')}">E</span>, zones <span style="color:#ff3b30">AZBA</span> <span style="color:#d81b60">P</span> <span style="color:#8e24aa">R</span> <span style="color:#fb8c00">D</span> · contour rouge = traversé à l'altitude prévue · 📞 = appeler pour la clairance (5 NM avant). · <b>styles</b> : trait plein = prévu (modèle), pointillé = interpolé ou conseillé, ⚪ = observé (METAR) · <span style="color:#ffd60a">↑</span> vent du modèle à l'altitude prévue (kt) · <span style="color:#40a9ff">▮</span> précipitations (modèle)</p></div>
       ${v.segs.length ? `<details><summary><b>Espaces et zones traversés</b> (${v.segs.length})</summary><table class="legs"><tr><th>Espace</th><th>De – à (NM)</th><th>Limites</th><th>Fréquence</th></tr>
         ${[...v.segs].sort((x, y) => x.from - y.from).map((sg) => `<tr${conf.has(sg) ? ' style="color:#ff6b6b;font-weight:bold"' : ''}><td style="text-align:left">${esc(sg.name)}</td><td>${Math.max(0, sg.from - pad).toFixed(0)} – ${Math.min(v.total, sg.to + pad).toFixed(0)}</td><td>${esc(sg.lowerS || sg.lower)} – ${esc(sg.upperS || sg.upper)}</td><td>${esc(sg.freq || '–')}</td></tr>`).join('')}</table></details>` : ''}`;
   }

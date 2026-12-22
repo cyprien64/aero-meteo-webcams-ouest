@@ -5,7 +5,7 @@
   const A = window.AWW, PV = A && A.prep;
   if (!PV) return;
   const {
-    $, CHECK_ITEMS, MODELS, MOUNTAIN_RULES, WXTXT, airfieldPhoto, alertsOf, pdfAlerts, checkKey, cutGeom, cutSvg, deadReckoning, destPt, diversions, download, drawGramet, esc, fuelLines, grametSummary, hhmm, histSave, icaoRoute, landmarksOf, latin, loadMargins, nightAlong, ogimetUrl, pnrEtp, r3, rad, radioCard, resolvePt, routeDist, routeMarks, semiCircular, store, tripCost, utc, verdict, vfrOf,
+    $, CHECK_ITEMS, MODELS, MOUNTAIN_RULES, WXTXT, airfieldPhoto, alertsOf, pdfAlerts, pdfVerdictAlerts, checkKey, cutGeom, cutSvg, deadReckoning, destPt, diversions, download, drawGramet, esc, fuelLines, grametSummary, hhmm, histSave, icaoRoute, landmarksOf, latin, loadMargins, nightAlong, ogimetUrl, pnrEtp, r3, rad, radioCard, resolvePt, routeDist, routeMarks, semiCircular, store, tripCost, utc, verdict, vfrOf,
   } = PV;
 
   // ================================================================== LOG EXCEL (modèle ACB rempli tel quel)
@@ -308,13 +308,13 @@
       doc.setFillColor(...col); doc.roundedRect(M, 52, 128, 58, 4, 4, 'F'); doc.setTextColor(255);
       doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.text(latin(['On peut partir', 'À surveiller', 'Ne pas partir en l\'état'][V.lv]), M + 6, 64);
       // toutes les raisons, sans phrase coupée : police réduite si elles sont nombreuses ; au-delà de la boîte, renvoi aux alertes
-      // les bloquantes (V.stop premières) en gras « BLOQUANT : » ; dans l'ordre, sans en sauter : ce qui ne tient pas est compté, bloquantes comprises
-      const reasons = V.all.length ? V.all : ['Aucune alerte importante détectée.'], room = e != null ? 28 : 33, bold = (i) => doc.setFont('helvetica', i < V.stop ? 'bold' : 'normal');
+      // ce qui rend le verdict rouge (V.red premières) en gras « BLOQUANT : » ; dans l'ordre, sans en sauter : ce qui ne tient pas est compté, bloquantes comprises
+      const reasons = V.all.length ? V.all : ['Aucune alerte importante détectée.'], room = e != null ? 28 : 33, bold = (i) => doc.setFont('helvetica', i < V.red ? 'bold' : 'normal');
       let fs = 9, lines = [];
-      for (; fs >= 7; fs -= 0.5) { doc.setFontSize(fs); lines = reasons.map((r, i) => { bold(i); return doc.splitTextToSize(latin((i < V.stop ? 'BLOQUANT : ' : '- ') + r), 116); }); if (lines.flat().length * fs * 0.45 <= room) break; }
+      for (; fs >= 7; fs -= 0.5) { doc.setFontSize(fs); lines = reasons.map((r, i) => { bold(i); return doc.splitTextToSize(latin((i < V.red ? 'BLOQUANT : ' : '- ') + r), 116); }); if (lines.flat().length * fs * 0.45 <= room) break; }
       doc.setFontSize(fs);
       let yy = 71, more = 0, moreStop = 0; const lh = fs * 0.45;
-      lines.forEach((ls, i) => { if (more || yy + ls.length * lh > 71 + room) { more++; if (i < V.stop) moreStop++; return; } bold(i); ls.forEach((l) => { doc.text(l, M + 6, yy); yy += lh; }); yy += 0.6; });
+      lines.forEach((ls, i) => { if (more || yy + ls.length * lh > 71 + room) { more++; if (i < V.red) moreStop++; return; } bold(i); ls.forEach((l) => { doc.text(l, M + 6, yy); yy += lh; }); yy += 0.6; });
       doc.setFont('helvetica', moreStop ? 'bold' : 'normal');
       if (more) doc.text(latin(`+ ${more} autre(s)${moreStop ? `, dont ${moreStop} BLOQUANT(S)` : ''} : voir « Points d'attention » (Briefing route).`), M + 6, 71 + room + 2);
       if (e != null) { doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text(latin(`Probabilité VFR : ${e} % (${b.ens.n} scénarios ECMWF)`), M + 6, 105); }
@@ -598,7 +598,9 @@
     newPage('portrait', 'BRIEFING ROUTE');
     const al = alertsOf(b);
     h2('Points d\'attention');
-    if (al.length) pdfAlerts(al).lines.forEach((l) => para(l.stop ? 'BLOQUANT : ' + l.t : '- ' + l.t, l.stop ? { color: [200, 0, 0], bold: true } : { color: [170, 40, 0] })); else para('Aucune alerte majeure détectée automatiquement.');
+    // ⛔ de la route, puis les autres raisons rouges du verdict (carburant, masse, centrage, branches impossibles, météo), puis les remarques
+    const V = verdict(b), why = V.all.slice(V.stop, V.red);
+    if (al.length || why.length) pdfAlerts([...al.filter((x) => /^⛔/.test(x)), ...why.map((r) => '⛔ ' + r), ...al.filter((x) => !/^⛔/.test(x))]).lines.forEach((l) => para(l.stop ? 'BLOQUANT : ' + l.t : '- ' + l.t, l.stop ? { color: [200, 0, 0], bold: true } : { color: [170, 40, 0] })); else para('Aucune alerte majeure détectée automatiquement.');
     if (b.night) para(`Coucher du soleil à ${b.f.arr} ${utc(b.night.set)} · nuit aéronautique ${utc(b.night.night)} · dernier décollage possible ${utc(b.night.latestDep)} pour arriver de jour.`, { size: 8.5, bold: true });
     if (b.changes) {
       h2(`Changements depuis le briefing du ${b.changes.since.toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`);
@@ -814,7 +816,14 @@
     });
     y += 2; para('Points d\'attention par étape', [0, 80, 130], 11, true);
     // bloquantes d'abord et toutes ; 6 alertes au plus par étape, le nombre manquant est dit
-    trip.forEach((b) => { const P = pdfAlerts(alertsOf(b), 6), ls = P.lines.map((l) => (l.stop ? 'BLOQUANT : ' : '') + l.t); if (P.more) ls.push(`+ ${P.more} autre(s) dans le briefing de l'étape`); para(`Étape ${b.stage} : ${ls.length ? ls.join(' | ') : 'aucune alerte majeure.'}`, ls.length ? [170, 40, 0] : [0, 0, 0], 8, P.lines.some((l) => l.stop)); });
+    // ce qui rend le verdict de l'étape rouge d'abord, en gras, jamais coupé (comme sa page de garde) ; puis 6 lignes au plus en tout, le nombre manquant est dit
+    trip.forEach((b) => {
+      const P = pdfVerdictAlerts(verdict(b), alertsOf(b), 6), red = P.lines.filter((l) => l.stop).map((l) => 'BLOQUANT : ' + l.t), rest = P.lines.filter((l) => !l.stop).map((l) => l.t);
+      if (P.more) rest.push(`+ ${P.more} autre(s) dans le briefing de l'étape`);
+      if (!red.length && !rest.length) { para(`Étape ${b.stage} : aucune alerte majeure.`, [0, 0, 0], 8); return; }
+      if (red.length) para(`Étape ${b.stage} : ${red.join(' | ')}`, [200, 0, 0], 8, true);
+      if (rest.length) para(`${red.length ? '' : `Étape ${b.stage} : `}${rest.join(' | ')}`, [170, 40, 0], 8);
+    });
     doc.setFontSize(7); doc.setTextColor(100); doc.text(latin('Briefing détaillé de chaque étape dans les pages suivantes. Outil d\'aide : la préparation réglementaire reste SOFIA / SIA / aviation.meteo.fr.'), M, 290);
     return doc.output('arraybuffer');
   }

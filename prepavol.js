@@ -2537,6 +2537,10 @@
     return { lines: [...stop.map((x) => ({ t: x.replace(/^⛔\s*/, ''), stop: true })), ...keep.map((t) => ({ t, stop: false }))], more: rest.length - keep.length };
   }
   console.assert((() => { const r = pdfAlerts(['vent fort', '⛔ R1', '⛔ R2', '⛔ ZRT', '⛔ P5'], 3); return r.lines.map((l) => l.t + (l.stop ? '!' : '')).join() === 'R1!,R2!,ZRT!,P5!' && r.more === 1; })(), 'pdfAlerts : 4 ⛔ sur 5 → les 4 d\'abord, aucune coupée');
+  // PDF : ce qui rend le verdict rouge (verdict().all[0..red[) écrit BLOQUANT, en premier, jamais coupé ; puis le reste des raisons et les alertes sans ⛔
+  const pdfVerdictAlerts = (V, al, max) => pdfAlerts([...V.all.map((r, i) => (i < V.red ? '⛔ ' : '') + r), ...al.filter((x) => !/^⛔/.test(x))], max);
+  console.assert((() => { const r = pdfVerdictAlerts({ all: ['R1', 'carburant insuffisant', 'masse > MTOW', 'vent traversier'], red: 3 }, ['⛔ R1', 'relief indisponible', 'vent indisponible'], 4);
+    return r.lines.map((l) => l.t + (l.stop ? '!' : '')).join() === 'R1!,carburant insuffisant!,masse > MTOW!,vent traversier' && r.more === 2; })(), 'pdfVerdictAlerts : rouges du verdict d\'abord, jamais coupées');
   function alertsOf(b) {
     const al = [];
     if (ZONES && ZONES.failed) al.push('⛔ Zones P / R / D non chargées (réseau) : contournement et traversées NON vérifiés. Relancer la préparation, ou vérifier sur la carte OACI.');
@@ -2906,7 +2910,7 @@
     if (cg === 'out') why.push('centrage hors limites'); else if (cg === 'unknown') warn.push('centrage non vérifié');
     const reasons = [...stop.map((x) => x.replace(/^⛔\s*/, '')), ...why, ...warn];
     const lv = stop.length || why.length ? 2 : warn.length || al.length > 12 ? 1 : 0;
-    return { lv, reasons: reasons.slice(0, 3), all: reasons, stop: stop.length, n: reasons.length };   // all / stop : page de garde du PDF (bloquantes d'abord)
+    return { lv, reasons: reasons.slice(0, 3), all: reasons, stop: stop.length, red: stop.length + why.length, n: reasons.length };   // PDF : les `red` premières de all rendent le verdict rouge
   }
   // centrage pour le verdict : hors limites (décollage ou atterrissage) → déconseillé, non vérifié → prudence
   function cgVerdict(dep, ldg) { return dep === 'out' || ldg === 'out' ? 'out' : dep === 'unknown' ? 'unknown' : 'ok'; }
@@ -4724,7 +4728,7 @@
   A.prepCalc = { legsPlan, climbExtra, massBalance, fuelLines, outsideHours, fuelAt };   // pour le vol de référence de tests/test_site.js
   // outils repris par prep-coupes.js, prep-envol.js et prep-docs.js (chargés juste après) ; VAC est chargé plus tard, d'où une fonction
   Object.assign(PV, {
-    $, airfieldPhoto, alertsOf, pdfAlerts, bearing, sourcesOf, callPoints, CHECK_ITEMS, checkKey, deadReckoning, destPt, distNm, diversions, download, esc, fuelLines, glideGaps, hhmm, histSave, icaoRoute, inPoly, isGrass, landmarksOf, latin, loadMargins, MODELS, MOUNTAIN_RULES, omFetch, parseAlt, pnrEtp, polyRouteDist, r3, rad, radioCard, resolvePt, routeDist, routeMarks, routePosAt, semiCircular, store, sunTimes, TAXI_L, tripCost, turnBacks, utc, vacAt, verdict, vfrOf, WXCOL, WXTXT,
+    $, airfieldPhoto, alertsOf, pdfAlerts, pdfVerdictAlerts, bearing, sourcesOf, callPoints, CHECK_ITEMS, checkKey, deadReckoning, destPt, distNm, diversions, download, esc, fuelLines, glideGaps, hhmm, histSave, icaoRoute, inPoly, isGrass, landmarksOf, latin, loadMargins, MODELS, MOUNTAIN_RULES, omFetch, parseAlt, pnrEtp, polyRouteDist, r3, rad, radioCard, resolvePt, routeDist, routeMarks, routePosAt, semiCircular, store, sunTimes, TAXI_L, tripCost, turnBacks, utc, vacAt, verdict, vfrOf, WXCOL, WXTXT,
     vac: () => VAC,
   });
 })();

@@ -482,7 +482,7 @@ Les nouveaux menus n'utilisent ni `#prep`, ni `#vol=`, ni `#access_token=` pour 
 | Écran | Orange | Rouge |
 |---|---|---|
 | Fiche d'un terrain (aucun avion choisi, `map.js:1179`) | – | Le pire cas dépasse le minimum personnel du pilote |
-| Résultat (`prepavol.js:3788`) | Le pire cas dépasse le minimum personnel, **ou** atteint 80 % du vent traversier démontré de l'avion | Le vent, rafales comprises, dépasse le minimum personnel |
+| Résultat (`prepavol.js:3789`) | Le pire cas dépasse le minimum personnel, **ou** atteint 80 % du vent traversier démontré de l'avion | Le vent, rafales comprises, dépasse le minimum personnel |
 
 Sans minimum réglé ni avion choisi, le vent traversier s'affiche sans couleur. Le vent démontré vient du manuel de vol : ce n'est pas une limite réglementaire, le texte doit continuer à le dire.
 

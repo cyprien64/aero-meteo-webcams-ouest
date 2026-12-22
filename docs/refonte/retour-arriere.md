@@ -33,7 +33,7 @@ Rien n'est supprimé dans les fichiers de l'ancien graphisme. Ainsi, aucune donn
 ## Comment c'est vérifié
 
 - **Test `legacy-captures`** dans `tests.yml`. Il tourne sur chaque PR vers `redesign`.
-  - 10 écrans × 2 largeurs × 2 thèmes = 40 images, comparées au pixel près à celles du dernier commit de `main`. Le bruit de rendu de la CI est toléré : au plus 40 pixels, chacun avec un écart d'au plus 8/255. Le plus petit vrai changement mesuré, une couleur décalée d'une unité, touche 86 pixels.
+  - 10 écrans × 2 largeurs × 2 thèmes = 40 images, comparées au pixel près, sans tolérance, à celles du dernier commit de `main`. Une série `main2` photographie `main` une seconde fois : un écart y signale un rendu instable, pas un changement de graphisme.
   - Les écrans : carte avec toutes les couches, formulaire, résultat, coupe de la route, Météo des terrains, Données, Où voler ?, fiche LFBP avec rose et frise TAF, coupe A → B de la carte.
   - Trois séries sont comparées :
     - la branche sans paramètre ;

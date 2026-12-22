@@ -788,6 +788,11 @@
     }
     return { pts: outPts, ids: outIds, detours, near };
   }
+  // #111 : bout à 1 NM de la zone A → A contournée à 0,8 NM ; la zone B plus loin sur la même branche garde ses 2 NM ; aucun point de la route dans A ni B
+  console.assert((() => { const sq = (x0, y0) => [[x0, y0], [x0, y0 + 4], [x0 + 4, y0 + 4], [x0 + 4, y0]].map(UNP), A = sq(0, 0), B = sq(14, 0.7), ob = [{ z: { id: 'A', name: 'a', poly: A } }, { z: { id: 'B', name: 'b', poly: B } }];
+    const r = avoidRoute([UNP([-1, 2]), UNP([30, 2.6])], ['S', 'E'], ob, 2), dA = r.detours.filter((d) => d.around === 'A a'), dB = r.detours.filter((d) => d.around === 'B b');
+    const hd = (d, Z) => hullDist(P(d.p), hull(Z.map(P))), inside = r.pts.slice(1).some((p, i) => { for (let k = 0; k <= 50; k++) { const a = P(r.pts[i]), b = P(p), q = [a[0] + (b[0] - a[0]) * k / 50, a[1] + (b[1] - a[1]) * k / 50]; if ([A, B].some((Z) => inPolyXY(q[0], q[1], Z.map(P)))) return true; } return false; });
+    return dA.length && dB.length && dA.every((d) => Math.abs(hd(d, A) - 0.8) < 0.05) && dB.every((d) => hd(d, B) > 1.9) && !inside && r.near.length === 1 && r.near[0].z.id === 'A'; })(), 'avoidRoute : marge réduite pour la seule zone proche du bout de branche');
   function townNear(p, towns) {   // ville la plus proche (cadre de ~6 NM)
     let t = null;
     for (const [n, la, lo] of towns) { if (Math.abs(la - p[0]) > .1 || Math.abs(lo - p[1]) > .14) continue; const d = distNm(p, [la, lo]); if (!t || d < t.d) t = { n, d }; }
@@ -2615,7 +2620,7 @@
     // zone P encore traversée à l'altitude prévue après le contournement : bloquant (#111), avec sa cause
     b.zones.filter((x) => x.crossed && x.below && x.z.type === 'P').forEach((x) => {
       const inside = [b.pts[0], b.pts[b.pts.length - 1]].some((q) => inPoly(q, x.z.poly)), n = (b.near || []).find((y) => y.z.id === x.z.id && y.m == null && y.d > 0);
-      al.push(`⛔ Zone interdite ${x.z.id} ${x.z.name} (${x.z.lower} – ${x.z.upper}) ${zoneCross(b.f.ft, x.gap, x.z.lower, x.z.upper)}${n ? ` (point ${n.at} à ${n.d.toFixed(1).replace('.', ',')} NM de la zone : trop près pour la contourner)` : ''} — ${inside ? 'départ ou arrivée dans la zone : accord du gestionnaire nécessaire' : 'contourner ou changer d\'altitude'}.`);
+      al.push(`⛔ Zone interdite ${x.z.id} ${x.z.name} (${x.z.lower} – ${x.z.upper}) ${zoneCross(b.f.ft, x.gap, x.z.lower, x.z.upper)}${n ? ` (point ${n.at} à ${n.d.toFixed(1).replace('.', ',')} NM de la zone : trop près pour la contourner)` : ''} — ${inside ? 'départ ou arrivée dans la zone : accord du gestionnaire nécessaire' : n ? 'changer d\'altitude ou de point de sortie' : 'contourner ou changer d\'altitude'}.`);
     });
     // contournement à marge réduite (point de la route à moins de 2 NM de la zone) : le dire, la marge habituelle est 2 NM
     const nm1 = (x) => x.toFixed(1).replace('.', ',');

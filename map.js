@@ -1834,9 +1834,9 @@
   };
   function aspColor(v) {
     if (v.rtba) return skinCol('--aww-esp-rtba', '#ff3b30');
-    if (v.kind === 'P') return skinCol('--aww-esp-p', '#d81b60');
-    if (v.kind === 'R') return skinCol('--aww-esp-r', '#8e24aa');
-    if (v.kind === 'D') return skinCol('--aww-esp-d', '#fb8c00');
+    if (v.kind === 'P') return skinCol('--aww-esp-zone-p', '#d81b60');
+    if (v.kind === 'R') return skinCol('--aww-esp-zone-r', '#8e24aa');
+    if (v.kind === 'D') return skinCol('--aww-esp-zone-d', '#fb8c00');
     if (v.kind === 'SIV') return skinCol('--aww-esp-siv', '#66bb6a');
     if (v.kind === 'RMZ') return skinCol('--aww-esp-rmz', '#00acc1');
     if (v.kind === 'TMZ') return skinCol('--aww-esp-tmz', '#7e57c2');

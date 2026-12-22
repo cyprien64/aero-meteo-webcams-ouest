@@ -81,7 +81,8 @@
   function cutSvg(v, b, opts = {}) {
     if (!v) return '';
     const { W, H, L, R, T, B } = CUT, { opt, top, X, Y } = cutGeom(v, b), lt = opts.light;
-    const C = { bg: skinCol('--aww-coupe-fond', lt ? '#fff' : '#0d1b2a'), txt: skinCol('--aww-coupe-texte', lt ? '#222' : '#fff'), ax: skinCol('--aww-coupe-axe', lt ? '#456' : '#9bd'), grid: skinCol('--aww-coupe-grille', lt ? '#000' : '#fff') };
+    // light : version du PDF (prep-docs.js), sans graphisme : couleurs fixes ; à l'écran, couleurs du nouveau graphisme s'il les définit
+    const C = lt ? { bg: '#fff', txt: '#222', ax: '#456', grid: '#000' } : { bg: skinCol('--aww-coupe-fond', '#0d1b2a'), txt: skinCol('--aww-coupe-texte', '#fff'), ax: skinCol('--aww-coupe-axe', '#9bd'), grid: skinCol('--aww-coupe-grille', '#fff') };
     const pad = v.total / Math.max(1, v.profile.length - 1) / 2;
     // espaces : polygone qui suit le relief quand la limite est en ASFC
     const conf = new Set(v.conflicts);

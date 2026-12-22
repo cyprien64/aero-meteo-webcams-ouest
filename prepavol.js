@@ -716,17 +716,31 @@
 
   // ================================================================== évitement des zones interdites
   // Graphe de visibilité autour des enveloppes convexes (marge 2 NM) des zones à éviter, puis plus court chemin.
+  // enveloppe d'une zone élargie de m NM (octogone autour de chaque sommet)
+  function marginHull(poly, m) { const pts = []; for (const v of poly) { const [x, y] = P(v); for (let a = 0; a < 360; a += 45) pts.push([x + m * Math.cos(rad(a)), y + m * Math.sin(rad(a))]); } return hull(pts); }
+  const hullDist = (q, h) => (inPolyXY(q[0], q[1], h) ? 0 : Math.min(...h.map((a, k) => { const b = h[(k + 1) % h.length]; return segDistXY(q[0], q[1], a[0], a[1], b[0], b[1]).d; })));
+  // bout de branche dans la marge d'une zone (#111) : zone gardée, marge réduite à 80 % de la distance du bout à l'enveloppe des sommets, pour cette zone et cette branche ;
+  // bout dans la zone elle-même ou à moins de 0,5 NM de son enveloppe : pas de détour promis (l'alerte ⛔ « zone interdite traversée » prend le relais)
+  function legMargin(raw, h0, ends, margin) {
+    if (ends.some((q) => inPolyXY(q[0], q[1], raw))) return { skip: true, d: 0 };
+    const d = Math.min(...ends.map((q) => hullDist(q, h0)));
+    return d < 0.5 ? { skip: true, d } : { m: Math.min(margin, 0.8 * d), d };
+  }
+  console.assert((() => { const sq = [[0, 0], [0, 4], [4, 4], [4, 0]], cv = [[0, 0], [0, 4], [1, 4], [1, 1], [3, 1], [3, 4], [4, 4], [4, 0]];
+    const a = legMargin(sq, sq, [[-1, 2], [-9, 2]], 2), b = legMargin(cv, hull(cv), [[2, 3], [2, 9]], 2), c = legMargin(sq, sq, [[-0.1, 2], [-9, 2]], 2), d = legMargin(sq, sq, [[1, 1], [-9, 2]], 2);
+    return Math.abs(a.m - 0.8) < 1e-9 && !a.skip && b.skip && b.d === 0 && c.skip && d.skip && d.d === 0; })(), 'legMargin : 1 NM → 0,8 NM ; creux d\'une zone concave ; 0,1 NM ; dans la zone');
   function avoidRoute(userPts, userIds, obstacles, margin = 2) {
-    const polys = obstacles.map((o) => {
-      const pts = [];
-      for (const v of o.z.poly) { const [x, y] = P(v); for (let a = 0; a < 360; a += 45) pts.push([x + margin * Math.cos(rad(a)), y + margin * Math.sin(rad(a))]); }
-      return { o, h: hull(pts) };
-    });
-    const outPts = [userPts[0]], outIds = [userIds[0]], detours = [];
+    const polys = obstacles.map((o) => { const raw = o.z.poly.map(P); return { o, raw, h0: hull(raw), h: marginHull(o.z.poly, margin) }; });
+    const outPts = [userPts[0]], outIds = [userIds[0]], detours = [], near = [];
     let dt = 0;
     for (let i = 0; i < userPts.length - 1; i++) {
       const s = P(userPts[i]), e = P(userPts[i + 1]);
-      const rel = polys.filter((p) => !inPolyXY(s[0], s[1], p.h) && !inPolyXY(e[0], e[1], p.h));
+      const rel = polys.map((p) => {
+        const ends = [s, e].filter((q) => inPolyXY(q[0], q[1], p.h)); if (!ends.length) return p;
+        const lm = legMargin(p.raw, p.h0, ends, margin), at = inPolyXY(s[0], s[1], p.h) && hullDist(s, p.h0) <= lm.d ? userIds[i] : userIds[i + 1];
+        near.push({ z: p.o.z, at, d: lm.d, m: lm.m ?? null });
+        return lm.skip ? null : { ...p, h: marginHull(p.o.z.poly, lm.m) };
+      }).filter(Boolean);
       const blocked = (a, b, skip) => rel.some((p, pi) => {
         if (pi === skip.poly) { // même enveloppe : seuls les côtés adjacents sont autorisés
           const n = p.h.length, ia = skip.ia, ib = skip.ib;
@@ -772,7 +786,7 @@
       }
       outPts.push(userPts[i + 1]); outIds.push(userIds[i + 1]);
     }
-    return { pts: outPts, ids: outIds, detours };
+    return { pts: outPts, ids: outIds, detours, near };
   }
   function townNear(p, towns) {   // ville la plus proche (cadre de ~6 NM)
     let t = null;
@@ -2006,14 +2020,14 @@
     }
     const directNm = userPts.slice(1).reduce((t, p, i) => t + distNm(userPts[i], p), 0);
     const mg = f.avoid === 'easy' ? 1 : 2;   // route facile : on longe le bord à 1 NM
-    let routed = obstacles.length ? avoidRoute(userPts, userIds, obstacles, mg) : { pts: userPts, ids: userIds, detours: [] };
+    let routed = obstacles.length ? avoidRoute(userPts, userIds, obstacles, mg) : { pts: userPts, ids: userIds, detours: [], near: [] };
     // détour plafonné : au-delà de max(8 NM, 12 %), on renonce aux contournements « de confort » (CTR, C / D), les plus grands d'abord
     const lenOf = (r) => r.pts.slice(1).reduce((t, p, i) => t + distNm(r.pts[i], p), 0), cap = Math.max(8, directNm * 0.12), kept = [];
     let obs = obstacles.slice();
     while (f.avoid === 'easy' && lenOf(routed) - directNm > cap && obs.some((o) => o.comfort)) {
       const big = obs.filter((o) => o.comfort).sort((x, y) => y.z.poly.length - x.z.poly.length)[0];
       kept.push(big.z.id); obs = obs.filter((o) => o !== big);
-      routed = obs.length ? avoidRoute(userPts, userIds, obs, mg) : { pts: userPts, ids: userIds, detours: [] };
+      routed = obs.length ? avoidRoute(userPts, userIds, obs, mg) : { pts: userPts, ids: userIds, detours: [], near: [] };
     }
     if (f.avoid === 'easy') nameDetours(routed, obs, Object.entries((VFR && VFR.data) || {}).flatMap(([ad, l]) => l.filter((v) => !/HEL|hélicoptère|réservé/i.test(v.desc))
       .map((v) => ({ tok: `${ad.slice(2)}-${v.id}`, p: [v.la, v.lo], desc: v.desc }))), (LANDM && LANDM.towns) || []);
@@ -2184,7 +2198,7 @@
     };
 
     const res = {
-      f, userIds, userPts, ids, pts, detours: routed.detours, obstacles, legs, climb, totDist, totMin, totFuel, eta, depT, altLeg, resFuel, reqFuel, loaded,
+      f, userIds, userPts, ids, pts, detours: routed.detours, near: routed.near, obstacles, legs, climb, totDist, totMin, totFuel, eta, depT, altLeg, resFuel, reqFuel, loaded,
       sun, sunDep, varDeg, varKnown, winds, windErr, elevErr, wxFallback: omFallback, wxMetno: metnoUsed,
       dataAt: { metar: ((A.metars[f.dep] || {}).obsTime || 0) * 1000, metarId: f.dep, taf: Date.parse((A.tafs[f.arr] || {}).issueTime || '') || 0, tafId: f.arr,
         notam: Date.parse((A.NOTAM || {}).generated || '') || 0, sup: Date.parse(A.SUPGEN || '') || 0, calc: omOldest || Date.now(), copy: omStale }, wx, wxNear, adNotams, enroute, general, obst, sups, zones, rtba, azbaKnown,
@@ -2598,7 +2612,15 @@
     atsAlerts(b).forEach((x) => al.push(x));
     b.rtba.filter((r) => r.conflict && r.below && r.crossed).forEach((r) => al.push(`AZBA : ${r.z.id} ${r.z.name} active pendant le vol (${r.slots.join(', ')} UTC).`));
     if (b.rtba.length && !b.azbaKnown) al.push('Créneaux AZBA non publiés pour cette date : consulter l\'AZBA la veille / le jour même.');
-    b.zones.filter((x) => x.crossed && x.below && x.z.type === 'P').forEach((x) => al.push(`Zone interdite encore traversée : ${x.z.id} ${x.z.name} (départ/arrivée à l'intérieur ?).`));
+    // zone P encore traversée à l'altitude prévue après le contournement : bloquant (#111), avec sa cause
+    b.zones.filter((x) => x.crossed && x.below && x.z.type === 'P').forEach((x) => {
+      const inside = [b.pts[0], b.pts[b.pts.length - 1]].some((q) => inPoly(q, x.z.poly)), n = (b.near || []).find((y) => y.z.id === x.z.id && y.m == null && y.d > 0);
+      al.push(`⛔ Zone interdite ${x.z.id} ${x.z.name} (${x.z.lower} – ${x.z.upper}) ${zoneCross(b.f.ft, x.gap, x.z.lower, x.z.upper)}${n ? ` (point ${n.at} à ${n.d.toFixed(1).replace('.', ',')} NM de la zone : trop près pour la contourner)` : ''} — ${inside ? 'départ ou arrivée dans la zone : accord du gestionnaire nécessaire' : 'contourner ou changer d\'altitude'}.`);
+    });
+    // contournement à marge réduite (point de la route à moins de 2 NM de la zone) : le dire, la marge habituelle est 2 NM
+    const nm1 = (x) => x.toFixed(1).replace('.', ',');
+    [...new Map((b.near || []).filter((y) => y.m != null && (b.detours || []).some((d) => d.around === `${y.z.id} ${y.z.name}`)).map((y) => [y.z.id + y.at, y])).values()]
+      .forEach((y) => al.push(`${y.z.id} ${y.z.name} contournée à ${nm1(y.m)} NM seulement (point ${y.at} à ${nm1(y.d)} NM de la zone).`));
     b.zones.filter((x) => x.crossed && x.below && x.act && x.act.st === 'active').forEach((x) => al.push(`⛔ Zone ${x.z.id} ${x.z.name} (${x.z.lower} – ${x.z.upper}) active pendant le vol (${x.act.why}) et ${zoneCross(b.f.ft, x.gap, x.z.lower, x.z.upper)} — contourner ou passer au-dessus / en dessous, ou obtenir l'accord du gestionnaire.`));
     b.zones.filter((x) => x.crossed && x.below && x.z.sup && x.z.sup.active !== false).forEach((x) => al.push(`${x.z.sup.active ? '⛔ ZRT active pendant le vol' : 'ZRT activable'} : ${x.z.name} (${x.z.id}, ${x.z.lower} – ${x.z.upper}) ${zoneCross(b.f.ft, x.gap, x.z.lower, x.z.upper)} — ${x.z.sup.active ? 'contournement obligatoire sauf accord du gestionnaire' : 'vérifier son activation (NOTAM, SIV)'} ; ${x.z.rmk.split(' — ')[1] || ''}.`));
     if (b.wxRoute && b.wxRoute.worst) al.push(`Météo en route : ${WXTXT[b.wxRoute.worst]} (${[...new Set(b.wxRoute.pts.flatMap((p) => p.why))].slice(0, 4).join(', ')}).`);

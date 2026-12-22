@@ -272,7 +272,7 @@ Le fond de ciel est une information pour l'œil. Il ne doit jamais rassurer à t
 - Rien de récent, ou capteur en panne (`////`), nuages non indiqués, météo de route non calculée, préparation rouverte hors ligne : **ciel neutre**, de jour ou de nuit. **Jamais un beau ciel par défaut.**
 - Une source manque mais une autre est mauvaise : on montre la mauvaise.
 - Une source manque et les autres sont bonnes : ciel neutre.
-- Un terrain qui ne publie ni METAR ni TAF n'est pas « une source qui manque » : la météo de route le couvre.
+- **Ce qui n'est pas publié ne « manque » pas.** Si la collecte des TAF a réussi et que ce terrain n'en a pas, le ciel suit son METAR seul, et l'origine le dit : « Ciel : METAR LFXX 16:50Z, pas de TAF ». Si la collecte a échoué, ou si le TAF du terrain est périmé, c'est une source qui manque. Dans le résultat, un terrain sans METAR ni TAF est couvert par la météo de route.
 
 **5. Le reste**
 

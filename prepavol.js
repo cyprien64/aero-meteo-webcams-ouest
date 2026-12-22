@@ -1954,11 +1954,13 @@
     const roughDur = userPts.slice(1).reduce((s, p, i) => s + distNm(userPts[i], p), 0) / f.tas * 3600e3;
     const t0 = depT.getTime() - 1800e3, t1 = depT.getTime() + roughDur * 1.3 + 1800e3;
     const zoneGround = new Map();   // zone -> relief max sous la zone (ft), null si le relief n'a pas pu être lu
-    const vOverlap = (z) => {
+    const vBounds = (z) => {
       const lo = parseAlt(z.lower), up = parseAlt(z.upper), g = zoneGround.get(z);
-      const upFt = up === null ? 99999 : !/ASFC|AGL/i.test(z.upper) ? up : g === undefined ? up + 1500 : g === null ? 99999 : up + g;
-      return (lo === null || lo <= f.ft + 500) && upFt >= f.ft - 500;
+      return { lo, upFt: up === null ? 99999 : !/ASFC|AGL/i.test(z.upper) ? up : g === undefined ? up + 1500 : g === null ? 99999 : up + g };
     };
+    const vOverlap = (z) => { const { lo, upFt } = vBounds(z); return (lo === null || lo <= f.ft + 500) && upFt >= f.ft - 500; };
+    // écart vertical pour le texte des alertes : > 0 au-dessus de la zone, < 0 en dessous, 0 dedans (le calcul garde sa marge de 500 ft)
+    const vGap = (z) => { const { lo, upFt } = vBounds(z); return f.ft > upFt ? f.ft - upFt : lo !== null && f.ft < lo ? f.ft - lo : 0; };
     const rtbaSlots = (z) => {
       const key = z.id.replace(/\s/g, '');
       return [...new Set(acts.filter((a) => a.zone === key && (!a.from || Date.parse(a.from) <= dayStart + 864e5) && (isNaN(Date.parse(a.to)) || Date.parse(a.to) >= dayStart)).flatMap((a) => a.slots))];
@@ -2122,7 +2124,7 @@
     for (const z of allZones) {
       const d = polyRouteDist(z.poly, pts);
       if (d > f.cor) continue;
-      zones.push({ z, d, crossed: d === 0, below: vOverlap(z), act: /^[RD]$/.test(z.type) && !z.rtba ? zoneStatus(z, t0, t1, N.fir || []) : null });
+      zones.push({ z, d, crossed: d === 0, below: vOverlap(z), gap: vGap(z), act: /^[RD]$/.test(z.type) && !z.rtba ? zoneStatus(z, t0, t1, N.fir || []) : null });
     }
     zones.sort((a, b) => (a.z.type + a.z.id).localeCompare(b.z.type + b.z.id));
     const rtba = zones.filter((x) => x.z.rtba).map((x) => {
@@ -2597,8 +2599,8 @@
     b.rtba.filter((r) => r.conflict && r.below && r.crossed).forEach((r) => al.push(`AZBA : ${r.z.id} ${r.z.name} active pendant le vol (${r.slots.join(', ')} UTC).`));
     if (b.rtba.length && !b.azbaKnown) al.push('Créneaux AZBA non publiés pour cette date : consulter l\'AZBA la veille / le jour même.');
     b.zones.filter((x) => x.crossed && x.below && x.z.type === 'P').forEach((x) => al.push(`Zone interdite encore traversée : ${x.z.id} ${x.z.name} (départ/arrivée à l'intérieur ?).`));
-    b.zones.filter((x) => x.crossed && x.below && x.act && x.act.st === 'active').forEach((x) => al.push(`⛔ Zone ${x.z.id} ${x.z.name} (${x.z.lower} – ${x.z.upper}) active pendant le vol (${x.act.why}) et traversée à ${b.f.ft} ft — contourner ou passer au-dessus / en dessous, ou obtenir l'accord du gestionnaire.`));
-    b.zones.filter((x) => x.crossed && x.below && x.z.sup && x.z.sup.active !== false).forEach((x) => al.push(`${x.z.sup.active ? '⛔ ZRT active pendant le vol' : 'ZRT activable'} : ${x.z.name} (${x.z.id}, ${x.z.lower} – ${x.z.upper}) traversée — ${x.z.sup.active ? 'contournement obligatoire sauf accord du gestionnaire' : 'vérifier son activation (NOTAM, SIV)'} ; ${x.z.rmk.split(' — ')[1] || ''}.`));
+    b.zones.filter((x) => x.crossed && x.below && x.act && x.act.st === 'active').forEach((x) => al.push(`⛔ Zone ${x.z.id} ${x.z.name} (${x.z.lower} – ${x.z.upper}) active pendant le vol (${x.act.why}) et ${zoneCross(b.f.ft, x.gap, x.z.lower, x.z.upper)} — contourner ou passer au-dessus / en dessous, ou obtenir l'accord du gestionnaire.`));
+    b.zones.filter((x) => x.crossed && x.below && x.z.sup && x.z.sup.active !== false).forEach((x) => al.push(`${x.z.sup.active ? '⛔ ZRT active pendant le vol' : 'ZRT activable'} : ${x.z.name} (${x.z.id}, ${x.z.lower} – ${x.z.upper}) ${zoneCross(b.f.ft, x.gap, x.z.lower, x.z.upper)} — ${x.z.sup.active ? 'contournement obligatoire sauf accord du gestionnaire' : 'vérifier son activation (NOTAM, SIV)'} ; ${x.z.rmk.split(' — ')[1] || ''}.`));
     if (b.wxRoute && b.wxRoute.worst) al.push(`Météo en route : ${WXTXT[b.wxRoute.worst]} (${[...new Set(b.wxRoute.pts.flatMap((p) => p.why))].slice(0, 4).join(', ')}).`);
     if (b.ens && !b.ens.err && b.ens.both < 50) al.push(`Probabilité VFR faible : ${b.ens.both} % des scénarios ECMWF donnent un plafond au-dessus de 1500 ft sol et des rafales sous 25 kt sur toute la route.`);
     if (b.conf && b.conf.bad && b.conf.bad.length) al.push(`Prévision incertaine : les modèles météo divergent sur ${b.conf.bad.length} des ${b.conf.pts.length} points comparés (${b.conf.bad[0].why[0]}).`);
@@ -2904,6 +2906,16 @@
   function cgVerdict(dep, ldg) { return dep === 'out' || ldg === 'out' ? 'out' : dep === 'unknown' ? 'unknown' : 'ok'; }
   console.assert(cgVerdict('out', 'ok') === 'out' && cgVerdict('ok', 'out') === 'out' && cgVerdict('unknown', 'ok') === 'unknown' && cgVerdict('ok', 'ok') === 'ok', 'cgVerdict');
   console.assert((() => { const pick = (st, wh, wa, n) => (st || wh ? 2 : wa || n > 12 ? 1 : 0); return pick(1, 0, 0, 1) === 2 && pick(0, 0, 1, 1) === 1 && pick(0, 0, 0, 3) === 0; })(), 'verdict niveaux');
+  // zone dans la marge de 500 ft du calcul : dire « survolée » ou « passée dessous », pas « traversée » (le niveau d'alerte ne change pas, #108)
+  function zoneCross(ft, gap, lower, upper) {
+    if (gap > 0) return `survolée à ${ft} ft, ${gap} ft seulement au-dessus de sa limite (${upper})`;
+    if (gap < 0) return `passée dessous à ${ft} ft, ${-gap} ft seulement sous sa base (${lower})`;
+    return `traversée à ${ft} ft`;
+  }
+  console.assert(zoneCross(1500, 0, 'SFC', '2000ft AMSL') === 'traversée à 1500 ft'
+    && zoneCross(2500, 500, 'SFC', '2000ft AMSL') === 'survolée à 2500 ft, 500 ft seulement au-dessus de sa limite (2000ft AMSL)'
+    && zoneCross(2500, -300, '2800ft AMSL', 'FL65') === 'passée dessous à 2500 ft, 300 ft seulement sous sa base (2800ft AMSL)'
+    && zoneCross(3000, 200, 'SFC', '1500ft ASFC') === 'survolée à 3000 ft, 200 ft seulement au-dessus de sa limite (1500ft ASFC)', 'zoneCross : dedans, au-dessus, dessous, ASFC');
   // phrase de tête du briefing : avis, deux raisons principales, durée
   function oneLine(lv, reasons, min, nAll, tot = min) {
     const head = ['Vol faisable', 'Vol possible avec prudence', 'Vol déconseillé en l\'état'][lv];

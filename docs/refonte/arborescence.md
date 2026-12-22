@@ -144,7 +144,7 @@ Les champs de secours ne sont plus dans « Varier » (première version de ce do
 Aujourd'hui, un voyage empile tout : verdict, météo du jour, tableau, avitaillement, coût, règles, check-list, puis une rubrique repliable par étape avec ses 6 onglets. Nouvelle organisation, sans nouveau calcul :
 
 - le **verdict** du voyage reste en tête ;
-- un **sélecteur d'étapes** juste dessous : « Voyage · Étape 1 · Étape 2 … » ;
+- un **sélecteur d'étapes** juste dessous : « Voyage · Étape 1 · Étape 2 … ». **Chaque étape y porte le nombre de ses alertes** ⛔ ou ⚠ (« Étape 2 · ⛔ 1 »), pour qu'une alerte bloquante ne reste pas cachée derrière « Voyage » ;
 - **Voyage** : tableau des étapes, avitaillement, « Quand partir ? », plan B aux escales, coût, règles du voyage, check-list ;
 - **Étape n** : la synthèse de cette étape, puis ses 6 onglets.
 
@@ -156,7 +156,7 @@ Préparer et Résultat occupent tout l'écran. La carte revient ainsi :
 
 | Cas | Ce que voit le pilote |
 |---|---|
-| 📍 **Choisir sur la carte** | La feuille se réduit et la carte apparaît. Un bandeau dit quoi toucher (« Clique sur la carte : le terrain de départ ») avec **Annuler**. Après le choix ou l'annulation, la feuille remonte au même champ, rien n'est perdu. |
+| 📍 **Choisir sur la carte** | La feuille se réduit et la carte apparaît. Un bandeau dit quoi toucher (« Clique sur la carte : le terrain de départ ») avec **Annuler**. Après le choix, **Annuler** ou la touche `Échap`, la feuille remonte au même champ, rien n'est perdu. |
 | **Glisser un point de la route** | Bouton **Voir sur la carte** dans le résultat : la feuille se réduit à une ligne (verdict, distance, durée). Le pilote glisse un point, le calcul repart, la ligne se met à jour. Il remonte la feuille quand il veut. |
 | **Mesurer, Coupe des espaces** | Même règle : feuille réduite pendant qu'on touche la carte. |
 | **Départ simulé** | Le curseur prend la place de la feuille réduite, jamais par-dessus. |
@@ -165,7 +165,7 @@ Sur iPad et Mac, la carte reste visible à côté du panneau : rien ne se rédui
 
 ### 3.6. Bandeaux généraux
 
-Une **zone de bandeaux** unique, au-dessus de la barre du bas (ou de la barre d'action sur l'écran Résultat) et au-dessus de la feuille réduite. Quand la feuille est à mi-écran ou en plein écran, le bandeau se pose sur le bas de la feuille, sans jamais couvrir la barre du bas. **Un seul bandeau à la fois** ; les autres attendent, dans cet ordre :
+Une **zone de bandeaux** unique, au-dessus de la barre du bas (ou de la barre d'action sur l'écran Résultat) et au-dessus de la feuille réduite. Quand la feuille est à mi-écran ou en plein écran, le bandeau se pose sur le bas de la feuille, sans jamais couvrir la barre du bas. **Un seul bandeau à la fois** ; les autres attendent, et leur **nombre est affiché** (« +2 »). Ordre :
 
 | Ordre | Bandeau | Boutons gardés |
 |---|---|---|
@@ -324,7 +324,9 @@ Sources : `map.html`, `extras.js` (barre et aide), `map.js` (fiche, couches), `s
 | Carburant, horaires, carte VAC, soleil | **Un terrain** |
 | **Expliquer (IA)** : METAR, TAF et NOTAM expliqués (`map.js:1091`) | **Un terrain**, bouton de l'en-tête de la fiche ; l'avertissement « Aide IA, pas une source officielle » reste collé à la réponse. Bouton visible seulement si le service est configuré, comme aujourd'hui. |
 | **Contact pour l'escale** : e-mail PPR pré-rempli, téléphones, sites, « **Copier une demande type** » (`map.js:1508`) | **Un terrain > Escale et PPR** ; aussi **Résultat > Terrains > Escale** (même texte, rempli avec le vol) |
-| **Vie pratique** : taxis, transports, restos, notes « Enregistrer sur cet appareil », « Proposer au club » | **Un terrain > Vie pratique** |
+| **Vie pratique** : taxis, transports, restos, notes « Enregistrer sur cet appareil », « Proposer au club » ; **lieux proches OpenStreetMap** (taxis, gares, location de voiture, vélos) avec téléphone, site et itinéraire (`map.js:1483`) | **Un terrain > Vie pratique** |
+| **Balises et observations à proximité** (`map.js:1052`) | **Un terrain > Balises** |
+| **« Autres sites météo »**, 8 liens calés sur le terrain (`map.js:1026`) | **Un terrain > Liens**. À ne pas confondre avec les 26 liens utiles (6.9), qui sont généraux. |
 | **Taxe d'atterrissage** : tarif, « Enregistrer la taxe », « Proposer ce tarif au club », sites de tarifs | **Un terrain > Taxes** ; reprise dans **Résultat > Résumé > Coût du vol** |
 | TAF « En clair / Codé », METAR brut, évolutions du TAF, stations les plus proches quand il n'y a pas de METAR | **Un terrain** (le choix En clair / Codé reste mémorisé) |
 | ★ Favori | **Un terrain** ; liste dans Aujourd'hui et Mes terrains |
@@ -427,7 +429,7 @@ Les nouveaux menus n'utilisent ni `#prep`, ni `#vol=`, ni `#access_token=` pour 
 | Webcams (5) | Infoclimat, Aéroports (Worldcam), Aéroports (OpenCCTV), Catalogne (FAC), Caméras « all-sky » |
 | Apprendre et sites amis (3) | Assistant IA Info-Pilote, Sécurité des vols (VFR-pilote), Site Inter Aéro |
 
-**Contrôle.** La première version affirmait qu'aucune fonction ne manquait : c'était faux. L'Audit a comparé le tableau à un inventaire indépendant de 444 éléments et relevé une vingtaine d'oublis (issue #88). Cette version les place tous et ajoute ceux trouvés en relisant les boutons et les rubriques repliables de chaque fichier JS. L'exhaustivité est à confirmer par l'Audit, pas par l'auteur du tableau. Les fonctions de **données et de calcul** (collecte, calculs, API) ne sont pas des menus et restent inchangées.
+**Contrôle.** La première version affirmait qu'aucune fonction ne manquait : c'était faux. L'Audit a comparé le tableau à un inventaire indépendant de 444 éléments et relevé une vingtaine d'oublis (issue #88). Cette version les place tous et ajoute ceux trouvés en relisant les boutons et les rubriques repliables de chaque fichier JS. L'Audit a repassé son inventaire le 22/12 : tout a une place, après l'ajout des trois derniers éléments de la fiche d'un terrain. Les fonctions de **données et de calcul** (collecte, calculs, API) ne sont pas des menus et restent inchangées.
 
 ---
 
@@ -476,7 +478,7 @@ Les nouveaux menus n'utilisent ni `#prep`, ni `#vol=`, ni `#access_token=` pour 
 
 - Le **graphisme** (icônes, couleurs, formes des feuilles) : Graphisme, maquettes détaillées (J3).
 - Le **code** : l'intégration passe par `redesign/shell.js` (Technique), les identifiants actuels (`btn-prep`, `btn-hist`, `pf-*`) restent pour ne rien casser et garder l'ancien graphisme intact.
-- **Choix nouveaux de cette version, à relire par l'Audit et Graphisme** : le sélecteur d'étapes (3.4), la feuille réduite pendant un choix sur la carte (3.5), un seul bandeau à la fois et son ordre (3.6), la photo d'arrivée déplacée de Sécurité vers Terrains (6.5).
+- **Choix acceptés par l'Audit le 22/12, Graphisme peut encore réagir à J3** : le sélecteur d'étapes avec son nombre d'alertes (3.4), la feuille réduite pendant un choix sur la carte (3.5), un seul bandeau à la fois avec le nombre en attente (3.6), la photo d'arrivée déplacée de Sécurité vers Terrains (6.5).
 - **Mesure du succès** (à vérifier à J4 sur Mac puis iPhone) : parcours 5.1 en 6 clics ou moins ; aucune fonction du tableau introuvable en 3 clics, **contrôlé aussi avec l'inventaire indépendant de l'Audit** ; aucune fenêtre ne se superpose à une autre sur iPhone.
 
 ---

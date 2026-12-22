@@ -167,7 +167,8 @@
     const g = (m.wgst || 0) >= 25 ? '<circle cx="17" cy="17" r="10.5" fill="none" stroke="#ff9500" stroke-width="1.6" stroke-dasharray="3 2"/>' : '';
     return `<svg width="34" height="34" viewBox="0 0 34 34" style="filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))">${d != null ? `<g transform="rotate(${d} 17 17)"><path d="M17 10V${y}" stroke="#0b2a44" stroke-width="3.4" stroke-linecap="round"/><path d="M17 10V${y}" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></g>` : ''}${g}<circle cx="17" cy="17" r="7" style="fill:var(--${cat})" stroke="#fff" stroke-width="2.2"/></svg>`;
   };
-  const windColor = (kmh) => kmh == null ? '#9aa' : kmh < 10 ? '#3cdc6c' : kmh < 20 ? '#c7f03c' : kmh < 30 ? '#ffb21e' : kmh < 40 ? '#ff5a1e' : '#d11fd1';
+  const skinCol = window.AWW_col;   // couleur du nouveau graphisme (variable CSS --aww-…) ou celle d'origine (theme.js)
+  const windColor = (kmh) => kmh == null ? skinCol('--aww-vent-inconnu', '#9aa') : kmh < 10 ? skinCol('--aww-vent-1', '#3cdc6c') : kmh < 20 ? skinCol('--aww-vent-2', '#c7f03c') : kmh < 30 ? skinCol('--aww-vent-3', '#ffb21e') : kmh < 40 ? skinCol('--aww-vent-4', '#ff5a1e') : skinCol('--aww-vent-5', '#d11fd1');
   const svgArrow = (deg, col) => `<svg width="26" height="26" viewBox="0 0 26 26" style="transform:rotate(${deg}deg)"><path d="M13 2l6.5 20L13 18l-6.5 4z" fill="${col}" stroke="#002a40" stroke-width="1.2"/></svg>`;
 
   const divIcon = (html, size, anchor, cls = 'mk') => L.divIcon({ html, className: cls, iconSize: size, iconAnchor: anchor });
@@ -571,7 +572,7 @@
 
   // ---------- Vigilance Météo-France (flux MeteoAlarm, collecté avec le reste) et éclairs (satellite MTG, EUMETSAT) ----------
   let VIG = null;
-  const VIG_COL = ['', '#ffd60a', '#ff8a00', '#e3001b'], VIG_TXT = ['', 'jaune', 'orange', 'rouge'];
+  const VIG_COL = ['', skinCol('--aww-vigilance-jaune', '#ffd60a'), skinCol('--aww-vigilance-orange', '#ff8a00'), skinCol('--aww-vigilance-rouge', '#e3001b')], VIG_TXT = ['', 'jaune', 'orange', 'rouge'];
   const normDep = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-'’]/g, ' ');
   const DEPS = (window.BASEMAP && window.BASEMAP.features || []).filter((f) => f.properties.k === 'dep');
   const vigOf = (name, a = Date.now(), b = a) => ((VIG && VIG.byNorm[normDep(name)]) || []).filter((w) => Date.parse(w.from) <= b && Date.parse(w.to) >= a);
@@ -1344,12 +1345,12 @@
   const fl = (v) => v == null ? '?' : v === 0 ? 'SFC' : v >= 999 ? 'UNL' : `FL${String(v).padStart(3, '0')}`;
   function notamColor(q) {
     const c = (q || '').slice(0, 2);
-    if (/^R[ARDPT]/.test(c)) return '#ff3b30';      // zones réglementées / dangereuses / interdites
-    if (c[0] === 'W') return '#ff9f0a';              // avertissements (drones, para, voltige, tirs…)
-    if (c[0] === 'O') return '#ffd60a';              // obstacles
-    if (c[0] === 'A') return '#bf5af2';              // organisation de l'espace
-    if (/^[NIGCL]/.test(c)) return '#64d2ff';        // radionav, communications, balisage
-    return '#e5e5ea';
+    if (/^R[ARDPT]/.test(c)) return skinCol('--aww-notam-r', '#ff3b30');      // zones réglementées / dangereuses / interdites
+    if (c[0] === 'W') return skinCol('--aww-notam-w', '#ff9f0a');              // avertissements (drones, para, voltige, tirs…)
+    if (c[0] === 'O') return skinCol('--aww-notam-o', '#ffd60a');              // obstacles
+    if (c[0] === 'A') return skinCol('--aww-notam-a', '#bf5af2');              // organisation de l'espace
+    if (/^[NIGCL]/.test(c)) return skinCol('--aww-notam-nav', '#64d2ff');        // radionav, communications, balisage
+    return skinCol('--aww-notam-autre', '#e5e5ea');
   }
   // NOTAM apparus depuis la visite précédente : vus pour la première fois sur cet appareil pendant la visite en cours
   const SESSION_START = (() => {
@@ -1760,7 +1761,7 @@
     for (const s of AIR.asp) {
       if (!atAlt(s.lower, s.upper, alt)) continue;
       const siv = s.kind === 'SIV', ctr = s.kind === 'CTR';
-      const col = siv ? '#2e9e3e' : ctr ? '#0d5bd6' : '#2f7fe0';
+      const col = siv ? skinCol('--aww-siv', '#2e9e3e') : ctr ? skinCol('--aww-ctr', '#0d5bd6') : skinCol('--aww-espace', '#2f7fe0');
       L.polygon(s.poly, { color: col, weight: siv ? 1.6 : ctr ? 2.4 : 1.8, dashArray: siv ? '3 5' : ctr ? null : '8 5', fillColor: col, fillOpacity: ctr ? .16 : siv ? .03 : .06, smoothFactor: 1.5 })
         .bindTooltip(`<b>${esc(s.name)}</b> (classe ${esc(s.cls)})<br>${esc(s.lower)} – ${esc(s.upper)}<br>${esc(s.call)} <b>${esc(s.freq)}</b><br><span style="opacity:.7">Clic : espaces superposés ici et règles</span>`, { className: 'tip', sticky: true })
         .on('click', stackOnClick)
@@ -1770,9 +1771,9 @@
     for (const z of AIR.zones) {
       if (!atAlt(z.lower, z.upper, alt)) continue;
       const key = z.id.replace(/\s/g, ''), slots = act[key];
-      const col = z.type === 'P' ? '#e0105a' : z.type === 'D' ? '#ff8a00' : '#9c27b0';
+      const col = z.type === 'P' ? skinCol('--aww-zone-p', '#e0105a') : z.type === 'D' ? skinCol('--aww-zone-d', '#ff8a00') : skinCol('--aww-zone-r', '#9c27b0');
       const tip = `<b>${esc(z.id)} ${esc(z.name)}</b><br>${esc(z.lower)} – ${esc(z.upper)}${slots ? `<br><b style="color:#ff6b6b">RTBA active aujourd'hui : ${esc(slots.join(', '))} UTC</b>` : ''}<br><span style="opacity:.75">${esc((z.rmk || '').slice(0, 180))}</span><br><span style="opacity:.7">Clic : espaces superposés ici et règles</span>`;
-      if (z.rtba && slots) L.polygon(z.poly, { color: '#c4001a', weight: 3, fillColor: '#ff3b30', fillOpacity: .3 }).bindTooltip(tip, { className: 'tip', sticky: true }).on('click', stackOnClick).addTo(layers.rtba);
+      if (z.rtba && slots) L.polygon(z.poly, { color: skinCol('--aww-rtba-trait', '#c4001a'), weight: 3, fillColor: skinCol('--aww-rtba', '#ff3b30'), fillOpacity: .3 }).bindTooltip(tip, { className: 'tip', sticky: true }).on('click', stackOnClick).addTo(layers.rtba);
       L.polygon(z.poly, { smoothFactor: 1.5, color: darken(col, .25), weight: 2, fillColor: col, fillOpacity: z.type === 'P' ? .3 : .14 }).bindTooltip(tip, { className: 'tip', sticky: true }).on('click', stackOnClick).addTo(layers.zones);
     }
     for (const [ad, pts] of Object.entries(AIR.vfr)) {
@@ -1833,14 +1834,14 @@
     RTBA: 'RTBA (réseau très basse altitude défense) : pénétration interdite pendant l\'activité — consulter l\'AZBA (créneaux de la veille / du jour).',
   };
   function aspColor(v) {
-    if (v.rtba) return '#ff3b30';
-    if (v.kind === 'P') return '#d81b60';
-    if (v.kind === 'R') return '#8e24aa';
-    if (v.kind === 'D') return '#fb8c00';
-    if (v.kind === 'SIV') return '#66bb6a';
-    if (v.kind === 'RMZ') return '#00acc1';
-    if (v.kind === 'TMZ') return '#7e57c2';
-    return { A: '#c62828', B: '#ad1457', C: '#6a1b9a', D: '#1e88e5', E: '#43a047' }[v.cls] || '#64b5f6';
+    if (v.rtba) return skinCol('--aww-esp-rtba', '#ff3b30');
+    if (v.kind === 'P') return skinCol('--aww-esp-zone-p', '#d81b60');
+    if (v.kind === 'R') return skinCol('--aww-esp-zone-r', '#8e24aa');
+    if (v.kind === 'D') return skinCol('--aww-esp-zone-d', '#fb8c00');
+    if (v.kind === 'SIV') return skinCol('--aww-esp-siv', '#66bb6a');
+    if (v.kind === 'RMZ') return skinCol('--aww-esp-rmz', '#00acc1');
+    if (v.kind === 'TMZ') return skinCol('--aww-esp-tmz', '#7e57c2');
+    return { A: skinCol('--aww-esp-a', '#c62828'), B: skinCol('--aww-esp-b', '#ad1457'), C: skinCol('--aww-esp-c', '#6a1b9a'), D: skinCol('--aww-esp-d', '#1e88e5'), E: skinCol('--aww-esp-e', '#43a047') }[v.cls] || skinCol('--aww-esp-autre', '#64b5f6');
   }
   function aspVolumes() {
     const out = [];
@@ -1900,7 +1901,7 @@
       return `<g><title>${esc(v.name)} — ${esc(v.lowerS)} / ${esc(v.upperS)}${v.freq ? ' — ' + esc(v.call || '') + ' ' + esc(v.freq) : ''}</title><rect x="${x}" y="${y1}" width="${lw - 4}" height="${Math.max(2, y2 - y1)}" rx="4" fill="${v.color}" fill-opacity=".45" stroke="${v.color}" stroke-width="1.5"/>${lbl}</g>`;
     }).join('');
     const ticks = vTicks.map(([f, t]) => `<line x1="${x0 - 4}" x2="${W}" y1="${vScale(f, top, bot)}" y2="${vScale(f, top, bot)}" stroke="#fff" stroke-opacity=".08"/><text x="2" y="${vScale(f, top, bot) + 3}" font-size="9" fill="#9bd">${t}</text>`).join('');
-    const ground = `<rect x="${x0 - 4}" y="${vScale(ter, top, bot)}" width="${W - x0 + 4}" height="${bot - vScale(ter, top, bot) + 14}" fill="#8d6e63" fill-opacity=".9"/><text x="${W - 4}" y="${bot + 10}" font-size="9" fill="#fff" text-anchor="end">sol ${ter} ft</text>`;
+    const ground = `<rect x="${x0 - 4}" y="${vScale(ter, top, bot)}" width="${W - x0 + 4}" height="${bot - vScale(ter, top, bot) + 14}" fill="${skinCol('--aww-relief', '#8d6e63')}" fill-opacity=".9"/><text x="${W - 4}" y="${bot + 10}" font-size="9" fill="#fff" text-anchor="end">sol ${ter} ft</text>`;
     const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" class="cut-svg">${ticks}${rects}${ground}</svg>`;
     const below = vols.length ? '' : '<div class="okk">Aucun espace contrôlé ni zone : classe G jusqu\'au FL065 au moins (auto-information 123.500, SIV conseillé).</div>';
     showList(title || `Coupe des espaces — ${lat.toFixed(3)}, ${lon.toFixed(3)}`, `
@@ -1937,7 +1938,7 @@
     const ticks = vTicks.map(([f, t]) => `<line x1="${x0 - 4}" x2="${W}" y1="${vScale(f, top, bot)}" y2="${vScale(f, top, bot)}" stroke="#fff" stroke-opacity=".08"/><text x="2" y="${vScale(f, top, bot) + 3}" font-size="9" fill="#9bd">${t}</text>`).join('');
     const terPath = `M${X(0)},${bot} ` + ter.map((t, i) => `L${X(i).toFixed(1)},${vScale(t, top, bot).toFixed(1)}`).join(' ') + ` L${X(n)},${bot} Z`;
     const nmTicks = [0, .25, .5, .75, 1].map((k) => `<text x="${X(n * k)}" y="${H - 6}" font-size="9" fill="#9bd" text-anchor="${k === 0 ? 'start' : k === 1 ? 'end' : 'middle'}">${Math.round(totNm * k)} NM</text>`).join('');
-    const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" class="cut-svg">${ticks}${rects}<path d="${terPath}" fill="#8d6e63" fill-opacity=".9"/>${nmTicks}<text x="${X(0) + 2}" y="${bot - 4}" font-size="10" font-weight="700" fill="#fff">A</text><text x="${X(n) - 10}" y="${bot - 4}" font-size="10" font-weight="700" fill="#fff">B</text></svg>`;
+    const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" class="cut-svg">${ticks}${rects}<path d="${terPath}" fill="${skinCol('--aww-relief', '#8d6e63')}" fill-opacity=".9"/>${nmTicks}<text x="${X(0) + 2}" y="${bot - 4}" font-size="10" font-weight="700" fill="#fff">A</text><text x="${X(n) - 10}" y="${bot - 4}" font-size="10" font-weight="700" fill="#fff">B</text></svg>`;
     const uniq = [...new Map(vols.sort((x, y) => x.i0 - y.i0 || x.a - y.a).map((v) => [v.name + v.lowerS, v])).values()];
     showList(`Coupe A → B (${totNm.toFixed(0)} NM)`, `
       <p class="meta">Coupe verticale des espaces aériens et du relief le long du segment, du sol au FL195 (échelle dilatée sous 6 000 ft). Survole un bloc pour le détail. Clique ailleurs sur la carte pour une nouvelle coupe.</p>
@@ -1962,12 +1963,12 @@
     const p = [e.latlng.lat, e.latlng.lng];
     if (!cutA) {
       cutLayer.clearLayers(); cutA = p;
-      L.circleMarker(p, { radius: 6, color: '#fff', weight: 2, fillColor: '#ffd34d', fillOpacity: 1 }).bindTooltip('A', { permanent: true, direction: 'right', className: 'tip' }).addTo(cutLayer);
+      L.circleMarker(p, { radius: 6, color: '#fff', weight: 2, fillColor: skinCol('--aww-coupe-trait', '#ffd34d'), fillOpacity: 1 }).bindTooltip('A', { permanent: true, direction: 'right', className: 'tip' }).addTo(cutLayer);
       cutHint.textContent = 'Clique le point B pour la coupe A → B (ou Échap).';
       showStack(p[0], p[1]);
     } else {
-      L.polyline([cutA, p], { color: '#ffd34d', weight: 3, dashArray: '8 6' }).addTo(cutLayer);
-      L.circleMarker(p, { radius: 6, color: '#fff', weight: 2, fillColor: '#ffd34d', fillOpacity: 1 }).bindTooltip('B', { permanent: true, direction: 'right', className: 'tip' }).addTo(cutLayer);
+      L.polyline([cutA, p], { color: skinCol('--aww-coupe-trait', '#ffd34d'), weight: 3, dashArray: '8 6' }).addTo(cutLayer);
+      L.circleMarker(p, { radius: 6, color: '#fff', weight: 2, fillColor: skinCol('--aww-coupe-trait', '#ffd34d'), fillOpacity: 1 }).bindTooltip('B', { permanent: true, direction: 'right', className: 'tip' }).addTo(cutLayer);
       showSection(cutA, p); cutA = null;
       cutHint.textContent = 'Nouveau clic : nouvelle coupe. Re-clique sur le bouton pour quitter.';
     }

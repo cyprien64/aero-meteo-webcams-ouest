@@ -11,6 +11,10 @@ import { deflateSync } from 'node:zlib';
 const crc32 = (b) => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); } return ~c >>> 0; };
 
 const ROOT = process.argv[2] || '_site', PORT = +(process.argv[3] || 8790);
+// SKIN=redesign|legacy : même test avec ?skin= (refonte #80) ; vérifie aussi que le graphisme demandé est posé et son CSS chargé
+const SKIN = process.env.SKIN || '';
+const mapUrl = (q = '') => `http://localhost:${PORT}/map.html${q || SKIN ? '?' + [q, SKIN && `skin=${SKIN}`].filter(Boolean).join('&') : ''}`;
+console.assert(mapUrl() === `http://localhost:${PORT}/map.html${SKIN ? `?skin=${SKIN}` : ''}` && mapUrl('p=1').startsWith(`http://localhost:${PORT}/map.html?p=1`), 'mapUrl');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.pdf': 'application/pdf', '.xlsx': 'application/octet-stream' };
 const server = createServer(async (req, res) => {
   const p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
@@ -51,8 +55,11 @@ async function run(name) {
 
   // 1. démarrage, toutes les couches cochées
   const page = await ctx.newPage();
-  await page.goto(`http://localhost:${PORT}/map.html`);
+  await page.goto(mapUrl());
   await page.waitForTimeout(6000);
+  if (SKIN) { const sk = await page.evaluate(() => ({ skin: document.documentElement.dataset.skin, css: [...document.styleSheets].some((s) => /redesign\/skin\.css$/.test(s.href || '')), shell: !!document.querySelector('script[src="redesign/shell.js"]') }));
+    if (sk.skin !== SKIN) say(`graphisme : html[data-skin]=${sk.skin}, attendu ${SKIN}`);
+    if ((SKIN === 'redesign') !== sk.css || (SKIN === 'redesign') !== sk.shell) say(`graphisme ${SKIN} : redesign/skin.css ${sk.css ? 'chargé' : 'absent'}, redesign/shell.js ${sk.shell ? 'chargé' : 'absent'}`); }
   const st = await page.evaluate(() => { let poly = 0; try { window.AWW.map.eachLayer((l) => { if (l instanceof L.Polygon) poly++; }); } catch { poly = -1; } return { poly, alert: !!document.querySelector('[role=alert]'), log: (window.AWW_LOG && window.AWW_LOG.lines || []).filter((l) => /\[ERREUR\]/.test(l) && !/fetch|Load failed|NetworkError|network|http \d/i.test(l)) }; });   // sites extérieurs coupés par le test : échecs réseau attendus
   if (st.poly < 100) say(`carte : ${st.poly} zones dessinées (attendu > 100 : espaces aériens et zones)`);
   if (st.alert) say('bandeau « erreur au démarrage » affiché');
@@ -68,7 +75,7 @@ async function run(name) {
   } catch (e) { say(`recherche « pau » + Entrée : ${e.message.split('\n')[0]}`); }
   const t = new Date(Date.now() + 2 * 3600e3); t.setUTCMinutes(0, 0, 0);
   const prep = await ctx.newPage();
-  await prep.goto(`http://localhost:${PORT}/map.html?p=1#vol=${b64(JSON.stringify({ dep: 'LFBP', arr: 'LFBZ', ft: 2500, m1: 75, m2: 70, m3: 0, fuel: 80, time: t.toISOString() }))}`);
+  await prep.goto(`${mapUrl('p=1')}#vol=${b64(JSON.stringify({ dep: 'LFBP', arr: 'LFBZ', ft: 2500, m1: 75, m2: 70, m3: 0, fuel: 80, time: t.toISOString() }))}`);
   const ok = await prep.waitForSelector('[role=tab][data-tab=res]', { timeout: 60000 }).then(() => true, () => false);
   if (!ok) say('préparation Pau → Biarritz : pas de résultat en 60 s');
   else {
@@ -108,7 +115,7 @@ async function run(name) {
   }
   // 3. avion sans bras de levier ni enveloppe (Grob D-EPDH, données à compléter) : le centrage doit être dit « non calculé », jamais bon
   const grob = await ctx.newPage();
-  await grob.goto(`http://localhost:${PORT}/map.html?p=1#vol=${b64(JSON.stringify({ dep: 'LFBP', arr: 'LFBZ', ft: 2500, m1: 75, m2: 70, m3: 0, fuel: 80, reg: 'D-EPDH', time: t.toISOString() }))}`);
+  await grob.goto(`${mapUrl('p=1')}#vol=${b64(JSON.stringify({ dep: 'LFBP', arr: 'LFBZ', ft: 2500, m1: 75, m2: 70, m3: 0, fuel: 80, reg: 'D-EPDH', time: t.toISOString() }))}`);
   if (!await grob.waitForSelector('[role=tab][data-tab=res]', { timeout: 60000 }).then(() => true, () => false)) say('préparation sans bras de levier (D-EPDH) : pas de résultat en 60 s');
   else {
     const c = await grob.evaluate(() => { const t = document.body.textContent, wi = document.querySelector('[id^=pf-wi]'); return { inconnu: /Centrage non calculé/.test(t), etSi: !!wi && /centrage non calculé/.test(wi.textContent), faux: /centrage [0-9.,]+ m ✅/.test(t) }; });

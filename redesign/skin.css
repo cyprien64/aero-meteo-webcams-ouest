@@ -1,2 +1,7 @@
 /* Nouveau graphisme (refonte #80) : chargé par theme.js seulement si html[data-skin=redesign] (?skin=redesign).
    Chaque règle reprend le sélecteur de map.css précédé de html[data-skin="redesign"] : plus précise, elle l'emporte quel que soit l'ordre des fichiers. Vide pour l'instant. */
+
+/* Retour à l'ancien graphisme (shell.js) : toujours visible, au-dessus des panneaux. Style provisoire, à reprendre par le Graphisme. */
+html[data-skin="redesign"] #skin-back { position: fixed; z-index: 10000; left: 50%; bottom: calc(6px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  padding: 6px 12px; border-radius: 999px; background: #0b1c2e; color: #fff; font: 600 13px/1.2 system-ui, -apple-system, sans-serif; text-decoration: underline; white-space: nowrap; }
+html[data-skin="redesign"] #skin-back:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

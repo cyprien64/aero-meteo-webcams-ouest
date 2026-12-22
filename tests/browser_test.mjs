@@ -123,6 +123,20 @@ async function run(name) {
     if (!c.etSi) say('avion sans bras de levier : la ligne « Et si… » ne dit pas « centrage non calculé »');
     if (c.faux) say('avion sans bras de levier : centrage affiché comme bon (✅)');
   }
+  // nouveau graphisme : lien « Revenir à l'ancien graphisme » visible ; un vrai clic ramène l'ancien, retenu sur l'appareil. Ancien graphisme : pas de lien.
+  if (SKIN) {
+    const back = await page.evaluate(() => { const a = document.querySelector('#skin-back'); return a && { visible: !!(a.offsetWidth && a.offsetHeight) }; });
+    if (SKIN === 'redesign') {
+      if (!back || !back.visible) say('nouveau graphisme : lien « Revenir à l\'ancien graphisme » absent ou caché');
+      else {
+        try {
+          await Promise.all([page.waitForURL(/skin=legacy/), page.click('#skin-back')]); await page.waitForTimeout(1500);
+          const r = await page.evaluate(() => ({ skin: document.documentElement.dataset.skin, stored: localStorage.getItem('aww.skin'), link: !!document.querySelector('#skin-back') }));
+          if (r.skin !== 'legacy' || r.stored !== 'legacy' || r.link) say(`lien de retour : graphisme ${r.skin}, enregistré ${r.stored}, lien ${r.link ? 'encore là' : 'parti'} (attendu : legacy, legacy, parti)`);
+        } catch (e) { say(`lien de retour : ${e.message.split('\n')[0]}`); }
+      }
+    } else if (back) say('ancien graphisme : lien de retour affiché à tort');
+  }
   errs.forEach(say);
   console.log(`${name} : ${st.poly} zones, préparation ${ok ? 'affichée' : 'ABSENTE'}, ${errs.length} erreur(s) JavaScript`);
   await browser.close();

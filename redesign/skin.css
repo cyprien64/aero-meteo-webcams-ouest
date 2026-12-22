@@ -20,14 +20,13 @@ html[data-skin="redesign"][data-theme="light"] { --aww-fond: #EEF2F5; --aww-pann
 }
 html[data-skin="redesign"][data-theme="light"][data-sun="1"] { --aww-fond: #FFFFFF; --aww-panneau: #FFFFFF; --aww-panneau-2: #F0F3F6; --aww-ligne: #0A1A2F; --aww-ligne-forte: #0A1A2F; --aww-texte: #000A1A; --aww-texte-2: #2B3A4D; --aww-action: #00555E; --aww-action-texte: #FFFFFF; --aww-bleu: #0846A0; --aww-turquoise: #00555E; --aww-attention: #9A3A00; --aww-attention-texte: #FFFFFF; --aww-ok-fond: #D4F0DA; --aww-ok-texte: #0B3B1F; --aww-verifier-fond: #FFE6B0; --aww-verifier-texte: #4D2D00; --aww-panne-fond: #FFD9D6; --aww-panne-texte: #6E1410; --aww-cat-vfr: #14602A; --aww-cat-mvfr: #0846A0; --aww-cat-ifr: #B8160F; --aww-cat-lifr: #7E1FA8; --aww-cat-texte: #FFFFFF; --aww-trait: 2px; --aww-coupe-axe: #2B3A4D; --aww-coupe-trait: #9A3A00;
 }
-/* Couleurs dessinées par le JS (AWW_col) : repris de l'ancien graphisme, valeurs identiques ; à revoir avec les maquettes des calques (J3). */
+/* Couleurs dessinées par le JS (AWW_col) : repris de l'ancien graphisme, valeurs identiques ; à revoir avec les maquettes des calques (J3). Volontairement non définies : --aww-coupe-a, -c, -d, -e, -g (partagées avec le PDF ; Technique doit d'abord les séparer). Valeurs simples seulement (pas de var() ni color-mix()) : le canvas ne les lit pas. */
 html[data-skin="redesign"] {
   --aww-vent-1: #3cdc6c; --aww-vent-2: #c7f03c; --aww-vent-3: #ffb21e; --aww-vent-4: #ff5a1e; --aww-vent-5: #d11fd1; --aww-vent-inconnu: #9aa;
   --aww-vigilance-jaune: #ffd60a; --aww-vigilance-orange: #ff8a00; --aww-vigilance-rouge: #e3001b;
   --aww-notam-r: #ff3b30; --aww-notam-w: #ff9f0a; --aww-notam-o: #ffd60a; --aww-notam-a: #bf5af2; --aww-notam-nav: #64d2ff; --aww-notam-autre: #e5e5ea;
   --aww-siv: #2e9e3e; --aww-ctr: #0d5bd6; --aww-espace: #2f7fe0; --aww-zone-p: #e0105a; --aww-zone-d: #ff8a00; --aww-zone-r: #9c27b0; --aww-rtba: #ff3b30; --aww-rtba-trait: #c4001a;
   --aww-esp-a: #c62828; --aww-esp-b: #ad1457; --aww-esp-c: #6a1b9a; --aww-esp-d: #1e88e5; --aww-esp-e: #43a047; --aww-esp-autre: #64b5f6; --aww-esp-rtba: #ff3b30; --aww-esp-zone-p: #d81b60; --aww-esp-zone-r: #8e24aa; --aww-esp-zone-d: #fb8c00; --aww-esp-siv: #66bb6a; --aww-esp-rmz: #00acc1; --aww-esp-tmz: #7e57c2;
-  --aww-coupe-a: #d32f2f; --aww-coupe-c: #3949ab; --aww-coupe-d: #1e88e5; --aww-coupe-e: #43a047; --aww-coupe-g: #9e9e9e;
 }
 
 /* 2) COMPOSANTS — préfixe .aww-, uniquement des jetons */

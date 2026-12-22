@@ -1,2 +1,110 @@
-/* Nouveau graphisme (refonte #80) : chargé par theme.js seulement si html[data-skin=redesign] (?skin=redesign).
-   Chaque règle reprend le sélecteur de map.css précédé de html[data-skin="redesign"] : plus précise, elle l'emporte quel que soit l'ordre des fichiers. Vide pour l'instant. */
+/* Nouveau graphisme (refonte #80) : charte « instrument de bord » (docs/refonte/charte.md). Chargé par theme.js seulement si html[data-skin=redesign] (?skin=redesign).
+   Deux parties : 1) jetons (variables --aww-*, trois modes : sombre, clair, plein soleil) ; 2) composants (classes .aww-*), qui ne dépendent que des jetons.
+   Règles : aucun texte sous 11 px ; aucune ombre ni filtre (la carte saccade sous Safari) ; coins droits (2 px au plus) ; orange = attention seulement. */
+
+@font-face { font-family: "B612"; font-weight: 400; font-display: swap; src: url(assets/fonts/b612-400.woff2) format("woff2"); }
+@font-face { font-family: "B612"; font-weight: 700; font-display: swap; src: url(assets/fonts/b612-700.woff2) format("woff2"); }
+@font-face { font-family: "B612 Mono"; font-weight: 400; font-display: swap; src: url(assets/fonts/b612-mono-400.woff2) format("woff2"); }
+@font-face { font-family: "B612 Mono"; font-weight: 700; font-display: swap; src: url(assets/fonts/b612-mono-700.woff2) format("woff2"); }
+
+/* 1) JETONS — sombre par défaut ; clair = data-theme="light" ; plein soleil = data-sun="1" (posé en plus du clair) */
+html[data-skin="redesign"] {
+  --aww-ff: "B612", system-ui, -apple-system, "Segoe UI", sans-serif; --aww-ff-mono: "B612 Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --aww-fs-1: 11px; --aww-fs-2: 12px; --aww-fs-3: 13px; --aww-fs-4: 15px; --aww-fs-5: 18px; --aww-fs-6: 22px; --aww-fs-7: 28px; --aww-fs-8: 34px;
+  --aww-sp-1: 4px; --aww-sp-2: 8px; --aww-sp-3: 12px; --aww-sp-4: 16px; --aww-sp-5: 24px; --aww-sp-6: 32px;
+  --aww-r-0: 0; --aww-r-1: 2px; --aww-trait: 1px; --aww-cible: 44px;
+}
+html[data-skin="redesign"] { --aww-fond: #090E14; --aww-panneau: #111A24; --aww-panneau-2: #182533; --aww-ligne: #2B3B4D; --aww-ligne-forte: #6B8199; --aww-texte: #E6EDF3; --aww-texte-2: #93A4B5; --aww-action: #3DDCEB; --aww-action-texte: #04141A; --aww-bleu: #6DB2FF; --aww-turquoise: #3DDCEB; --aww-attention: #FF9F1A; --aww-attention-texte: #1A0F00; --aww-ok-fond: #1F4D2A; --aww-ok-texte: #C9F5D3; --aww-verifier-fond: #5A3D00; --aww-verifier-texte: #FFD98A; --aww-panne-fond: #5C1A1A; --aww-panne-texte: #FFC4C4; --aww-cat-vfr: #A6E36B; --aww-cat-mvfr: #0A84FF; --aww-cat-ifr: #FF453A; --aww-cat-lifr: #BF5AF2; --aww-cat-texte: #0A1220; --aww-coupe-fond: #090E14; --aww-coupe-texte: #E6EDF3; --aww-coupe-axe: #93A4B5; --aww-coupe-grille: rgba(230,237,243,.35); --aww-coupe-trait: #FF9F1A; --aww-relief: #8d6e63;
+  }
+html[data-skin="redesign"][data-theme="light"] { --aww-fond: #EEF2F5; --aww-panneau: #FFFFFF; --aww-panneau-2: #E1E8EE; --aww-ligne: #B8C4D0; --aww-ligne-forte: #5F7185; --aww-texte: #0A1A2F; --aww-texte-2: #46566A; --aww-action: #00727D; --aww-action-texte: #FFFFFF; --aww-bleu: #0A5BC4; --aww-turquoise: #00727D; --aww-attention: #B3480A; --aww-attention-texte: #FFFFFF; --aww-ok-fond: #D4F0DA; --aww-ok-texte: #14532D; --aww-verifier-fond: #FFE6B0; --aww-verifier-texte: #6B3F00; --aww-panne-fond: #FFD9D6; --aww-panne-texte: #8C1D18; --aww-cat-vfr: #1A7A33; --aww-cat-mvfr: #0A66D6; --aww-cat-ifr: #D4221B; --aww-cat-lifr: #9B35C9; --aww-cat-texte: #FFFFFF; --aww-coupe-fond: #FFFFFF; --aww-coupe-texte: #0A1A2F; --aww-coupe-axe: #46566A; --aww-coupe-grille: rgba(10,26,47,.35); --aww-coupe-trait: #B3480A; --aww-relief: #8d6e63;
+}
+html[data-skin="redesign"][data-theme="light"][data-sun="1"] { --aww-fond: #FFFFFF; --aww-panneau: #FFFFFF; --aww-panneau-2: #F0F3F6; --aww-ligne: #0A1A2F; --aww-ligne-forte: #0A1A2F; --aww-texte: #000A1A; --aww-texte-2: #2B3A4D; --aww-action: #00555E; --aww-action-texte: #FFFFFF; --aww-bleu: #0846A0; --aww-turquoise: #00555E; --aww-attention: #9A3A00; --aww-attention-texte: #FFFFFF; --aww-ok-fond: #D4F0DA; --aww-ok-texte: #0B3B1F; --aww-verifier-fond: #FFE6B0; --aww-verifier-texte: #4D2D00; --aww-panne-fond: #FFD9D6; --aww-panne-texte: #6E1410; --aww-cat-vfr: #14602A; --aww-cat-mvfr: #0846A0; --aww-cat-ifr: #B8160F; --aww-cat-lifr: #7E1FA8; --aww-cat-texte: #FFFFFF; --aww-trait: 2px; --aww-coupe-axe: #2B3A4D; --aww-coupe-trait: #9A3A00;
+}
+/* Couleurs dessinées par le JS (AWW_col) : repris de l'ancien graphisme, valeurs identiques ; à revoir avec les maquettes des calques (J3). */
+html[data-skin="redesign"] {
+  --aww-vent-1: #3cdc6c; --aww-vent-2: #c7f03c; --aww-vent-3: #ffb21e; --aww-vent-4: #ff5a1e; --aww-vent-5: #d11fd1; --aww-vent-inconnu: #9aa;
+  --aww-vigilance-jaune: #ffd60a; --aww-vigilance-orange: #ff8a00; --aww-vigilance-rouge: #e3001b;
+  --aww-notam-r: #ff3b30; --aww-notam-w: #ff9f0a; --aww-notam-o: #ffd60a; --aww-notam-a: #bf5af2; --aww-notam-nav: #64d2ff; --aww-notam-autre: #e5e5ea;
+  --aww-siv: #2e9e3e; --aww-ctr: #0d5bd6; --aww-espace: #2f7fe0; --aww-zone-p: #e0105a; --aww-zone-d: #ff8a00; --aww-zone-r: #9c27b0; --aww-rtba: #ff3b30; --aww-rtba-trait: #c4001a;
+  --aww-esp-a: #c62828; --aww-esp-b: #ad1457; --aww-esp-c: #6a1b9a; --aww-esp-d: #1e88e5; --aww-esp-e: #43a047; --aww-esp-autre: #64b5f6; --aww-esp-rtba: #ff3b30; --aww-esp-zone-p: #d81b60; --aww-esp-zone-r: #8e24aa; --aww-esp-zone-d: #fb8c00; --aww-esp-siv: #66bb6a; --aww-esp-rmz: #00acc1; --aww-esp-tmz: #7e57c2;
+  --aww-coupe-a: #d32f2f; --aww-coupe-c: #3949ab; --aww-coupe-d: #1e88e5; --aww-coupe-e: #43a047; --aww-coupe-g: #9e9e9e;
+}
+
+/* 2) COMPOSANTS — préfixe .aww-, uniquement des jetons */
+.aww-ico { width: 24px; height: 24px; flex: none; }
+.aww-surface { background: var(--aww-panneau); color: var(--aww-texte); font: 400 var(--aww-fs-4)/1.45 var(--aww-ff); }
+.aww-frame { border: var(--aww-trait) solid var(--aww-ligne-forte); border-top: 3px double var(--aww-ligne-forte); }   /* double trait de marge (carte OACI) */
+.aww-label { font: 700 var(--aww-fs-2)/1.2 var(--aww-ff); color: var(--aww-texte-2); letter-spacing: .04em; text-transform: uppercase; }
+.aww-num { font-family: var(--aww-ff-mono); font-variant-numeric: tabular-nums; }
+.aww-h1 { font: 700 var(--aww-fs-7)/1.1 var(--aww-ff); margin: 0; } .aww-h2 { font: 700 var(--aww-fs-6)/1.15 var(--aww-ff); margin: 0; } .aww-h3 { font: 700 var(--aww-fs-5)/1.2 var(--aww-ff); margin: 0; }
+.aww-muted { color: var(--aww-texte-2); }
+
+[class^="aww-"], [class*=" aww-"] { box-sizing: border-box; }
+
+/* boutons : 44 px de haut au moins */
+.aww-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--aww-sp-2); min-height: var(--aww-cible); padding: 0 var(--aww-sp-4); border: var(--aww-trait) solid var(--aww-ligne-forte); border-radius: var(--aww-r-1); background: transparent; color: var(--aww-texte); font: 700 var(--aww-fs-3)/1 var(--aww-ff); cursor: pointer; }
+.aww-btn:hover { background: var(--aww-panneau-2); }
+.aww-btn--primaire { background: var(--aww-action); border-color: var(--aww-action); color: var(--aww-action-texte); }
+.aww-btn--primaire:hover { background: var(--aww-action); opacity: .92; }
+.aww-btn--attention { background: var(--aww-attention); border-color: var(--aww-attention); color: var(--aww-attention-texte); }
+.aww-btn:disabled, .aww-btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+:where(.aww-btn, .aww-tab, .aww-nav__item, .aww-field, .aww-chip, a):focus-visible { outline: 3px solid var(--aww-bleu); outline-offset: 2px; }
+
+/* tuile de chiffre (vent, visibilité, QNH…) */
+.aww-tile { background: var(--aww-panneau); border: var(--aww-trait) solid var(--aww-ligne); padding: var(--aww-sp-2) var(--aww-sp-3); min-width: 0; }
+.aww-tile__label { font: 700 var(--aww-fs-2)/1.2 var(--aww-ff); color: var(--aww-texte-2); }
+.aww-tile__value { font: 700 var(--aww-fs-7)/1.1 var(--aww-ff-mono); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.aww-tile__unit { font: 400 var(--aww-fs-3) var(--aww-ff-mono); color: var(--aww-texte-2); margin-left: var(--aww-sp-1); }
+
+/* catégorie de vol : toujours le MOT dans la pastille, jamais la couleur seule */
+.aww-cat { display: inline-block; padding: 2px var(--aww-sp-2); border-radius: var(--aww-r-0); font: 700 var(--aww-fs-3)/1.3 var(--aww-ff-mono); color: var(--aww-cat-texte); background: var(--aww-ligne-forte); }
+.aww-cat[data-cat="VFR"] { background: var(--aww-cat-vfr); } .aww-cat[data-cat="MVFR"] { background: var(--aww-cat-mvfr); }
+.aww-cat[data-cat="IFR"] { background: var(--aww-cat-ifr); } .aww-cat[data-cat="LIFR"] { background: var(--aww-cat-lifr); }
+
+/* pastille d'état des données : symbole + mot (✓ À jour, ! À vérifier, ✕ En panne) */
+.aww-etat { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 var(--aww-sp-3); border: var(--aww-trait) solid currentColor; border-radius: var(--aww-r-1); font: 700 var(--aww-fs-3)/1 var(--aww-ff); }
+.aww-etat[data-etat="ok"] { background: var(--aww-ok-fond); color: var(--aww-ok-texte); }
+.aww-etat[data-etat="verifier"] { background: var(--aww-verifier-fond); color: var(--aww-verifier-texte); }
+.aww-etat[data-etat="panne"] { background: var(--aww-panne-fond); color: var(--aww-panne-texte); }
+.aww-etat .aww-ico { width: 16px; height: 16px; }
+
+/* attention : barre orange à gauche + titre ; l'orange ne sert qu'à ça */
+.aww-alerte { background: var(--aww-panneau); border: var(--aww-trait) solid var(--aww-ligne); border-left: 6px solid var(--aww-attention); padding: var(--aww-sp-2) var(--aww-sp-3); }
+.aww-alerte__titre { font: 700 var(--aww-fs-2)/1.2 var(--aww-ff); color: var(--aww-attention); }
+
+/* tableau à points (METAR, VAC) */
+.aww-table { width: 100%; border-collapse: collapse; font: 400 var(--aww-fs-3)/1.4 var(--aww-ff-mono); }
+.aww-table th { text-align: left; font-weight: 400; color: var(--aww-texte-2); width: 42%; }
+.aww-table th, .aww-table td { padding: 6px var(--aww-sp-3); border-top: 1px dotted var(--aww-texte-2); vertical-align: top; }
+.aww-table tr:first-child > * { border-top: 0; }
+
+/* barre segmentée (catégories le long de la route) */
+.aww-seg { display: flex; gap: 2px; height: 14px; } .aww-seg > i { flex: 1; background: var(--aww-ligne-forte); }
+.aww-seg > i[data-cat="VFR"] { background: var(--aww-cat-vfr); } .aww-seg > i[data-cat="MVFR"] { background: var(--aww-cat-mvfr); } .aww-seg > i[data-cat="IFR"] { background: var(--aww-cat-ifr); } .aww-seg > i[data-cat="LIFR"] { background: var(--aww-cat-lifr); }
+
+/* onglets du résultat : défilement horizontal, fondu à droite */
+.aww-tabs { display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: var(--aww-trait) solid var(--aww-ligne); position: relative; }
+.aww-tabs::-webkit-scrollbar { display: none; }
+.aww-tabs::after { content: ''; flex: 0 0 28px; position: sticky; right: 0; margin-left: -28px; background: linear-gradient(to right, transparent, var(--aww-fond-onglets, var(--aww-fond))); pointer-events: none; }   /* fondu : il reste des onglets à droite */
+.aww-tab { flex: none; min-height: var(--aww-cible); padding: 0 var(--aww-sp-4); border: 0; border-bottom: 3px solid transparent; background: none; color: var(--aww-texte-2); font: 700 var(--aww-fs-3)/1 var(--aww-ff); cursor: pointer; }
+.aww-tab[aria-selected="true"] { color: var(--aww-texte); border-bottom-color: var(--aww-action); }
+.aww-tab__n { margin-left: 6px; padding: 1px 6px; background: var(--aww-attention); color: var(--aww-attention-texte); font: 700 var(--aww-fs-2) var(--aww-ff-mono); }
+
+/* navigation : barre du bas (téléphone), rail à gauche (iPad, Mac). « Préparer » : plein, pas orange */
+.aww-nav { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--aww-panneau); border-top: 3px double var(--aww-ligne-forte); padding-bottom: env(safe-area-inset-bottom, 0); }
+.aww-nav__item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: 6px 2px; color: var(--aww-texte); font: 700 var(--aww-fs-1)/1.1 var(--aww-ff); text-decoration: none; border: 0; background: none; cursor: pointer; }
+.aww-nav__item[aria-current="page"] { background: var(--aww-action); color: var(--aww-action-texte); }
+.aww-nav__item--principal { background: var(--aww-bleu); color: var(--aww-fond); }
+.aww-nav__item--principal[aria-current="page"] { background: var(--aww-action); color: var(--aww-action-texte); }
+@media (min-width: 701px) { .aww-nav { position: fixed; inset: 0 auto 0 0; width: 84px; grid-template-columns: 1fr; grid-auto-rows: min-content; align-content: start; border-top: 0; border-right: 3px double var(--aww-ligne-forte); } }
+
+/* feuille du bas (3 hauteurs) : la poignée est toujours visible */
+.aww-feuille { background: var(--aww-panneau); border: var(--aww-trait) solid var(--aww-ligne-forte); border-bottom: 0; }
+.aww-feuille__poignee { display: block; width: 48px; height: 5px; margin: var(--aww-sp-2) auto; background: var(--aww-ligne-forte); border: 0; padding: 0; }
+
+/* champ de saisie et puce */
+.aww-field { width: 100%; min-height: var(--aww-cible); padding: 0 var(--aww-sp-3); border: var(--aww-trait) solid var(--aww-ligne-forte); border-radius: var(--aww-r-1); background: var(--aww-fond); color: var(--aww-texte); font: 400 16px var(--aww-ff); }   /* 16 px : pas de zoom automatique sur iPhone */
+.aww-chip { display: inline-flex; align-items: center; min-height: 32px; padding: 0 var(--aww-sp-3); border: var(--aww-trait) solid var(--aww-ligne-forte); font: 700 var(--aww-fs-3) var(--aww-ff); color: var(--aww-texte); background: transparent; }
+.aww-chip[aria-pressed="true"] { background: var(--aww-action); border-color: var(--aww-action); color: var(--aww-action-texte); }
+
+@media (prefers-reduced-motion: reduce) { .aww-surface *, .aww-nav *, .aww-tabs * { transition: none !important; animation: none !important; } }

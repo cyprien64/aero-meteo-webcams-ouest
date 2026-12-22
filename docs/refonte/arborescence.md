@@ -124,7 +124,15 @@ RÉSULTAT d'un vol                                     [ ‹ Modifier ]  « LFBP
  4. Onglets : Résumé · Météo · Sécurité · Route · Terrains · Radio    (Sécurité passe de 6e à 3e)
 ```
 
-**Le verdict** garde les trois phrases du site : « On peut partir », « À surveiller », « Ne pas partir en l'état ». S'il y a une alerte bloquante sur une étape, c'est « Ne pas partir en l'état » pour tout le voyage, et la raison est citée dessous. Le site ne conseille jamais une heure de départ dans le verdict. Le symbole ⛔ est réservé aux alertes bloquantes ; ✕ veut dire « fermer » ou « en panne ».
+**Le verdict** garde les trois phrases du site : « On peut partir », « À surveiller », « Ne pas partir en l'état ». Il vient toujours de `verdict()` (`prepavol.js`), jamais d'un calcul fait par le nouveau graphisme :
+
+| Verdict | Quand |
+|---|---|
+| **Ne pas partir en l'état** | Une alerte ⛔, **ou** carburant insuffisant, masse au-dessus du maximum, centrage hors limites, branche sans altitude possible, météo défavorable sur la route |
+| **À surveiller** | Météo marginale sur la route, vent traversier à signaler, piste juste au plus défavorable, centrage non vérifié, ou plus de 12 alertes |
+| **On peut partir** | Rien de tout cela |
+
+Dès qu'une étape est « Ne pas partir en l'état », le voyage entier l'est. Les raisons sont citées dessous, les ⛔ d'abord. Si elles ne tiennent pas toutes, on écrit combien il en reste (« + 2 autres ») avec un lien vers Sécurité : aucune n'est cachée sans le dire. Le site ne conseille jamais une heure de départ dans le verdict. Le symbole ⛔ est réservé aux alertes bloquantes ; ✕ veut dire « fermer » ou « en panne ».
 
 **Deux décisions prises avec Graphisme.**
 - **Onglets** : 6 onglets ne tiennent pas à 390 px. Choix : **défilement horizontal avec fondu**, l'onglet actif ramené dans la vue (un peu de JS côté Technique). On n'utilise pas « 4 onglets + Plus » : cela cacherait Sécurité, Terrains ou Radio, alors que le pilote lit le plus souvent Résumé → Météo → Sécurité → Route. Pour ne rien rater, la synthèse dit « 2 alertes → Sécurité » (lien) et l'onglet Sécurité garde sa pastille de nombre.
@@ -472,7 +480,7 @@ Les nouveaux menus n'utilisent ni `#prep`, ni `#vol=`, ni `#access_token=` pour 
 | Source | Mots affichés | Où |
 |---|---|---|
 | **METAR et TAF** (observation, prévision d'aérodrome) | VFR, MVFR, IFR, LIFR | Carte, fiche d'un terrain, Mes terrains, frise du TAF |
-| **Modèle de prévision** | VFR favorable, VFR marginal, VFR défavorable (`WXTXT`, `prepavol.js:2261`) | « Où voler ? », météo le long de la route, « Départ simulé » |
+| **Modèle de prévision** | VFR favorable, VFR marginal, VFR défavorable (`WXTXT` dans `prepavol.js`) | « Où voler ? », météo le long de la route, « Départ simulé » |
 
 - On ne traduit jamais l'un en l'autre : le site ne calcule pas de catégorie MVFR ou IFR à partir du modèle.
 - Un ancien briefing (« Dernier briefing », Mes préparations) ne porte **aucune** pastille météo : elle pourrait être périmée. Il montre sa date.
@@ -481,8 +489,8 @@ Les nouveaux menus n'utilisent ni `#prep`, ni `#vol=`, ni `#access_token=` pour 
 
 | Écran | Orange | Rouge |
 |---|---|---|
-| Fiche d'un terrain (aucun avion choisi, `map.js:1179`) | – | Le pire cas dépasse le minimum personnel du pilote |
-| Résultat (`prepavol.js:3789`) | Le pire cas dépasse le minimum personnel, **ou** atteint 80 % du vent traversier démontré de l'avion | Le vent, rafales comprises, dépasse le minimum personnel |
+| Fiche d'un terrain (aucun avion choisi, `rwyWindHtml` dans `map.js`) | – | Le pire cas dépasse le minimum personnel du pilote |
+| Résultat (`crossWinds` et sa couleur dans `prepavol.js`) | Le pire cas dépasse le minimum personnel, **ou** atteint 80 % du vent traversier démontré de l'avion | Le vent, rafales comprises, dépasse le minimum personnel |
 
 Sans minimum réglé ni avion choisi, le vent traversier s'affiche sans couleur. Le vent démontré vient du manuel de vol : ce n'est pas une limite réglementaire, le texte doit continuer à le dire.
 

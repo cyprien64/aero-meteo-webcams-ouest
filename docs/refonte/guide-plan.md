@@ -1,9 +1,10 @@
 # Plan du futur guide d'utilisation d'Aéro Météo
 
 Équipe Guide, issue #80 (refonte), branche `redesign`.
-État : **brouillon pour relecture** (Pilotage, UX, Audit), puis validation de l'utilisateur. **Aucune capture, aucun changement de `guide.html`** avant J4 (essai de la version intégrée).
+État : **à jour au 22/12/2026** avec les décisions du Pilotage et l'arborescence **validée** (J2). En relecture par l'Audit. **Aucune capture, aucun changement de `guide.html` autre qu'une correction d'erreur** avant J4 (essai de la version intégrée) ; pause jusqu'à J4.
 
-**Base suivie.** L'arborescence en 5 destinations proposée par l'UX dans la **PR #82** (`docs/refonte/arborescence.md`, brouillon **non validé**, version `3d5e1cb`) : https://github.com/cyprien64/aero-meteo-webcams-ouest/pull/82. Le fichier n'est pas encore sur `redesign` : les noms et places ci-dessous **suivront** ce qui sera validé. Tout ce qui n'existe pas encore dans le site est marqué **« à venir »**.
+**Base suivie.** L'arborescence en 5 rubriques de l'UX (`docs/refonte/arborescence.md`, PR #82 fusionnée dans `redesign`, merge `75ef7ed`), **validée par l'utilisateur le 22/12 (J2)** d'après le Pilotage : 5 rubriques (Carte, Météo, Préparer, **Moi**, Aide et données), **Webcams sous Météo**, **Pistes en sous-rubrique de Météo**. Le fichier lui-même porte encore la mention « brouillon » : son contenu n'a pas changé depuis `3d5e1cb`.
+**Inventaire incomplet.** L'issue #88 signale qu'il manque une vingtaine de fonctions dans le tableau « fonction actuelle → nouvelle place » (partie 6 de l'arborescence). Le tableau de couverture de ce plan (partie 6) suit l'inventaire **tel qu'il est** ; je compléterai quand la PR de l'UX sera fusionnée (partie 6, fin). Tout ce qui n'existe pas encore dans le site est marqué **« à venir »**.
 **Guide actuel.** `guide.html` en v105 : 25 chapitres, 40 captures WebP (1,49 Mo), pour l'**ancien** graphisme (celui qui reste par défaut).
 
 ---
@@ -32,15 +33,26 @@ L'utilisateur veut **une vraie documentation d'utilisation**, pas une présentat
 | Nouveautés à venir | — | **Webcams** (rubrique de Météo), **Moi**, pastille d'état des données, briefing PDF **court / complet** (#55), feuille du bas à 3 hauteurs |
 | Ancien graphisme | par défaut | `?skin=legacy` le ramène ; `?skin=redesign` charge le nouveau |
 
-**Conséquence.** Tant que l'ancien graphisme est le défaut, **`guide.html` actuel reste vrai et reste en ligne** ; le nouveau guide se prépare à côté. C'est la variante V5.
+**Conséquence (décision V5).** Tant que l'ancien graphisme est le défaut (c'est encore le cas à J5), **`guide.html` actuel reste vrai et reste en ligne** : il ne reçoit que des corrections d'erreurs. Le nouveau guide se prépare à côté, s'ouvre **depuis le nouveau graphisme**, et ne remplace l'ancien qu'à **J6**.
 
 ---
 
-## 3. Choix encore ouverts (variantes)
+## 3. Décisions et choix encore ouverts
 
-L'utilisateur n'a pas encore tranché l'arborescence (UX, partie 8) : le guide en dépend. Pour chaque point, **recommandation** de l'équipe Guide ; elle est à confirmer.
+**Décisions du Pilotage, 22/12/2026** (réversibles, tranchées sans déranger l'utilisateur) :
 
-### V1. Une page ou plusieurs ?
+| Variante | Décision |
+|---|---|
+| **V1** Forme | **Une page par rubrique** (Carte, Météo, Préparer, Moi, Aide et données), plus un **sommaire commun** avec une **recherche ou un index** |
+| **V6** Format | **Un PDF aussi, mais à la toute fin**, produit à partir des pages HTML **une fois le guide figé** (annoncé à l'utilisateur) |
+| Nom de la rubrique 4 | **« Moi »** |
+| **V10** Captures | **Météo simulée réaliste, oui.** La mention **« météo simulée » doit être visible sur l'image elle-même**, pas seulement dans la légende. **Technique prépare les réponses simulées avant J4** |
+| **V5** Bascule | **Le nouveau guide accompagne le nouveau graphisme.** À J5 l'ancien graphisme reste le défaut : `guide.html` **continue de le décrire** et le nouveau guide s'ouvre **depuis le nouveau graphisme**. Il **remplace l'ancien à J6 seulement**. D'ici là, `guide.html` ne reçoit **que des corrections d'erreurs** |
+| Arborescence | **validée** (J2) : voir ci-dessus |
+
+**Non tranchés** (la recommandation reste celle de l'équipe Guide, à confirmer) : **V2** organisation, **V3** niveaux de lecture, **V4** aide contextuelle, **V7** détail de la recherche, **V8** clair / sombre, **V9** où ranger les outils de capture. Les variantes décidées gardent leur texte d'origine ci-dessous, avec la mention **→ décidé** : les raisons restent utiles pour la relecture.
+
+### V1. Une page ou plusieurs ? → décidé : une page par rubrique + sommaire commun
 
 | Option | Pour | Contre |
 |---|---|---|
@@ -48,7 +60,7 @@ L'utilisateur n'a pas encore tranché l'arborescence (UX, partie 8) : le guide e
 | **B. Une page par destination** (6 à 8 pages : Démarrer, Carte, Météo, Préparer, Moi, Aide, Données météo, Glossaire) | chaque page légère (une destination = un menu), correspond à ce que l'utilisateur voit, captures chargées seulement si on ouvre la page | liens entre pages à tenir ; recherche à fournir |
 | **C. Hybride** : B + une page « Tout le guide » imprimable générée | les deux usages | plus de production |
 
-**Recommandation : B, avec un petit moteur de recherche dans la page** (V7). Raison : le poids. Le guide actuel plafonne à 1,5 Mo ; le nouveau aura au moins le double de captures.
+**Recommandation : B, avec un petit moteur de recherche dans la page** (V7). Raison : le poids. **Décidé** : une page par rubrique (5 pages : Carte, Météo, Préparer, Moi, Aide et données) et un sommaire commun, avec recherche ou index. Les pages « Démarrer », « Données météo » et le glossaire (partie 4.0 et 4.6) se rangent **dans le sommaire commun** comme pages d'accompagnement : **à confirmer** avec le Pilotage si l'on veut seulement 5 pages. Le guide actuel plafonne à 1,5 Mo ; le nouveau aura au moins le double de captures.
 
 ### V2. Comment organiser ? Par destination ou par parcours ?
 
@@ -79,7 +91,7 @@ L'utilisateur n'a pas encore tranché l'arborescence (UX, partie 8) : le guide e
 
 **Recommandation : B.** Demande à Technique : pour chaque rubrique, une ancre stable du guide (liste en partie 5). La visite (5 étapes) et « Quoi de neuf » restent dans le site ; leur dernière ligne renvoie au guide.
 
-### V5. Quand le nouveau guide remplace-t-il l'ancien ?
+### V5. Quand le nouveau guide remplace-t-il l'ancien ? → décidé : à J6, il accompagne le nouveau graphisme
 
 | Option | Idée |
 |---|---|
@@ -87,16 +99,16 @@ L'utilisateur n'a pas encore tranché l'arborescence (UX, partie 8) : le guide e
 | **B. Bascule unique** : le nouveau guide remplace l'ancien le jour où `redesign` devient le défaut | un seul guide ; mais pas de guide pour la refonte avant la bascule |
 | **C. Nouveau guide d'abord en privé** (`guide-next.html`), bascule à la mise en ligne | on peut relire dans les vraies conditions sans rien casser |
 
-**Recommandation : C, puis B.** Le guide actuel reste maintenu **seulement pour les erreurs** (les lignes `Guide :` de `main` continuent d'arriver ; on les reporte dans le plan, pas dans deux guides). Décision à confirmer avec Pilotage : elle fixe qui modifie `guide.html` (Guide seul, comme aujourd'hui).
+**Recommandation : C, puis B. Décidé** comme indiqué ci-dessus (J5 : `guide.html` décrit toujours l'ancien graphisme ; le nouveau guide s'ouvre depuis le nouveau graphisme ; J6 : il remplace l'ancien). Le guide actuel reste maintenu **seulement pour les erreurs** (les lignes `Guide :` de `main` continuent d'arriver ; on les reporte dans le plan, pas dans deux guides). Décision à confirmer avec Pilotage : elle fixe qui modifie `guide.html` (Guide seul, comme aujourd'hui).
 
-### V6. Format de sortie
+### V6. Format de sortie → décidé : HTML, puis un PDF à la toute fin
 
 | Option | Idée |
 |---|---|
 | **A. HTML seul** | simple, léger, fonctionne hors ligne s'il est dans la copie de l'application |
 | **B. HTML + PDF** généré (« à imprimer pour le cockpit ») | utile pour un pilote ; **le PDF du guide de la PR #24 n'existe plus sur `main`** : à refaire de zéro, avec un coût de maintenance |
 
-**Recommandation : A pour la première version ; B seulement si l'utilisateur le demande.**
+**Recommandation initiale : A d'abord. Décidé : A, puis B à la toute fin**, généré à partir des pages HTML figées (même gabarit, une page de garde, le sommaire, les captures en 520 px). Conséquence : les pages doivent rester **imprimables** (pas de contenu seulement au survol ; « Pour aller plus loin » dépliable pour l'impression).
 
 ### V7. Recherche dans le guide
 **Recommandation :** un champ de recherche simple (filtre sur les titres de chapitres et le texte, sans bibliothèque externe, quelques dizaines de lignes de JavaScript), accompagné d'un index des termes (METAR, TAF, QFU, AIRAC…). À faire valider par Technique (poids et `sw.js`).
@@ -107,7 +119,7 @@ Le site a un thème clair et un thème sombre. **Recommandation :** le guide **s
 ### V9. Où vivent les outils de capture ?
 Aujourd'hui les scripts de capture (serveur local, Open-Meteo coupé, captures numérotées, vérification des images) sont **dans mon dossier de travail**, pas dans le dépôt. **Recommandation :** les ranger dans le dépôt sous `tests/guide/` (ou `scripts/guide/`), pour que n'importe quelle équipe puisse refaire les captures. À valider par Technique (poids de la CI, règles du dossier `tests/`).
 
-### V10. Météo des captures : « secours » ou météo simulée réaliste ?
+### V10. Météo des captures : « secours » ou météo simulée réaliste ? → décidé : météo simulée, mention sur l'image
 Les captures actuelles sont prises avec **Open-Meteo coupé** (réponse 429, règle du projet). Le site utilise alors sa **prévision de secours** : verdict rouge, pas de « % VFR », « Modèles par branche » et GRAMET absents. Les légendes le disent, mais **le guide ne montre pas les meilleures fonctions**.
 
 | Option | Idée |
@@ -115,7 +127,7 @@ Les captures actuelles sont prises avec **Open-Meteo coupé** (réponse 429, rè
 | **A. Garder le secours** | simple ; honnête ; mais plusieurs fonctions ne sont **jamais montrées** |
 | **B. Un jeu de réponses Open-Meteo simulées, fixe, réaliste** (un beau samedi, un jour mitigé) servi par le serveur de test | toutes les fonctions visibles ; aucune requête réelle ; légende « météo simulée » |
 
-**Recommandation : B**, à demander à **Technique** (c'est un fichier de test, pas du code du site). Sans B, les chapitres « % VFR », GRAMET et « Modèles par branche » n'auront pas de capture (ils seront décrits d'après le code, avec une illustration en schéma).
+**Recommandation : B. Décidé** (avec la mention « météo simulée » visible **sur** l'image : voir partie 7). Technique prépare les réponses avant J4. À demander à **Technique** (c'est un fichier de test, pas du code du site). Sans B, les chapitres « % VFR », GRAMET et « Modèles par branche » n'auront pas de capture (ils seront décrits d'après le code, avec une illustration en schéma).
 
 ---
 
@@ -318,7 +330,7 @@ Chaque ligne de l'inventaire de l'UX (parties 6.1 à 6.6) a **un seul chapitre d
 | Mon carnet en ligne | N4.2 |
 | Carnet récent de l'étape 3 | P3.3 ; différence rappelée en N4.2 |
 
-**Lignes sans chapitre : aucune.** Le contrôle a été fait ligne à ligne sur la version `3d5e1cb` de l'arborescence. À refaire si l'UX ajoute ou renomme une fonction ; Pilotage demandera à l'UX de signaler tout changement.
+**Lignes sans chapitre : aucune, dans l'inventaire tel qu'il est** (version `3d5e1cb`, identique sur `redesign`). **Mais l'inventaire est incomplet** : l'issue #88 relève environ 20 fonctions absentes du tableau. **À faire** quand la PR de l'UX sera fusionnée : ajouter ici une ligne par fonction et lui donner un chapitre d'accueil (ou créer le chapitre manquant). Le Pilotage m'enverra le signal ; je ne devine pas la liste d'après le titre de l'issue.
 
 **Fonctions du guide actuel absentes de l'arborescence** (à faire confirmer par l'UX) : *aucune trouvée* ; les 25 chapitres de `guide.html` sont tous couverts par la colonne « Équivaut à » de la partie 4.
 
@@ -326,7 +338,7 @@ Chaque ligne de l'inventaire de l'UX (parties 6.1 à 6.6) a **un seul chapitre d
 
 ## 7. Captures et illustrations à prévoir (liste pour J4)
 
-Aucune capture avant J4. Cette liste rend la production **mécanique**. Conditions communes : **nouveau graphisme** (`?skin=redesign`), **Open-Meteo coupé** (jamais une requête réelle ; selon V10, réponses simulées réalistes), jeu de favoris fixe (Pau, Biarritz, Tarbes), date de capture fixe, thème sombre (V8). Appareils : **iPhone 390 × 844** (téléphone) et **Mac 1440 × 900** ; iPad 820 × 1180 seulement pour les écrans où le rail diffère (D2, P3.8).
+Aucune capture avant J4. Cette liste rend la production **mécanique**. Conditions communes : **nouveau graphisme** (`?skin=redesign`), **Open-Meteo coupé** (jamais une requête réelle) avec les **réponses simulées réalistes** préparées par Technique (V10, décidé), **mention « météo simulée » visible sur l'image elle-même** (voir ci-dessous), jeu de favoris fixe (Pau, Biarritz, Tarbes), date de capture fixe, thème sombre (V8). Appareils : **iPhone 390 × 844** (téléphone) et **Mac 1440 × 900** ; iPad 820 × 1180 seulement pour les écrans où le rail diffère (D2, P3.8).
 
 | # | Chapitre | Écran et état | Appareil | Repères | Remarque |
 |---|---|---|---|---|---|
@@ -357,7 +369,9 @@ Aucune capture avant J4. Cette liste rend la production **mécanique**. Conditio
 | 25 | A5.1 à A5.6 | Aide, visite (5 étapes), nouveautés, État des données (bandeau et journal), liens, signaler, à propos | iPhone, Mac | | |
 | 26 | T4 | l'âge d'une donnée et la « copie gardée sur l'appareil » | iPhone | bandeau | |
 
-**Environ 55 à 65 captures** (le guide actuel en a 40). Au poids actuel (≈ 37 Ko par image), cela fait **2 à 2,5 Mo** au total : **une seule page de 1,5 Mo ne suffit plus** → c'est l'argument de la variante V1-B (page par destination, images chargées seulement à l'ouverture, `loading="lazy"`).
+**Mention « météo simulée » sur l'image.** Décision du Pilotage : le mot doit se voir **sur** la capture, pas seulement dans la légende. Deux façons, à choisir avec Technique et Graphisme : **(a)** le site affiche un petit bandeau « Météo simulée » quand il tourne avec les réponses de test (le plus sûr : il apparaît sur toutes les captures sans retouche) ; **(b)** l'outil de capture **appose** le mot sur l'image (pastille en coin) après la prise. Recommandation : **(a)** si Technique peut le fournir ; **(b)** sinon. Dans les deux cas, **le même repère sur toutes les images** avec météo, et la capture de l'état d'un briefing qui dit « secours » garde son propre bandeau.
+
+**Environ 55 à 65 captures** (le guide actuel en a 40). Au poids actuel (≈ 37 Ko par image), cela fait **2 à 2,5 Mo** au total : **une seule page de 1,5 Mo ne suffit plus** → c'est l'argument de la variante V1-B, **décidée** : une page par rubrique, images chargées seulement à l'ouverture (`loading="lazy"`).
 
 **Illustrations (schémas)** à dessiner en SVG, sobres, thème clair et sombre, avec texte alternatif :
 - le trajet d'une donnée ; les 4 rythmes ; un METAR annoté ; un TAF annoté ; une grille de modèle ; un ensemble de 51 scénarios ; l'échelle de repli ; la frise du cycle AIRAC (T1, 11 éléments listés dans `guide-donnees-meteo.md` partie 17) ;
@@ -368,15 +382,20 @@ Aucune capture avant J4. Cette liste rend la production **mécanique**. Conditio
 
 ## 8. Production et calendrier
 
-| Étape | Quoi | Quand | Qui |
-|---|---|---|---|
-| **A** | ce plan + chapitre « Données météo » (cette PR) | maintenant | Guide |
-| **B** | validation de l'arborescence par l'utilisateur ; choix V1 à V10 | avant la rédaction | utilisateur, Pilotage |
-| **C** | rédaction des **textes** (sans capture), chapitre par chapitre, d'après le code et le guide actuel ; marqueurs `<!--IMG ...-->` à la place des images | avant J4 | Guide |
-| **D** | essai de la version intégrée (**J4**) : captures de la liste partie 7 | J4 | Guide, avec Technique pour la météo simulée (V10) |
-| **E** | relecture : exactitude (Audit), lisibilité (UX), cohérence visuelle (Graphisme) | après D | Audit, UX, Graphisme |
-| **F** | contrôles automatiques : images, ancres, défilement horizontal, texte sous 12 px, 0 requête Open-Meteo, budget de poids | à chaque PR | Guide |
-| **G** | bascule (V5) ; mise à jour des liens de l'aide (V4) | à la mise en ligne de `redesign` | Pilotage, Technique, Guide |
+Jalons de la refonte : **J2** arborescence (validée le 22/12), **J3** maquettes détaillées, **J4** essai de la version intégrée, **J5** version intégrée, ancien graphisme encore par défaut, **J6** bascule.
+
+| Étape | Quoi | Quand | Qui | État |
+|---|---|---|---|---|
+| **A** | ce plan + chapitre « Données météo » (PR #87) | 22/12 | Guide | fait, en relecture Audit |
+| **B** | arborescence validée ; décisions V1, V5, V6, V10 | 22/12 | utilisateur, Pilotage | **fait** (partie 3) |
+| **B′** | compléter l'inventaire (≈ 20 fonctions, issue #88) | à la fusion de la PR de l'UX | UX, puis Guide | en attente |
+| **C** | rédaction des **textes** (sans capture), page par page, d'après le code et `guide.html` ; marqueurs `<!--IMG ...-->` à la place des images | **pause jusqu'à J4** | Guide | à venir |
+| **D** | réponses Open-Meteo simulées prêtes (V10) | avant J4 | Technique | demandé par le Pilotage |
+| **E** | essai de la version intégrée (**J4**) : captures de la partie 7, avec la mention « météo simulée » | J4 | Guide | à venir |
+| **F** | relecture : exactitude (Audit), lisibilité (UX), cohérence visuelle (Graphisme) | après E | Audit, UX, Graphisme | à venir |
+| **G** | contrôles automatiques : images, ancres, défilement horizontal, texte sous 12 px, 0 requête Open-Meteo, budget de poids | à chaque PR | Guide | à venir |
+| **H** | guide **figé**, puis **PDF** généré depuis les pages HTML | à la toute fin | Guide | à venir |
+| **I** | **J5** : le nouveau guide s'ouvre depuis le nouveau graphisme ; `guide.html` (ancien) reste en ligne. **J6** : le nouveau guide remplace l'ancien, liens de l'aide mis à jour (V4) | J5, J6 | Pilotage, Technique, Guide | à venir |
 
 **Maintenance.** Après chaque fusion, le Pilotage envoie les lignes `Guide :` ; Guide les regroupe dans **une** PR de mise à jour (comme #79). Avant la bascule, ces lignes mettent à jour **le guide actuel** (erreurs seulement) et sont **reportées dans le plan** pour le nouveau guide.
 
@@ -386,30 +405,31 @@ Aucune capture avant J4. Cette liste rend la production **mécanique**. Conditio
 
 | Risque | Conséquence | Parade |
 |---|---|---|
-| L'arborescence n'est pas validée (noms « Moi » ou « Mes vols » ; Webcams dans Météo ou 6e destination ; briefing court) | les chapitres changent de nom ou de place | plan écrit par chapitres autonomes ; changement de nom = une recherche / remplacement ; ancres stables |
+| L'inventaire de l'arborescence est incomplet (issue #88, ≈ 20 fonctions) ; le contenu du briefing court (#55) n'est pas défini | chapitres manquants ou mal placés | partie 6 complétée à la fusion de la PR de l'UX ; chapitres autonomes, ancres stables |
 | `redesign` bouge pendant la rédaction | textes périmés | texte rédigé **depuis le code**, relu avant D ; lignes `Guide :` |
-| Open-Meteo coupé donne le secours | fonctions invisibles (V10) | demander une météo simulée réaliste à Technique |
+| Les réponses simulées de Technique ne sont pas prêtes à J4 | captures retardées ou en « secours » | demande déjà faite par le Pilotage ; sinon captures en secours, légendes honnêtes, à refaire |
 | Poids du guide (2 à 2,5 Mo d'images) | lent sur iPhone, dépasse le budget | une page par destination, `loading="lazy"`, images WebP à 520 px de large, pas dans la copie hors ligne de départ |
 | Captures impossibles pour ce qui n'existe pas (Webcams, Moi, pastille, PDF court) | trous | marquées **à venir** ; rédigées après leur fusion |
-| Deux guides à tenir pendant la transition | dérive | V5 : ancien guide en erreurs seulement |
+| Deux guides à tenir de J5 à J6 | dérive | V5 décidé : `guide.html` ne reçoit que des corrections d'erreurs ; les lignes `Guide :` sont reportées dans le plan |
+| Un PDF produit à la fin | contenus dépliés ou cachés perdus à l'impression | pages écrites **imprimables** dès le départ (V6) ; PDF testé sur une page pilote avant J6 |
 | Risque d'« inventer » une règle aéronautique | erreur de sécurité | « à vérifier » ; sources citées ; relecture Audit |
 | Données personnelles (carnet) | confidentialité | T5 rédigé avec Technique, rien d'inventé |
 
 ---
 
-## 10. Questions pour l'utilisateur (à poser par le Pilotage)
+## 10. Questions encore ouvertes
 
-1. **Une page ou une page par destination ?** (V1) — recommandé : par destination.
-2. **Le guide doit-il exister aussi en PDF à imprimer ?** (V6) — recommandé : non, pas au début.
-3. **Nom de la destination 4 : « Moi » ou « Mes vols » ?** (UX) — le guide suit la décision.
-4. **Veux-tu des captures avec une météo simulée réaliste (beau samedi, jour mitigé) pour montrer toutes les fonctions ?** (V10) — recommandé : oui, étiquetée « météo simulée ».
-5. **Quand l'ancien guide doit-il être remplacé ?** (V5) — recommandé : à la mise en ligne de la refonte.
+Les cinq questions de la première version sont **tranchées par le Pilotage** (partie 3). Restent, pour le Pilotage ou l'UX :
 
----
+1. **Les pages d'accompagnement** (Démarrer, Données météo, Glossaire) sont-elles dans le sommaire commun, ou faut-il s'en tenir à 5 pages ? (V1)
+2. **Mention « météo simulée »** : bandeau du site (a) ou pastille posée par l'outil de capture (b) ? (partie 7)
+3. **Outils de capture** : les ranger dans le dépôt (`tests/guide/`) ? Technique doit répondre (V9).
+4. **Contenu du briefing court (#55)** : à connaître avant d'écrire P3.10.
+5. **Clair / sombre** pour les captures (V8) : Graphisme.
 
 ## 11. Non vérifié
 
-- Le plan suit une arborescence **non validée** (version `3d5e1cb` de la PR #82).
+- L'arborescence est **validée d'après le Pilotage (22/12)** ; je n'en ai pas la trace écrite sur `redesign` (le fichier dit encore « brouillon »). Son inventaire est **incomplet** (issue #88).
 - Les poids (≈ 37 Ko par capture, 2 à 2,5 Mo au total) sont **estimés** d'après le guide actuel (40 images, 1,49 Mo).
 - Les chapitres **à venir** (Webcams, Moi, pastille d'état, PDF court / complet) ne sont décrits que d'après l'arborescence, pas d'après du code.
 - Rien n'a été essayé dans le nouveau graphisme : **J4** n'a pas eu lieu.

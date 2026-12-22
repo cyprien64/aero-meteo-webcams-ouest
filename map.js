@@ -52,7 +52,8 @@
   });
   map.zoomControl.setPosition('bottomright');
   // verre dépoli coupé pendant les déplacements de la carte (le flou recalculé à chaque image saccade sur tablette)
-  map.on('movestart zoomstart', () => document.body.classList.add('moving')).on('moveend zoomend', () => document.body.classList.remove('moving'));
+  // pendant un mouvement : panneaux sans flou et marqueurs sans ombre (Safari repeint chaque ombre à chaque image) ; 400 ms de plus pour l'animation des regroupements
+  let movingT; map.on('movestart zoomstart', () => { clearTimeout(movingT); document.body.classList.add('moving'); }).on('moveend zoomend', () => { clearTimeout(movingT); movingT = setTimeout(() => document.body.classList.remove('moving'), 400); });
   map.attributionControl.setPrefix('<a href="http://international.aero.free.fr/" target="_blank">Inspiré d\'Inter Aéro</a>');
   // licences CC BY 4.0 : citer la source à côté des données affichées
   map.attributionControl.addAttribution('Météo <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> · METAR/TAF <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a>, NOAA AWC · NOTAM, VAC, SUP AIP : SIA');

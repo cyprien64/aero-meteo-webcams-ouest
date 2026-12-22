@@ -30,6 +30,8 @@ html, body { margin: 0; height: 100%; color: var(--text); font: 13px/1.35 -apple
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 1px 2px rgba(0,0,0,.25), 0 8px 24px rgba(0,0,0,.28) !important; }
 /* pendant un déplacement : verre opaque, sans flou (le flou recalculé à chaque image saccade sur tablette) */
 .moving .glass, .moving .leaflet-tooltip.tip { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: var(--glass-solid) !important; }
+/* ombres des marqueurs coupées pendant le mouvement : centaines de calques repeints à chaque image sous Safari (#69) ; [style*=drop-shadow] laisse le filtre sépia des webcams figées */
+.moving .leaflet-marker-pane [style*="drop-shadow"], .moving .leaflet-marker-pane .clu b, .moving .ts-mk, .moving .ts-wind svg { filter: none !important; box-shadow: none !important; }
 
 /* ================================================================ barre d'outils du haut (façon ForeFlight) */
 #topbar { position: fixed; top: calc(12px + var(--sat)); left: calc(12px + var(--sal)); right: calc(12px + var(--sar)); z-index: 1100; display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 20px; overflow-x: auto; scrollbar-width: none; }

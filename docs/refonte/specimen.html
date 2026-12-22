@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- Échantillon des composants de la charte (outil de revue, non publié sur le site). Ouvrir avec ?mode=sombre|clair|soleil -->
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Charte Aéro Météo : échantillon</title>
+<script>const m=new URLSearchParams(location.search).get('mode')||'sombre',h=document.documentElement;h.dataset.skin='redesign';if(m!=='sombre')h.dataset.theme='light';if(m==='soleil')h.dataset.sun='1';</script>
+<link rel="stylesheet" href="../../redesign/skin.css">
+<style>body{margin:0;background:var(--aww-fond);color:var(--aww-texte);font:400 15px/1.45 var(--aww-ff)} .p{max-width:430px;margin:0 auto;display:flex;flex-direction:column;gap:20px;padding:16px 16px 0} .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px} .r{display:flex;gap:8px;flex-wrap:wrap;align-items:center} .sw{display:flex;gap:0}.sw i{flex:1;height:34px}</style></head><body>
+<svg class="aww-ico" hidden></svg><div id="spr" style="display:none"></div>
+<div class="p">
+ <div class="r"><img src="../../redesign/assets/logo/lockup-sombre.svg" height="36" alt="Aéro Météo" id="lg"><span class="aww-etat" data-etat="ok" style="margin-left:auto"><svg class="aww-ico"><use href="#ok"/></svg>À jour · 14:05Z</span></div>
+ <div><div class="aww-label">Route · VFR</div><h1 class="aww-h1 aww-num">LFBP ▸ LFBZ</h1><span class="aww-muted">Pau Pyrénées → Biarritz Pays Basque · exemple</span></div>
+ <div class="g2"><div class="aww-tile"><div class="aww-tile__label">Vent</div><div class="aww-tile__value">260°<span class="aww-tile__unit">11 kt</span></div></div><div class="aww-tile"><div class="aww-tile__label">Visibilité</div><div class="aww-tile__value">≥10<span class="aww-tile__unit">km</span></div></div></div>
+ <div class="aww-frame"><table class="aww-table"><tr><th>Nuages</th><td>FEW 018  BKN 038</td></tr><tr><th>T / Td</th><td>16 / 14 °C</td></tr><tr><th>QNH</th><td>995 hPa</td></tr></table></div>
+ <div class="r"><span class="aww-cat" data-cat="VFR">VFR</span><span class="aww-cat" data-cat="MVFR">MVFR</span><span class="aww-cat" data-cat="IFR">IFR</span><span class="aww-cat" data-cat="LIFR">LIFR</span></div>
+ <div class="aww-seg"><i data-cat="VFR"></i><i data-cat="VFR"></i><i data-cat="VFR"></i><i data-cat="MVFR"></i><i data-cat="MVFR"></i><i data-cat="VFR"></i></div>
+ <div class="aww-alerte"><div class="aww-alerte__titre">Attention</div>Vent traversier 8 kt sur QFU 305.</div>
+ <div class="r"><span class="aww-etat" data-etat="verifier"><svg class="aww-ico"><use href="#verifier"/></svg>À vérifier</span><span class="aww-etat" data-etat="panne"><svg class="aww-ico"><use href="#panne"/></svg>En panne</span></div>
+ <div class="r"><button class="aww-btn aww-btn--primaire">Préparer</button><button class="aww-btn">Annuler</button><button class="aww-btn aww-btn--attention">Alerte</button></div>
+ <div class="aww-tabs" role="tablist"><button class="aww-tab" role="tab" aria-selected="true">Résumé</button><button class="aww-tab" role="tab">Météo</button><button class="aww-tab" role="tab">Sécurité<span class="aww-tab__n">2</span></button><button class="aww-tab" role="tab">Route</button><button class="aww-tab" role="tab">Terrains</button><button class="aww-tab" role="tab">Radio</button></div>
+ <input class="aww-field" placeholder="Rechercher un terrain"><div class="r"><span class="aww-chip" aria-pressed="true">Favoris</span><span class="aww-chip">Tous</span></div>
+ <div class="sw"><i style="background:var(--aww-fond)"></i><i style="background:var(--aww-panneau)"></i><i style="background:var(--aww-panneau-2)"></i><i style="background:var(--aww-action)"></i><i style="background:var(--aww-bleu)"></i><i style="background:var(--aww-attention)"></i></div>
+ <div class="aww-feuille"><span class="aww-feuille__poignee"></span><div style="padding:0 16px 12px" class="aww-muted">Feuille du bas</div></div>
+</div>
+<nav class="aww-nav" style="max-width:430px;margin:20px auto 0">
+ <a class="aww-nav__item" href="#"><svg class="aww-ico"><use href="#carte"/></svg>Carte</a><a class="aww-nav__item" href="#"><svg class="aww-ico"><use href="#meteo"/></svg>Météo</a><a class="aww-nav__item aww-nav__item--principal" href="#"><svg class="aww-ico"><use href="#preparer"/></svg>Préparer</a><a class="aww-nav__item" aria-current="page" href="#"><svg class="aww-ico"><use href="#moi"/></svg>Moi</a><a class="aww-nav__item" href="#"><svg class="aww-ico"><use href="#aide"/></svg>Aide</a></nav>
+<script>fetch('../../redesign/assets/icons.svg').then(r=>r.text()).then(t=>{document.getElementById('spr').innerHTML=t;document.getElementById('spr').firstElementChild.style.display='none'}).catch(()=>{});if(m!=='sombre')document.getElementById('lg').src='../../redesign/assets/logo/lockup-clair.svg'</script>
+</body></html>

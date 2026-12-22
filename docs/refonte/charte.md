@@ -160,6 +160,18 @@ Accessibilité : vrais `<button>`, `<a>`, `<input>` + `<label>` ; focus visible 
 - **Résultat d'une préparation** : verdict + synthèse en haut, puis onglets ; sur téléphone, la barre d'action (PDF · Envoyer · Partager · Plus) remplace la barre du bas.
 - Détail des écrans : maquettes J3 (à venir, après l'inventaire UX #88).
 
+## 8 bis. Carte : marqueurs, étiquettes, crédits (règles)
+
+- **Catégorie de vol = forme + lettre + couleur**, jamais la couleur seule : **VFR** cercle « V », **MVFR** carré « M », **IFR** triangle « I », **LIFR** losange « L » (lettre de 11 px en gras). Lisible par un daltonien et en plein soleil.
+- **Liseré double** sur tout ce qui est posé sur la carte (marqueurs, tracé de route, trait de mesure) : un contour foncé `#0A1A2F` de 7 px sous un contour blanc de 3 px. Le trait de mesure blanc (sombre) ou encre (clair) reste ainsi lisible sur le fond **OACI clair**, sur le **satellite** et sur le fond sombre. Le texte posé sur la carte a un halo de la couleur opposée.
+- **Codes OACI** : pas d'étiquette sous le zoom 7 (comme le site : `.z-lo .apt-plain .apt-label{display:none}`) ; de 7 à 8,5, étiquette courte de **11 px minimum** (jamais 10 px) ; nom complet dès 8,5. Raison : des centaines d'étiquettes ralentissent Safari.
+- **Crédits des fonds de carte** : obligatoires, en bas à droite de la carte, **11 px**, sur un fond blanc à 85 % ; texte selon le fond choisi (OACI-VFR © IGN / SIA, © OpenStreetMap / CARTO, Imagerie © Esri) puis les sources météo. Sur téléphone ils se posent juste au-dessus de la feuille.
+- **Boutons de carte** : Couches, Outils puis zoom + / − dans une même colonne, en haut à droite, 44 px.
+- **Heures** : toujours suivies de **Z** (UTC) ou de **loc.** ; jamais une heure nue.
+- **Nombre d'alertes** : une seule définition partout = Dégradations + Vigilance (l'onglet Sécurité). Ce nombre est celui de l'onglet, de la pastille d'étape et de la ligne « n alertes dont n bloquante » sous le verdict.
+- **Alerte bloquante** : écrite une seule fois, en entier, dans la carte du verdict (jamais coupée) ; la synthèse y renvoie.
+- **Bandeau « Météo dégradée »** : sur les autres écrans, jamais sur l'écran Résultat (où elle s'affiche sous le verdict).
+
 ## 9. Performance
 
 - **Aucun `filter` ni `box-shadow`** dans la charte, et **jamais sur les icônes de la carte** : sous Safari, 650 icônes avec `drop-shadow` font tomber le zoom à 9 images/s (mesure de Technique, PR #84). Une icône qui a besoin d'un halo le dessine dans son SVG.

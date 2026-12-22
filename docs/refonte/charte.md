@@ -127,7 +127,7 @@ Règles :
 ## 6. Icônes
 
 - Trait de **2 px**, grille de 24, extrémités **carrées**, coins vifs, une seule couleur (`currentColor`), jamais d'emoji.
-- Sprite `redesign/assets/icons.svg` : `carte`, `meteo`, `preparer`, `moi`, `aide` (les 5 rubriques), `ok`, `verifier`, `panne` (états). Usage : `<svg class="aww-ico"><use href="redesign/assets/icons.svg#carte"/></svg>`. Icône seule = `aria-label` ; décorative = `aria-hidden="true"`.
+- Sprite `redesign/assets/icons.svg` : `carte`, `meteo`, `preparer`, `moi`, `aide` (les 5 rubriques), `ok`, `verifier`, `panne` (états), `bloquant` (⛔ alerte bloquante), `retour`, `etoile` (favori), `couches`, `outils`, `loupe`. Usage : `<svg class="aww-ico"><use href="redesign/assets/icons.svg#carte"/></svg>`. Icône seule = `aria-label` ; décorative = `aria-hidden="true"`.
 - Nouvelles icônes : même grille et même trait, ajoutées au sprite. Symboles aéronautiques de la carte (terrains, METAR) : dessinés **plats**, un contour clair ou sombre intégré au SVG, **sans ombre**.
 
 ## 7. Composants (`.aww-…`)
@@ -139,6 +139,9 @@ Règles :
 | `.aww-tile` + `__label` `__value` `__unit` | tuile de chiffre | valeur en B612 Mono 28 px ; unité 13 px |
 | `.aww-cat[data-cat]` | catégorie VFR / MVFR / IFR / LIFR | le mot, toujours |
 | `.aww-etat[data-etat]` | pastille d'état des données | `ok` / `verifier` / `panne` : symbole + mot, jamais la couleur seule |
+| `.aww-verdict[data-niv]` | verdict du vol | les 3 du site : « On peut partir » (`ok`), « À surveiller » (`surveiller`), « Ne pas partir en l'état » (`stop`, rouge) ; le mot + la barre ; le pourcentage « chance VFR » reste à part |
+| `.aww-modele[data-niv]` | météo calculée par un modèle | « VFR favorable / marginal / défavorable » ; **VFR / MVFR / IFR / LIFR sont réservés aux METAR et TAF** |
+| `.aww-alerte[data-niveau="bloquant"]` | alerte bloquante | ⛔ + barre rouge, jamais ✕ (= « En panne » ou « Fermer ») ; l'orange de `.aww-alerte` ne vaut que pour une limite dépassée (minimums du pilote, limite de l'avion) |
 | `.aww-alerte` | attention | barre orange de 6 px + titre ; texte en couleur normale |
 | `.aww-table` | tableau à points | libellé à gauche en gris, valeur à droite, chasse fixe |
 | `.aww-seg` | barre segmentée | catégories le long de la route |
@@ -146,7 +149,7 @@ Règles :
 | `.aww-nav` / `__item` | barre du bas (téléphone), rail à gauche dès 701 px | 5 rubriques ; « Préparer » = cadre bleu dans sa case et petit repère en haut (`--principal`), jamais un fond de couleur ; une seule case est pleine à la fois : la rubrique ouverte ; rubrique courante = `aria-current="page"` |
 | `.aww-feuille` + `__poignee` | feuille du bas à 3 hauteurs | poignée toujours visible ; hauteur réduite sous la barre du bas |
 | `.aww-btn` (`--primaire`, `--attention`) | boutons | 44 px mini ; un seul bouton primaire par écran |
-| `.aww-field`, `.aww-chip` | champ, puce | champ 16 px ; puce active = `aria-pressed="true"` |
+| `.aww-field`, `.aww-chip` | champ, puce (44 px de haut) | champ 16 px ; puce active = `aria-pressed="true"` |
 
 Accessibilité : vrais `<button>`, `<a>`, `<input>` + `<label>` ; focus visible (contour bleu de 3 px) ; `prefers-reduced-motion` respecté ; aucune information portée par la couleur seule.
 

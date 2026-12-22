@@ -45,7 +45,7 @@ jobs:
 
       # même test que la publication (pages.yml), sur les données de data/live du dépôt (sans collecte) : Open-Meteo coupé
       - name: Préparation du site pour le test navigateur
-        run: mkdir _site && cp -r index.html map.html guide.html guide *.js *.css *.json app.webmanifest icons lib data _site/
+        run: mkdir _site && cp -r index.html map.html guide.html guide *.js *.css *.json app.webmanifest icons lib data redesign _site/
 
       - name: Test dans de vrais navigateurs (Chrome, Safari / WebKit)
         timeout-minutes: 15
@@ -53,6 +53,10 @@ jobs:
           (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock playwright@1.65.1 && npx playwright install --with-deps chromium webkit > /dev/null)
           python3 claude-app/build.py
           LIVE_PARTIAL=1 node tests/browser_test.mjs _site   # data/live du dépôt : sans status.json ni vigilance.json (pas de collecte)
+
+      - name: Test dans de vrais navigateurs, nouveau graphisme (?skin=redesign, Chrome et Safari / WebKit)
+        timeout-minutes: 15
+        run: SKIN=redesign LIVE_PARTIAL=1 node tests/browser_test.mjs _site 8791
 
       - name: Test des règles de sécurité du carnet (PostgreSQL, 39 cas)
         run: |
@@ -65,3 +69,39 @@ jobs:
           if grep -rEn 'service_role|sb_secret_' . --exclude-dir=.git --exclude-dir=docs --exclude-dir=tests --exclude-dir=lib --exclude-dir=node_modules --exclude-dir=.github; then
             echo "Clé secrète Supabase trouvée : à retirer"; exit 1
           fi
+
+  # Refonte (#80) : l'ancien graphisme doit rester identique, image par image. Référence = dernier commit de main contenu dans la branche testée.
+  # Séries comparées : la branche sans paramètre, avec ?skin=legacy, et le retour depuis le nouveau graphisme enregistré (retour…?skin=legacy).
+  legacy-captures:
+    if: github.base_ref == 'redesign' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Sites de référence (main) et de la branche
+        run: |
+          REF=$(git merge-base HEAD origin/main)
+          echo "Référence : $REF"
+          git worktree add --detach ../ref "$REF"
+          for d in . ../ref; do
+            (cd "$d" && mkdir _site && cp -r index.html map.html guide.html guide *.js *.css *.json app.webmanifest icons lib data _site/ && if [ -d redesign ]; then cp -r redesign _site/; fi)
+          done
+          rm -rf ../ref/_site/data/live && cp -r data/live ../ref/_site/data/   # mêmes données en direct des deux côtés
+
+      - name: Captures de l'ancien graphisme (6 écrans, 1440 et 390 px, clair et sombre)
+        timeout-minutes: 20
+        run: |
+          (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock playwright@1.65.1 && npx playwright install --with-deps chromium > /dev/null)
+          node tests/legacy_captures.mjs captures ref=../ref/_site branche=_site 'legacy=_site?skin=legacy' 'retour=_site?skin=legacy'
+
+      - name: Captures (pour regarder un écart)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: captures-ancien-graphisme
+          path: captures
+          retention-days: 7

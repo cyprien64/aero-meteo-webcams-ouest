@@ -104,6 +104,7 @@
     }
     const st = document.createElement('style'); st.dataset.href = href; st.textContent = css; document.head.append(st);
   }
+  window.AWW_loadStyle = loadStyle;   // nouveau graphisme (theme.js, ?skin=redesign) : son CSS passe aussi par le transport
 
   // ---------- messages : alert() ne s'affiche pas dans une app -> bandeau en bas de la page
   window.alert = (msg) => {

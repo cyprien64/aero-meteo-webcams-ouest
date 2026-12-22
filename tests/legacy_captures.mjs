@@ -4,6 +4,7 @@
 // 6 écrans (carte, formulaire, résultat, Météo des terrains, Données, Où voler ?) × 1440 et 390 px × thèmes clair et sombre.
 // Rendu figé : heure fixe, animations coupées, Open-Meteo « limite atteinte » (429), tout site extérieur coupé, fonds de carte unis.
 // Les deux sites doivent avoir le même data/live (la CI copie celui de la branche dans la référence).
+// Série nommée retour… : part du nouveau graphisme enregistré (aww.skin=redesign) ; avec ?skin=legacy, elle prouve le retour à l'ancien.
 import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -36,7 +37,8 @@ async function shoot(site, port) {
   await ctx.route((u) => !u.href.startsWith(`http://localhost:${port}/`), (r) => (/open-meteo\.com/.test(r.request().url())
     ? r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true,"reason":"Daily API request limit exceeded (test)"}' })
     : r.request().resourceType() === 'image' ? r.fulfill({ status: 200, contentType: 'image/png', body: PNG }) : r.abort()));
-  await ctx.addInitScript(() => { try { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.newsSeen', '9999'); localStorage.setItem('aww.theme', 'dark'); } catch { /* stockage refusé */ } });
+  // série dont le nom commence par « retour » : le nouveau graphisme était enregistré (aww.skin), ?skin=legacy doit ramener l'ancien à l'identique
+  await ctx.addInitScript((back) => { try { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.newsSeen', '9999'); localStorage.setItem('aww.theme', 'dark'); if (back && !sessionStorage.getItem('aww.t')) { sessionStorage.setItem('aww.t', '1'); localStorage.setItem('aww.skin', 'redesign'); } } catch { /* stockage refusé */ } }, site.name.startsWith('retour'));
   const errs = [], shots = {};
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errs.push(e.message));

@@ -1,0 +1,2 @@
+/* Nouveau graphisme (refonte #80) : chargé par theme.js seulement si html[data-skin=redesign] (?skin=redesign).
+   Chaque règle reprend le sélecteur de map.css précédé de html[data-skin="redesign"] : plus précise, elle l'emporte quel que soit l'ordre des fichiers. Vide pour l'instant. */

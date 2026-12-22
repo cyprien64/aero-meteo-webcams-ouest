@@ -9,7 +9,8 @@
 
   // ================================================================== coupe verticale
   // couleurs des espaces par classe, proches des cartes OACI / applications de navigation
-  const ASP_COL = { A: '#d32f2f', C: '#3949ab', D: '#1e88e5', E: '#43a047', G: '#9e9e9e', UNC: '#9e9e9e' };
+  const skinCol = window.AWW_col;   // couleur du nouveau graphisme (variable CSS --aww-…) ou celle d'origine (theme.js)
+  const ASP_COL = { A: skinCol('--aww-coupe-a', '#d32f2f'), C: skinCol('--aww-coupe-c', '#3949ab'), D: skinCol('--aww-coupe-d', '#1e88e5'), E: skinCol('--aww-coupe-e', '#43a047'), G: skinCol('--aww-coupe-g', '#9e9e9e'), UNC: skinCol('--aww-coupe-g', '#9e9e9e') };
   function verticalProfile(profile, asp, zones, cruiseFt) {
     if (!profile.length) return null;
     const segs = [];
@@ -80,7 +81,7 @@
   function cutSvg(v, b, opts = {}) {
     if (!v) return '';
     const { W, H, L, R, T, B } = CUT, { opt, top, X, Y } = cutGeom(v, b), lt = opts.light;
-    const C = lt ? { bg: '#fff', txt: '#222', ax: '#456', grid: '#000' } : { bg: '#0d1b2a', txt: '#fff', ax: '#9bd', grid: '#fff' };
+    const C = { bg: skinCol('--aww-coupe-fond', lt ? '#fff' : '#0d1b2a'), txt: skinCol('--aww-coupe-texte', lt ? '#222' : '#fff'), ax: skinCol('--aww-coupe-axe', lt ? '#456' : '#9bd'), grid: skinCol('--aww-coupe-grille', lt ? '#000' : '#fff') };
     const pad = v.total / Math.max(1, v.profile.length - 1) / 2;
     // espaces : polygone qui suit le relief quand la limite est en ASFC
     const conf = new Set(v.conflicts);
@@ -301,7 +302,7 @@
     isoLine('iso0', '#0057d9', 3, [10, 6]); isoLine('iso10', '#00a2c7', 1.8, [4, 5]);
     // relief
     const prof = b.vprofile && b.vprofile.profile && b.vprofile.profile.length ? b.vprofile.profile.map((p) => [p.along, p.ft]) : cols.map((c) => [c.along, c.elev]);
-    ctx.fillStyle = '#8d6e63'; ctx.beginPath(); ctx.moveTo(X(0), B0);
+    ctx.fillStyle = skinCol('--aww-relief', '#8d6e63'); ctx.beginPath(); ctx.moveTo(X(0), B0);
     prof.forEach(([a, f]) => ctx.lineTo(X(a), Y(f))); ctx.lineTo(X(g.total), B0); ctx.closePath(); ctx.fill();
     // altitude de croisière
     ctx.strokeStyle = '#ff2bd6'; ctx.lineWidth = 3 * u; ctx.beginPath(); ctx.moveTo(L0, Y(b.f.ft)); ctx.lineTo(R0, Y(b.f.ft)); ctx.stroke();

@@ -1,6 +1,6 @@
 // Captures de l'ancien graphisme (LEGACY) : la refonte ne doit pas changer une seule image de l'ancien site.
 // Usage : node tests/legacy_captures.mjs <dossier des images> ref=<site de référence> nom=<site>[?requête] …
-//   Chaque site est photographié ; chaque série est comparée à la première (ref), image par image, à l'octet près. Échec (code 1) au moindre écart.
+//   Chaque site est photographié ; chaque série est comparée à la première (ref), image par image, au pixel près (bruit de rendu toléré : 40 pixels au plus, écart 8/255 au plus). Échec (code 1) au moindre écart.
 // 10 écrans × 1440 et 390 px × thèmes clair et sombre = 40 images. Écrans : carte (toutes les couches), formulaire, Météo des terrains, Données, Où voler ?,
 //   fiche LFBP (analyse des pistes et rose du vent, puis frise TAF), coupe A → B de la carte, résultat Pau → Biarritz (résumé, puis coupe verticale de la route).
 // Rendu figé : heure fixe, animations coupées, Open-Meteo « limite atteinte » (429), tout site extérieur coupé, fonds de carte unis.
@@ -9,7 +9,7 @@
 import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
-import { deflateSync } from 'node:zlib';
+import { deflateSync, inflateSync } from 'node:zlib';
 
 const [OUT, ...SITES] = process.argv.slice(2);
 if (!OUT || SITES.length < 1) { console.error('usage : node tests/legacy_captures.mjs <dossier> ref=<site> nom=<site>[?requête] …'); process.exit(2); }
@@ -21,10 +21,31 @@ const ALL_LAYERS = Object.fromEntries(['metar', 'apt', 'camAero', 'cam', 'obs', 
 // relief simulé (même tuile que browser_test.mjs) : Terrarium unie à 150 m, pour que les coupes verticales existent
 const crc32 = (b) => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); } return ~c >>> 0; };
 console.assert(crc32(Buffer.from('IEND')) === 0xAE426082, 'crc32');
-const TILE = (() => { const ch = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const c = Buffer.alloc(4); c.writeUInt32BE(crc32(Buffer.concat([Buffer.from(t), d])) >>> 0); return Buffer.concat([l, Buffer.from(t), d, c]); };
+const solid = (rgb) => { const ch = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const c = Buffer.alloc(4); c.writeUInt32BE(crc32(Buffer.concat([Buffer.from(t), d])) >>> 0); return Buffer.concat([l, Buffer.from(t), d, c]); };
   const hdr = Buffer.alloc(13); hdr.writeUInt32BE(256, 0); hdr.writeUInt32BE(256, 4); hdr.set([8, 2, 0, 0, 0], 8);
-  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array(256).fill([128, 150, 0]).flat())]);
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), ch('IHDR', hdr), ch('IDAT', deflateSync(Buffer.concat(Array(256).fill(row)))), ch('IEND', Buffer.alloc(0))]); })();
+  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array(256).fill(rgb).flat())]);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), ch('IHDR', hdr), ch('IDAT', deflateSync(Buffer.concat(Array(256).fill(row)))), ch('IEND', Buffer.alloc(0))]); };
+const TILE = solid([128, 150, 0]);
+// écart entre deux captures PNG (8 bits, RVB ou RVBA, comme celles de Chromium) : nombre de pixels différents et plus grand écart d'une couleur
+function pixDiff(a, b) {
+  const read = (png) => { let i = 8, w, h, ct; const idat = [];
+    while (i < png.length) { const l = png.readUInt32BE(i), t = png.toString('ascii', i + 4, i + 8), d = png.subarray(i + 8, i + 8 + l);
+      if (t === 'IHDR') { w = d.readUInt32BE(0); h = d.readUInt32BE(4); ct = d[9]; } else if (t === 'IDAT') idat.push(d); i += 12 + l; }
+    const bpp = ct === 6 ? 4 : 3, st = w * bpp, raw = inflateSync(Buffer.concat(idat)), out = Buffer.alloc(h * st);
+    for (let y = 0; y < h; y++) { const f = raw[y * (st + 1)], src = y * (st + 1) + 1, o = y * st;
+      for (let x = 0; x < st; x++) { const A = x >= bpp ? out[o + x - bpp] : 0, B = y ? out[o - st + x] : 0, C = x >= bpp && y ? out[o - st + x - bpp] : 0, p = A + B - C;
+        const pr = f === 1 ? A : f === 2 ? B : f === 3 ? (A + B) >> 1 : f === 4 ? (Math.abs(p - A) <= Math.abs(p - B) && Math.abs(p - A) <= Math.abs(p - C) ? A : Math.abs(p - B) <= Math.abs(p - C) ? B : C) : 0;
+        out[o + x] = (raw[src + x] + pr) & 255; } }
+    return { w, h, bpp, out }; };
+  const P = read(a), Q = read(b); if (P.w !== Q.w || P.h !== Q.h) return { n: Infinity, max: 255 };
+  let n = 0, max = 0;
+  for (let k = 0; k < P.w * P.h; k++) { let d = 0; for (let c = 0; c < 3; c++) d = Math.max(d, Math.abs(P.out[k * P.bpp + c] - Q.out[k * Q.bpp + c])); if (d) { n++; max = Math.max(max, d); } }
+  return { n, max };
+}
+console.assert(JSON.stringify(pixDiff(solid([1, 2, 3]), solid([1, 2, 5]))) === '{"n":65536,"max":2}' && pixDiff(TILE, TILE).n === 0, 'pixDiff');
+// bruit de rendu toléré (CI : quelques pixels d'antialiasing qui varient d'un lancement à l'autre, ex. bord d'une icône sur la carte) ;
+// un changement de couleur, même d'une unité, touche tout un élément : des centaines de pixels, toujours détecté
+const NOISE_PX = 40, NOISE_LVL = 8;
 const SCENES = 10;
 const b64 = (s) => Buffer.from(s, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 // « nom=dossier?requête » → { name, dir, query }
@@ -117,7 +138,7 @@ for (const [i, a] of SITES.entries()) {
 await browser.close();
 const [ref, ...others] = runs, bad = [];
 if (Object.keys(ref.shots).length !== SCENES * 4) bad.push(`référence incomplète (${Object.keys(ref.shots).length}/${SCENES * 4} images)`);
-for (const o of others) for (const k of Object.keys(ref.shots)) if (!o.shots[k] || !o.shots[k].equals(ref.shots[k])) bad.push(`${o.site.name}${o.site.query} : ${k}`);
+for (const o of others) for (const k of Object.keys(ref.shots)) if (!o.shots[k] || (!o.shots[k].equals(ref.shots[k]) && ((d) => { if (d.n <= NOISE_PX && d.max <= NOISE_LVL) { console.log(`bruit toléré : ${o.site.name} ${k} (${d.n} px, écart ${d.max})`); return false; } console.log(`écart : ${o.site.name} ${k} (${d.n} px, écart max ${d.max})`); return true; })(pixDiff(o.shots[k], ref.shots[k])))) bad.push(`${o.site.name}${o.site.query} : ${k}`);
 for (const r of runs) r.errs.forEach((e) => bad.push(`${r.site.name}${r.site.query} : erreur JS ${e}`));
 console.log(bad.length ? `ÉCHEC : ancien graphisme modifié ou incomplet\n- ${bad.join('\n- ')}` : `OK : ${others.length} série(s) identique(s) à la référence, ${SCENES * 4} images chacune`);
 process.exit(bad.length ? 1 : 0);

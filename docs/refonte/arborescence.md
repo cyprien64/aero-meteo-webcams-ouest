@@ -80,7 +80,7 @@ EN-TÊTE (toujours)  recherche (loupe sur iPhone) · pastille d'état avec l'heu
    ├─ Mon profil pilote (nom, licence, médical, nuit, expérience récente, mes minimums)
    ├─ Mes avions (masse à vide, bras de levier et enveloppe de centrage mémorisés)
    ├─ Mes données (sauvegarder, restaurer, installer l'appli, hors ligne)
-   └─ Réglages (thème clair / sombre ; le choix « auto » est nouveau)
+   └─ Réglages (thème clair / sombre ; le choix « auto » est nouveau ; à partir de J6 : revenir à l'ancien graphisme)
 
 5. AIDE ET DONNÉES
    ├─ Comment ça marche (aide en 7 points)
@@ -116,12 +116,15 @@ Ordre de lecture proposé (corrige les constats 5 et 6) :
 ```
 RÉSULTAT d'un vol                                     [ ‹ Modifier ]  « LFBP → LFBZ · sam. 26/12 09:30 »
  1. Verdict (anneau « chance VFR ») + raison en une phrase           (#57, déjà fait)
+    + dégradation de la météo signalée par la surveillance, s'il y en a une
     + changements depuis le briefing précédent, s'il y en a
     + sélecteur « Voyage · Étape 1 · Étape 2 », s'il y a plusieurs étapes (3.4)
  2. Synthèse du briefing (5 rubriques)                                (#56)
  3. Barre d'actions : [ Briefing PDF ]  [ Envoyer à mon appli ]  [ Partager ]  [ Plus ▾ ]
  4. Onglets : Résumé · Météo · Sécurité · Route · Terrains · Radio    (Sécurité passe de 6e à 3e)
 ```
+
+**Le verdict** garde les trois phrases du site : « On peut partir », « À surveiller », « Ne pas partir en l'état ». S'il y a une alerte bloquante sur une étape, c'est « Ne pas partir en l'état » pour tout le voyage, et la raison est citée dessous. Le site ne conseille jamais une heure de départ dans le verdict. Le symbole ⛔ est réservé aux alertes bloquantes ; ✕ veut dire « fermer » ou « en panne ».
 
 **Deux décisions prises avec Graphisme.**
 - **Onglets** : 6 onglets ne tiennent pas à 390 px. Choix : **défilement horizontal avec fondu**, l'onglet actif ramené dans la vue (un peu de JS côté Technique). On n'utilise pas « 4 onglets + Plus » : cela cacherait Sécurité, Terrains ou Radio, alors que le pilote lit le plus souvent Résumé → Météo → Sécurité → Route. Pour ne rien rater, la synthèse dit « 2 alertes → Sécurité » (lien) et l'onglet Sécurité garde sa pastille de nombre.
@@ -165,10 +168,10 @@ Sur iPad et Mac, la carte reste visible à côté du panneau : rien ne se rédui
 
 ### 3.6. Bandeaux généraux
 
-Une **zone de bandeaux** unique, au-dessus de la barre du bas (ou de la barre d'action sur l'écran Résultat) et au-dessus de la feuille réduite. Quand la feuille est à mi-écran ou en plein écran, le bandeau se pose sur le bas de la feuille, sans jamais couvrir la barre du bas. **Un seul bandeau à la fois**, à deux conditions, car un pilote ne doit pas rater une alerte :
+Une **zone de bandeaux** unique, au-dessus de la barre du bas (ou de la barre d'action sur l'écran Résultat) et au-dessus de la feuille réduite. Quand la feuille est à mi-écran ou en plein écran, le bandeau se pose sur le bas de la feuille, sans jamais couvrir la barre du bas. Une place vide de la hauteur du bandeau est ajoutée sous le contenu, pour que tout reste lisible en faisant défiler. **Un seul bandeau à la fois**, à deux conditions, car un pilote ne doit pas rater une alerte :
 
 1. le bandeau affiché dit **combien d'autres attendent** (« +1 ») ;
-2. l'alerte **« météo dégradée » prend tout de suite la place** d'un bandeau moins important déjà affiché (3, 4 ou 5). Celui-ci retourne en attente, il n'est ni fermé ni marqué comme lu.
+2. l'alerte **« météo dégradée » prend tout de suite la place** d'un bandeau moins important déjà affiché (3, 4 ou 5). Celui-ci retourne en attente, il n'est ni fermé ni marqué comme lu. La dégradation est **aussi écrite sous le verdict** (partie 3.3) : fermer le bandeau ne la fait pas disparaître du résultat.
 
 Ordre d'importance :
 
@@ -313,6 +316,7 @@ Sources : `map.html`, `extras.js` (barre et aide), `map.js` (fiche, couches), `s
 | Nouveautés | **Aide et données > Nouveautés** (3 puis « Tout voir », #54) |
 | Sauvegarder / restaurer mes données | **Moi > Mes données** |
 | Installer l'application (PWA) | **Moi > Mes données** |
+| *Lien « Revenir à l'ancien graphisme »* (**NEW**, refonte) | **En haut de chaque écran pendant l'essai**, puis **Moi > Réglages** à partir de J6 |
 | Compteur des appels Open-Meteo du jour (aujourd'hui dans le formulaire et dans l'aide) | **Préparer** : sous « Calculer la route » **et** dans « Où voler ? », tant que le quota peut être atteint (#83) ; rappelé dans **État des données** |
 | État des données (AIRAC, fraîcheur, journal technique) | **Aide et données > État des données** |
 | Assistant IA Info-Pilote (un des 26 liens) | **Aide et données > Liens utiles** |
@@ -445,7 +449,7 @@ Les nouveaux menus n'utilisent ni `#prep`, ni `#vol=`, ni `#access_token=` pour 
 | **#52** (libellés de la barre, regroupement des boutons sur téléphone) | **Intégrée à la refonte** : les 5 destinations remplacent la barre à 7 sections ; les noms sont fixés dans la partie 6. Ne plus traiter séparément. |
 | **#55** (PDF de 46 pages pour 1 h de vol) | Briefing **court / complet** dans « Emporter ». Contenu du court choisi par l'utilisateur le 22/12 : pour chaque étape, log de nav, carte du trajet, météo en une page, NOTAM et SUP AIP qui touchent la route et les terrains ; plus la page « Sources et validités » et toutes les alertes bloquantes (⛔). Le complet reste disponible. Code après le feu vert du Pilotage. |
 | **#56** (synthèse sous le verdict) | Ordre du résultat (partie 3.3). À finir sur `main` seulement si presque prêt. |
-| #51 / PR #70 (« Où voler ? ») | `Préparer > Où voler ?`, les cartes par terrain restent ; chaque carte porte une **pastille de catégorie avec le mot** (VFR / MVFR / IFR / LIFR), pas seulement des points colorés. À faire dans le nouveau graphisme. |
+| #51 / PR #70 (« Où voler ? ») | `Préparer > Où voler ?`, les cartes par terrain restent ; chaque carte porte une **pastille avec le mot** « VFR favorable », « VFR marginal » ou « VFR défavorable » (règle des mots météo, partie 7 bis), pas seulement des points colorés. À faire dans le nouveau graphisme. |
 | #54 (Quoi de neuf, visite) | Nouveautés et visite sous « Aide et données » ; la visite passe à 5 étapes. |
 | #78 (date de webcam sans année) | Corrigé avant la rubrique Webcams, qui s'en sert. |
 | #83 (appels Open-Meteo de « Où voler ? ») | Le compteur reste visible dans Préparer et « Où voler ? » (partie 6.3). |
@@ -461,7 +465,26 @@ Les nouveaux menus n'utilisent ni `#prep`, ni `#vol=`, ni `#access_token=` pour 
 3. Pastille d'état : symbole + mot, jamais la couleur seule.
 4. Onglets du résultat : défilement avec fondu, onglet actif ramené dans la vue.
 5. Barre d'action : remplace la barre du bas sur l'écran Résultat (iPhone).
-6. Feuille du bas à 3 hauteurs ; pastille de catégorie avec le mot sur chaque carte de « Où voler ? ».
+6. Feuille du bas à 3 hauteurs ; pastille avec le mot sur chaque carte de « Où voler ? ».
+
+**Règle des mots météo** (corrigée le 22/12 : la première version demandait à tort VFR / MVFR / IFR / LIFR sur « Où voler ? »). Le mot dit d'où vient l'information :
+
+| Source | Mots affichés | Où |
+|---|---|---|
+| **METAR et TAF** (observation, prévision d'aérodrome) | VFR, MVFR, IFR, LIFR | Carte, fiche d'un terrain, Mes terrains, frise du TAF |
+| **Modèle de prévision** | VFR favorable, VFR marginal, VFR défavorable (`WXTXT`, `prepavol.js:2261`) | « Où voler ? », météo le long de la route, « Départ simulé » |
+
+- On ne traduit jamais l'un en l'autre : le site ne calcule pas de catégorie MVFR ou IFR à partir du modèle.
+- Un ancien briefing (« Dernier briefing », Mes préparations) ne porte **aucune** pastille météo : elle pourrait être périmée. Il montre sa date.
+
+**Quand colorer le vent traversier.** Mêmes seuils que le site aujourd'hui, le nouveau graphisme ne les change pas :
+
+| Écran | Orange | Rouge |
+|---|---|---|
+| Fiche d'un terrain (aucun avion choisi, `map.js:1179`) | – | Le pire cas dépasse le minimum personnel du pilote |
+| Résultat (`prepavol.js:3788`) | Le pire cas dépasse le minimum personnel, **ou** atteint 80 % du vent traversier démontré de l'avion | Le vent, rafales comprises, dépasse le minimum personnel |
+
+Sans minimum réglé ni avion choisi, le vent traversier s'affiche sans couleur. Le vent démontré vient du manuel de vol : ce n'est pas une limite réglementaire, le texte doit continuer à le dire.
 
 ---
 

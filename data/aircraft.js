@@ -99,17 +99,19 @@ window.AIRCRAFT_TYPES = {
     mtow: 1490,
     arms: { pilot: null, copilot: null, pax: null, bag: null },
     envelope: null,
+    // vitesses lues sur l'abaque Fig. 5.9 (p. 5-23, ISA, 4000 ft, 1490 kg, mélange plein riche, clim. coupée, ±1 kt) ; débits Fig. 5.11/5.12 (p. 5-25/5-26, 4000 ft, plein riche)
     regimes: [
-      { name: 'Croisière 65 % (estimation)', tas: 150, ff: 45 },
-      { name: 'Croisière 75 % (5000 ft)', tas: 166, ff: 55 },
+      { name: 'Croisière 65 % (4000 ft, 2100 t/mn)', tas: 149, ff: 53 },
+      { name: 'Croisière 75 % (4000 ft, 2400 t/mn)', tas: 159, ff: 62 },
+      { name: 'Croisière 55 % (4000 ft, 2000 t/mn)', tas: 136, ff: 46 },
     ],
     defaultRegime: 0,
-    climb: { extraMin: 2, extraFuel: 6 },
+    climb: { extraMin: 2, extraFuel: 6 },   // à vérifier : non repris de l'abaque Fig. 5.8a (p. 5-20)
     speeds: { VSO: 55, VNE: 235 },
     takeoff: null,
     minPerLitre: 1.2,
     sheet: 'F-XXXX',
-    source: 'Manuel de vol Grob G120A (extraits publics), Wikipedia, Learn ATC — consommations estimées (plage 34-83 L/h du manuel)',
+    source: 'Manuel de vol Grob G 120A, doc. 120A-F.PO.002-E, édition 1 révision 0 (09-02-2007), section 5 : Fig. 5.9 et 5.11/5.12 ; 252 L utilisables. Vitesse de croisière du club : à vérifier',
   },
   // ---- Robin R3000/180 : manuel de vol (édition 1, janvier 1998, révision 1 de décembre 1999) ----
   'R3000-180': {
@@ -161,3 +163,5 @@ window.AIRCRAFT = [
   { reg: 'D-EPDH', type: 'GROB-G120A', empty: 1050, arm: null, note: 'masse à vide à vérifier (pesée)', price: 132 },
   { reg: 'F-HMRA', type: 'R3000-180', empty: 650, arm: null, note: 'masse à vide à vérifier (pesée)', price: 165 },
 ];
+// G120A à 65 % (manuel) : 74 NM sans vent → 30 min, 26,3 L
+console.assert((() => { const r = window.AIRCRAFT_TYPES['GROB-G120A'].regimes[0], min = 60 * 74 / r.tas; return Math.round(min) === 30 && Math.round(min / 60 * r.ff * 10) / 10 === 26.3; })(), 'G120A : temps de branche');

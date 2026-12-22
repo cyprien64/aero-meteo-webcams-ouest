@@ -104,7 +104,7 @@ EN-TÊTE (toujours)  recherche (loupe sur iPhone) · pastille d'état avec l'heu
 **Place du menu (style « Carte + ciel », choisi par l'utilisateur le 22/12).** Les 5 rubriques sont **au même endroit et dans le même ordre sur tous les écrans** d'un appareil :
 
 - **iPhone** : barre du bas, sur la Carte comme sur le ciel. Seule exception : l'écran Résultat, où la barre d'action la remplace (partie 3.3).
-- **iPad et Mac** : barre en haut, au milieu. Elle **flotte** au-dessus de la carte dans la rubrique Carte, et elle est **posée sur le ciel** dans les autres écrans. Elle remplace le rail à gauche prévu au départ, qui prenait de la place sur la carte.
+- **iPad et Mac** : barre en haut, au milieu. Elle **flotte** au-dessus de la carte dans la rubrique Carte, et elle est **posée sur le ciel** dans les autres écrans. Elle remplace le rail à gauche prévu au départ, qui prenait de la place sur la carte. Les boutons de zoom sont à droite, pour ne pas passer dessous. Quand la carte se recentre sur un terrain ou une route, elle garde en haut une marge de la hauteur de la barre (`fitBounds` et `autoPan` de Leaflet), sinon le terrain se retrouve caché.
 
 **En-tête (décidé avec Graphisme).** Sur iPhone : la recherche est une **loupe** qui s'étend au toucher ; l'**heure UTC est dans la pastille d'état** (« ✓ À jour · 14:05Z »). Sur iPad et Mac, la recherche reste un champ visible. L'heure UTC reste donc toujours affichée, et un clic sur la pastille ouvre « État des données ».
 
@@ -239,21 +239,51 @@ Demande de l'utilisateur (22/12) : **plus d'infos visibles**, sans surcharge. Li
 
 ### 3.8. Le ciel
 
-Le fond de ciel est une information pour l'œil. Il ne doit jamais rassurer à tort.
+Le fond de ciel est une information pour l'œil. Il ne doit jamais rassurer à tort. (Règle complétée le 22/12 avec les 5 cas relevés par l'Audit.)
 
-| Écran | Le ciel suit |
+**1. Ce que le ciel regarde**
+
+| Écran | Sources |
 |---|---|
-| Fiche d'un terrain | Le METAR de ce terrain, s'il a **90 min au plus** |
-| Résultat | La prévision du vol affiché, au **point le plus mauvais** de la route, à l'heure de passage |
-| Liste de plusieurs terrains, ou écran sans terrain ni vol | Neutre |
+| Fiche d'un terrain | Le METAR de ce terrain, s'il a **90 min au plus**, **et** son TAF et la tendance du METAR pour les 2 h à venir (TEMPO, BECMG et PROB compris) |
+| Résultat | La météo de route de **toutes les étapes du voyage**, pas seulement celle affichée, **et** le METAR ou le TAF du départ, de l'arrivée et du dégagement, chacun à son heure |
+| Liste de plusieurs terrains, ou écran sans terrain ni vol | Aucune : ciel neutre |
+
+**2. On garde toujours le pire.** De la source la plus gênante à la moins gênante :
+
+| Ciel | Quand |
+|---|---|
+| Orage | TS, y compris à proximité ou récent (VCTS, RETS), CB ou TCU dans les nuages, VCSH, orage prévu |
+| Neige, puis pluie | Précipitations observées ou prévues |
+| Brume | BR, FG, FU, HZ, poussière ou sable, visibilité verticale (VV) |
+| Couvert | BKN ou OVC, météo de route marginale ou défavorable, ou **toute catégorie MVFR, IFR ou LIFR sans autre cause visible** (par exemple 3000 m sans code météo) |
+| Quelques nuages | FEW ou SCT, ou tout ce qui n'a pas droit au ciel clair |
+| Clair | Seulement si toutes les conditions ci-dessous sont remplies |
+
+**3. Le ciel clair se mérite.** Il faut **tout** cela à la fois :
+
+- toutes les sources lues disent VFR (METAR, TAF) ou « VFR favorable » (modèle) ;
+- le ciel est annoncé dégagé : CAVOK, SKC ou NSC, ou prévision sans nuages bas. « Aucun nuage détecté » par un capteur automatique (NCD) ne suffit pas ;
+- aucun temps présent, récent ou prévu ;
+- rafales, ou vent moyen sans rafales annoncées, sous 25 kt et sous le minimum personnel du pilote s'il est réglé.
+
+**4. Quand une donnée manque**
+
+- Rien de récent, ou capteur en panne (`////`), nuages non indiqués, météo de route non calculée, préparation rouverte hors ligne : **ciel neutre**, de jour ou de nuit. **Jamais un beau ciel par défaut.**
+- Une source manque mais une autre est mauvaise : on montre la mauvaise.
+- Une source manque et les autres sont bonnes : ciel neutre.
+- Un terrain qui ne publie ni METAR ni TAF n'est pas « une source qui manque » : la météo de route le couvre.
+
+**5. Le reste**
 
 - **L'heure compte aussi** : jour ou nuit au terrain affiché, ou à l'heure du vol.
-- **Sans donnée récente, le ciel est neutre**, de jour ou de nuit. Cela vaut aussi pour un METAR ancien, des nuages non indiqués ou un capteur en panne (`////`), une météo de route non calculée, et une ancienne préparation rouverte hors ligne. **Jamais un beau ciel par défaut.**
-- Un ciel clair demande une donnée qui le dit (CAVOK, SKC, NSC, ou prévision favorable sans nuages bas). « Aucun nuage détecté » par un capteur automatique (NCD) ne suffit pas.
-- S'il y a plusieurs phénomènes, on montre le plus gênant : orage, puis neige, pluie, brouillard ou brume, ciel couvert, quelques nuages, ciel clair.
 - **Le ciel ne parle que de météo.** Un beau ciel peut aller avec « Ne pas partir en l'état » (zone active, carburant…) : le verdict reste donc sur un panneau opaque, avec son symbole et ses mots.
-- L'information est toujours écrite. Le ciel est décoratif pour un lecteur d'écran, et son origine est indiquée en petit : « Ciel : METAR LFBP 16:50Z », « Ciel : prévision du vol » ou « Ciel neutre : pas de donnée récente ».
+- **Le vent ne se voit pas dans un ciel** : il reste toujours écrit en grand sur la fiche.
+- L'information est toujours écrite. Le ciel est décoratif pour un lecteur d'écran, et son origine est indiquée en petit : « Ciel : METAR LFBP 16:50Z », « Ciel : TAF LFBP, orage prévu vers 18Z », « Ciel : prévision du vol » ou « Ciel neutre : pas de donnée récente ».
+- **Lisibilité** : tout texte posé sur le ciel garde un contraste de 4,5:1, mesuré sur chaque ciel, du plus clair au plus sombre, dans les deux thèmes. Sinon, le texte va sur un panneau.
 - Thème plein soleil : pas de ciel, un fond uni.
+
+**Pour Technique** : une seule fonction pure dans `redesign/`, avec un `console.assert` par ligne des tableaux. Elle doit lire le **message brut** pour CB, TCU, RETS et la tendance : `parseMetar` (`map.js`) ne garde pas ces informations, et s'arrête à TEMPO, BECMG ou NOSIG. `tafHours` donne déjà la catégorie du TAF heure par heure, mais pas les orages ni les précipitations : à lire aussi dans le TAF brut. Aucun calcul existant ne change.
 
 ---
 

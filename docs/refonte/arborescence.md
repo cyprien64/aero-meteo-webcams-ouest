@@ -132,6 +132,8 @@ RÉSULTAT d'un vol                                     [ ‹ Modifier ]  « LFBP
 | **À surveiller** | Météo marginale sur la route, vent traversier à signaler, piste juste au plus défavorable, centrage non vérifié, ou plus de 12 alertes |
 | **On peut partir** | Rien de tout cela |
 
+**En attente de l'accord de l'utilisateur (#111).** Une zone interdite (P) encore traversée n'est aujourd'hui qu'une remarque : elle ne rend pas le verdict rouge. Si l'utilisateur est d'accord, elle rejoindra les causes de « Ne pas partir en l'état ». Le changement se fera dans la logique commune du site, pas dans le nouveau graphisme, qui n'aura rien à modifier.
+
 Dès qu'une étape est « Ne pas partir en l'état », le voyage entier l'est. Les raisons sont citées dessous, les ⛔ d'abord. Si elles ne tiennent pas toutes, on écrit combien il en reste (« + 2 autres ») et ce texte **se déplie sur place** : aucune n'est cachée sans le dire. Un lien vers Sécurité ne suffit pas, car une branche sans altitude possible est détaillée dans Route. À prévoir par Technique : `verdict()` ne renvoie aujourd'hui que 3 raisons et leur nombre total ; il faudra lui faire renvoyer la liste entière, sans toucher à la règle. Le site ne conseille jamais une heure de départ dans le verdict. Le symbole ⛔ est réservé aux alertes bloquantes ; ✕ veut dire « fermer » ou « en panne ».
 
 **Deux décisions prises avec Graphisme.**

@@ -133,12 +133,12 @@ async function run(name) {
       a.style.visibility = 'hidden'; const hidden = (e) => { const q = e.getBoundingClientRect(), h = document.elementFromPoint((Math.max(q.left, r.left) + Math.min(q.right, r.right)) / 2, (Math.max(q.top, r.top) + Math.min(q.bottom, r.bottom)) / 2); return !!h && e.contains(h); };
       const over = [...document.querySelectorAll('button, a[href], input, select, [role=button]')].filter((e) => e !== a && e.offsetWidth && x(e.getBoundingClientRect()) && hidden(e)).map((e) => e.id || e.textContent.trim().slice(0, 20) || e.className);
       a.style.visibility = '';
-      return { visible: vis, over,
+      return { visible: vis, h: Math.round(r.height), over,
       }; });
     const back = await backAt();
     if (SKIN === 'redesign') {
       if (back && back.visible) { await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(800); const m = await backAt(); await page.setViewportSize({ width: 1280, height: 800 });
-        [['grand écran', back], ['téléphone', m]].forEach(([w, v]) => { if (!v.visible) say(`retour (${w}) : bouton caché`); if (v.over.length) say(`retour (${w}) : bouton posé sur ${v.over.join(', ')}`); });
+        [['grand écran', back, 24], ['téléphone', m, 40]].forEach(([w, v, hMin]) => { if (!v.visible) say(`retour (${w}) : bouton caché`); if (v.h < hMin) say(`retour (${w}) : bouton de ${v.h} px de haut, ${hMin} px au moins`); if (v.over.length) say(`retour (${w}) : bouton posé sur ${v.over.join(', ')}`); });
         // page qui vient de s'ouvrir : le premier appui sur Tab va au bouton
         await page.reload(); await page.waitForSelector('#skin-back', { timeout: 30000 }); await page.keyboard.press('Tab');
         if (!await page.evaluate(() => { const e = document.activeElement; return e && e.id === 'skin-back' && e.tagName === 'BUTTON'; })) say(`retour : le premier appui sur Tab atteint ${await page.evaluate(() => (document.activeElement || {}).id || 'autre chose')}, pas le bouton`); }

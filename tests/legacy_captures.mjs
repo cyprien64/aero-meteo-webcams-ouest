@@ -1,13 +1,15 @@
 // Captures de l'ancien graphisme (LEGACY) : la refonte ne doit pas changer une seule image de l'ancien site.
 // Usage : node tests/legacy_captures.mjs <dossier des images> ref=<site de référence> nom=<site>[?requête] …
 //   Chaque site est photographié ; chaque série est comparée à la première (ref), image par image, à l'octet près. Échec (code 1) au moindre écart.
-// 6 écrans (carte, formulaire, résultat, Météo des terrains, Données, Où voler ?) × 1440 et 390 px × thèmes clair et sombre.
+// 10 écrans × 1440 et 390 px × thèmes clair et sombre = 40 images. Écrans : carte (toutes les couches), formulaire, Météo des terrains, Données, Où voler ?,
+//   fiche LFBP (analyse des pistes et rose du vent, puis frise TAF), coupe A → B de la carte, résultat Pau → Biarritz (résumé, puis coupe verticale de la route).
 // Rendu figé : heure fixe, animations coupées, Open-Meteo « limite atteinte » (429), tout site extérieur coupé, fonds de carte unis.
 // Les deux sites doivent avoir le même data/live (la CI copie celui de la branche dans la référence).
 // Série nommée retour… : part du nouveau graphisme enregistré (aww.skin=redesign) ; avec ?skin=legacy, elle prouve le retour à l'ancien.
 import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
+import { deflateSync } from 'node:zlib';
 
 const [OUT, ...SITES] = process.argv.slice(2);
 if (!OUT || SITES.length < 1) { console.error('usage : node tests/legacy_captures.mjs <dossier> ref=<site> nom=<site>[?requête] …'); process.exit(2); }
@@ -15,6 +17,15 @@ const NOW = new Date('2026-12-19T08:00:00Z');   // heure figée (Date seulement 
 const FLIGHT = { dep: 'LFBP', arr: 'LFBZ', ft: 2500, m1: 75, m2: 70, m3: 0, fuel: 80, reg: 'F-HAFF', time: '2026-12-19T10:00:00.000Z' };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN89+5dPQAJYgPd1JYZ0gAAAABJRU5ErkJggg==', 'base64');
+const ALL_LAYERS = Object.fromEntries(['metar', 'apt', 'camAero', 'cam', 'obs', 'wind', 'radar', 'vig', 'foudre', 'notam', 'supaip', 'asp', 'siv', 'zones', 'rtba', 'vfr'].map((k) => [k, true]));   // même liste que browser_test.mjs
+// relief simulé (même tuile que browser_test.mjs) : Terrarium unie à 150 m, pour que les coupes verticales existent
+const crc32 = (b) => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); } return ~c >>> 0; };
+console.assert(crc32(Buffer.from('IEND')) === 0xAE426082, 'crc32');
+const TILE = (() => { const ch = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const c = Buffer.alloc(4); c.writeUInt32BE(crc32(Buffer.concat([Buffer.from(t), d])) >>> 0); return Buffer.concat([l, Buffer.from(t), d, c]); };
+  const hdr = Buffer.alloc(13); hdr.writeUInt32BE(256, 0); hdr.writeUInt32BE(256, 4); hdr.set([8, 2, 0, 0, 0], 8);
+  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array(256).fill([128, 150, 0]).flat())]);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), ch('IHDR', hdr), ch('IDAT', deflateSync(Buffer.concat(Array(256).fill(row)))), ch('IEND', Buffer.alloc(0))]); })();
+const SCENES = 10;
 const b64 = (s) => Buffer.from(s, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 // « nom=dossier?requête » → { name, dir, query }
 const parseSite = (a) => { const m = /^([\w-]+)=([^?]+)(\?.*)?$/.exec(a); return m && { name: m[1], dir: m[2], query: m[3] || '' }; };
@@ -30,15 +41,18 @@ const browser = await pw.chromium.launch(process.env.CHROMIUM_PATH ? { executabl
 async function shoot(site, port) {
   const server = createServer(async (req, res) => {
     const p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
+    // data/live du dépôt (sans collecte) : pas d'escale ; déduite des VAC (QFU, pistes, revêtement) pour que l'analyse des pistes s'affiche
+    if (p === '/data/live/escale_idx.json') try { await readFile(join(site.dir, p)); } catch { try { const v = JSON.parse(await readFile(join(site.dir, 'data/live/vac.json'), 'utf8')); for (const e of Object.values(v.data)) e.escale = { qfu: e.qfu, rwy: e.rwy, surface: e.surface }; res.writeHead(200, { 'Content-Type': TYPES['.json'] }); res.end(JSON.stringify(v)); return; } catch { /* pas de VAC non plus : 404 */ } }
     try { const b = await readFile(join(site.dir, p.endsWith('/') ? p + 'index.html' : p)); res.writeHead(200, { 'Content-Type': TYPES[extname(p)] || 'application/octet-stream' }); res.end(b); } catch { res.writeHead(404); res.end(); }
   }).listen(port);
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, serviceWorkers: 'block', locale: 'fr-FR', timezoneId: 'Europe/Paris', reducedMotion: 'reduce' });
   ctx.setDefaultTimeout(5000);
   await ctx.route((u) => !u.href.startsWith(`http://localhost:${port}/`), (r) => (/open-meteo\.com/.test(r.request().url())
     ? r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true,"reason":"Daily API request limit exceeded (test)"}' })
+    : /elevation-tiles-prod/.test(r.request().url()) ? r.fulfill({ status: 200, contentType: 'image/png', body: TILE })
     : r.request().resourceType() === 'image' ? r.fulfill({ status: 200, contentType: 'image/png', body: PNG }) : r.abort()));
   // série dont le nom commence par « retour » : le nouveau graphisme était enregistré (aww.skin), ?skin=legacy doit ramener l'ancien à l'identique
-  await ctx.addInitScript((back) => { try { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.newsSeen', '9999'); localStorage.setItem('aww.theme', 'dark'); if (back && !sessionStorage.getItem('aww.t')) { sessionStorage.setItem('aww.t', '1'); localStorage.setItem('aww.skin', 'redesign'); } } catch { /* stockage refusé */ } }, site.name.startsWith('retour'));
+  await ctx.addInitScript(([back, layers]) => { try { localStorage.setItem('aww.layers', JSON.stringify(layers)); localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.newsSeen', '9999'); localStorage.setItem('aww.theme', 'dark'); if (back && !sessionStorage.getItem('aww.t')) { sessionStorage.setItem('aww.t', '1'); localStorage.setItem('aww.skin', 'redesign'); } } catch { /* stockage refusé */ } }, [site.name.startsWith('retour'), ALL_LAYERS]);
   const errs = [], shots = {};
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errs.push(e.message));
@@ -50,10 +64,13 @@ async function shoot(site, port) {
   // clic par script : en 390 px ou sous un panneau, le bouton peut être recouvert (page.click attendrait sans fin)
   const press = (sel) => page.evaluate((s) => { const b = document.querySelector(s); if (!b) throw new Error(`${s} absent`); b.click(); }, sel);
   const closeDetail = async () => { if (await page.locator('#detail').isVisible()) { await press('#detail-close'); await settle(500); } };
-  // 4 images d'un écran : 1440 puis 390 px, sombre puis clair ; on revient à 1440 px sombre
-  async function four(name) {
+  // fait défiler jusqu'à l'élément montré par l'écran ; absent = échec (l'écran ne prouverait plus rien)
+  const show = (sel) => page.evaluate((s) => { const e = typeof s === 'string' ? document.querySelector(s) : [...document.querySelectorAll(s[0])].find((x) => x.textContent.includes(s[1])); if (!e) throw new Error(`${s} absent`); e.scrollIntoView({ block: 'center' }); }, sel);
+  // 4 images d'un écran : 1440 puis 390 px, sombre puis clair ; on revient à 1440 px sombre. sel : élément à montrer (après chaque changement de taille)
+  async function four(name, sel) {
     for (const [w, h] of [[1440, 900], [390, 844]]) {
       await page.setViewportSize({ width: w, height: h });
+      if (sel) { await settle(500); await show(sel); }
       for (const th of ['dark', 'light']) {
         await page.evaluate((t) => { document.documentElement.dataset.theme = t; document.dispatchEvent(new Event('aww-theme')); }, th);
         await settle(700);
@@ -64,17 +81,25 @@ async function shoot(site, port) {
     await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; document.dispatchEvent(new Event('aww-theme')); });
     await settle(700);
   }
-  const step = async (name, fn) => { try { await fn(); await four(name); } catch (e) { errs.push(`${name} : ${e.message.split('\n')[0]}`); } };
+  const step = async (name, fn, sel) => { try { await fn(); await four(name, sel); } catch (e) { errs.push(`${name} : ${e.message.split('\n')[0]}`); } };
   await page.goto(url('map.html')); await settle(8000);
   await step('carte', closeDetail);
   await step('formulaire', async () => { await press('#btn-prep'); await page.waitForSelector('#pf-formwrap', { timeout: 20000 }); await settle(1500); });
   await step('terrains', async () => { await closeDetail(); await press('#btn-dash'); await settle(2500); });
   await step('donnees', async () => { await closeDetail(); await press('#btn-state'); await settle(2500); });
   await step('ouvoler', async () => { await closeDetail(); await press('#q-where'); await settle(4000); });
+  await step('fiche-pistes', async () => { await closeDetail(); await page.fill('#search', 'pau'); await page.keyboard.press('Enter'); await settle(2500); }, '.rwy-an');
+  await step('fiche-taf', async () => {}, '.taf-bar');
+  await step('coupe-carte', async () => {
+    await closeDetail(); await press('#btn-cut');
+    await page.evaluate(() => { const m = window.AWW.map; m.fire('click', { latlng: L.latLng(43.38, -0.42) }); m.fire('click', { latlng: L.latLng(43.47, -1.52) }); });   // LFBP → LFBZ
+    await page.waitForSelector('.cut-svg'); await settle(2500);
+  }, '.cut-svg');
   await step('resultat', async () => {
     await page.goto(url(`map.html?p=1#vol=${b64(JSON.stringify(FLIGHT))}`));
     await page.waitForSelector('[role=tab][data-tab=res]', { timeout: 240000 }); await settle(3000);
   });
+  await step('resultat-coupe', async () => { await press('[role=tab][data-tab=route]'); await settle(2500); }, ['h4', 'Coupe verticale de la route']);
   await ctx.close(); server.close();
   return { shots, errs };
 }
@@ -90,8 +115,8 @@ for (const [i, a] of SITES.entries()) {
 }
 await browser.close();
 const [ref, ...others] = runs, bad = [];
-if (Object.keys(ref.shots).length !== 24) bad.push(`référence incomplète (${Object.keys(ref.shots).length}/24 images)`);
+if (Object.keys(ref.shots).length !== SCENES * 4) bad.push(`référence incomplète (${Object.keys(ref.shots).length}/${SCENES * 4} images)`);
 for (const o of others) for (const k of Object.keys(ref.shots)) if (!o.shots[k] || !o.shots[k].equals(ref.shots[k])) bad.push(`${o.site.name}${o.site.query} : ${k}`);
 for (const r of runs) r.errs.forEach((e) => bad.push(`${r.site.name}${r.site.query} : erreur JS ${e}`));
-console.log(bad.length ? `ÉCHEC : ancien graphisme modifié ou incomplet\n- ${bad.join('\n- ')}` : `OK : ${others.length} série(s) identique(s) à la référence, 24 images chacune`);
+console.log(bad.length ? `ÉCHEC : ancien graphisme modifié ou incomplet\n- ${bad.join('\n- ')}` : `OK : ${others.length} série(s) identique(s) à la référence, ${SCENES * 4} images chacune`);
 process.exit(bad.length ? 1 : 0);

@@ -92,7 +92,7 @@ jobs:
           done
           rm -rf ../ref/_site/data/live && cp -r data/live ../ref/_site/data/   # mêmes données en direct des deux côtés
 
-      - name: Captures de l'ancien graphisme (6 écrans, 1440 et 390 px, clair et sombre)
+      - name: Captures de l'ancien graphisme (10 écrans dont fiche, rose, frise TAF et coupes ; 1440 et 390 px, clair et sombre)
         timeout-minutes: 20
         run: |
           (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock playwright@1.65.1 && npx playwright install --with-deps chromium > /dev/null)

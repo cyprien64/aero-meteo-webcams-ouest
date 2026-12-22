@@ -73,9 +73,10 @@ async function shoot(site, port) {
     : r.request().resourceType() === 'image' ? r.fulfill({ status: 200, contentType: 'image/png', body: PNG }) : r.abort()));
   // série dont le nom commence par « retour » : le nouveau graphisme était enregistré (aww.skin), ?skin=legacy doit ramener l'ancien à l'identique
   await ctx.addInitScript(([back, layers]) => { try { localStorage.setItem('aww.layers', JSON.stringify(layers)); localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.newsSeen', '9999'); localStorage.setItem('aww.theme', 'dark'); if (back && !sessionStorage.getItem('aww.t')) { sessionStorage.setItem('aww.t', '1'); localStorage.setItem('aww.skin', 'redesign'); } } catch { /* stockage refusé */ } }, [site.name.startsWith('retour'), ALL_LAYERS]);
-  // traits SVG sans lissage, sur tous les sites : le lissage des diagonales (pointillés de la coupe) varie d'une série à l'autre (jusqu'à 431 px, 10/255 sous ubuntu) ;
+  // traits SVG sans lissage et coupe sans coins arrondis, sur tous les sites : le lissage des diagonales (pointillés de la coupe, jusqu'à 431 px, 10/255 sous ubuntu)
+  // et celui des 4 coins arrondis du cadre .cut-svg (8 px, 10/255) varient d'une série à l'autre ;
   // la comparaison reste exacte et un changement de couleur d'une unité sur ces traits est toujours vu
-  await ctx.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = 'svg * { shape-rendering: crispEdges !important; }'; document.head.append(st); }));
+  await ctx.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = 'svg * { shape-rendering: crispEdges !important; } svg { border-radius: 0 !important; }'; document.head.append(st); }));
   const errs = [], shots = {};
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errs.push(e.message));

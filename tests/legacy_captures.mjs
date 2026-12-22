@@ -113,8 +113,8 @@ async function shoot(site, port) {
   await step('terrains', async () => { await closeDetail(); await press('#btn-dash'); await settle(2500); });
   await step('donnees', async () => { await closeDetail(); await press('#btn-state'); await settle(2500); });
   await step('ouvoler', async () => { await closeDetail(); await press('#q-where'); await settle(4000); });
-  // la recherche pose un repère pulsant 10 s (map.js, minuterie que l'heure figée n'arrête pas) : on attend qu'il parte, sinon il est sur certaines images et pas sur d'autres (vu par l'Audit)
-  await step('fiche-pistes', async () => { await closeDetail(); await page.fill('#search', 'pau'); await page.keyboard.press('Enter'); await page.waitForSelector('.hi-pulse', { state: 'detached', timeout: 20000 }); await settle(1500); }, '.rwy-an');
+  // la recherche pose un repère pulsant 10 s (map.js, minuterie que l'heure figée n'arrête pas) : on attend qu'il apparaisse puis qu'il parte (même s'il arrive en retard), sinon il est sur certaines images et pas sur d'autres (vu par l'Audit)
+  await step('fiche-pistes', async () => { await closeDetail(); await page.fill('#search', 'pau'); await page.keyboard.press('Enter'); await page.waitForSelector('.hi-pulse', { state: 'attached', timeout: 15000 }); await page.waitForSelector('.hi-pulse', { state: 'detached', timeout: 20000 }); await settle(1500); }, '.rwy-an');
   await step('fiche-taf', async () => {}, '.taf-bar');
   await step('coupe-carte', async () => {
     await closeDetail(); await press('#btn-cut');

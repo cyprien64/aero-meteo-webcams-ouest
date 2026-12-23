@@ -86,8 +86,10 @@
   };
   const bases = {
     schema,
-    carto: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-      { ...tileOpt, attribution: '© OpenStreetMap, © CARTO' }),
+    // carte sombre : CARTO exige une clé depuis déc. 2026 (#112) ; fond gris sombre Esri sans clé (même serveur que le satellite), noms en couche séparée
+    // clé « carto » gardée : c'est le choix enregistré des visiteurs
+    carto: L.layerGroup(['Base', 'Reference'].map((t) => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_${t}/MapServer/tile/{z}/{y}/{x}`,
+      { ...tileOpt, maxNativeZoom: 16, attribution: t === 'Base' ? 'Fond © Esri, HERE, Garmin, © OpenStreetMap' : '' }))),
     topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
       { ...tileOpt, maxNativeZoom: 15, attribution: '© OpenStreetMap, SRTM, © OpenTopoMap' }),
     sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',

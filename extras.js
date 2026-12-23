@@ -523,7 +523,9 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 109, items: [
+  const NEWS = { v: 110, items: [
+    'Carburant : le calcul compte toujours au moins la réserve finale minimale, 30 min de jour et 45 min de nuit, même si le réglage est plus bas. S\'il manque du carburant, le verdict passe au rouge.',
+    'Carte : la date des NOTAM et des SUP AIP s\'affiche avec les crédits des sources.',
     'Zones interdites (P) : la route les contourne aussi quand un point de sortie en est proche (Pau vers Biarritz évite P 4 Lacq). Si une zone interdite reste traversée, le verdict devient « Ne pas partir en l\'état ».',
     'La carte sombre s\'affiche de nouveau, avec un autre fond.',
     'Briefing PDF : tout ce qui bloque le vol (zone active, carburant, masse, centrage, météo défavorable) est écrit « BLOQUANT : » en gras, en premier et sans coupure, aussi sur la première page d\'un voyage.',

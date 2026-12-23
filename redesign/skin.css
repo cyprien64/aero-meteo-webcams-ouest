@@ -17,9 +17,9 @@ html[data-skin="redesign"] {
   --aww-flou: blur(20px) saturate(1.4);
 }
 /* nuit */
-html[data-skin="redesign"] { --aww-fond: #0E1738; --aww-panneau: #141C38; --aww-panneau-2: #1F2A50; --aww-verre: rgba(16,24,52,.60); --aww-verre-carte: rgba(12,18,40,.82);
+html[data-skin="redesign"] { --aww-fond: #0E1738; --aww-panneau: #141C38; --aww-panneau-2: #1F2A50; --aww-verre: rgba(16,24,52,.78); --aww-verre-carte: rgba(12,18,40,.82);
   --aww-ligne: #3A4A78; --aww-ligne-forte: #7F92C0; --aww-texte: #FFFFFF; --aww-texte-2: #C9D3EA;
-  --aww-action: #9CC2FF; --aww-action-texte: #0B1630; --aww-bleu: #9CC2FF; --aww-turquoise: #9CC2FF;
+  --aww-action: #9CC2FF; --aww-action-barre: #9CC2FF; --aww-action-texte: #0B1630; --aww-bleu: #9CC2FF; --aww-turquoise: #9CC2FF;
   --aww-attention: #FFC96B; --aww-attention-texte: #2A1800; --aww-stop: #FF8F86;
   --aww-ok-fond: #1B4D32; --aww-ok-texte: #A5F0BC; --aww-verifier-fond: #5A3D00; --aww-verifier-texte: #FFD98A; --aww-panne-fond: #5E1F1B; --aww-panne-texte: #FFC2BC;
   --aww-cat-vfr: #12803A; --aww-cat-mvfr: #1A5FC4; --aww-cat-ifr: #D3352E; --aww-cat-lifr: #A62E9E; --aww-cat-texte: #FFFFFF;
@@ -29,7 +29,7 @@ html[data-skin="redesign"] { --aww-fond: #0E1738; --aww-panneau: #141C38; --aww-
 /* jour */
 html[data-skin="redesign"][data-theme="light"] { --aww-fond: #DCEBFA; --aww-panneau: #FFFFFF; --aww-panneau-2: #EAF1F9; --aww-verre: rgba(255,255,255,.82); --aww-verre-carte: rgba(255,255,255,.82);
   --aww-ligne: #BCCADB; --aww-ligne-forte: #5B6D86; --aww-texte: #12202F; --aww-texte-2: #43536A;
-  --aww-action: #1F6FEB; --aww-action-texte: #FFFFFF; --aww-bleu: #1F6FEB; --aww-turquoise: #1F6FEB;
+  --aww-action: #1F6FEB; --aww-action-barre: #0F52BA; --aww-action-texte: #FFFFFF; --aww-bleu: #1F6FEB; --aww-turquoise: #1F6FEB;
   --aww-attention: #8A4B00; --aww-attention-texte: #FFFFFF; --aww-stop: #B3261E;
   --aww-ok-fond: #DDF3E4; --aww-ok-texte: #0E5B26; --aww-verifier-fond: #FFE9C2; --aww-verifier-texte: #6B3F00; --aww-panne-fond: #FBDCDA; --aww-panne-texte: #8F1A14;
   --aww-coupe-fond: #FFFFFF; --aww-coupe-texte: #12202F; --aww-coupe-axe: #43536A; --aww-coupe-grille: rgba(18,32,47,.35); --aww-coupe-trait: #8A4B00;
@@ -38,7 +38,7 @@ html[data-skin="redesign"][data-theme="light"] { --aww-fond: #DCEBFA; --aww-pann
 /* plein soleil : panneaux pleins, traits 2 px, textes les plus sombres */
 html[data-skin="redesign"][data-theme="light"][data-sun="1"] { --aww-fond: #FFFFFF; --aww-panneau-2: #F0F3F6; --aww-verre: #FFFFFF; --aww-verre-carte: #FFFFFF; --aww-flou: none;
   --aww-ligne: #12202F; --aww-ligne-forte: #12202F; --aww-texte: #000A1A; --aww-texte-2: #2B3A4D;
-  --aww-action: #0846A0; --aww-bleu: #0846A0; --aww-turquoise: #0846A0; --aww-attention: #7A3700; --aww-stop: #8F1A14; --aww-trait: 2px;
+  --aww-action: #0846A0; --aww-action-barre: #0846A0; --aww-bleu: #0846A0; --aww-turquoise: #0846A0; --aww-attention: #7A3700; --aww-stop: #8F1A14; --aww-trait: 2px;
   --aww-coupe-axe: #2B3A4D; --aww-coupe-trait: #7A3700;
 }
 
@@ -158,7 +158,7 @@ html[data-skin="redesign"]:not([data-theme="light"]) .aww-frise > i[data-cat="IF
 .aww-nav { display: grid; grid-template-columns: repeat(5, 1fr); padding-bottom: env(safe-area-inset-bottom, 0); border-radius: var(--aww-r-panneau); background: var(--aww-verre); color: var(--aww-texte); }
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .aww-nav { -webkit-backdrop-filter: var(--aww-flou); backdrop-filter: var(--aww-flou); } }
 .aww-nav__item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: 6px 2px; color: var(--aww-texte-2); font: 600 var(--aww-fs-1)/1.1 var(--aww-ff); text-decoration: none; }
-.aww-nav__item[aria-current="page"] { color: var(--aww-action); }
+.aww-nav__item[aria-current="page"] { color: var(--aww-action-barre); }
 .aww-nav__item--principal { color: var(--aww-texte); }
 @media (min-width: 701px) { .aww-nav { grid-template-columns: repeat(5, auto); justify-content: center; gap: var(--aww-sp-2); padding: 4px 8px; border-radius: var(--aww-r-pilule); }
   .aww-nav__item { flex-direction: row; gap: 6px; min-height: var(--aww-cible); padding: 0 14px; border-radius: 22px; font-size: var(--aww-fs-3); }

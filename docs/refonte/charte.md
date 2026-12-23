@@ -37,13 +37,14 @@ Trois modes, un seul jeu de noms (`--aww-…`, **noms inchangés** : le JS les l
 | Fond (haut du ciel) | `fond` | `#0E1738` | `#DCEBFA` | `#FFFFFF` |
 | Panneau opaque | `panneau` | `#141C38` | `#FFFFFF` | `#FFFFFF` |
 | Panneau 2 | `panneau-2` | `#1F2A50` | `#EAF1F9` | `#F0F3F6` |
-| Verre | `verre` | `rgba(16,24,52,.60)` | `rgba(255,255,255,.82)` | `#FFFFFF` |
+| Verre | `verre` | `rgba(16,24,52,.78)` | `rgba(255,255,255,.82)` | `#FFFFFF` |
 | Verre sur la carte | `verre-carte` | `rgba(12,18,40,.82)` | `rgba(255,255,255,.82)` | `#FFFFFF` |
 | Ligne | `ligne` | `#3A4A78` | `#BCCADB` | `#12202F` |
 | Ligne forte | `ligne-forte` | `#7F92C0` | `#5B6D86` | `#12202F` |
 | Texte | `texte` | `#FFFFFF` | `#12202F` | `#000A1A` |
 | Texte secondaire | `texte-2` | `#C9D3EA` | `#43536A` | `#2B3A4D` |
 | Action | `action` | `#9CC2FF` | `#1F6FEB` | `#0846A0` |
+| Action dans la barre du bas | `action-barre` | `#9CC2FF` | `#0F52BA` | `#0846A0` |
 | Texte sur action | `action-texte` | `#0B1630` | `#FFFFFF` | `#FFFFFF` |
 | Attention | `attention` | `#FFC96B` | `#8A4B00` | `#7A3700` |
 | Stop (titre « Ne pas partir ») | `stop` | `#FF8F86` | `#B3261E` | `#8F1A14` |

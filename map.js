@@ -88,7 +88,7 @@
   };
   // photos aériennes : IGN (Licence Ouverte 2.0) ; hors de France l'IGN s'arrête au zoom 12 et renvoie des tuiles blanches : Sentinel-2 cloudless 2016 (EOX, CC BY 4.0) dessous
   const S2 = window.AWW_S2 = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg';
-  const S2_ATTR = '<a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016), CC BY 4.0';   // forme demandée par EOX
+  const S2_ATTR = '<a href="https://cloudless.eox.at" target="_blank" rel="noopener">Sentinel-2 cloudless 2016</a> © EOX (données Copernicus modifiées), CC BY 4.0';   // forme courte : tient sur un écran étroit
   // partie sans photo d'une tuile IGN (blanc, hors de France) rendue transparente : null si la tuile n'en a pas (ou n'est pas lisible), 'all' si elle n'a que cela, sinon un canevas
   const clearBlank = window.AWW_clearBlank = (img) => {
     try {
@@ -98,6 +98,15 @@
       if (n < a.length / 4 * 0.02) return null;   // moins de 2 % de blanc (≥ 250, bords JPEG compris) : vraie photo (toits, neige), gardée telle quelle
       if (n === a.length / 4) return 'all';
       for (let i = 0; i < a.length; i += 4) if (a[i] >= 250 && a[i + 1] >= 250 && a[i + 2] >= 250) a[i + 3] = 0;
+      // bord JPEG presque blanc (≥ 230) collé à la partie effacée : effacé aussi, sur 2 pixels (sinon liseré blanc à la limite de la photo)
+      const w = c.width, h = c.height, near = (v) => v >= 230;
+      for (let pass = 0; pass < 2; pass++) {
+        const gone = []; for (let i = 0; i < a.length; i += 4) gone.push(a[i + 3] === 0);
+        for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) {
+          const k = y * w + xx, i = k * 4; if (gone[k] || !near(a[i]) || !near(a[i + 1]) || !near(a[i + 2])) continue;
+          if ((xx > 0 && gone[k - 1]) || (xx < w - 1 && gone[k + 1]) || (y > 0 && gone[k - w]) || (y < h - 1 && gone[k + w])) a[i + 3] = 0;
+        }
+      }
       x.putImageData(d, 0, 0); return c;
     } catch { return null; }
   };

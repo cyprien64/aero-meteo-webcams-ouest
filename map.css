@@ -875,3 +875,6 @@ svg[data-h~="asp"] .L-asp, svg[data-h~="cld"] .L-cld, svg[data-h~="wind"] .L-win
 :root { --fs-1: 11px; --fs-2: 12px; --fs-3: 13px; --fs-4: 15px; --fs-5: 18px; --fs-6: 22px; --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --radius-s: 10px; }
 /* carte sombre (#112) : Plan IGN assombri, mer et routes en teintes sombres ; les calques (zones, terrains) ne sont pas filtrés */
 .base-sombre { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6); }
+/* crédits des fonds (licences : mention visible, #122) : à droite du panneau latéral, jamais dessous */
+@media (min-width: 700px) { .leaflet-bottom.leaflet-right .leaflet-control-attribution { max-width: calc(100vw - 470px - var(--sal, 0px)); } }
+@media (max-width: 700px) { .leaflet-bottom.leaflet-right { bottom: 150px; } }   /* téléphone : au-dessus du tiroir replié (150 px) */

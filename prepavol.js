@@ -3349,18 +3349,20 @@
     const X = (lo) => (lo + 180) / 360 * 256 * 2 ** z, Y = (la) => (1 - Math.log(Math.tan(rad(la)) + 1 / Math.cos(rad(la))) / Math.PI) / 2 * 256 * 2 ** z;
     const x0 = X(ctr[1]) - W / 2, y0 = Y(ctr[0]) - H / 2, P = (p) => [X(p[1]) - x0, Y(p[0]) - y0];
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d'); ctx.fillStyle = '#334'; ctx.fillRect(0, 0, W, H);
-    const jobs = [];
+    const jobs = []; let s2Seen = false;
     for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + W) / 256); tx++) for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + H) / 256); ty++) jobs.push(new Promise((res) => {
       // Sentinel-2 dessous, photo IGN par-dessus (sa partie blanche, sans photo, rendue transparente) ; l'une des deux suffit
       const url = (t) => t.replace('{z}', z).replace('{y}', ty).replace('{x}', tx), clear = window.AWW_clearBlank || (() => null);
       const get = (src) => new Promise((ok) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
       Promise.all([get(url(window.AWW_S2 || '')), get(url((window.AWW_GEOPF || {}).ortho || ''))]).then(([s2, ign]) => {
         const c = ign && clear(ign), top = c === 'all' ? null : c || ign;
+        if (s2 && (!top || c)) s2Seen = true;   // Sentinel-2 visible sur une partie de l'image
         [s2, top].forEach((im) => im && ctx.drawImage(im, tx * 256 - x0, ty * 256 - y0)); res(!!(s2 || top)); }); }));
     if (!(await Promise.all(jobs)).some(Boolean)) throw new Error('photo aérienne indisponible');
     const txt = (s2, p, col = '#fff', sz = 15) => { ctx.font = `bold ${sz}px Helvetica, Arial, sans-serif`; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.strokeText(s2, p[0], p[1]); ctx.fillStyle = col; ctx.fillText(s2, p[0], p[1]); };
     ctx.lineCap = 'round';
-    return { cv, ctx, P, txt };
+    if (s2Seen) txt('Photo satellite 2016, précision 10 m : pistes et bâtiments ont pu changer', [12, H - 34], '#ffd27a', 13);
+    return { cv, ctx, P, txt, s2: s2Seen };
   }
   // ---------- photo du terrain d'arrivée (photo aérienne IGN ou Sentinel-2) + pistes OSM + schéma du tour de piste + point d'entrée
   async function airfieldPhoto(b) {

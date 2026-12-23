@@ -52,6 +52,43 @@
     return run.then((img) => { stats.tiles++; stats.wait += performance.now() - t0; stats.worker = !!worker; return keep(k, img); }, (e) => { stats.errors++; throw e; });
   }
 
+  // contour de la France sans la côte (la couleur de la mer la montre déjà) : frontières terrestres seulement,
+  // de la frontière belge à Menton par l'est, et les Pyrénées de Cerbère à Hendaye. ring : [[lat, lon], …] (data/france.js)
+  function landBorders(ring) {
+    const near = (p) => ring.reduce((b, q, i) => { const d = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2; return d < b.d ? { i, d } : b; }, { i: 0, d: Infinity }).i;
+    const chain = (a, b, pick) => {
+      const i = near(a), j = near(b), n = ring.length, fw = [], bw = [];
+      for (let k = i; ; k = (k + 1) % n) { fw.push(ring[k]); if (k === j) break; }
+      for (let k = i; ; k = (k - 1 + n) % n) { bw.push(ring[k]); if (k === j) break; }
+      return pick(fw, bw);
+    };
+    const meanLon = (c) => c.reduce((s, p) => s + p[1], 0) / c.length, maxLat = (c) => Math.max(...c.map((p) => p[0]));
+    return [chain([51.09, 2.55], [43.78, 7.53], (f, b) => (meanLon(f) > meanLon(b) ? f : b)),   // Bray-Dunes → Menton : la moitié la plus à l'est
+      chain([42.43, 3.17], [43.37, -1.79], (f, b) => (maxLat(f) < maxLat(b) ? f : b))];        // Cerbère → Hendaye : la moitié qui reste au sud
+  }
+  window.AWW_landBorders = landBorders;   // vérifié sur le vrai contour par tests/browser_test.mjs
+  // limites de région sans la côte : seulement les segments communs à deux régions (data/basemap.js, k = reg ; [lon, lat])
+  function regionBorders(feats) {
+    const seen = new Map(), key = (a, b) => { const s = a.join() + '|' + b.join(), t = b.join() + '|' + a.join(); return s < t ? s : t; };
+    feats.forEach((f) => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).forEach((poly) => poly.forEach((r) => {
+      for (let i = 1; i < r.length; i++) { const k = key(r[i - 1], r[i]); seen.set(k, (seen.get(k) || 0) + 1); }
+    })));
+    return [...seen].filter(([, n]) => n > 1).map(([k]) => k.split('|').map((p) => p.split(',').map(Number).reverse()));
+  }
+  console.assert(JSON.stringify(regionBorders([{ geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] } }, { geometry: { type: 'Polygon', coordinates: [[[1, 0], [2, 0], [1, 1], [1, 0]]] } }]))
+    === '[[[0,1],[1,1]]]', 'regionBorders : seul le segment commun reste');
+  function lightOutline(A) {
+    const L = A.L, fr = A.frOutline; if (!fr) return;
+    const regs = (window.BASEMAP && window.BASEMAP.features || []).filter((f) => f.properties.k === 'reg');
+    fr.clearLayers();
+    const opt = { pane: 'outlinePane', interactive: false, smoothFactor: 2, fill: false };
+    const land = window.FRANCE && window.FRANCE[0] ? L.polyline(landBorders(window.FRANCE[0]), { ...opt, weight: 1.2, opacity: .45 }).addTo(fr) : null;
+    const reg = L.polyline(regionBorders(regs), { ...opt, weight: .8, opacity: .3, dashArray: '4 4' }).addTo(fr);
+    // couleur des noms de lieux du fond (charte §10) ; après le style de map.js, qui repasse au changement de thème
+    const style = () => { const c = night() ? '#AFB6D0' : '#4A4A44'; if (land) land.setStyle({ color: c }); reg.setStyle({ color: c }); };
+    style(); document.addEventListener('aww-theme', style);
+  }
+
   function install() {
     const A = window.AWW; if (!A || !A.bases || !A.setBase) return false;
     const L = A.L;
@@ -90,6 +127,7 @@
       onRemove(map) { map.off('moveend zoomend', draw); map.removeLayer(labels); },
     });
     A.bases.relief = L.layerGroup([tiles, new Names()]);
+    lightOutline(A);
     // jour / nuit : nouvelle palette au changement de thème (images déjà calculées gardées en mémoire)
     document.addEventListener('aww-theme', () => tiles.redraw());
 

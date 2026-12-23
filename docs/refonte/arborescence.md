@@ -256,7 +256,7 @@ La carte garde au moins 40 % de l'écran sur iPhone.
 - Un terrain sans TAF a une pastille grise « pas de TAF » dans le futur. On ne tire jamais une catégorie du modèle (partie 7 bis).
 - La nuit aéronautique et les créneaux RTBA sont dessinés sur la réglette. Un bouton ramène à « maintenant ».
 - **Zones** (#127) : P « interdite » ; RTBA « active aujourd'hui » avec ses créneaux ; R et D « **activité à vérifier** », jamais « inactive », sauf si un vol préparé a calculé leur état. Une RTBA sans créneau trouvé : « aucun créneau trouvé, à vérifier (AZBA) ». Tout ce qui est « à vérifier » est en **pointillé**. Les ZRT viennent des SUP AIP : « ZRT, activité à vérifier (SUP n°) ». La couche des zones ne contient que des P, R et D : la légende l'écrit, avec « TSA et ZIT : non affichées, voir SOFIA et le SIA ».
-- **SIGMET** : « non disponibles, voir aviation.meteo.fr », sur la carte et dans le résultat.
+- **SIGMET** : le site les a (`sigmet.json`, source aviationweather.gov) et les vérifie sur la route à chaque calcul (`sigmetHits`). La carte ne les dessine pas : y écrire « SIGMET non dessinés ici, vérifiés au calcul de la route, à confirmer sur aviation.meteo.fr ». « Non disponibles » seulement si le fichier n'est pas chargé.
 - Chaque couche allumée a sa légende et son âge. Une couche en échec s'écrit : « Radar indisponible ».
 - **Webcams** : date et heure de l'image si elles sont connues, sinon « date inconnue » ; « figée » si elle l'est.
 - **Route du dernier vol** : avec sa date, sans couleur météo.

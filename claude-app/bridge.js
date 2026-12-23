@@ -33,7 +33,7 @@
     let x; try { x = new URL(u); } catch { return null; }
     return /^(localhost|.*\.local|.*\.localhost|127\.|0\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[)/i.test(x.hostname) || !x.hostname ? null : x.href;
   }
-  const isTile = (u) => /data\.geopf\.fr\/.*GetTile|arcgisonline\.com\/.*\/tile\/|basemaps\.cartocdn\.com|tile\.opentopomap\.org|elevation-tiles-prod/i.test(u);
+  const isTile = (u) => /data\.geopf\.fr\/.*GetTile|tiles\.maps\.eox\.at\/|tile\.opentopomap\.org|elevation-tiles-prod/i.test(u);
   const text = (r) => new TextDecoder().decode(r.bytes);
   const get = async (url) => { const r = await T({ url, method: 'GET' }); if (r.status >= 400) throw new Error(`${url.replace(SITE + '/', '')} : HTTP ${r.status}`); return r; };
 

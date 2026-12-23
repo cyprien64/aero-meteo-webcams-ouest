@@ -86,22 +86,48 @@
     style: (f) => schemaStyle(f.properties.k),
   });
   const tileOpt = { maxZoom: 15 };
-  const geopf = (layer, tms, style, priv) => `https://data.geopf.fr/${priv ? `private/wmts?apikey=${encodeURIComponent((window.AWW_CONFIG || {}).ignKey || 'ign_scan_ws')}&` : 'wmts?'}SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${layer}&STYLE=${style}&TILEMATRIXSET=${tms}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/jpeg`;
+  const geopf = (layer, tms, style, priv) => `https://data.geopf.fr/${priv ? `private/wmts?apikey=${encodeURIComponent((window.AWW_CONFIG || {}).ignKey || 'ign_scan_ws')}&` : 'wmts?'}SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${layer}&STYLE=${style}&TILEMATRIXSET=${tms}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/${/PLANIGN/.test(layer) ? 'png' : 'jpeg'}`;
   const GEOPF = window.AWW_GEOPF = {
     oaci: geopf('GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN-OACI', 'PM_6_11', 'normal', true),
     scan1000: geopf('IGNF_CARTES_SCAN-1000', 'PM_0_10', 'SCAN1000'),
     scanreg: geopf('IGNF_CARTES_SCAN-REGIONAL', 'PM_0_12', 'SCANREG'),
+    plan: geopf('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'PM', 'normal'),
+    ortho: geopf('ORTHOIMAGERY.ORTHOPHOTOS', 'PM', 'normal'),
   };
+  // photos aériennes : IGN (Licence Ouverte 2.0) ; hors de France l'IGN s'arrête au zoom 12 et renvoie des tuiles blanches : Sentinel-2 cloudless 2016 (EOX, CC BY 4.0) dessous
+  const S2 = window.AWW_S2 = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg';
+  const S2_ATTR = '<a href="https://cloudless.eox.at" target="_blank" rel="noopener">Sentinel-2 cloudless 2016</a> © EOX (données Copernicus modifiées), CC BY 4.0';   // forme courte : tient sur un écran étroit
+  // partie sans photo d'une tuile IGN (blanc, hors de France) rendue transparente : null si la tuile n'en a pas (ou n'est pas lisible), 'all' si elle n'a que cela, sinon un canevas
+  const clearBlank = window.AWW_clearBlank = (img) => {
+    try {
+      const c = document.createElement('canvas'); c.width = img.naturalWidth || 256; c.height = img.naturalHeight || 256; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.height), a = d.data; let n = 0;
+      for (let i = 0; i < a.length; i += 4) if (a[i] >= 250 && a[i + 1] >= 250 && a[i + 2] >= 250) n++;
+      if (n < a.length / 4 * 0.02) return null;   // moins de 2 % de blanc (≥ 250, bords JPEG compris) : vraie photo (toits, neige), gardée telle quelle
+      if (n === a.length / 4) return 'all';
+      for (let i = 0; i < a.length; i += 4) if (a[i] >= 250 && a[i + 1] >= 250 && a[i + 2] >= 250) a[i + 3] = 0;
+      // bord JPEG presque blanc (≥ 230) collé à la partie effacée : effacé aussi, sur 2 pixels (sinon liseré blanc à la limite de la photo)
+      const w = c.width, h = c.height, near = (v) => v >= 230;
+      for (let pass = 0; pass < 2; pass++) {
+        const gone = []; for (let i = 0; i < a.length; i += 4) gone.push(a[i + 3] === 0);
+        for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) {
+          const k = y * w + xx, i = k * 4; if (gone[k] || !near(a[i]) || !near(a[i + 1]) || !near(a[i + 2])) continue;
+          if ((xx > 0 && gone[k - 1]) || (xx < w - 1 && gone[k + 1]) || (y > 0 && gone[k - w]) || (y < h - 1 && gone[k + w])) a[i + 3] = 0;
+        }
+      }
+      x.putImageData(d, 0, 0); return c;
+    } catch { return null; }
+  };
+  const orthoLayer = () => L.tileLayer(GEOPF.ortho, { ...tileOpt, maxNativeZoom: 19, crossOrigin: 'anonymous', attribution: 'Photos aériennes © IGN (Licence Ouverte)' })
+    .on('tileload', (e) => { if (e.tile.dataset.clear) return; const c = clearBlank(e.tile); if (c === 'all') e.tile.style.visibility = 'hidden'; else if (c) { e.tile.dataset.clear = 1; e.tile.src = c.toDataURL(); } });
   const bases = {
     schema,
-    // carte sombre : CARTO exige une clé depuis déc. 2026 (#112) ; fond gris sombre Esri sans clé (même serveur que le satellite), noms en couche séparée
+    // carte sombre : Plan IGN (Licence Ouverte) assombri par un filtre CSS (map.css, .base-sombre) ; CARTO exige une clé (#112), Esri un abonnement ArcGIS
     // clé « carto » gardée : c'est le choix enregistré des visiteurs
-    carto: L.layerGroup(['Base', 'Reference'].map((t) => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_${t}/MapServer/tile/{z}/{y}/{x}`,
-      { ...tileOpt, maxNativeZoom: 16, attribution: t === 'Base' ? 'Fond © Esri, HERE, Garmin, © OpenStreetMap' : '' }))),
+    carto: L.tileLayer(GEOPF.plan, { ...tileOpt, className: 'base-sombre', attribution: 'Plan IGN © IGN (Licence Ouverte), assombri' }),
     topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
       { ...tileOpt, maxNativeZoom: 15, attribution: 'Données : © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs OpenStreetMap</a>, SRTM | rendu : © <a href="https://opentopomap.org/" target="_blank" rel="noopener">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC-BY-SA</a>)' }),
-    sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      { ...tileOpt, attribution: 'Imagerie © Esri' }),
+    sat: L.layerGroup([L.tileLayer(S2, { ...tileOpt, maxNativeZoom: 15, attribution: S2_ATTR }), orthoLayer()]),
     // Cartes IGN (Géoplateforme) : OACI-VFR 1/500 000, SCAN 1000 (1/1 000 000), SCAN Régional (1/250 000)
     oaci: L.tileLayer(GEOPF.oaci, { minZoom: 5, minNativeZoom: 6, maxNativeZoom: 11, maxZoom: 13, attribution: 'Carte OACI-VFR © IGN / SIA' }),
     scan1000: L.tileLayer(GEOPF.scan1000, { maxNativeZoom: 10, maxZoom: 13, attribution: 'SCAN 1000 © IGN' }),

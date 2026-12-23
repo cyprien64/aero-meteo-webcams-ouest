@@ -161,9 +161,9 @@ Conventions : **Existe** = la fonction est dans le site v105 (ancien graphisme),
 | Chapitre | Contenu | Statut | Équivaut à |
 |---|---|---|---|
 | **M2.1 Mes terrains** | tableau des favoris : METAR, TAF, tendance, frise du TAF et sa légende, vent sur 24 h, webcam ; **filtres** et « 📍 Ma position » (terrains autour de moi) | existe (« Météo des terrains ») | 7 |
-| **M2.2 Un terrain** | la fiche : conditions, TAF « En clair / Codé » (choix mémorisé), METAR brut, évolutions du TAF, **stations les plus proches** s'il n'y a pas de METAR, fréquences, NOTAM, SUP AIP, carburant, horaires, carte VAC, soleil, ★ favori, « Partir d'ici / Y aller », lien « Pistes de ce terrain » ; **Expliquer (IA)** : METAR, TAF et NOTAM en clair, avec l'avertissement « Aide IA, pas une source officielle » (bouton visible seulement si le service est configuré) | existe | 6, 5 (recherche) |
+| **M2.2 Un terrain** | la fiche : conditions, TAF « En clair / Codé » (choix mémorisé), METAR brut, évolutions du TAF, **stations les plus proches** s'il n'y a pas de METAR, **onglet Balises** (« Balises et observations à proximité »), **onglet Liens** (« Autres sites météo », 8 liens calés sur le terrain ; à ne pas confondre avec les 26 liens utiles de A5.4), fréquences, NOTAM, SUP AIP, carburant, horaires, carte VAC, soleil, ★ favori, « Partir d'ici / Y aller », lien « Pistes de ce terrain » ; **Expliquer (IA)** : METAR, TAF et NOTAM en clair, avec l'avertissement « Aide IA, pas une source officielle » (bouton visible seulement si le service est configuré) | existe | 6, 5 (recherche) |
 | **M2.7 Escale et PPR** | e-mail PPR pré-rempli, téléphones, sites, « **Copier une demande type** » ; mêmes éléments dans Résultat > Terrains > Escale (remplis avec le vol) ; notes sur le terrain | existe ; **place à venir** | 6 |
-| **M2.8 Vie pratique et taxes** | taxis, transports, restos, notes « Enregistrer sur cet appareil », « Proposer au club » ; **taxe d'atterrissage** : tarif, « Enregistrer la taxe », « Proposer ce tarif au club », sites de tarifs ; reprise dans le coût du vol (P3.9.1) | existe ; **place à venir** | 6 |
+| **M2.8 Vie pratique et taxes** | taxis, transports, restos, **« Autour du terrain »** (lieux OpenStreetMap proches : taxis, gares, location de voiture, vélos, avec téléphone, site et itinéraire ; « parfois incomplet »), notes « Enregistrer sur cet appareil », « Proposer au club » ; **taxe d'atterrissage** : tarif, « Enregistrer la taxe », « Proposer ce tarif au club », sites de tarifs ; reprise dans le coût du vol (P3.9.1) | existe ; **place à venir** | 6 |
 | **M2.3 Pistes** | **sous-rubrique de Météo** (décidé le 22/12) : analyse du vent : rose, face / arrière / travers, VAC croisée avec OurAirports, ta limite ; code OACI, sources ; lien depuis la fiche d'un terrain | existe ; **place à venir** | 6 |
 | **M2.4 Webcams** | **sous Météo** (décidé le 22/12) : galerie des favoris puis par région ; date **avec l'année** ; « image figée » ; liens webcams externes en bas de page | **à venir** (et dépend de #78) | — |
 | **M2.5 Radar et alertes** | radar, éclairs, vigilance, satellite, liens météo | existe (couches) | 3 |
@@ -354,6 +354,9 @@ Chaque ligne de l'inventaire de l'UX (parties 6.1 à 6.6) a **un seul chapitre d
 | Vie pratique : taxis, transports, restos, notes, « Proposer au club » | M2.8 |
 | Taxe d'atterrissage : tarif, « Enregistrer la taxe », « Proposer ce tarif au club » | M2.8 ; reprise dans le coût du vol : P3.9.1 |
 | TAF « En clair / Codé », METAR brut, évolutions du TAF, stations les plus proches | M2.2 |
+| Onglet Balises : « Balises et observations à proximité » | M2.2 |
+| Onglet Liens : « Autres sites météo » (8 liens) | M2.2 |
+| « Autour du terrain » : lieux OpenStreetMap proches (téléphone, site, itinéraire) | M2.8 |
 | Filtres du tableau et « 📍 Ma position » | M2.1 |
 | Lien « Pistes de ce terrain » | M2.2 ; M2.3 |
 | **6.5 Préparer** | |

@@ -29,8 +29,8 @@
   console.assert(window.AWW_col('--aww-inexistante', '#123456') === '#123456', 'AWW_col');
   if (skin !== 'redesign') return;
   // page en cours de lecture : fichiers écrits dans <head>, le CSS bloque l'affichage (pas d'éclair de l'ancien graphisme, Safari compris)
-  if (document.readyState === 'loading') { document.write('<link rel="stylesheet" href="redesign/skin.css"><script src="redesign/shell.js" defer></script>'); return; }
+  if (document.readyState === 'loading') { document.write('<link rel="stylesheet" href="redesign/skin.css"><script src="redesign/relief.js" defer></script><script src="redesign/shell.js" defer></script>'); return; }
   // page déjà lue (app Claude : bridge.js lance les scripts après coup et lit lui-même les styles)
   if (window.AWW_loadStyle) window.AWW_loadStyle('redesign/skin.css'); else { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'redesign/skin.css'; document.head.append(l); }
-  const s = document.createElement('script'); s.src = 'redesign/shell.js'; document.head.append(s);
+  ['redesign/relief.js', 'redesign/shell.js'].forEach((f) => { const s = document.createElement('script'); s.src = f; s.async = false; document.head.append(s); });
 })();

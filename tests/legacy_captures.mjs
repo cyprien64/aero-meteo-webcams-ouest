@@ -73,6 +73,10 @@ async function shoot(site, port) {
     : r.request().resourceType() === 'image' ? r.fulfill({ status: 200, contentType: 'image/png', body: PNG }) : r.abort()));
   // série dont le nom commence par « retour » : le nouveau graphisme était enregistré (aww.skin), ?skin=legacy doit ramener l'ancien à l'identique
   await ctx.addInitScript(([back, layers]) => { try { localStorage.setItem('aww.layers', JSON.stringify(layers)); localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.newsSeen', '9999'); localStorage.setItem('aww.theme', 'dark'); if (back && !sessionStorage.getItem('aww.t')) { sessionStorage.setItem('aww.t', '1'); localStorage.setItem('aww.skin', 'redesign'); } } catch { /* stockage refusé */ } }, [site.name.startsWith('retour'), ALL_LAYERS]);
+  // traits SVG sans lissage et coupe sans coins arrondis, sur tous les sites : le lissage des diagonales (pointillés de la coupe, jusqu'à 431 px, 10/255 sous ubuntu)
+  // et celui des 4 coins arrondis du cadre .cut-svg (8 px, 10/255) varient d'une série à l'autre ;
+  // la comparaison reste exacte et un changement de couleur d'une unité sur ces traits est toujours vu
+  await ctx.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = 'svg * { shape-rendering: crispEdges !important; } svg { border-radius: 0 !important; }'; document.head.append(st); }));
   const errs = [], shots = {};
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errs.push(e.message));
@@ -109,7 +113,8 @@ async function shoot(site, port) {
   await step('terrains', async () => { await closeDetail(); await press('#btn-dash'); await settle(2500); });
   await step('donnees', async () => { await closeDetail(); await press('#btn-state'); await settle(2500); });
   await step('ouvoler', async () => { await closeDetail(); await press('#q-where'); await settle(4000); });
-  await step('fiche-pistes', async () => { await closeDetail(); await page.fill('#search', 'pau'); await page.keyboard.press('Enter'); await settle(2500); }, '.rwy-an');
+  // la recherche pose un repère pulsant 10 s (map.js, minuterie que l'heure figée n'arrête pas) : on attend qu'il apparaisse puis qu'il parte (même s'il arrive en retard), sinon il est sur certaines images et pas sur d'autres (vu par l'Audit)
+  await step('fiche-pistes', async () => { await closeDetail(); await page.fill('#search', 'pau'); await page.keyboard.press('Enter'); await page.waitForSelector('.hi-pulse', { state: 'attached', timeout: 15000 }); await page.waitForSelector('.hi-pulse', { state: 'detached', timeout: 20000 }); await settle(1500); }, '.rwy-an');
   await step('fiche-taf', async () => {}, '.taf-bar');
   await step('coupe-carte', async () => {
     await closeDetail(); await press('#btn-cut');

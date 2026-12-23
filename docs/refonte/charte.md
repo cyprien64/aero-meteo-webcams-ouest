@@ -1,6 +1,6 @@
 # Aéro Météo : charte graphique « Carte + ciel » (refonte #80)
 
-**Direction choisie par l'utilisateur (23/12)** : « Carte + ciel », fond de carte A « océan doux », avec « encore plus d'infos » visibles sans toucher l'écran. Elle remplace la piste « instrument de bord » (B612, coins droits, turquoise), que l'utilisateur n'a pas retenue. Les fichiers de l'ancienne piste ne sont pas supprimés (polices B612, logos, sprite d'icônes, `specimen.html`) ; ils ne sont plus utilisés par `skin.css`.
+**Direction choisie par l'utilisateur (23/12)** : « Carte + ciel », fond de carte « océan doux » (look A), avec « encore plus d'infos » visibles sans toucher l'écran. Elle remplace la piste « instrument de bord » (B612, coins droits, turquoise), que l'utilisateur n'a pas retenue. Les fichiers de l'ancienne piste ne sont pas supprimés (polices B612, logos, sprite d'icônes, `specimen.html`) ; ils ne sont plus utilisés par `skin.css`.
 
 Le code est dans `redesign/skin.css` (jetons + composants). Les maquettes de référence sont la page privée claude.ai « Aéro Météo : Carte + ciel v3 (maquettes) » (iPhone 390 px et Mac, jour et nuit).
 Le nouveau graphisme ne se charge que si `html[data-skin=redesign]` ; l'ancien (`map.css`) n'est pas touché.
@@ -16,7 +16,7 @@ Une carte plein écran, un **ciel** qui dit le temps qu'il fait, et des **pannea
 ## 2. La marque
 
 - **Nom** : « Aéro Météo » (deux mots, majuscules sur A et M).
-- **Logo** : deux propositions sont sur la page de maquettes (« le ciel » : dégradé de ciel, nuage, trait d'avion ; « le cap » : aplat bleu, horizon, avion). **Le choix n'est pas fait** ; tant qu'il ne l'est pas, les fichiers de `redesign/assets/logo/` restent ceux de la piste précédente.
+- **Logo** : trois propositions sont sur la page de maquettes (un A dont la barre est l'horizon ; une aile devant le soleil ; un marqueur de terrain dont la tête est un nuage), avec l'écran d'accueil iPhone. **Le choix n'est pas fait** ; tant qu'il ne l'est pas, les fichiers de `redesign/assets/logo/` restent ceux de la piste précédente.
 - **Mot-symbole** : police du système, 650, sans espacement de lettres.
 
 ## 3. Couleurs
@@ -141,11 +141,32 @@ Règles : aucun texte sous 11 px (HTML, SVG, canevas) ; capitales espacées seul
 - Un seul niveau de flou, jamais imbriqué ; pas d'animation requise (le ciel est statique).
 - Non mesuré : coût du flou sous Safari/iPad ; coût de l'ombrage de relief calculé dans le navigateur (fond « C »).
 
-## 10. Fonds de carte (point à trancher par l'utilisateur et Technique)
+## 10. Fond de carte « océan doux » (look A, recréé sans Esri)
 
-- **A « océan doux »** (choisi) : Esri Ocean Base + ombrage + noms. **Attention : les services Esri ne sont pas couverts pour un site Leaflet sans abonnement ArcGIS, et plusieurs sont marqués « dépréciés » (Technique, 23/12).** À confirmer avant mise en ligne.
-- **C** (solution propre) : Plan IGN v2 (Licence Ouverte) adouci en CSS + ombrage calculé depuis les tuiles d'altitude Terrarium ; plus chargé et plus terne que A. Crédit : « © IGN · Relief : EU-DEM (Copernicus), SRTM et GMTED (USGS), ETOPO1 (NOAA) » (texte de Technique, CGU de la Géoplateforme à relire).
-- La nuit des maquettes est dérivée du jour (image), pas le CSS final.
+L'utilisateur a choisi le look A. **Technique le recrée avec les tuiles d'altitude libres du site, sans service Esri** (les services Esri ne sont pas couverts pour un site Leaflet sans abonnement ArcGIS) : couleur selon l'altitude, ombrage léger, noms de villes à nous. Les maquettes affichent une image de référence marquée « rendu visé » ; ses tuiles ne sont pas réutilisées, seule la palette l'est.
+
+Couleurs **rendues** (fond + ombrage), mesurées sur la référence ; jetons `--aww-carte-…` dans `skin.css` :
+
+| Zone | Jeton | Jour | Nuit |
+|---|---|---|---|
+| Mer, au large | `carte-mer-profonde` | `#9EBCDB` | `#264B88` |
+| Mer | `carte-mer` | `#BAD2EA` | `#1A3A70` |
+| Mer, peu profonde | `carte-mer-cote` | `#BDD5ED` | `#18386E` |
+| Côte, sable | `carte-cote` | `#C9DCEB` | `#193464` |
+| Forêt | `carte-foret` | `#DBE1D3` | `#293951` |
+| Plaine | `carte-plaine` | `#EDEDE8` | `#1C2748` |
+| Collines, piémont | `carte-collines` | `#D4D5CA` | `#33415B` |
+| Moyenne montagne | `carte-montagne` | `#DFE2D8` | `#273652` |
+| Haute montagne | `carte-haute` | `#CDCFC2` | `#394761` |
+| Sommets, rocher | `carte-sommets` | `#DCDBD3` | `#2D3855` |
+| Noms de lieux | `carte-nom` | `#4A4A44` | `#AFB6D0` |
+| Halo des noms | `carte-nom-halo` | `rgba(255,255,255,.6)` | `rgba(14,23,56,.6)` |
+
+- **Mer** : trois ou quatre paliers de bleu, sans dégradé continu, plus claire près de la côte le jour, plus sombre près de la côte la nuit ; pas d'ombrage sur la mer.
+- **Ombrage** : relief à 50 % en multiply. Un versant nord-ouest perd environ 20 à 25 % de clarté par rapport à la plaine ; aucun sommet plus sombre que `#A8AA9E` (jour). Direction de lumière nord-ouest (315°, hauteur 45°) : **non vérifié**, à confirmer par Technique, identique partout.
+- **Noms** : 12 px (villes moyennes) et 14 px (grandes villes), graisse 600, une trentaine au plus sur un écran Mac.
+- La nuit n'est pas un filtre CSS : le jour inversé en teinte, le relief reste lisible en gris-bleu clair sur marine.
+- Ces valeurs sont des moyennes sur des zones d'une capture (anti-crénelage) : une cible à viser, pas des valeurs officielles.
 
 ## 11. Règles pour les autres équipes
 

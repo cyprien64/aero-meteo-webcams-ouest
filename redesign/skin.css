@@ -24,6 +24,7 @@ html[data-skin="redesign"] { --aww-fond: #0E1738; --aww-panneau: #141C38; --aww-
   --aww-ok-fond: #1B4D32; --aww-ok-texte: #A5F0BC; --aww-verifier-fond: #5A3D00; --aww-verifier-texte: #FFD98A; --aww-panne-fond: #5E1F1B; --aww-panne-texte: #FFC2BC;
   --aww-cat-vfr: #12803A; --aww-cat-mvfr: #1A5FC4; --aww-cat-ifr: #D3352E; --aww-cat-lifr: #A62E9E; --aww-cat-texte: #FFFFFF;
   --aww-coupe-fond: #0E1738; --aww-coupe-texte: #FFFFFF; --aww-coupe-axe: #C9D3EA; --aww-coupe-grille: rgba(255,255,255,.35); --aww-coupe-trait: #FFC96B; --aww-relief: #8d6e63;
+  --aww-carte-mer-profonde: #264B88; --aww-carte-mer: #1A3A70; --aww-carte-mer-cote: #18386E; --aww-carte-cote: #193464; --aww-carte-foret: #293951; --aww-carte-plaine: #1C2748; --aww-carte-collines: #33415B; --aww-carte-montagne: #273652; --aww-carte-haute: #394761; --aww-carte-sommets: #2D3855; --aww-carte-nom: #AFB6D0; --aww-carte-nom-halo: rgba(14,23,56,.6);
 }
 /* jour */
 html[data-skin="redesign"][data-theme="light"] { --aww-fond: #DCEBFA; --aww-panneau: #FFFFFF; --aww-panneau-2: #EAF1F9; --aww-verre: rgba(255,255,255,.82); --aww-verre-carte: rgba(255,255,255,.82);
@@ -32,6 +33,7 @@ html[data-skin="redesign"][data-theme="light"] { --aww-fond: #DCEBFA; --aww-pann
   --aww-attention: #8A4B00; --aww-attention-texte: #FFFFFF; --aww-stop: #B3261E;
   --aww-ok-fond: #DDF3E4; --aww-ok-texte: #0E5B26; --aww-verifier-fond: #FFE9C2; --aww-verifier-texte: #6B3F00; --aww-panne-fond: #FBDCDA; --aww-panne-texte: #8F1A14;
   --aww-coupe-fond: #FFFFFF; --aww-coupe-texte: #12202F; --aww-coupe-axe: #43536A; --aww-coupe-grille: rgba(18,32,47,.35); --aww-coupe-trait: #8A4B00;
+  --aww-carte-mer-profonde: #9EBCDB; --aww-carte-mer: #BAD2EA; --aww-carte-mer-cote: #BDD5ED; --aww-carte-cote: #C9DCEB; --aww-carte-foret: #DBE1D3; --aww-carte-plaine: #EDEDE8; --aww-carte-collines: #D4D5CA; --aww-carte-montagne: #DFE2D8; --aww-carte-haute: #CDCFC2; --aww-carte-sommets: #DCDBD3; --aww-carte-nom: #4A4A44; --aww-carte-nom-halo: rgba(255,255,255,.6);
 }
 /* plein soleil : panneaux pleins, traits 2 px, textes les plus sombres */
 html[data-skin="redesign"][data-theme="light"][data-sun="1"] { --aww-fond: #FFFFFF; --aww-panneau-2: #F0F3F6; --aww-verre: #FFFFFF; --aww-verre-carte: #FFFFFF; --aww-flou: none;

@@ -523,7 +523,9 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 110, items: [
+  const NEWS = { v: 111, items: [
+    'Vent des balises : tout est en nœuds, et la flèche montre d\'où vient le vent, comme pour les METAR. Une balise sans direction affiche un rond.',
+    'Vue satellite et carte sombre : nouvelles images. En France, photos aériennes de l\'IGN ; ailleurs, photo satellite de 2016, précise à 10 m : pistes et bâtiments ont pu changer.',
     'Carburant : le calcul compte toujours au moins la réserve finale minimale, 30 min de jour et 45 min de nuit, même si le réglage est plus bas. S\'il manque du carburant, le verdict passe au rouge.',
     'Carte : la date des NOTAM et des SUP AIP s\'affiche avec les crédits des sources.',
     'Zones interdites (P) : la route les contourne aussi quand un point de sortie en est proche (Pau vers Biarritz évite P 4 Lacq). Si une zone interdite reste traversée, le verdict devient « Ne pas partir en l\'état ».',

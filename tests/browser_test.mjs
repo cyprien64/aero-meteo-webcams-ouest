@@ -151,6 +151,15 @@ async function run(name) {
       if (!lb || !lb.est || !lb.pyr || lb.mer) say(`contour de la France sans la côte : ${JSON.stringify(lb)}`);
       if (!rs || !rs.tiles) say(`fond « océan doux » : aucune tuile calculée (${JSON.stringify(rs)}) ${JSON.stringify(await page.evaluate(() => ({ canv: document.querySelectorAll('.relief-doux canvas').length, sel: document.querySelector('#basemap').value, sz: window.AWW.map.getSize(), z: window.AWW.map.getZoom(), url: location.search })))}`);
       else console.log(`${name} : fond calculé, ${rs.tiles} tuiles, ${(rs.ms / rs.tiles).toFixed(1)} ms de calcul par tuile (${rs.worker ? 'tâche de fond' : 'fil principal'}), attente ${(rs.wait / rs.tiles).toFixed(0)} ms téléchargement compris, ${rs.errors} erreur(s) sur ${rs.asked} demandées`);
+      // repli : tuiles d'altitude en panne → retour au fond schéma, sans l'enregistrer (le fond choisi par le visiteur reste « oaci »)
+      const v0 = await page.evaluate(() => { const m = window.AWW.map; return [m.getCenter().lat, m.getCenter().lng, m.getZoom()]; });
+      await page.route(/elevation-tiles-prod/, (r) => r.fulfill({ status: 503, body: '' }));
+      await page.evaluate(() => window.AWW.map.setView([48.6, 7.7], 9, { animate: false }));
+      for (let k = 0; k < 20 && await page.evaluate(() => document.querySelector('#basemap').value) === 'relief'; k++) await page.waitForTimeout(500);
+      const fb = await page.evaluate(() => ({ fond: document.querySelector('#basemap').value, garde: localStorage.getItem('aww.base') }));
+      if (fb.fond !== 'schema' || fb.garde !== JSON.stringify('oaci')) say(`fond « océan doux » en panne : pas de repli sur le fond schéma (${JSON.stringify(fb)})`);
+      await page.unroute(/elevation-tiles-prod/);
+      await page.evaluate((v) => window.AWW.map.setView([v[0], v[1]], v[2], { animate: false }), v0);
       if (back && back.visible) { await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(800); const m = await backAt(); await page.setViewportSize({ width: 1280, height: 800 });
         [['grand écran', back, 24], ['téléphone', m, 40]].forEach(([w, v, hMin]) => { if (!v.visible) say(`retour (${w}) : bouton caché`); if (v.h < hMin) say(`retour (${w}) : bouton de ${v.h} px de haut, ${hMin} px au moins`); if (v.over.length) say(`retour (${w}) : bouton posé sur ${v.over.join(', ')}`); });
         // page qui vient de s'ouvrir : le premier appui sur Tab va au bouton

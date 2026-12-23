@@ -3,17 +3,18 @@
    jour ou nuit selon le thème, noms de villes du site (data/landmarks.json). Ajoutée aux fonds de map.js sous la clé « relief ». */
 (function () {
   const TERRARIUM = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png';
-  const ATTR = 'Relief : tuiles Terrarium (<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">SRTM, GMTED, ETOPO1…</a>) · villes INSEE';
+  const ATTR = 'Relief : tuiles Terrarium (<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">SRTM, GMTED, ETOPO1, EU-DEM (Copernicus, Union européenne)…</a>) · villes INSEE';
   const night = () => document.documentElement.dataset.theme !== 'light';
   // lu par tests/browser_test.mjs (mesure WebKit en CI) : ms = calcul seul (couleur + ombrage), wait = attente totale (téléchargement compris)
   const stats = window.AWW_reliefStats = { asked: 0, tiles: 0, ms: 0, wait: 0, worker: false, errors: 0 };
 
-  // images calculées gardées en mémoire (retour sur une zone, bascule jour / nuit) : les plus anciennes sortent au-delà de 300
-  const cache = new Map(), MAX = 300;
+  // images calculées gardées en mémoire (retour sur une zone) : les plus anciennes sortent au-delà de MAX ; 256 Ko par image,
+  // donc ≈ 15 Mo sur téléphone (Safari recharge la page sous forte pression mémoire), ≈ 50 Mo ailleurs. Le thème non affiché est vidé.
+  const cache = new Map(), MAX = matchMedia('(max-width: 700px)').matches ? 60 : 200;
   const keep = (k, v) => { cache.delete(k); cache.set(k, v); if (cache.size > MAX) cache.delete(cache.keys().next().value); return v; };
 
   // tâche de fond ; repli sur le fil principal si le Worker ou OffscreenCanvas manque (même calcul : AWW_reliefPaint, chargé par la page)
-  let worker = null, seq = 0;
+  let worker = null, seq = 0, landSent = false;
   const waiting = new Map();
   try {
     if (typeof OffscreenCanvas !== 'undefined') {
@@ -23,23 +24,24 @@
     }
   } catch (e) { worker = null; }
   // la page télécharge (cache HTTP du navigateur, mêmes règles réseau que le reste du site), la tâche de fond calcule
-  const viaWorker = (url, z, y, nt) => fetch(url).then((r) => { if (!r.ok) throw new Error('tuile d\'altitude ' + r.status); return r.blob(); }).then(createImageBitmap)
+  const viaWorker = (url, z, x, y, nt) => fetch(url).then((r) => { if (!r.ok) throw new Error('tuile d\'altitude ' + r.status); return r.blob(); }).then(createImageBitmap)
     .then((src) => new Promise((res, rej) => {
       const id = ++seq; waiting.set(id, (d) => { if (!d.bmp) return rej(new Error(d.err)); stats.ms += d.ms || 0; res(d.bmp); });
-      worker.postMessage({ id, src, z, y, night: nt }, [src]);
+      if (!landSent && window.FRANCE) { worker.postMessage({ rings: window.FRANCE }); landSent = true; }   // trait de côte : terres basses peintes en terre
+      worker.postMessage({ id, src, z, x, y, night: nt }, [src]);
     }));
   // repli : le calcul (redesign/relief-worker.js) chargé dans la page à la première tuile seulement
   let paintP = null;
   const paintFn = () => paintP || (paintP = window.AWW_reliefPaint ? Promise.resolve() : new Promise((ok, ko) => {
     const s = document.createElement('script'); s.src = 'redesign/relief-worker.js'; s.onload = ok; s.onerror = () => { paintP = null; ko(new Error('calcul du relief indisponible')); }; document.head.append(s);
   }));
-  const viaPage = (url, z, y, nt) => paintFn().then(() => new Promise((res, rej) => {
+  const viaPage = (url, z, x, y, nt) => paintFn().then(() => new Promise((res, rej) => {
     const im = new Image(); im.crossOrigin = 'anonymous';
     im.onerror = () => rej(new Error('tuile d\'altitude indisponible'));
     im.onload = () => {
       const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d');
       const t0 = performance.now(); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height);
-      window.AWW_reliefPaint(d.data, c.width, c.height, z, y, nt); g.putImageData(d, 0, 0); stats.ms += performance.now() - t0; res(c);
+      window.AWW_reliefLand(window.FRANCE); window.AWW_reliefPaint(d.data, c.width, c.height, z, y, nt, x); g.putImageData(d, 0, 0); stats.ms += performance.now() - t0; res(c);
     };
     im.src = url;
   }));
@@ -48,7 +50,7 @@
     if (cache.has(k)) return Promise.resolve(keep(k, cache.get(k)));
     stats.asked++;
     const url = TERRARIUM.replace('{z}', z).replace('{x}', xx).replace('{y}', y), t0 = performance.now();
-    const run = worker ? viaWorker(url, z, y, nt).catch(() => viaPage(url, z, y, nt)) : viaPage(url, z, y, nt);
+    const run = worker ? viaWorker(url, z, xx, y, nt).catch(() => viaPage(url, z, xx, y, nt)) : viaPage(url, z, xx, y, nt);
     return run.then((img) => { stats.tiles++; stats.wait += performance.now() - t0; stats.worker = !!worker; return keep(k, img); }, (e) => { stats.errors++; throw e; });
   }
 
@@ -82,13 +84,19 @@
     const regs = (window.BASEMAP && window.BASEMAP.features || []).filter((f) => f.properties.k === 'reg');
     fr.clearLayers();
     const opt = { pane: 'outlinePane', interactive: false, smoothFactor: 2, fill: false };
-    const land = window.FRANCE && window.FRANCE[0] ? L.polyline(landBorders(window.FRANCE[0]), { ...opt, weight: 1.2, opacity: .45 }).addTo(fr) : null;
-    const reg = L.polyline(regionBorders(regs), { ...opt, weight: .8, opacity: .3, dashArray: '4 4' }).addTo(fr);
-    // couleur des noms de lieux du fond (charte §10) ; après le style de map.js, qui repasse au changement de thème
-    const style = () => { const c = night() ? '#AFB6D0' : '#4A4A44'; if (land) land.setStyle({ color: c }); reg.setStyle({ color: c }); };
+    const land = window.FRANCE && window.FRANCE[0] ? L.polyline(landBorders(window.FRANCE[0]), { ...opt, weight: 1.2 }).addTo(fr) : null;
+    const reg = L.polyline(regionBorders(regs), { ...opt, weight: .8, dashArray: '4 4' }).addTo(fr);
+    // bleu gris du Graphisme (23/12), jamais turquoise ; frontière un peu plus lisible que les limites de région. Après le style de map.js, qui repasse au changement de thème
+    const style = () => { const n = night(), c = n ? '#7F92C0' : '#6F8FB8', o = n ? .7 : .8; if (land) land.setStyle({ color: c, opacity: o }); reg.setStyle({ color: c, opacity: o * .5 }); };
     style(); document.addEventListener('aww-theme', style);
   }
 
+  // noms : largeur estimée (≈ 7 px par lettre en 12 px, 8 px en 14 px), deux noms se touchent s'ils sont à moins de leur demi-largeur cumulée + 8 px
+  const labelW = (nm, big) => nm.length * (big ? 8 : 7) + 12;
+  const overlap = (q, p) => Math.abs(q.x - p.x) < (q.w + p.w) / 2 + 8 && Math.abs(q.y - p.y) < 22;
+  console.assert(overlap({ x: 0, y: 0, w: labelW('Bordeaux', true) }, { x: 80, y: 6, w: labelW('Artigues-près-Bordeaux') })
+    && !overlap({ x: 0, y: 0, w: labelW('Pau', true) }, { x: 70, y: 0, w: labelW('Lescar') }) && !overlap({ x: 0, y: 0, w: 60 }, { x: 0, y: 30, w: 60 }),
+  'noms de villes : un nom long près de Bordeaux est écarté, deux noms courts à 70 px restent');
   function install() {
     const A = window.AWW; if (!A || !A.bases || !A.setBase) return false;
     const L = A.L;
@@ -101,7 +109,7 @@
     });
     const tiles = new Relief({ maxNativeZoom: 15, attribution: ATTR, className: 'relief-doux' });
 
-    // noms de villes : une trentaine au plus à l'écran, les plus peuplées d'abord, jamais deux à moins de 70 px
+    // noms de villes : une trentaine au plus à l'écran, les plus peuplées d'abord, jamais deux qui se touchent (largeur estimée selon la longueur du nom)
     let towns = null;
     const MINPOP = [[7, 100000], [8, 40000], [9, 15000], [10, 6000], [11, 2500], [99, 800]];
     const labels = L.layerGroup();
@@ -111,13 +119,22 @@
       for (const [nm, la, lo, pop] of towns) {
         if (placed.length >= 30) break;
         if (pop < min || !b.contains([la, lo])) continue;
-        const p = A.map.latLngToContainerPoint([la, lo]);
-        if (placed.some((q) => Math.abs(q.x - p.x) < 70 && Math.abs(q.y - p.y) < 22)) continue;
+        const p = A.map.latLngToContainerPoint([la, lo]); p.w = labelW(nm, pop >= 100000);
+        if (placed.some((q) => overlap(q, p))) continue;
         placed.push(p);
         labels.addLayer(L.marker([la, lo], { interactive: false, keyboard: false, pane: 'relief-noms',
           icon: L.divIcon({ className: 'relief-ville' + (pop >= 100000 ? ' grande' : ''), html: `<span>${A.esc(nm)}</span>`, iconSize: null }) }));
       }
     };
+    // repli : après 6 tuiles d'altitude en échec de suite (hors ligne, service en panne), retour au fond schéma, sans l'enregistrer
+    let fails = 0;
+    tiles.on('add tileload', () => { fails = 0; });
+    tiles.on('tileerror', () => {
+      if (++fails !== 6 || !A.map.hasLayer(tiles)) return;
+      console.warn('fond « océan doux » : tuiles d\'altitude indisponibles, retour au fond schéma');
+      A.setBase('schema', true);
+      const o = document.querySelector('#basemap option[value=relief]'); if (o) o.textContent = 'Relief doux (indisponible, réessayer)';
+    });
     const Names = L.Layer.extend({
       onAdd(map) {
         if (!map.getPane('relief-noms')) map.createPane('relief-noms');
@@ -129,7 +146,7 @@
     A.bases.relief = L.layerGroup([tiles, new Names()]);
     lightOutline(A);
     // jour / nuit : nouvelle palette au changement de thème (images déjà calculées gardées en mémoire)
-    document.addEventListener('aww-theme', () => tiles.redraw());
+    document.addEventListener('aww-theme', () => { const t = night() ? 'n' : 'j'; for (const k of [...cache.keys()]) if (k[0] !== t) cache.delete(k); tiles.redraw(); });
 
     const sel = document.getElementById('basemap');
     if (sel && !sel.querySelector('option[value=relief]')) {
@@ -137,7 +154,7 @@
     }
     // fond par défaut du nouveau graphisme ; un fond choisi par le visiteur est gardé. Non enregistré : l'ancien graphisme retrouve son fond.
     let saved = null; try { saved = JSON.parse(localStorage.getItem('aww.base')); } catch (e) { /* stockage bloqué */ }
-    if (!saved || saved === 'schema' || saved === 'relief') A.setBase('relief', saved !== 'relief');
+    if ((!saved || saved === 'schema' || saved === 'relief') && navigator.onLine !== false) A.setBase('relief', saved !== 'relief');
     return true;
   }
   let tries = 0;

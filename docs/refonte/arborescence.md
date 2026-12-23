@@ -242,7 +242,7 @@ La carte garde au moins 40 % de l'écran sur iPhone.
 | 12 et plus | Âge des balises, vignettes des webcams, points VFR |
 
 - **Quand deux choses se touchent**, on garde dans cet ordre : route préparée, pastille d'un terrain, zone P ou active, étiquette d'un favori, étiquette d'un terrain qui n'est pas VFR, autres étiquettes, balise, webcam. 6 étiquettes au plus sur iPhone, 12 sur Mac. Une étiquette ne couvre jamais une pastille ni la route.
-- **Tout le vent est en kt**, balises comprises, et les dessins montrent tous **d'où vient** le vent, par un **trait sans tête** qui part du terrain (accord de l'utilisateur le 23/12). Une tête de flèche tournée vers l'origine se lirait à l'envers. Une balise sans direction n'a pas de flèche. L'âge de la balise est écrit (#125).
+- **Tout le vent est en kt**, balises comprises, et les dessins montrent tous **d'où vient** le vent (accord de l'utilisateur le 23/12). Proposition UX pour le dessin : un **trait sans tête** qui part du terrain, comme les METAR du site. Une tête de flèche tournée vers l'origine se lirait à l'envers. Une balise sans direction n'a pas de flèche. L'âge de la balise est écrit (#125).
 - **Réglette de temps** (#126) :
 
 | Moment | Affiché | Source écrite à l'écran |

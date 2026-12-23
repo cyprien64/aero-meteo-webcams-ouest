@@ -26,6 +26,7 @@ body { background: var(--gate-bg); }
     <button id="btn-layers" class="tb" title="Afficher ou masquer le panneau des couches (touche /  : rechercher)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5zM2 13l10 5 10-5M2 17.5l10 5 10-5"/></svg><span>Couches</span></button>
     <button id="btn-measure" class="tb"title="Cliquer des points sur la carte : distance, cap et temps de vol selon le vent prévu par plusieurs modèles"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17 17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2"/></svg><span>Mesurer</span></button>
     <button id="btn-hist" class="tb" title="Historique des préparations"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2"/></svg><span>Historique</span></button>
+    <button id="btn-carnet" class="tb" hidden title="Mon carnet de vol en ligne (pilotes invités)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6zM6 3v18M10 8h5M10 12h5"/></svg><span>Mon carnet</span></button>
     <button id="btn-clear" class="tb" title="Effacer la route, les mesures et les coupes tracées sur la carte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>Effacer</span></button>
     <div class="presets" id="presets" title="Affichages préréglés">
       <button data-preset="meteo" title="METAR, webcams, observations, vent, vigilance"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.8 8.2 4.9 4.9 0 0 1 17 18Z"/></svg>Météo</button>
@@ -42,7 +43,7 @@ body { background: var(--gate-bg); }
       <div class="logo"><img src="icons/icon48.png" alt="" width="30" height="30"></div>
       <div class="brand-txt">
         <h1>Aéro Météo</h1>
-        <p class="sub">France métropolitaine · préparation des vols</p>
+        <p class="sub">Météo et préparation des vols</p>
       </div>
       <button id="btn-tour" class="icon-btn" title="Aide : comment préparer une nav, visite guidée, nouveautés">?</button>
       <button id="collapse" class="icon-btn" title="Réduire / agrandir le panneau">–</button>
@@ -58,7 +59,7 @@ body { background: var(--gate-bg); }
       <button id="btn-last" class="btn ghost wide" hidden>Dernier briefing (hors ligne)</button>
       <div class="favs" id="favs" title="Terrains favoris : ★ dans la fiche d'un terrain pour en ajouter"></div>
       <div class="search-wrap">
-        <input id="search" type="search" placeholder="Rechercher : LFRN, Quiberon, Pic du Midi…" autocomplete="off">
+        <input id="search" type="search" placeholder="Terrain, ville ou code OACI (ex. LFBP)" enterkeyhint="go" autocomplete="off">
       </div>
       <ul id="results"></ul>
 
@@ -142,9 +143,9 @@ body { background: var(--gate-bg); }
           </optgroup>
           <optgroup label="Autres fonds">
             <option value="schema">Schéma (style Inter Aéro, hors ligne)</option>
-            <option value="carto">Carte sombre</option>
+            <option value="carto">Carte sombre (Plan IGN)</option>
             <option value="topo">Relief (OpenTopoMap)</option>
-            <option value="sat">Satellite (Esri)</option>
+            <option value="sat">Photos aériennes (IGN, Sentinel-2 hors de France)</option>
           </optgroup>
         </select>
         <label><input type="checkbox" id="fr-outline" checked> Contour de la France et des régions</label>
@@ -166,7 +167,7 @@ body { background: var(--gate-bg); }
         <button id="btn-zip" class="btn ghost" title="Télécharger tout le site (zip) pour l'installer comme extension Chrome ou le garder">Télécharger le site</button>
       </div>
       <p class="legend small-print">Vérifier la date et l'heure de chaque webcam. Outil d'aide uniquement : la préparation réglementaire reste SOFIA / SIA / aviation.meteo.fr.</p>
-      <figure class="sign"><img src="icons/signature.jpg" width="200" height="135" alt="Insigne de Cyprien Agulhon, pilote : avion, montagne et océan dans un instrument de vol" loading="lazy"><figcaption>Conçu et réalisé par <b>Cyprien Agulhon</b></figcaption></figure>
+      <figure class="sign"><img src="icons/signature.jpg" width="200" height="135" fetchpriority="low" decoding="async" alt="Insigne de Cyprien Agulhon, pilote : avion, montagne et océan dans un instrument de vol" loading="lazy"><figcaption>Conçu et réalisé par <b>Cyprien Agulhon</b></figcaption></figure>
     </div>
   </aside>
 
@@ -175,7 +176,7 @@ body { background: var(--gate-bg); }
     <div id="detail-body"></div>
   </aside>
 <script type="application/json" id="site-styles">["lib/leaflet/leaflet.css", "lib/cluster/MarkerCluster.css", "map.css"]</script>
-<script type="application/json" id="site-scripts">["theme.js", "log.js", "config.js", "lib/leaflet/leaflet.js", "lib/cluster/leaflet.markercluster.js", "lib/cluster/leaflet.featuregroup.subgroup.js", "data/basemap.js", "data/sources.js", "data/france.js", "map.js", "extras.js"]</script>
+<script type="application/json" id="site-scripts">["theme.js", "log.js", "config.js", "supabase-config.js", "lib/leaflet/leaflet.js", "lib/cluster/leaflet.markercluster.js", "lib/cluster/leaflet.featuregroup.subgroup.js", "data/basemap.js", "data/sources.js", "data/france.js", "map.js", "extras.js"]</script>
 <script src="bridge.js"></script>
 </body>
 </html>

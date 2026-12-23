@@ -74,7 +74,7 @@
         <label><input type="checkbox" data-layer="camAero" checked> <span class="sw sw-cam-aero"></span> Webcams aérodromes</label>
         <label><input type="checkbox" data-layer="cam" checked> <span class="sw sw-cam"></span> Webcams paysage / côte / montagne</label>
         <label><input type="checkbox" data-layer="obs" checked> <span class="sw sw-obs"></span> Observations Météociel</label>
-        <label><input type="checkbox" data-layer="wind" checked> <span class="sw sw-wind"></span> Balises vent (PiouPiou, FFVL)</label>
+        <label><input type="checkbox" data-layer="wind" checked> <span class="sw sw-wind"></span> Balises vent (PiouPiou, FFVL) <small>en kt, flèche : d'où vient le vent</small></label>
         <label><input type="checkbox" data-layer="radar"> <span class="sw sw-radar"></span> Radar pluie animé</label>
         <label><input type="checkbox" data-layer="vig" checked> <span class="sw sw-vig"></span> Vigilance Météo-France (départements)</label>
         <label><input type="checkbox" data-layer="foudre"> <span class="sw sw-foudre"></span> Éclairs détectés (satellite, 5 min)</label>
@@ -147,9 +147,9 @@
           </optgroup>
           <optgroup label="Autres fonds">
             <option value="schema">Schéma (style Inter Aéro, hors ligne)</option>
-            <option value="carto">Carte sombre</option>
+            <option value="carto">Carte sombre (Plan IGN)</option>
             <option value="topo">Relief (OpenTopoMap)</option>
-            <option value="sat">Satellite (Esri)</option>
+            <option value="sat">Photos aériennes (IGN ; hors de France, Sentinel-2 2016)</option>
           </optgroup>
         </select>
         <label><input type="checkbox" id="fr-outline" checked> Contour de la France et des régions</label>

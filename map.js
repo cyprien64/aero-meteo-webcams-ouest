@@ -56,7 +56,15 @@
   let movingT; map.on('movestart zoomstart', () => { clearTimeout(movingT); document.body.classList.add('moving'); }).on('moveend zoomend', () => { clearTimeout(movingT); movingT = setTimeout(() => document.body.classList.remove('moving'), 400); });
   map.attributionControl.setPrefix('<a href="http://international.aero.free.fr/" target="_blank">Inspiré d\'Inter Aéro</a>');
   // licences CC BY 4.0 : citer la source à côté des données affichées
-  map.attributionControl.addAttribution('Météo <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> · METAR/TAF <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a>, NOAA AWC · NOTAM, VAC, SUP AIP : SIA');
+  map.attributionControl.addAttribution('Météo <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> · METAR/TAF <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a>, NOAA AWC');
+  // SIA et SOFIA (Licence Ouverte 2.0) : réutilisation libre si la source et la date de dernière mise à jour sont mentionnées
+  let siaCredit = '';
+  const setSiaCredit = (notamAt, supAt) => {
+    const d = (t) => (t ? fmtT(t) : 'date inconnue');
+    if (siaCredit) map.attributionControl.removeAttribution(siaCredit);
+    siaCredit = `NOTAM (SOFIA-Briefing) collectés le ${d(notamAt)}, SUP AIP le ${d(supAt)}, VAC : <a href="https://www.sia.aviation-civile.gouv.fr/" target="_blank" rel="noopener">SIA</a>`;
+    map.attributionControl.addAttribution(siaCredit);
+  };
 
   map.createPane('basePane').style.zIndex = 150;
   const radarPane = map.createPane('radarPane');
@@ -78,22 +86,48 @@
     style: (f) => schemaStyle(f.properties.k),
   });
   const tileOpt = { maxZoom: 15 };
-  const geopf = (layer, tms, style, priv) => `https://data.geopf.fr/${priv ? `private/wmts?apikey=${encodeURIComponent((window.AWW_CONFIG || {}).ignKey || 'ign_scan_ws')}&` : 'wmts?'}SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${layer}&STYLE=${style}&TILEMATRIXSET=${tms}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/jpeg`;
+  const geopf = (layer, tms, style, priv) => `https://data.geopf.fr/${priv ? `private/wmts?apikey=${encodeURIComponent((window.AWW_CONFIG || {}).ignKey || 'ign_scan_ws')}&` : 'wmts?'}SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${layer}&STYLE=${style}&TILEMATRIXSET=${tms}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/${/PLANIGN/.test(layer) ? 'png' : 'jpeg'}`;
   const GEOPF = window.AWW_GEOPF = {
     oaci: geopf('GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN-OACI', 'PM_6_11', 'normal', true),
     scan1000: geopf('IGNF_CARTES_SCAN-1000', 'PM_0_10', 'SCAN1000'),
     scanreg: geopf('IGNF_CARTES_SCAN-REGIONAL', 'PM_0_12', 'SCANREG'),
+    plan: geopf('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'PM', 'normal'),
+    ortho: geopf('ORTHOIMAGERY.ORTHOPHOTOS', 'PM', 'normal'),
   };
+  // photos aériennes : IGN (Licence Ouverte 2.0) ; hors de France l'IGN s'arrête au zoom 12 et renvoie des tuiles blanches : Sentinel-2 cloudless 2016 (EOX, CC BY 4.0) dessous
+  const S2 = window.AWW_S2 = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg';
+  const S2_ATTR = '<a href="https://cloudless.eox.at" target="_blank" rel="noopener">Sentinel-2 cloudless 2016</a> © EOX (données Copernicus modifiées), CC BY 4.0';   // forme courte : tient sur un écran étroit
+  // partie sans photo d'une tuile IGN (blanc, hors de France) rendue transparente : null si la tuile n'en a pas (ou n'est pas lisible), 'all' si elle n'a que cela, sinon un canevas
+  const clearBlank = window.AWW_clearBlank = (img) => {
+    try {
+      const c = document.createElement('canvas'); c.width = img.naturalWidth || 256; c.height = img.naturalHeight || 256; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.height), a = d.data; let n = 0;
+      for (let i = 0; i < a.length; i += 4) if (a[i] >= 250 && a[i + 1] >= 250 && a[i + 2] >= 250) n++;
+      if (n < a.length / 4 * 0.02) return null;   // moins de 2 % de blanc (≥ 250, bords JPEG compris) : vraie photo (toits, neige), gardée telle quelle
+      if (n === a.length / 4) return 'all';
+      for (let i = 0; i < a.length; i += 4) if (a[i] >= 250 && a[i + 1] >= 250 && a[i + 2] >= 250) a[i + 3] = 0;
+      // bord JPEG presque blanc (≥ 230) collé à la partie effacée : effacé aussi, sur 2 pixels (sinon liseré blanc à la limite de la photo)
+      const w = c.width, h = c.height, near = (v) => v >= 230;
+      for (let pass = 0; pass < 2; pass++) {
+        const gone = []; for (let i = 0; i < a.length; i += 4) gone.push(a[i + 3] === 0);
+        for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) {
+          const k = y * w + xx, i = k * 4; if (gone[k] || !near(a[i]) || !near(a[i + 1]) || !near(a[i + 2])) continue;
+          if ((xx > 0 && gone[k - 1]) || (xx < w - 1 && gone[k + 1]) || (y > 0 && gone[k - w]) || (y < h - 1 && gone[k + w])) a[i + 3] = 0;
+        }
+      }
+      x.putImageData(d, 0, 0); return c;
+    } catch { return null; }
+  };
+  const orthoLayer = () => L.tileLayer(GEOPF.ortho, { ...tileOpt, maxNativeZoom: 19, crossOrigin: 'anonymous', attribution: 'Photos aériennes © IGN (Licence Ouverte)' })
+    .on('tileload', (e) => { if (e.tile.dataset.clear) return; const c = clearBlank(e.tile); if (c === 'all') e.tile.style.visibility = 'hidden'; else if (c) { e.tile.dataset.clear = 1; e.tile.src = c.toDataURL(); } });
   const bases = {
     schema,
-    // carte sombre : CARTO exige une clé depuis déc. 2026 (#112) ; fond gris sombre Esri sans clé (même serveur que le satellite), noms en couche séparée
+    // carte sombre : Plan IGN (Licence Ouverte) assombri par un filtre CSS (map.css, .base-sombre) ; CARTO exige une clé (#112), Esri un abonnement ArcGIS
     // clé « carto » gardée : c'est le choix enregistré des visiteurs
-    carto: L.layerGroup(['Base', 'Reference'].map((t) => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_${t}/MapServer/tile/{z}/{y}/{x}`,
-      { ...tileOpt, maxNativeZoom: 16, attribution: t === 'Base' ? 'Fond © Esri, HERE, Garmin, © OpenStreetMap' : '' }))),
+    carto: L.tileLayer(GEOPF.plan, { ...tileOpt, className: 'base-sombre', attribution: 'Plan IGN © IGN (Licence Ouverte), assombri' }),
     topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
-      { ...tileOpt, maxNativeZoom: 15, attribution: '© OpenStreetMap, SRTM, © OpenTopoMap' }),
-    sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      { ...tileOpt, attribution: 'Imagerie © Esri' }),
+      { ...tileOpt, maxNativeZoom: 15, attribution: 'Données : © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs OpenStreetMap</a>, SRTM | rendu : © <a href="https://opentopomap.org/" target="_blank" rel="noopener">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC-BY-SA</a>)' }),
+    sat: L.layerGroup([L.tileLayer(S2, { ...tileOpt, maxNativeZoom: 15, attribution: S2_ATTR }), orthoLayer()]),
     // Cartes IGN (Géoplateforme) : OACI-VFR 1/500 000, SCAN 1000 (1/1 000 000), SCAN Régional (1/250 000)
     oaci: L.tileLayer(GEOPF.oaci, { minZoom: 5, minNativeZoom: 6, maxNativeZoom: 11, maxZoom: 13, attribution: 'Carte OACI-VFR © IGN / SIA' }),
     scan1000: L.tileLayer(GEOPF.scan1000, { maxNativeZoom: 10, maxZoom: 13, attribution: 'SCAN 1000 © IGN' }),
@@ -171,7 +205,14 @@
   };
   const skinCol = window.AWW_col;   // couleur du nouveau graphisme (variable CSS --aww-…) ou celle d'origine (theme.js)
   const windColor = (kmh) => kmh == null ? skinCol('--aww-vent-inconnu', '#9aa') : kmh < 10 ? skinCol('--aww-vent-1', '#3cdc6c') : kmh < 20 ? skinCol('--aww-vent-2', '#c7f03c') : kmh < 30 ? skinCol('--aww-vent-3', '#ffb21e') : kmh < 40 ? skinCol('--aww-vent-4', '#ff5a1e') : skinCol('--aww-vent-5', '#d11fd1');
+  // balises (#125) : vitesses reçues en km/h, affichées en kt ; flèche vers d'où vient le vent, comme le trait des METAR
+  // (OpenWindMap : « wind_heading … 0° means the wind is blowing from North ») ; direction absente : un rond, jamais une flèche du nord
+  const kt = (kmh) => (kmh == null ? null : Math.round(kmh / 1.852));
+  const svgDot = (col) => `<svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="6" fill="${col}" stroke="#002a40" stroke-width="1.2"/></svg>`;
+  const windMark = (hd, kmh) => (hd == null ? svgDot(windColor(kmh)) : svgArrow(hd, windColor(kmh)));
   const svgArrow = (deg, col) => `<svg width="26" height="26" viewBox="0 0 26 26" style="transform:rotate(${deg}deg)"><path d="M13 2l6.5 20L13 18l-6.5 4z" fill="${col}" stroke="#002a40" stroke-width="1.2"/></svg>`;
+  console.assert(kt(40) === 22 && kt(null) === null && !/rotate/.test(windMark(null, 20)) && /<circle/.test(windMark(undefined, 20)) && /rotate\(270deg\)/.test(windMark(270, 20)),
+    'balises : 40 km/h = 22 kt ; direction absente = rond, pas de flèche ; flèche vers d\'où vient le vent (270° → ouest)');
 
   const divIcon = (html, size, anchor, cls = 'mk') => L.divIcon({ html, className: cls, iconSize: size, iconAnchor: anchor });
 
@@ -256,6 +297,8 @@
     notam: L.layerGroup(), supaip: sub(),
     asp: L.layerGroup(), siv: L.layerGroup(), zones: L.layerGroup(), rtba: L.layerGroup(), vfr: L.layerGroup(),
   };
+  // licence communautaire Pioupiou : crédit et lien vers openwindmap.org exigés, dans une partie visible (affiché tant que la couche est visible)
+  layers.wind.options.attribution = 'Vent : (c) contributeurs du réseau <a href="https://openwindmap.org" target="_blank" rel="noopener">OpenWindMap</a>';
   let AIR = null, airLoading = null;   // calques espaces aériens (chargés à la demande)
   const searchIndex = []; // {label, sub, lat, lon, action}
   const SOURCES = window.SOURCES || [];
@@ -530,11 +573,11 @@
         if (loc.latitude < BBOX.s || loc.latitude > BBOX.n || loc.longitude < BBOX.w || loc.longitude > BBOX.e) continue;
         if (!me.date || now - Date.parse(me.date) > 3 * 3600e3 || (p.status && p.status.state !== 'on')) continue;
         const avg = num(me.wind_speed_avg), max = num(me.wind_speed_max), hd = num(me.wind_heading);
-        const icon = divIcon(svgArrow((hd ?? 0) + 180, windColor(avg)), [26, 26], [13, 13]);
+        const icon = divIcon(windMark(hd, avg), [26, 26], [13, 13]);
         const name = (p.meta && p.meta.name) || 'PiouPiou ' + p.id;
         const age = Math.round((now - Date.parse(me.date)) / 60000);
         const wm = bindPick(L.marker([loc.latitude, loc.longitude], { icon })
-          .bindTooltip(`<b>${esc(name)}</b> (OpenWindMap)<br>Vent ${hd ?? '?'}° · moy ${avg ?? '?'} km/h · rafales ${max ?? '?'} km/h<br><span style="opacity:.7">il y a ${age} min</span>`, { className: 'tip', direction: 'top' }),
+          .bindTooltip(`<b>${esc(name)}</b> (OpenWindMap)<br>Vent ${hd == null ? '(direction non indiquée)' : `du ${Math.round(hd)}°`} · moy ${kt(avg) ?? '?'} kt · rafales ${kt(max) ?? '?'} kt<br><span style="opacity:.7">il y a ${age} min${hd == null ? '' : ' · la flèche montre d\'où vient le vent'}</span>`, { className: 'tip', direction: 'top' }),
         `💨 ${name}`, () => openWin(`https://www.openwindmap.org/PP${p.id}`, 800, 0));
         layers.wind.addLayer(wm); windLive.push(wm);
       }
@@ -1655,7 +1698,7 @@
       <p class="meta">${SUP.length} SUP AIP en vigueur ou à venir · ${inZone.length} localisés dans la zone (d'après leur titre — vérifier le PDF).</p>
       <h4>Dans la zone (${inZone.length})</h4>${inZone.map((s) => supHtml(s) + `<div class="row">${s.places.map((p) => `<button class="btn small-btn" data-flyto="${p.la},${p.lo}">${esc(p.n)}</button>`).join('')}</div>`).join('')}
       <h4>Non localisés / national (${other.length})</h4>${other.map(supHtml).join('')}
-      <p class="meta small-print">Liste complète : <button class="btn" data-doc="https://www.sia.aviation-civile.gouv.fr/documents/supaip/aip/id/6">site du SIA</button></p>`);
+      <p class="meta small-print">Source SIA, collecte du ${SUPGEN ? fmtT(SUPGEN) : '?'} · liste complète : <button class="btn" data-doc="https://www.sia.aviation-civile.gouv.fr/documents/supaip/aip/id/6">site du SIA</button></p>`);
   }
   function showNotamList() {
     const v = map.getBounds();
@@ -1702,6 +1745,7 @@
       drawAirLayers();
       st.push(`${SUP.length} SUP AIP`);
     } catch (e) { console.warn('sup', e); st.push('SUP AIP indisponibles'); }
+    setSiaCredit(NOTAM.generated, SUPGEN);
     const ageH = NOTAM.generated ? (Date.now() - Date.parse(NOTAM.generated)) / 3600e3 : 0;
     $('#status2').textContent = st.join(' · ') + (NOTAM.generated ? ` (collecte il y a ${ageH < 1 ? Math.round(ageH * 60) + ' min' : ageH.toFixed(1).replace('.', ',') + ' h'})` : '') + (ageH > 2 ? ' ⚠️ collecte en retard : vérifier sur SOFIA' : '');
     $('#status2').style.color = ageH > 2 ? 'var(--warn-text)' : '';

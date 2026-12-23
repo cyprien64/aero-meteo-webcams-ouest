@@ -262,7 +262,7 @@ La carte garde au moins 40 % de l'écran sur iPhone.
 - Sans METAR, la fiche montre les stations les plus proches, sans grands chiffres.
 - Aucune phrase qui résume ou promet la journée (« Journée VFR correcte… »), ni phrase de météo inventée (« ciel peu nuageux ») : on reprend les textes du site.
 - Texte à 11 px au moins, 7 lignes de chiffres au plus par panneau.
-- **Pas encore possible** : « terrain fermé » et « hors horaires » sur la fiche. `isClosure` et `outsideHours` sont dans `prepavol.js`, chargé seulement pour une préparation. À étudier avec Technique.
+- **Pas encore possible** : « terrain fermé » et « hors horaires » sur la fiche. `isClosure` et `outsideHours` sont dans `prepavol.js`, chargé seulement pour une préparation. Issue #120. Écrire « hors horaires ATS », jamais « terrain fermé » : ce sont les horaires du service.
 
 ### 3.8. Le ciel
 
@@ -639,7 +639,7 @@ Les choix du Pilotage sont réversibles.
 
 - Le **graphisme** (icônes, couleurs, formes des feuilles) : Graphisme, maquettes détaillées (J3).
 - Le **code** : l'intégration passe par `redesign/shell.js` (Technique), les identifiants actuels (`btn-prep`, `btn-hist`, `pf-*`) restent pour ne rien casser et garder l'ancien graphisme intact.
-- **Question ouverte pour l'utilisateur** : une réserve finale sous le minimum légal n'est aujourd'hui qu'un avertissement (⚠). Doit-elle devenir bloquante (⛔) ? C'est de la logique métier : rien ne change sans son accord.
+- **Question ouverte pour l'utilisateur** : une réserve finale choisie sous le minimum légal n'est aujourd'hui qu'un avertissement (#118). Règle proposée : calculer toujours le carburant requis avec au moins ce minimum. S'il manque du carburant, le verdict est rouge ; sinon, une remarque dit que la réserve a été relevée. C'est de la logique métier : rien ne change sans son accord. Si elle est adoptée, l'écran écrit « réserve relevée à 30 min » à la place de l'alerte de la partie 3.7.
 - **Mesure du succès** (à vérifier à J4 sur Mac puis iPhone) : parcours 5.1 en 6 clics ou moins ; aucune fonction du tableau introuvable en 3 clics, **contrôlé aussi avec l'inventaire indépendant de l'Audit** ; aucune fenêtre ne se superpose à une autre sur iPhone.
 
 ---

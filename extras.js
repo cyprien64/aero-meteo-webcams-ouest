@@ -523,9 +523,12 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 106, items: [
+  const NEWS = { v: 108, items: [
+    'Briefing PDF : tout ce qui bloque le vol (zone active, carburant, masse, centrage, météo défavorable) est écrit « BLOQUANT : » en gras, en premier et sans coupure, aussi sur la première page d\'un voyage.',
+    'Alerte de zone : « survolée » ou « passée dessous » quand on passe à moins de 500 ft de sa limite, au lieu de « traversée ».',
+    'Grob G120A D-EPDH : la croisière par défaut est celle du club, 100 kt. Les régimes du manuel restent au choix. La consommation (46 L/h, valeur du manuel) reste à vérifier.',
     'Sur Safari, le zoom de la carte est plus fluide quand beaucoup de couches sont affichées.',
-    'Grob G120A : consommations et vitesses de croisière reprises du manuel de vol (53 L/h à 65 %, au lieu de 45). La vitesse utilisée au club reste à vérifier.',
+    'Grob G120A : consommations et vitesses de croisière reprises du manuel de vol (53 L/h à 65 %, au lieu de 45).',
     'Verdict : « 2 branches sans altitude possible » s\'écrit correctement, sans parenthèse en trop.',
     'Le guide d\'utilisation illustré est à jour : barre à 7 sections, Météo des terrains, Données, analyse des pistes, synthèse du briefing, coupe verticale et « Où voler ? », avec 40 captures refaites.',
     'Formulaire : si l\'heure choisie est déjà passée, « Aujourd\'hui » propose l\'heure pleine suivante et le dit. Le résumé précise « chargement 90 kg (pilote, passagers, bagages) » et le carburant.',

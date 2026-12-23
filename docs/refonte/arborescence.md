@@ -213,7 +213,7 @@ Demande de l'utilisateur, répétée le 23/12 après avoir accepté « Carte + c
 - le verdict et ses raisons (⛔ d'abord), le nombre d'alertes ⛔ et ⚠, « Météo dégradée » ;
 - une **vigilance orange ou rouge** sur le terrain ou la route ;
 - un **orage signalé ou prévu** (TS, CB, TCU), même si la catégorie est VFR ;
-- une **réserve finale sous le minimum légal** (`fuelLines().short`) ;
+- une **réserve relevée au minimum** (#123), ou le carburant qui manque ;
 - les minimums personnels dépassés ;
 - la pastille d'état, l'âge du METAR et « ancien, à vérifier » ;
 - **« non disponible »** quand la vigilance, les NOTAM ou la météo de route ne sont pas chargés. Une absence d'alerte ne doit jamais se lire « rien à signaler ».
@@ -232,7 +232,17 @@ La carte garde au moins 40 % de l'écran sur iPhone.
 **Météo sur la carte** (validé par le Pilotage le 23/12)
 
 - **Étiquettes des terrains** : favoris dès le zoom 8, tous dès le zoom 10 ; en dessous, pastille et trait de vent. Sur iPhone, 2 lignes : code et vent, puis catégorie, plafond et visibilité **seulement si ce n'est pas VFR**. Si deux étiquettes se touchent, le favori gagne, puis la moins bonne catégorie. Une étiquette masquée laisse sa pastille.
-- **Tout le vent est en kt**, balises comprises, et les dessins montrent tous **d'où vient** le vent. Une balise sans direction n'a pas de flèche. L'âge de la balise est écrit (#125).
+- **Selon le zoom** (iPhone) :
+
+| Zoom | S'ajoute |
+|---|---|
+| Moins de 8 | Pastilles de catégorie et trait de vent, radar, vigilance, route préparée, contour des zones P et actives |
+| 8 et 9 | Étiquettes des favoris ; noms des zones P, actives ou sur la route ; balises en simple trait |
+| 10 et 11 | Étiquettes de tous les terrains ; vitesse des balises ; webcams en pictogramme ; noms des zones R et D |
+| 12 et plus | Âge des balises, vignettes des webcams, points VFR |
+
+- **Quand deux choses se touchent**, on garde dans cet ordre : route préparée, pastille d'un terrain, zone P ou active, étiquette d'un favori, étiquette d'un terrain qui n'est pas VFR, autres étiquettes, balise, webcam. 6 étiquettes au plus sur iPhone, 12 sur Mac. Une étiquette ne couvre jamais une pastille ni la route.
+- **Tout le vent est en kt**, balises comprises, et les dessins montrent tous **d'où vient** le vent (accord de l'utilisateur le 23/12). Proposition UX pour le dessin : un **trait sans tête** qui part du terrain, comme les METAR du site. Une tête de flèche tournée vers l'origine se lirait à l'envers. Une balise sans direction n'a pas de flèche. L'âge de la balise est écrit (#125).
 - **Réglette de temps** (#126) :
 
 | Moment | Affiché | Source écrite à l'écran |
@@ -246,7 +256,7 @@ La carte garde au moins 40 % de l'écran sur iPhone.
 - Un terrain sans TAF a une pastille grise « pas de TAF » dans le futur. On ne tire jamais une catégorie du modèle (partie 7 bis).
 - La nuit aéronautique et les créneaux RTBA sont dessinés sur la réglette. Un bouton ramène à « maintenant ».
 - **Zones** (#127) : P « interdite » ; RTBA « active aujourd'hui » avec ses créneaux ; R et D « **activité à vérifier** », jamais « inactive », sauf si un vol préparé a calculé leur état. Une RTBA sans créneau trouvé : « aucun créneau trouvé, à vérifier (AZBA) ». Tout ce qui est « à vérifier » est en **pointillé**. Les ZRT viennent des SUP AIP : « ZRT, activité à vérifier (SUP n°) ». La couche des zones ne contient que des P, R et D : la légende l'écrit, avec « TSA et ZIT : non affichées, voir SOFIA et le SIA ».
-- **SIGMET** : « non disponibles, voir aviation.meteo.fr », sur la carte et dans le résultat.
+- **SIGMET** : le site les a (`sigmet.json`, source aviationweather.gov) et les vérifie sur la route à chaque calcul (`sigmetHits`). La carte ne les dessine pas : y écrire « SIGMET non dessinés ici, vérifiés au calcul de la route, à confirmer sur aviation.meteo.fr ». « Non disponibles » seulement si le fichier n'est pas chargé.
 - Chaque couche allumée a sa légende et son âge. Une couche en échec s'écrit : « Radar indisponible ».
 - **Webcams** : date et heure de l'image si elles sont connues, sinon « date inconnue » ; « figée » si elle l'est.
 - **Route du dernier vol** : avec sa date, sans couleur météo.
@@ -263,7 +273,7 @@ La carte garde au moins 40 % de l'écran sur iPhone.
 **La frise de route** vient juste après le verdict, la météo dégradée et les alertes : elle dit **où** et **quand** ça se gâte. De haut en bas, sur le même axe (distance et heure de passage) :
 
 1. la météo par tronçon, avec son mot et sa raison (`wxRoute.pts`) ;
-2. le relief, l'altitude prévue et la base des nuages, écrite « estimée » (`vprofile`, `baseAmsl`) ;
+2. le relief, l'altitude prévue et la base des nuages, écrite « estimée » (`vprofile`, `baseAmsl`). L'axe est au-dessus de la **mer** : les nuages d'un METAR, donnés au-dessus du terrain, sont rehaussés de son altitude, comme dans la coupe du site ;
 3. le vent de face ou arrière et la vitesse sol (`legs`) ;
 4. à leur place : zone active ⛔, espace à contacter avec sa fréquence (`callPoints`), début de la nuit (`night.pts`).
 
@@ -282,7 +292,7 @@ Un tronçon non calculé est gris hachuré, « non calculé », jamais vert. Une
 
 | Donnée | À écrire | Pourquoi |
 |---|---|---|
-| Marge de carburant (`margin`) | « marge 21 L ». Si `short` est vrai : « marge 21 L, **réserve 20 min sous le minimum légal de 30 min** », en alerte | La marge se calcule avec la réserve **choisie** par le pilote. Elle peut être positive avec une réserve trop courte |
+| Marge de carburant (`margin`) | « marge 21 L ». Si `short` est vrai : « marge 21 L, **réserve 20 min sous le minimum de 30 min** », en alerte | La marge se calcule avec la réserve **choisie** par le pilote. Elle peut être positive avec une réserve trop courte |
 | Dernier décollage (`night.latestDep`) | « Au plus tard 16:27Z pour arriver de jour à LFBZ, sans marge ». Une heure par étape | Seule, à côté de la nuit aéronautique, elle se confond avec l'heure du départ |
 | Altitude de sécurité (`legs[].safe`) | Avec sa branche, à côté de l'altitude prévue. « Non calculée » si le relief manque | Un calcul du site remplace la valeur absente par 1500 ft : ce chiffre ne doit jamais être affiché |
 | Vigilance (`vigOf`) | Phénomène, département et heure de fin | « Vigilance orange » seule peut être une canicule comme un orage |
@@ -296,6 +306,26 @@ Un tronçon non calculé est gris hachuré, « non calculé », jamais vert. Une
 - **En trois secondes** : sur la Carte, puis-je voler ici, qu'est-ce qui arrive, Préparer. Dans le Résultat, le verdict, où, quand. Ce qui gêne ces lectures passe derrière un appui.
 - **Petit téléphone** (375 × 667, ou environ 660 px de haut avec les barres de Safari) : se replient dans l'ordre les vignettes de webcams, les légendes, la réglette, puis le 3e terrain. Restent toujours : pastille d'état, alertes, vigilance, catégories, heure affichée, Préparer.
 - **Pas encore possible** : « terrain fermé » et « hors horaires » sur la fiche. `isClosure` et `outsideHours` sont dans `prepavol.js`, chargé seulement pour une préparation. Issue #120. Écrire « hors horaires ATS », jamais « terrain fermé » : ce sont les horaires du service.
+
+**Préparer** (étapes 1 à 3). Le formulaire renseigne **avant** le calcul.
+
+| Étape | Visible | Replié |
+|---|---|---|
+| 1 Trajet | Raccourcis (mes navs, dernière préparation, Où voler ?) ; départ et arrivée ; jour, heure locale et Z ; aller-retour ; « Calculer la route », fixe en bas. Dès qu'un terrain est rempli : catégorie, vent, plafond, âge du METAR (`cmpCells`), TAF à l'heure prévue (`tafHours`), NOTAM, piste courte ou usage restreint (`adCheck`) ; distance directe, « sans vent ni contournement » ; nuit aéronautique | Escales et vol local ; réglages avancés |
+| 2 Avion et chargement | Avion et régime ; masses ; carburant ; masse et centrage au décollage **en direct** (`massBalance`) ; réserve avec le minimum appliqué ; « valeurs par défaut, non vérifiées » | Bras de levier, masse à vide |
+| 3 Pilote | Nom ; licence et certificat médical avec leur date de fin ; nuit ; atterrissages des 90 jours (`recentAlerts`) ; « gardé sur cet appareil » | Carnet récent |
+
+Sur Mac, la carte avec la route directe et les deux terrains est à côté du formulaire. Le compteur Open-Meteo apparaît s'il approche de la limite.
+
+**Les autres rubriques**
+
+| Écran | D'abord |
+|---|---|
+| Où voler ? | Jour, heure, temps aller ; liste et points sur la carte : temps, distance, mot du modèle, raison la plus gênante, vent à l'arrivée, taxe (`whereToFly`, `whyShort`). « Météo inconnue » se dit, elle ne devient pas « marginal » |
+| Webcams | Favoris, puis par distance. Date avec l'année. Les images récentes d'abord ; les **figées** à part, repliées et comptées (420 sur 891 au relevé du 21/12) |
+| Radar et alertes | Radar, éclairs, vigilance avec phénomène et heure de fin |
+| Moi | Dernières préparations ; licence, médical, expérience ; minimums et leur valeur ; avions ; dernière sauvegarde, en alerte s'il n'y en a aucune |
+| Aide et données | L'état de chaque donnée (`fileRow`) et le cycle AIRAC, puis le guide et les liens |
 
 ### 3.8. Le ciel
 
@@ -672,7 +702,7 @@ Les choix du Pilotage sont réversibles.
 
 - Le **graphisme** (icônes, couleurs, formes des feuilles) : Graphisme, maquettes détaillées (J3).
 - Le **code** : l'intégration passe par `redesign/shell.js` (Technique), les identifiants actuels (`btn-prep`, `btn-hist`, `pf-*`) restent pour ne rien casser et garder l'ancien graphisme intact.
-- **Réserve de carburant** : une réserve finale choisie sous le minimum légal n'est aujourd'hui qu'un avertissement (#118). **Accord de l'utilisateur le 23/12** : calculer toujours le carburant requis avec au moins ce minimum. S'il manque du carburant, le verdict est rouge ; sinon, une remarque dit que la réserve a été relevée. Technique s'en charge dans la logique commune. L'écran écrit alors « réserve relevée à 30 min » à la place de l'alerte de la partie 3.7.
+- **Réserve de carburant** : une réserve finale choisie sous le minimum (30 min de jour, 45 min de nuit) est relevée à ce minimum dans le calcul (#123, accord de l'utilisateur le 23/12). S'il manque du carburant, le verdict est rouge ; sinon, une remarque dit que la réserve a été relevée. C'est fusionné dans `main` (PR #129) ; `redesign` l'aura quand Technique y fusionnera `main`. L'écran écrit alors « réserve relevée à 30 min » à la place de l'alerte de la partie 3.7.
 - **Mesure du succès** (à vérifier à J4 sur Mac puis iPhone) : parcours 5.1 en 6 clics ou moins ; aucune fonction du tableau introuvable en 3 clics, **contrôlé aussi avec l'inventaire indépendant de l'Audit** ; aucune fenêtre ne se superpose à une autre sur iPhone.
 
 ---

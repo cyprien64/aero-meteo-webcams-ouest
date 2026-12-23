@@ -523,7 +523,9 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 108, items: [
+  const NEWS = { v: 109, items: [
+    'Zones interdites (P) : la route les contourne aussi quand un point de sortie en est proche (Pau vers Biarritz évite P 4 Lacq). Si une zone interdite reste traversée, le verdict devient « Ne pas partir en l\'état ».',
+    'La carte sombre s\'affiche de nouveau, avec un autre fond.',
     'Briefing PDF : tout ce qui bloque le vol (zone active, carburant, masse, centrage, météo défavorable) est écrit « BLOQUANT : » en gras, en premier et sans coupure, aussi sur la première page d\'un voyage.',
     'Alerte de zone : « survolée » ou « passée dessous » quand on passe à moins de 500 ft de sa limite, au lieu de « traversée ».',
     'Grob G120A D-EPDH : la croisière par défaut est celle du club, 100 kt. Les régimes du manuel restent au choix. La consommation (46 L/h, valeur du manuel) reste à vérifier.',

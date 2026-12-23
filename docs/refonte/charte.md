@@ -16,7 +16,16 @@ Une carte plein écran, un **ciel** qui dit le temps qu'il fait, et des **pannea
 ## 2. La marque
 
 - **Nom** : « Aéro Météo » (deux mots, majuscules sur A et M).
-- **Logo** : trois propositions sont sur la page de maquettes (un A dont la barre est l'horizon ; une aile devant le soleil ; un marqueur de terrain dont la tête est un nuage), avec l'écran d'accueil iPhone. **Le choix n'est pas fait** ; tant qu'il ne l'est pas, les fichiers de `redesign/assets/logo/` restent ceux de la piste précédente.
+- **Logo choisi (23/12) : « l'horizon »** : un A dont la barre est la ligne d'horizon, le soleil se lève dans le triangle. Fichiers dans `redesign/assets/logo/` (préfixe `ciel-` ; les fichiers de la piste précédente restent en place, inutilisés) :
+
+| Fichier | Usage |
+|---|---|
+| `ciel-icone-app.svg` / `ciel-icone-app-maskable.svg` | icône d'app : fond de ciel plein, l'OS arrondit les coins (le « maskable » garde le A dans les 70 % du centre) |
+| `ciel-favicon-32.svg` / `ciel-favicon-16.svg` | favicons : trait du A épaissi, soleil agrandi ; le 16 est à fond plat |
+| `ciel-mark-clair.svg` / `ciel-mark-sombre.svg` / `ciel-mark-mono.svg` | repère seul, sur fond clair / sombre / une couleur (soleil en contour) |
+| `ciel-lockup-clair.svg` / `-sombre.svg` / `-mono.svg` | repère + « Aéro Météo » |
+
+  Couleurs : bleu nuit `#0F2F63` → bleu `#2F78C8` → orangé `#F2A65A` (fond), soleil `#FFC96B`, A et horizon blancs. Les lockups écrivent le nom avec la police du système (pas de police intégrée) : en `<img>`, le rendu dépend de l'appareil ; à convertir en tracés avant un usage imprimé. Les PNG (favicons, icône iOS 180 px, 192/512 px) restent à exporter depuis ces SVG.
 - **Mot-symbole** : police du système, 650, sans espacement de lettres.
 
 ## 3. Couleurs
@@ -180,6 +189,6 @@ Couleurs **rendues** (fond + ombrage), mesurées sur la référence ; jetons `--
 
 - Rendu dans Safari (aucun WebKit sur le Mac de test : tout a été mesuré avec Chromium).
 - Calques de carte (vents, NOTAM, espaces) : couleurs encore celles de l'ancienne piste.
-- Logo : choix à faire ; PNG et favicons non regénérés.
+- Logo : PNG (favicons, icône iOS, 192/512 px) à exporter ; lockups avec la police du système, non tracés ; `theme.js`/`map.html`/manifeste ne pointent pas encore vers les nouveaux fichiers.
 - `docs/refonte/specimen.html` : non mis à jour (il reste un outil de revue de l'ancienne piste ; `.aww-frame` n'y est plus stylé).
 - Valeurs « exemple » des maquettes (vent, visibilité, METAR, TAF, chance VFR, alertes de « Mes terrains », carburant de nuit) : illustrations, pas des données du site.

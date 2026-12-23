@@ -1988,6 +1988,7 @@
   const levelFor = (ft) => PLEVELS.reduce((b, l) => (Math.abs(l[1] - ft) < Math.abs(b[1] - ft) ? l : b))[0];
   console.assert(levelFor(2500) === 925 && levelFor(4500) === 850 && levelFor(0) === 1000 && MODELS.length === 4, 'levelFor / MODELS');
   window.AWW = {
+    bases, setBase,   // fonds de carte : le nouveau graphisme ajoute le sien (redesign/relief.js)
     map, L, esc, openWin, getLive, getJSON, distKm, IS_EXT, fmtT, fl, isActive, notamColor, altFt,
     metars, tafs, metHist, aptByIcao, APTS, SOURCES, minimaCheck, xwWorst, airac, MODELS, PLEVELS, levelFor, cmpCells, metarTrend, tafBarHtml, tafHtml, favs, showAerodrome: (i) => showAerodrome(i),
     get camStatus() { return camSt; },

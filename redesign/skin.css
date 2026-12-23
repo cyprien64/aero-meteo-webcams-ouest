@@ -175,3 +175,9 @@ html[data-skin="redesign"]:not([data-theme="light"]) .aww-frise > i[data-cat="IF
 .aww-chip[aria-pressed="true"] { background: var(--aww-action); color: var(--aww-action-texte); }
 
 @media (prefers-reduced-motion: reduce) { .aww-surface *, .aww-nav *, .aww-tabs * { transition: none !important; animation: none !important; } }
+
+/* fond « océan doux » calculé (redesign/relief.js) : noms de villes. Graphisme : jour texte #4A4A44, halo blanc 60 %, 12 px (14 px grandes villes) ; nuit texte #AFB6D0, halo #0E1738 60 % */
+html[data-skin=redesign] .relief-ville span { display: inline-block; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none;
+  font: 600 12px/1.1 var(--aww-ff, system-ui, sans-serif); color: #4A4A44; text-shadow: 0 0 2px rgba(255,255,255,.6), 0 0 2px rgba(255,255,255,.6), 0 0 1px rgba(255,255,255,.6); }
+html[data-skin=redesign] .relief-ville.grande span { font-size: 14px; }
+html[data-skin=redesign][data-theme=dark] .relief-ville span { color: #AFB6D0; text-shadow: 0 0 2px rgba(14,23,56,.6), 0 0 2px rgba(14,23,56,.6), 0 0 1px rgba(14,23,56,.6); }

@@ -2214,6 +2214,7 @@
       vprofile: PV.verticalProfile(profile, (ASP && ASP.data) || [], zones, f.ft),
       generated: new Date(), notamGenerated: N.generated, vacCycle: VAC && VAC.cycle, aspSource: ASP && ASP.source,
     };
+    applyRes(res);
     // route facile en montagne : si la base des nuages passe sous l'altitude de sécurité, on cherche un passage plus bas par les vallées
     const lowWx = !f._valley && f.avoid === 'easy' && wxRoute && wxRoute.pts
       ? wxRoute.pts.filter((x) => x.low >= 50 && x.baseAmsl != null && legs[x.leg] && legs[x.leg].safe && legs[x.leg].safe.terrain >= 1500 && legs[x.leg].safe.alt > x.baseAmsl) : [];
@@ -2578,7 +2579,7 @@
     al.push(...vfrMinima(b), ...icingAlerts(b), ...specialZones(b), ...borderAlerts(b), ...nightAlerts(b), ...safetyAlerts(b));
     sigmetAlerts(b).forEach((x) => (x.startsWith('⛔') ? al.unshift(x) : al.push(x)));
     dayAlerts(b).forEach((x) => (x.startsWith('⛔') ? al.unshift(x) : al.push(x)));
-    if (fuelLines(b).short) al.push(`Réserve finale ${b.f.res} min inférieure au minimum légal (${fuelLines(b).legal} min ${fuelLines(b).legal === 45 ? 'de nuit' : 'de jour'}).`);
+    { const F = fuelLines(b); if (F.short) al.push(resRaisedTxt(F.R, b.f.res)); }
     perfWorst(b).filter((x) => !x.ok).forEach((x) => al.push(`${x.t.id} : ${x.k === 'tod' ? 'décollage' : 'atterrissage'} au plus défavorable ${x.worst} m, ${x.need} m avec la marge recommandée, pour ${x.t.len} m de piste — vérifier les performances.`));
     perfWorst(b).filter((x) => x.da - x.t.elev >= 2000).forEach((x) => al.push(`${x.t.id} : altitude-densité ${x.da} ft au plus chaud (terrain à ${x.t.elev} ft) — performances nettement réduites (décollage plus long, montée plus faible).`));
     recentAlerts(b).forEach((x) => (x.startsWith('⛔') ? al.unshift(x) : al.push(x)));
@@ -2661,18 +2662,28 @@
     return `<p class="meta">🛫 ${s.join(' · ')} — ${tab ? 'tableaux du manuel de vol (altitude, température, masse, herbe ; vent de face compté seulement avec le METAR d\'un vol dans les 2 h)' : 'estimation'}, passage 15 m. Montée : ${esc(b.climb.src)}.</p>
       <p class="meta">📝 Route plan de vol (case 15) : <code id="pf-icao${sfx}">${esc(icaoRoute(b))}</code> <button class="btn" id="pf-icao-copy${sfx}">Copier</button></p>`;
   }
-  // ---------- carburant minimal détaillé (30) : NCO.OP.125, avion VFR : étape + réserve finale 30 min de jour, 45 min de nuit
+  // ---------- réserve finale comptée (#123) : la plus grande entre le choix du pilote (pf-res) et le minimum réglementaire
+  // AMC1 NCO.OP.125(b), avion VFR : 30 min de jour, 45 min de nuit. Le cas « 10 min, vol local en vue du terrain » n'est pas appliqué : plus prudent.
+  const isNightFlight = (n) => !!(n && (n.late || n.firstDark || n.early));
+  function finalRes(res, night) {
+    const legal = night ? 45 : 30, min = Math.max(+res || 0, legal);
+    return { min, legal, raised: min > (+res || 0), night: !!night };
+  }
+  const resRaisedTxt = (R, set) => `Réserve finale relevée à ${R.min} min (${R.night ? 'vol de nuit' : 'vol de jour'}) : minimum réglementaire, AMC1 NCO.OP.125(b) ; réglage ${set} min.`;
+  console.assert(finalRes(20, false).min === 30 && finalRes(30, true).min === 45 && finalRes(60, true).min === 60 && !finalRes(60, true).raised && finalRes(30, true).raised
+    && finalRes(45, false).min === 45 && finalRes('', false).min === 30, 'finalRes : jour 20 → 30, nuit 30 → 45, nuit 60 → 60');
+  // ---------- carburant minimal détaillé (30) : étape + dégagement + réserve finale (comptée par finalRes)
   function fuelLines(b) {
-    const night = !!(b.night && (b.night.late || b.night.firstDark || b.night.early)), legal = night ? 45 : 30;
+    const R = finalRes(b.f.res, isNightFlight(b.night)), night = R.night, legal = R.legal;
     const taxi = TAXI_L, climb = Math.max(0, (b.climb ? b.climb.fuel : taxi) - taxi), cruise = b.totFuel - taxi - climb;
     const rows = [['Roulage', taxi, 'mise en route, roulage, essais moteur'], ['Surplus de montée', climb, b.climb ? b.climb.src : ''], ['Croisière', cruise, `${b.totDist.toFixed(0)} NM au vent prévu`]];
     if (b.altLeg) rows.push([`Dégagement ${b.altLeg.to}`, b.altLeg.fuel, `${b.altLeg.dist.toFixed(0)} NM + approche`]);
-    rows.push([`Réserve finale (${b.f.res} min)`, b.resFuel, `minimum légal ${legal} min ${night ? 'de nuit' : 'de jour'} (NCO.OP.125)`]);
+    rows.push([`Réserve finale (${R.min} min)`, b.resFuel, `${R.raised ? `relevée (réglage ${b.f.res} min) au ` : ''}minimum réglementaire ${legal} min ${night ? 'de nuit' : 'de jour'} (AMC1 NCO.OP.125(b))`]);
     if (b.wxRes) rows.push([`Réserve météo (${b.wxRes.pct} %)`, b.wxRes.L, b.wxRes.why.join(' et ')]);
-    return { rows, total: b.reqFuel, loaded: b.loaded, margin: b.loaded - b.reqFuel, legal, short: b.f.res < legal };
+    return { rows, total: b.reqFuel, loaded: b.loaded, margin: b.loaded - b.reqFuel, legal, short: R.raised, R };
   }
   console.assert((() => { const r = fuelLines({ night: null, climb: { fuel: 6, src: '' }, totFuel: 30, totDist: 80, altLeg: null, f: { res: 20 }, resFuel: 9, wxRes: null, reqFuel: 39, loaded: 60 });
-    return r.rows[1][1] === 4 && r.rows[2][1] === 24 && r.short && r.margin === 21; })(), 'fuelLines');
+    return r.rows[1][1] === 4 && r.rows[2][1] === 24 && r.short && r.margin === 21 && /Réserve finale \(30 min\)/.test(r.rows[3][0]); })(), 'fuelLines');
   // ---------- performances au plus défavorable (31) et altitude-densité (32)
   // marges recommandées : UK CAA Safety Sense 7 (×1,33 au décollage, ×1,43 à l'atterrissage ; herbe mouillée +10 % au décollage, +15 % à l'atterrissage par rapport à l'herbe sèche)
   function perfWorst(b) {
@@ -2693,7 +2704,7 @@
     return `<details><summary><b>Carburant minimal détaillé</b> — requis ${F.total} L, à bord ${F.loaded} L, marge <span style="color:${F.margin < 0 ? '#ff6b6b' : 'inherit'}">${F.margin} L</span></summary>
       <table class="legs"><tr><th>Poste</th><th>Litres</th><th>Détail</th></tr>${F.rows.map((r) => `<tr><td style="text-align:left">${esc(r[0])}</td><td>${r[1]}</td><td style="text-align:left">${esc(r[2])}</td></tr>`).join('')}
       <tr><th>Total requis</th><th>${F.total}</th><th></th></tr></table>
-      ${F.short ? `<div class="warn">Réserve finale ${b.f.res} min inférieure au minimum légal de ${F.legal} min.</div>` : ''}
+      ${F.short ? `<p class="meta">${esc(resRaisedTxt(F.R, b.f.res))}</p>` : ''}
       <p class="meta">Carburant inutilisable non compté : voir le manuel de vol. Pas d'imprévus de 5 % imposés en NCO, mais une marge reste prudente.</p></details>
       ${P.length ? `<details><summary><b>Performances au plus défavorable et altitude-densité</b></summary>
       <table class="legs"><tr><th>Terrain</th><th>Prévu</th><th>Défavorable</th><th>Avec marge</th><th>Piste</th><th>Alt.-densité</th></tr>
@@ -2865,11 +2876,23 @@
     const ids = [...new Set([b.f.dep, b.f.arr, b.f.alt].filter(Boolean))].filter((id) => adNote(id));
     return ids.length ? `<div class="okk">📝 <b>Tes notes</b> : ${ids.map((id) => `<b>${esc(id)}</b> ${esc(adNote(id))}`).join(' · ')}</div>` : '';
   }
+  // réserve finale du vol : connue une fois la nuit calculée (heures de passage) ; le requis suit (#123)
+  function applyRes(b, night = nightInfo(b)) {
+    b.night = night;
+    const R = finalRes(b.f.res, isNightFlight(night)), rf = Math.round(R.min / 60 * b.f.ff);
+    b.reqFuel += rf - b.resFuel; b.resFuel = rf; b.resMin = R.min;
+    return b;
+  }
+  console.assert((() => {   // 56 L à bord, 55 L requis avec 30 min de réserve : juste de jour, insuffisant de nuit (réserve 45 min) → verdict rouge (marge < 0)
+    const v = () => ({ f: { res: 30, ff: 30 }, resFuel: 15, reqFuel: 55, loaded: 56 }), d = applyRes(v(), null), n = applyRes(v(), { late: true });
+    return d.reqFuel === 55 && d.resMin === 30 && n.resMin === 45 && n.reqFuel === 63 && n.loaded - n.reqFuel < 0;
+  })(), 'applyRes : vol de nuit juste en carburant → insuffisant');
   // ---------- vol local (45) : pas de route, une zone de travail autour du terrain, durée, carburant, espaces, météo
   async function localPrep(f) {
     await loadAip();
     const a = A.aptByIcao[f.dep], c = [+a.la, +a.lo], R = f.lrad || 15, dur = f.ldur || 60, t0 = new Date(f.time), t1 = new Date(t0.getTime() + dur * 6e4);
-    const fuelNeed = Math.round(dur * f.ff / 60) + TAXI_L, res = Math.round(f.res / 60 * f.ff), loaded = f.fuel + f.aux, mb = massBalance(f);
+    const dark = [t0, t1].some((t) => (nightAt(t, c[0], c[1]) || {}).dark), RS = finalRes(f.res, dark);
+    const fuelNeed = Math.round(dur * f.ff / 60) + TAXI_L, res = Math.round(RS.min / 60 * f.ff), loaded = f.fuel + f.aux, mb = massBalance(f);
     const near = (poly) => poly.some((p) => distNm(c, p) <= R) || inPoly(c, poly);
     const asp = ((ASP && ASP.data) || []).filter((s) => s.kind !== 'SIV' && near(s.poly) && (parseAlt(s.lower) ?? 0) < 6000).sort((x, y) => (parseAlt(x.lower) ?? 0) - (parseAlt(y.lower) ?? 0));
     const zs = ((ZONES && ZONES.data) || []).filter((z) => near(z.poly) && (parseAlt(z.lower) ?? 0) < 6000).map((z) => ({ z, act: /^[RD]$/.test(z.type) && !z.rtba ? zoneStatus(z, t0.getTime(), t1.getTime(), (A.NOTAM || {}).fir || []) : null }));
@@ -2882,9 +2905,9 @@
     const ad = vacAt(f.dep) || {}, notes = adNote(f.dep);
     const vis = (x) => `${x.lower} – ${x.upper}`;
     // mêmes garde-fous que la préparation d'un trajet : nuit, réserve légale, masse maximale
-    const dark = [t0, t1].some((t) => (nightAt(t, c[0], c[1]) || {}).dark), legal = dark ? 45 : 30;
     const warns = [dark && 'Vol de nuit aéronautique (après coucher + 30 min ou avant lever − 30 min) : qualification de nuit exigée.',
-      f.res < legal && `Réserve finale ${f.res} min inférieure au minimum légal (${legal} min ${dark ? 'de nuit' : 'de jour'}).`,
+      RS.raised && resRaisedTxt(RS, f.res),
+      loaded < fuelNeed + res && `Carburant insuffisant : ${loaded} L à bord pour ${fuelNeed + res} L requis (vol + réserve finale ${RS.min} min).`,
       mb.mass > f.T.mtow && `Masse ${Math.round(mb.mass)} kg au-dessus de la masse maximale (${f.T.mtow} kg).`].filter(Boolean);
     return `<h4>Vol local au départ de ${esc(f.dep)} ${esc(a.name)} — ${hhmm(dur)}, zone de ${R} NM</h4>
       ${warns.map((w) => `<div class="warn">⚠️ ${esc(w)}</div>`).join('')}
@@ -3344,21 +3367,27 @@
     return { turbines: tb, lines: lines.sort((x, y) => x.along - y.along).map((x) => ({ ...x, gnd: ground(x.along) })) };
   }
 
-  // ---------- image satellite (Esri World Imagery) centrée sur ctr, zoom z : renvoie { cv, ctx, P } pour dessiner par-dessus
+  // ---------- photo aérienne centrée sur ctr, zoom z : IGN (Licence Ouverte), Sentinel-2 cloudless 2016 (EOX, CC BY 4.0) là où l'IGN n'a pas de photo (tuile blanche, hors de France) ; renvoie { cv, ctx, P } pour dessiner par-dessus
   async function satImage(ctr, z, W, H) {
     const X = (lo) => (lo + 180) / 360 * 256 * 2 ** z, Y = (la) => (1 - Math.log(Math.tan(rad(la)) + 1 / Math.cos(rad(la))) / Math.PI) / 2 * 256 * 2 ** z;
     const x0 = X(ctr[1]) - W / 2, y0 = Y(ctr[0]) - H / 2, P = (p) => [X(p[1]) - x0, Y(p[0]) - y0];
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d'); ctx.fillStyle = '#334'; ctx.fillRect(0, 0, W, H);
-    const jobs = [];
+    const jobs = []; let s2Seen = false;
     for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + W) / 256); tx++) for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + H) / 256); ty++) jobs.push(new Promise((res) => {
-      const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { ctx.drawImage(im, tx * 256 - x0, ty * 256 - y0); res(true); }; im.onerror = () => res(false);
-      im.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${tx}`; }));
+      // Sentinel-2 dessous, photo IGN par-dessus (sa partie blanche, sans photo, rendue transparente) ; l'une des deux suffit
+      const url = (t) => t.replace('{z}', z).replace('{y}', ty).replace('{x}', tx), clear = window.AWW_clearBlank || (() => null);
+      const get = (src) => new Promise((ok) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
+      Promise.all([get(url(window.AWW_S2 || '')), get(url((window.AWW_GEOPF || {}).ortho || ''))]).then(([s2, ign]) => {
+        const c = ign && clear(ign), top = c === 'all' ? null : c || ign;
+        if (s2 && (!top || c)) s2Seen = true;   // Sentinel-2 visible sur une partie de l'image
+        [s2, top].forEach((im) => im && ctx.drawImage(im, tx * 256 - x0, ty * 256 - y0)); res(!!(s2 || top)); }); }));
     if (!(await Promise.all(jobs)).some(Boolean)) throw new Error('photo aérienne indisponible');
     const txt = (s2, p, col = '#fff', sz = 15) => { ctx.font = `bold ${sz}px Helvetica, Arial, sans-serif`; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.strokeText(s2, p[0], p[1]); ctx.fillStyle = col; ctx.fillText(s2, p[0], p[1]); };
     ctx.lineCap = 'round';
-    return { cv, ctx, P, txt };
+    if (s2Seen) txt('Photo satellite 2016, précision 10 m : pistes et bâtiments ont pu changer', [12, H - 34], '#ffd27a', 13);
+    return { cv, ctx, P, txt, s2: s2Seen };
   }
-  // ---------- photo du terrain d'arrivée (Esri World Imagery) + pistes OSM + schéma du tour de piste + point d'entrée
+  // ---------- photo du terrain d'arrivée (photo aérienne IGN ou Sentinel-2) + pistes OSM + schéma du tour de piste + point d'entrée
   async function airfieldPhoto(b) {
     const ap = A.aptByIcao[b.f.arr], v = b.arrInfo.v || {}, rw = b.arrInfo.rw, x0p = arrivalPlan(b);
     const rws = await osmRunways(ap).catch(() => []), dir = runwayDir(rws, rw ? (rw.best.qfu + (v.var || 0) + 360) % 360 : null);
@@ -4061,7 +4090,7 @@
       let tot = 0, maxNeed = 0;
       for (const b of trip) {
         const cl = climbExtra(T, f.ft, 0, rg.tas, rg.ff), m = b.legs.reduce((s, lg) => s + legMinutes(lg.dist, lg.tc, lg.wind, rg.tas), 0) + cl.min;
-        tot += m; maxNeed = Math.max(maxNeed, Math.round(m * rg.ff / 60) + cl.fuel + Math.round(f.res / 60 * rg.ff) + (b.altLeg ? Math.round(b.altLeg.min * rg.ff / 60) : 0));
+        tot += m; maxNeed = Math.max(maxNeed, Math.round(m * rg.ff / 60) + cl.fuel + Math.round(finalRes(f.res, isNightFlight(b.night)).min / 60 * rg.ff) + (b.altLeg ? Math.round(b.altLeg.min * rg.ff / 60) : 0));
       }
       const cap = T.fuel.tanks.reduce((s, t) => s + (t.cap || 0), 0), why = [];
       if (occ > seatsOf(T)) why.push(`${seatsOf(T)} places`);

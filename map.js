@@ -56,7 +56,15 @@
   let movingT; map.on('movestart zoomstart', () => { clearTimeout(movingT); document.body.classList.add('moving'); }).on('moveend zoomend', () => { clearTimeout(movingT); movingT = setTimeout(() => document.body.classList.remove('moving'), 400); });
   map.attributionControl.setPrefix('<a href="http://international.aero.free.fr/" target="_blank">Inspiré d\'Inter Aéro</a>');
   // licences CC BY 4.0 : citer la source à côté des données affichées
-  map.attributionControl.addAttribution('Météo <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> · METAR/TAF <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a>, NOAA AWC · NOTAM, VAC, SUP AIP : SIA');
+  map.attributionControl.addAttribution('Météo <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> · METAR/TAF <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a>, NOAA AWC');
+  // SIA et SOFIA (Licence Ouverte 2.0) : réutilisation libre si la source et la date de dernière mise à jour sont mentionnées
+  let siaCredit = '';
+  const setSiaCredit = (notamAt, supAt) => {
+    const d = (t) => (t ? fmtT(t) : 'date inconnue');
+    if (siaCredit) map.attributionControl.removeAttribution(siaCredit);
+    siaCredit = `NOTAM (SOFIA-Briefing) collectés le ${d(notamAt)}, SUP AIP le ${d(supAt)}, VAC : <a href="https://www.sia.aviation-civile.gouv.fr/" target="_blank" rel="noopener">SIA</a>`;
+    map.attributionControl.addAttribution(siaCredit);
+  };
 
   map.createPane('basePane').style.zIndex = 150;
   const radarPane = map.createPane('radarPane');
@@ -118,7 +126,7 @@
     // clé « carto » gardée : c'est le choix enregistré des visiteurs
     carto: L.tileLayer(GEOPF.plan, { ...tileOpt, className: 'base-sombre', attribution: 'Plan IGN © IGN (Licence Ouverte), assombri' }),
     topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
-      { ...tileOpt, maxNativeZoom: 15, attribution: '© OpenStreetMap, SRTM, © OpenTopoMap' }),
+      { ...tileOpt, maxNativeZoom: 15, attribution: 'Données : © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs OpenStreetMap</a>, SRTM | rendu : © <a href="https://opentopomap.org/" target="_blank" rel="noopener">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC-BY-SA</a>)' }),
     sat: L.layerGroup([L.tileLayer(S2, { ...tileOpt, maxNativeZoom: 15, attribution: S2_ATTR }), orthoLayer()]),
     // Cartes IGN (Géoplateforme) : OACI-VFR 1/500 000, SCAN 1000 (1/1 000 000), SCAN Régional (1/250 000)
     oaci: L.tileLayer(GEOPF.oaci, { minZoom: 5, minNativeZoom: 6, maxNativeZoom: 11, maxZoom: 13, attribution: 'Carte OACI-VFR © IGN / SIA' }),
@@ -282,6 +290,8 @@
     notam: L.layerGroup(), supaip: sub(),
     asp: L.layerGroup(), siv: L.layerGroup(), zones: L.layerGroup(), rtba: L.layerGroup(), vfr: L.layerGroup(),
   };
+  // licence communautaire Pioupiou : crédit et lien vers openwindmap.org exigés, dans une partie visible (affiché tant que la couche est visible)
+  layers.wind.options.attribution = 'Vent : (c) contributeurs du réseau <a href="https://openwindmap.org" target="_blank" rel="noopener">OpenWindMap</a>';
   let AIR = null, airLoading = null;   // calques espaces aériens (chargés à la demande)
   const searchIndex = []; // {label, sub, lat, lon, action}
   const SOURCES = window.SOURCES || [];
@@ -1681,7 +1691,7 @@
       <p class="meta">${SUP.length} SUP AIP en vigueur ou à venir · ${inZone.length} localisés dans la zone (d'après leur titre — vérifier le PDF).</p>
       <h4>Dans la zone (${inZone.length})</h4>${inZone.map((s) => supHtml(s) + `<div class="row">${s.places.map((p) => `<button class="btn small-btn" data-flyto="${p.la},${p.lo}">${esc(p.n)}</button>`).join('')}</div>`).join('')}
       <h4>Non localisés / national (${other.length})</h4>${other.map(supHtml).join('')}
-      <p class="meta small-print">Liste complète : <button class="btn" data-doc="https://www.sia.aviation-civile.gouv.fr/documents/supaip/aip/id/6">site du SIA</button></p>`);
+      <p class="meta small-print">Source SIA, collecte du ${SUPGEN ? fmtT(SUPGEN) : '?'} · liste complète : <button class="btn" data-doc="https://www.sia.aviation-civile.gouv.fr/documents/supaip/aip/id/6">site du SIA</button></p>`);
   }
   function showNotamList() {
     const v = map.getBounds();
@@ -1728,6 +1738,7 @@
       drawAirLayers();
       st.push(`${SUP.length} SUP AIP`);
     } catch (e) { console.warn('sup', e); st.push('SUP AIP indisponibles'); }
+    setSiaCredit(NOTAM.generated, SUPGEN);
     const ageH = NOTAM.generated ? (Date.now() - Date.parse(NOTAM.generated)) / 3600e3 : 0;
     $('#status2').textContent = st.join(' · ') + (NOTAM.generated ? ` (collecte il y a ${ageH < 1 ? Math.round(ageH * 60) + ' min' : ageH.toFixed(1).replace('.', ',') + ' h'})` : '') + (ageH > 2 ? ' ⚠️ collecte en retard : vérifier sur SOFIA' : '');
     $('#status2').style.color = ageH > 2 ? 'var(--warn-text)' : '';

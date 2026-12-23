@@ -242,7 +242,7 @@ La carte garde au moins 40 % de l'écran sur iPhone.
 | 12 et plus | Âge des balises, vignettes des webcams, points VFR |
 
 - **Quand deux choses se touchent**, on garde dans cet ordre : route préparée, pastille d'un terrain, zone P ou active, étiquette d'un favori, étiquette d'un terrain qui n'est pas VFR, autres étiquettes, balise, webcam. 6 étiquettes au plus sur iPhone, 12 sur Mac. Une étiquette ne couvre jamais une pastille ni la route.
-- **Tout le vent est en kt**, balises comprises, et les dessins montrent tous **d'où vient** le vent (accord de l'utilisateur le 23/12). Proposition UX pour le dessin : un **trait sans tête** qui part du terrain, comme les METAR du site. Une tête de flèche tournée vers l'origine se lirait à l'envers. Une balise sans direction n'a pas de flèche. L'âge de la balise est écrit (#125).
+- **Tout le vent est en kt**, balises comprises, et les dessins montrent tous **d'où vient** le vent (accord de l'utilisateur le 23/12). **Règle définitive (Pilotage, 23/12) : un trait sans pointe partout**, du terrain vers l'origine du vent : carte, balises, listes, frise, coupe et « Départ simulé ». Une pointe tournée vers l'origine se lirait à l'envers. La direction reste écrite. Sans direction connue, aucun trait. L'âge de la balise est écrit (#125).
 - **Réglette de temps** (#126) :
 
 | Moment | Affiché | Source écrite à l'écran |
@@ -292,7 +292,7 @@ Un tronçon non calculé est gris hachuré, « non calculé », jamais vert. Une
 
 | Donnée | À écrire | Pourquoi |
 |---|---|---|
-| Marge de carburant (`margin`) | « marge 21 L ». Si `short` est vrai : « marge 21 L, **réserve 20 min sous le minimum de 30 min** », en alerte | La marge se calcule avec la réserve **choisie** par le pilote. Elle peut être positive avec une réserve trop courte |
+| Marge de carburant (`margin`) | « marge 21 L ». Si `short` est vrai : « marge 21 L, **réserve relevée à 30 min (réglage 20 min)** » | Depuis la PR #129, le calcul compte au moins 30 min de jour et 45 min de nuit (`finalRes`). Sans le dire, le pilote croit que son réglage de 20 min a été utilisé |
 | Dernier décollage (`night.latestDep`) | « Au plus tard 16:27Z pour arriver de jour à LFBZ, sans marge ». Une heure par étape | Seule, à côté de la nuit aéronautique, elle se confond avec l'heure du départ |
 | Altitude de sécurité (`legs[].safe`) | Avec sa branche, à côté de l'altitude prévue. « Non calculée » si le relief manque | Un calcul du site remplace la valeur absente par 1500 ft : ce chiffre ne doit jamais être affiché |
 | Vigilance (`vigOf`) | Phénomène, département et heure de fin | « Vigilance orange » seule peut être une canicule comme un orage |
@@ -702,7 +702,7 @@ Les choix du Pilotage sont réversibles.
 
 - Le **graphisme** (icônes, couleurs, formes des feuilles) : Graphisme, maquettes détaillées (J3).
 - Le **code** : l'intégration passe par `redesign/shell.js` (Technique), les identifiants actuels (`btn-prep`, `btn-hist`, `pf-*`) restent pour ne rien casser et garder l'ancien graphisme intact.
-- **Réserve de carburant** : une réserve finale choisie sous le minimum (30 min de jour, 45 min de nuit) est relevée à ce minimum dans le calcul (#123, accord de l'utilisateur le 23/12). S'il manque du carburant, le verdict est rouge ; sinon, une remarque dit que la réserve a été relevée. C'est fusionné dans `main` (PR #129) ; `redesign` l'aura quand Technique y fusionnera `main`. L'écran écrit alors « réserve relevée à 30 min » à la place de l'alerte de la partie 3.7.
+- **Réserve de carburant** : une réserve finale choisie sous le minimum (30 min de jour, 45 min de nuit) est relevée à ce minimum dans le calcul (#123, accord de l'utilisateur le 23/12). S'il manque du carburant, le verdict est rouge ; sinon, une remarque dit que la réserve a été relevée. C'est fusionné dans `main` (PR #129) ; `redesign` l'aura quand Technique y fusionnera `main`. L'écran écrit alors « réserve relevée à 30 min (réglage 20 min) », comme en 3.7.
 - **Mesure du succès** (à vérifier à J4 sur Mac puis iPhone) : parcours 5.1 en 6 clics ou moins ; aucune fonction du tableau introuvable en 3 clics, **contrôlé aussi avec l'inventaire indépendant de l'Audit** ; aucune fenêtre ne se superpose à une autre sur iPhone.
 
 ---

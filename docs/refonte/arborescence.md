@@ -241,10 +241,11 @@ La carte garde au moins 40 % de l'écran sur iPhone.
 | Maintenant | METAR, balises, éclairs, webcams | « Observé 16:50Z » |
 | Futur, terrain par terrain | Catégorie ; vent, rafales, pluie | « Prévu 18Z · TAF » ; « Prévu 18Z · modèle » (`adwx.json`) |
 
-- Dès qu'on quitte « maintenant », le radar et les balises disparaissent, avec « **radar : dernière heure seulement** ». Le site n'a pas de pluie prévue sur la carte, sauf autour d'un vol préparé (« Départ simulé »).
+- Dès qu'on quitte « maintenant », le radar et les balises disparaissent, et « **radar : dernière heure seulement** » reste affiché tant qu'on est dans le futur. Le site n'a pas de **carte** de pluie prévue, sauf autour d'un vol préparé (« Départ simulé ») : la pluie future n'est écrite que terrain par terrain.
+- Si le TAF prévoit de la pluie, on écrit « pluie (TAF) » : il passe avant le modèle, « pluie (modèle) ». Un terrain sans pictogramme ne veut pas dire « sec ».
 - Un terrain sans TAF a une pastille grise « pas de TAF » dans le futur. On ne tire jamais une catégorie du modèle (partie 7 bis).
 - La nuit aéronautique et les créneaux RTBA sont dessinés sur la réglette. Un bouton ramène à « maintenant ».
-- **Zones** (#127) : P « interdite » ; RTBA « active aujourd'hui » avec ses créneaux ; R et D « **activité à vérifier** », jamais « inactive », sauf si un vol préparé a calculé leur état.
+- **Zones** (#127) : P « interdite » ; RTBA « active aujourd'hui » avec ses créneaux ; R et D « **activité à vérifier** », jamais « inactive », sauf si un vol préparé a calculé leur état. Une RTBA sans créneau trouvé : « aucun créneau trouvé, à vérifier (AZBA) ». Tout ce qui est « à vérifier » est en **pointillé**. Les ZRT viennent des SUP AIP : « ZRT, activité à vérifier (SUP n°) ». La couche des zones ne contient que des P, R et D : la légende l'écrit, avec « TSA et ZIT : non affichées, voir SOFIA et le SIA ».
 - **SIGMET** : « non disponibles, voir aviation.meteo.fr », sur la carte et dans le résultat.
 - Chaque couche allumée a sa légende et son âge. Une couche en échec s'écrit : « Radar indisponible ».
 - **Webcams** : date et heure de l'image si elles sont connues, sinon « date inconnue » ; « figée » si elle l'est.

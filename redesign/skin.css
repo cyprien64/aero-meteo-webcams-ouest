@@ -2,8 +2,10 @@
    Chaque règle reprend le sélecteur de map.css précédé de html[data-skin="redesign"] : plus précise, elle l'emporte quel que soit l'ordre des fichiers. Vide pour l'instant. */
 
 /* Retour à l'ancien graphisme (shell.js) : toujours visible, au-dessus des panneaux. Style provisoire, à reprendre par le Graphisme. */
-html[data-skin="redesign"] #skin-back { position: fixed; z-index: 10000; left: 50%; bottom: calc(6px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
-  padding: 6px 12px; border-radius: 999px; background: #0b1c2e; color: #fff; font: 600 13px/1.2 system-ui, -apple-system, sans-serif; text-decoration: underline; white-space: nowrap; }
+/* place provisoire (maquettes J3) : sous le sous-titre de l'en-tête du panneau, dans le cours de la page */
+html[data-skin="redesign"] #skin-back { display: block; min-height: 24px; margin: 2px 0 0; padding: 4px 0; border: 0; background: none; color: inherit; cursor: pointer;
+  font: 600 12px/1.2 system-ui, -apple-system, sans-serif; text-decoration: underline; text-align: left; }
+@media (max-width: 700px) { html[data-skin="redesign"] #skin-back { min-height: 40px; } }   /* cible tactile du téléphone (Audit) */
 html[data-skin="redesign"] #skin-back:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 /* Nouveau graphisme (refonte #80) : charte « instrument de bord » (docs/refonte/charte.md). Chargé par theme.js seulement si html[data-skin=redesign] (?skin=redesign).
    Deux parties : 1) jetons (variables --aww-*, trois modes : sombre, clair, plein soleil) ; 2) composants (classes .aww-*), qui ne dépendent que des jetons.

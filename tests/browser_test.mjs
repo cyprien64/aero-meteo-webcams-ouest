@@ -125,12 +125,29 @@ async function run(name) {
   }
   // nouveau graphisme : lien « Revenir à l'ancien graphisme » visible ; un vrai clic ramène l'ancien, retenu sur l'appareil. Ancien graphisme : pas de lien.
   if (SKIN) {
-    const back = await page.evaluate(() => { const a = document.querySelector('#skin-back'); return a && { visible: !!(a.offsetWidth && a.offsetHeight) }; });
+    // un bouton (Safari Mac saute les liens à la touche Tab), atteint tôt au clavier, au-dessus de la page et posé sur aucun autre bouton ou lien, sur grand écran et sur téléphone
+    await page.evaluate(() => { const d = document.querySelector('#detail'); if (d && !d.hidden) document.querySelector('#detail-close').click(); });
+    // chargements différés terminés (vac.json, points VFR : 1,5 s après l'ouverture) avant de quitter la page : sinon WebKit écrit une fausse erreur « access control checks »
+    const quiet = async () => { await page.waitForTimeout(2500); await page.waitForLoadState('networkidle').catch(() => {}); };
+    const backAt = () => page.evaluate(() => { const a = document.querySelector('#skin-back'); if (!a) return null; const r = a.getBoundingClientRect(), x = (q) => !(q.right <= r.left || q.left >= r.right || q.bottom <= r.top || q.top >= r.bottom);
+      const vis = !!(a.offsetWidth && a.offsetHeight) && a.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      // recouvert = un appui à cet endroit irait à cet élément si le bouton n'était pas là (un repère déjà caché sous le panneau ne compte pas)
+      a.style.visibility = 'hidden'; const hidden = (e) => { const q = e.getBoundingClientRect(), h = document.elementFromPoint((Math.max(q.left, r.left) + Math.min(q.right, r.right)) / 2, (Math.max(q.top, r.top) + Math.min(q.bottom, r.bottom)) / 2); return !!h && e.contains(h); };
+      const over = [...document.querySelectorAll('button, a[href], input, select, [role=button]')].filter((e) => e !== a && e.offsetWidth && x(e.getBoundingClientRect()) && hidden(e)).map((e) => e.id || e.textContent.trim().slice(0, 20) || e.className);
+      a.style.visibility = '';
+      return { visible: vis, h: Math.round(r.height), over,
+      }; });
+    const back = await backAt();
     if (SKIN === 'redesign') {
-      if (!back || !back.visible) say('nouveau graphisme : lien « Revenir à l\'ancien graphisme » absent ou caché');
+      if (back && back.visible) { await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(800); const m = await backAt(); await page.setViewportSize({ width: 1280, height: 800 });
+        [['grand écran', back, 24], ['téléphone', m, 40]].forEach(([w, v, hMin]) => { if (!v.visible) say(`retour (${w}) : bouton caché`); if (v.h < hMin) say(`retour (${w}) : bouton de ${v.h} px de haut, ${hMin} px au moins`); if (v.over.length) say(`retour (${w}) : bouton posé sur ${v.over.join(', ')}`); });
+        // page qui vient de s'ouvrir : le premier appui sur Tab va au bouton
+        await quiet(); await page.reload(); await page.waitForSelector('#skin-back', { timeout: 30000 }); await page.keyboard.press('Tab');
+        if (!await page.evaluate(() => { const e = document.activeElement; return e && e.id === 'skin-back' && e.tagName === 'BUTTON'; })) say(`retour : le premier appui sur Tab atteint ${await page.evaluate(() => (document.activeElement || {}).id || 'autre chose')}, pas le bouton`); }
+      if (!back || !back.visible) say('nouveau graphisme : bouton « Revenir à l\'ancien graphisme » absent ou caché');
       else {
         try {
-          await Promise.all([page.waitForURL(/skin=legacy/), page.click('#skin-back')]); await page.waitForTimeout(1500);
+          await quiet(); await Promise.all([page.waitForURL(/skin=legacy/), page.click('#skin-back')]); await page.waitForTimeout(1500);
           const r = await page.evaluate(() => ({ skin: document.documentElement.dataset.skin, stored: localStorage.getItem('aww.skin'), link: !!document.querySelector('#skin-back') }));
           if (r.skin !== 'legacy' || r.stored !== 'legacy' || r.link) say(`lien de retour : graphisme ${r.skin}, enregistré ${r.stored}, lien ${r.link ? 'encore là' : 'parti'} (attendu : legacy, legacy, parti)`);
         } catch (e) { say(`lien de retour : ${e.message.split('\n')[0]}`); }

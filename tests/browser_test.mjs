@@ -139,6 +139,14 @@ async function run(name) {
       }; });
     const back = await backAt();
     if (SKIN === 'redesign') {
+      // fond « océan doux » calculé (redesign/relief.js) : tuiles calculées, temps par tuile (mesure WebKit en CI), tâche de fond ou repli
+      // le test enregistre un autre fond (choix du visiteur, gardé) : passage au fond calculé pour la mesure, sans l'enregistrer
+      await page.evaluate(() => window.AWW.bases.relief && window.AWW.setBase('relief', true));
+      // la page interdit l'évaluation de texte (CSP script-src 'self') : waitForFunction y échoue, on relit les compteurs
+      for (let k = 0; k < 40 && !await page.evaluate(() => { const s = window.AWW_reliefStats; return !!s && s.tiles + s.errors >= 8; }); k++) await page.waitForTimeout(500);
+      const rs = await page.evaluate(() => window.AWW_reliefStats || null);
+      if (!rs || !rs.tiles) say(`fond « océan doux » : aucune tuile calculée (${JSON.stringify(rs)}) ${JSON.stringify(await page.evaluate(() => ({ canv: document.querySelectorAll('.relief-doux canvas').length, sel: document.querySelector('#basemap').value, sz: window.AWW.map.getSize(), z: window.AWW.map.getZoom(), url: location.search })))}`);
+      else console.log(`${name} : fond calculé, ${rs.tiles} tuiles, ${(rs.ms / rs.tiles).toFixed(1)} ms de calcul par tuile (${rs.worker ? 'tâche de fond' : 'fil principal'}), attente ${(rs.wait / rs.tiles).toFixed(0)} ms téléchargement compris, ${rs.errors} erreur(s) sur ${rs.asked} demandées`);
       if (back && back.visible) { await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(800); const m = await backAt(); await page.setViewportSize({ width: 1280, height: 800 });
         [['grand écran', back, 24], ['téléphone', m, 40]].forEach(([w, v, hMin]) => { if (!v.visible) say(`retour (${w}) : bouton caché`); if (v.h < hMin) say(`retour (${w}) : bouton de ${v.h} px de haut, ${hMin} px au moins`); if (v.over.length) say(`retour (${w}) : bouton posé sur ${v.over.join(', ')}`); });
         // page qui vient de s'ouvrir : le premier appui sur Tab va au bouton

@@ -208,13 +208,21 @@ Ordre d'importance :
 
 Demande de l'utilisateur, répétée le 23/12 après avoir accepté « Carte + ciel » (fond océan doux) : **encore plus d'infos visibles sans toucher l'écran**. Les listes sont dans l'ordre d'utilité pour un pilote. Entre parenthèses, la fonction du site qui fournit déjà la donnée.
 
-**Ce qui ne descend jamais** : le verdict et ses raisons (⛔ d'abord), le nombre d'alertes ⛔ et ⚠, « Météo dégradée », la pastille d'état, l'âge du METAR et « ancien, à vérifier », les minimums dépassés. Si la place manque, c'est la fin de la liste qui descend.
+**Ce qui ne descend jamais.** Si la place manque, c'est la fin des listes qui descend, jamais ceci :
+
+- le verdict et ses raisons (⛔ d'abord), le nombre d'alertes ⛔ et ⚠, « Météo dégradée » ;
+- une **vigilance orange ou rouge** sur le terrain ou la route ;
+- un **orage signalé ou prévu** (TS, CB, TCU), même si la catégorie est VFR ;
+- une **réserve finale sous le minimum légal** (`fuelLines().short`) ;
+- les minimums personnels dépassés ;
+- la pastille d'état, l'âge du METAR et « ancien, à vérifier » ;
+- **« non disponible »** quand la vigilance, les NOTAM ou la météo de route ne sont pas chargés. Une absence d'alerte ne doit jamais se lire « rien à signaler ».
 
 **Carte** (carte plein écran, panneaux flottants)
 
 | Où | Contenu, dans l'ordre |
 |---|---|
-| iPhone, sans toucher | Recherche ; pastille d'état et heure UTC ; Couches, Outils, zoom ; sur la carte : code, lettre de catégorie et **trait de vent** des terrains ; feuille : nuit aéronautique, alerte des favoris (`favAlerts`), 3 terrains avec code, nom, vent et rafales, catégorie, puis visibilité, plafond, âge du METAR (`cmpCells`) et TAF des 6 h (`tafHours`) ; NOTAM nouveaux (`NOTAM.ad`, `isNew`) ; vigilance orange ou rouge s'il y en a une (`vigOf`, `depAt`) ; boutons Préparer, Où voler ?, Météo des terrains |
+| iPhone, sans toucher | Recherche ; pastille d'état et heure UTC ; Couches, Outils, zoom ; sur la carte : code, lettre de catégorie et **trait de vent** des terrains ; feuille : nuit aéronautique, alerte des favoris (`favAlerts`), **vigilance orange ou rouge** (`vigOf`, `depAt`), 3 terrains avec code, nom, vent et rafales, catégorie, puis visibilité, plafond, âge du METAR (`cmpCells`) et TAF des 6 h (`tafHours`) ; NOTAM nouveaux (`NOTAM.ad`, `isNew`) ; boutons Préparer, Où voler ?, Météo des terrains |
 | iPhone, feuille montée | Autres favoris, dernier briefing (date seule) |
 | Mac, en plus | 6 à 8 terrains, avec température et rosée, QNH, meilleure piste, tendance et minimums (`nowTiles`, `cmpCells`) ; panneau « Aujourd'hui » : RTBA actives (`rtbaToday`), vigilance, NOTAM nouveaux ; légende des catégories |
 | Derrière un appui | Fiche du terrain ; État des données |
@@ -234,10 +242,20 @@ La carte garde au moins 40 % de l'écran sur iPhone.
 
 | Où | Contenu, dans l'ordre |
 |---|---|
-| iPhone, sans toucher | ‹ retour, ★ ; code, nom, catégorie et sa phrase (`CAT_TXT`), âge du METAR ; en grand et à égalité : vent, visibilité, plafond ; QNH, température et rosée, altitude-densité, temps présent ; piste la plus face au vent et **pire cas du travers** (`rwyComps`, `xwWorst`) ; tendance ; minimums ; Partir d'ici, Y aller ; **TAF heure par heure, avec les heures** (`tafBarHtml`) ; **fréquences** (`freqHtml`) ; **NOTAM** : nombre, nouveaux, premier texte |
+| iPhone, sans toucher | ‹ retour, ★ ; code, nom, catégorie et sa phrase (`CAT_TXT`), âge du METAR ; juste dessous, s'il y a lieu : **orage** et **minimums dépassés** (`minimaCheck`) ; en grand et à égalité : vent, visibilité, plafond ; QNH, température et rosée, altitude-densité, temps présent ; piste la plus face au vent et **pire cas du travers** (`rwyComps`, `xwWorst`) ; tendance ; « dans tes minimums » ou « non réglés » ; Partir d'ici, Y aller ; **TAF heure par heure, avec les heures** (`tafBarHtml`) ; **fréquences** (`freqHtml`) ; **NOTAM** : nombre, nouveaux, premier texte |
 | iPhone, ensuite | Longueur et surface des pistes (`escaleOf`) ; lever, coucher, nuit aéronautique (`sunHtml`) ; carburant, paiement et taxe (`escaleOf`, `feeFor`) ; webcam avec date et année |
 | Mac, en plus | Rose et tableau de toutes les pistes (`rwyWindHtml`) ; vent des 24 h (`sparkSvg`) ; METAR brut et TAF en clair (`tafHtml`) ; 3 premiers NOTAM ; SUP AIP proches (`supNearHtml`) ; stations proches ; plusieurs webcams |
 | Derrière un appui | Escale et PPR, espaces, balises, vie pratique, liens, carte VAC, Comparer, Expliquer (IA) ; sur iPhone aussi : METAR et TAF bruts, SUP AIP |
+
+**Chiffres qui trompent sans leur contexte.** Chacun garde sa précision, même quand la place manque :
+
+| Donnée | À écrire | Pourquoi |
+|---|---|---|
+| Marge de carburant (`margin`) | « marge 21 L ». Si `short` est vrai : « marge 21 L, **réserve 20 min sous le minimum légal de 30 min** », en alerte | La marge se calcule avec la réserve **choisie** par le pilote. Elle peut être positive avec une réserve trop courte |
+| Dernier décollage (`night.latestDep`) | « Au plus tard 16:27Z pour arriver de jour à LFBZ, sans marge ». Une heure par étape | Seule, à côté de la nuit aéronautique, elle se confond avec l'heure du départ |
+| Altitude de sécurité (`legs[].safe`) | Avec sa branche, à côté de l'altitude prévue. « Non calculée » si le relief manque | Un calcul du site remplace la valeur absente par 1500 ft : ce chiffre ne doit jamais être affiché |
+| Vigilance (`vigOf`) | Phénomène, département et heure de fin | « Vigilance orange » seule peut être une canicule comme un orage |
+| Chance VFR (`ens.both`) | « 78 % des scénarios : plafond au-dessus de 1500 ft sol et rafales sous 25 kt » | Un pourcentage seul se lit « chance que le vol se passe bien » |
 
 - Une donnée absente s'écrit « non indiqué » ou « — » : jamais 0, jamais une valeur devinée.
 - Un METAR de plus de 90 min porte « ancien, à vérifier », comme aujourd'hui.
@@ -621,6 +639,7 @@ Les choix du Pilotage sont réversibles.
 
 - Le **graphisme** (icônes, couleurs, formes des feuilles) : Graphisme, maquettes détaillées (J3).
 - Le **code** : l'intégration passe par `redesign/shell.js` (Technique), les identifiants actuels (`btn-prep`, `btn-hist`, `pf-*`) restent pour ne rien casser et garder l'ancien graphisme intact.
+- **Question ouverte pour l'utilisateur** : une réserve finale sous le minimum légal n'est aujourd'hui qu'un avertissement (⚠). Doit-elle devenir bloquante (⛔) ? C'est de la logique métier : rien ne change sans son accord.
 - **Mesure du succès** (à vérifier à J4 sur Mac puis iPhone) : parcours 5.1 en 6 clics ou moins ; aucune fonction du tableau introuvable en 3 clics, **contrôlé aussi avec l'inventaire indépendant de l'Audit** ; aucune fenêtre ne se superpose à une autre sur iPhone.
 
 ---

@@ -207,21 +207,22 @@
   const windColor = (kmh) => kmh == null ? skinCol('--aww-vent-inconnu', '#9aa') : kmh < 10 ? skinCol('--aww-vent-1', '#3cdc6c') : kmh < 20 ? skinCol('--aww-vent-2', '#c7f03c') : kmh < 30 ? skinCol('--aww-vent-3', '#ffb21e') : kmh < 40 ? skinCol('--aww-vent-4', '#ff5a1e') : skinCol('--aww-vent-5', '#d11fd1');
   // balises (#125) : vitesses reçues en km/h, affichées en kt. Même dessin que les METAR : un point et un trait SANS POINTE, du point vers d'où vient le vent
   // (une pointe se lit « le vent va par là », donc à l'envers). OpenWindMap : « wind_heading … 0° means the wind is blowing from North ».
-  // Direction absente : le point seul, jamais un trait vers le nord. La force moyenne en kt est écrite à côté, lisible sans survol.
+  // Direction absente : le point seul, jamais un trait vers le nord. Comme les METAR, pas de trait sous 3 kt (la bulle écrit la direction et « vent faible »).
+  // La force moyenne en kt est écrite à côté, lisible sans survol.
   const kt = (kmh) => (kmh == null ? null : Math.round(kmh / 1.852));
   const deg360 = (d) => (Math.round(d) % 360 + 360) % 360 || 360;   // cap écrit comme en aviation : 360°, jamais 0°
   const windTip = (deg, r) => [19 + r * Math.sin(deg * Math.PI / 180), 19 - r * Math.cos(deg * Math.PI / 180)].map((v) => +v.toFixed(1));   // point à r px du centre, vers deg
   const windMark = (hd, kmh) => {
-    const col = windColor(kmh), k = kt(kmh), len = Math.min(10, 4 + (k || 0) / 2), a = hd == null ? null : windTip(hd, 6), b = hd == null ? null : windTip(hd, 6 + len);
+    const col = windColor(kmh), k = kt(kmh), len = Math.min(10, 4 + (k || 0) / 2), dir = hd != null && !(k != null && k < 3), a = dir ? windTip(hd, 6) : null, b = dir ? windTip(hd, 6 + len) : null;
     const line = a ? `<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="#002a40" stroke-width="4" stroke-linecap="round"/><path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="${col}" stroke-width="2" stroke-linecap="round"/>` : '';
-    const t = hd == null ? [29, 32] : windTip(hd + 180, 11);   // force écrite du côté opposé au trait, pour ne jamais le couvrir
+    const t = dir ? windTip(hd + 180, 11) : [29, 32];   // force écrite du côté opposé au trait, pour ne jamais le couvrir
     const txt = k == null ? '' : `<text x="${t[0]}" y="${(t[1] + 4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" stroke="#002a40" stroke-width="3" paint-order="stroke" font-family="system-ui,sans-serif">${k}</text>`;
     return `<svg width="38" height="38" viewBox="0 0 38 38">${line}<circle cx="19" cy="19" r="5" fill="${col}" stroke="#002a40" stroke-width="1.2"/>${txt}</svg>`;
   };
   console.assert(kt(40) === 22 && kt(null) === null && deg360(0) === 360 && deg360(359.6) === 360 && deg360(90) === 90 && deg360(-90) === 270
     && windTip(270, 10)[0] === 9 && windTip(270, 10)[1] === 19 && windTip(360, 10)[1] === 9
-    && !/<path/.test(windMark(null, 20)) && /<circle/.test(windMark(undefined, 20)) && !/z"/i.test(windMark(270, 20)) && /M13 19L/.test(windMark(270, 20)) && />11</.test(windMark(270, 20)),
-  'balises : 40 km/h = 22 kt ; 360° jamais 0° ; direction absente = point seul ; vent du 270° = trait sans pointe vers l\'ouest, force écrite');
+    && !/<path/.test(windMark(null, 20)) && /<circle/.test(windMark(undefined, 20)) && !/z"/i.test(windMark(270, 20)) && /M13 19L/.test(windMark(270, 20)) && />11</.test(windMark(270, 20)) && !/<path/.test(windMark(270, 4)) && />3</.test(windMark(270, 5.6)) && /<path/.test(windMark(270, 5.6)),
+  'balises : 40 km/h = 22 kt ; 360° jamais 0° ; direction absente ou moins de 3 kt = point seul ; vent du 270° = trait sans pointe vers l\'ouest, force écrite');
 
   const divIcon = (html, size, anchor, cls = 'mk') => L.divIcon({ html, className: cls, iconSize: size, iconAnchor: anchor });
 
@@ -586,7 +587,7 @@
         const name = (p.meta && p.meta.name) || 'PiouPiou ' + p.id;
         const age = Math.round((now - Date.parse(me.date)) / 60000);
         const wm = bindPick(L.marker([loc.latitude, loc.longitude], { icon })
-          .bindTooltip(`<b>${esc(name)}</b> (OpenWindMap)<br>Vent ${hd == null ? '(direction non indiquée)' : `du ${deg360(hd)}°`} · moy ${kt(avg) ?? '?'} kt · rafales ${kt(max) ?? '?'} kt<br><span style="opacity:.7">il y a ${age} min${hd == null ? '' : ' · le trait montre d\'où vient le vent'}</span>`, { className: 'tip', direction: 'top' }),
+          .bindTooltip(`<b>${esc(name)}</b> (OpenWindMap)<br>Vent ${hd == null ? '(direction non indiquée)' : `du ${deg360(hd)}°${kt(avg) != null && kt(avg) < 3 ? ' (vent faible)' : ''}`} · moy ${kt(avg) ?? '?'} kt · rafales ${kt(max) ?? '?'} kt<br><span style="opacity:.7">il y a ${age} min${hd == null || (kt(avg) != null && kt(avg) < 3) ? '' : ' · le trait montre d\'où vient le vent'}</span>`, { className: 'tip', direction: 'top' }),
         `💨 ${name}`, () => openWin(`https://www.openwindmap.org/PP${p.id}`, 800, 0));
         layers.wind.addLayer(wm); windLive.push(wm);
       }

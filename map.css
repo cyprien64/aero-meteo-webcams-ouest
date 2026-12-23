@@ -97,7 +97,7 @@ details.sec select#basemap { margin-top: 2px; }
 .sw-cam-aero { background: var(--accent); }
 .sw-cam { background: #e8f6ff; }
 .sw-obs { background: #ff5a4f; border-radius: 2px; }
-.sw-wind { background: #7fffd4; border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%); }
+.sw-wind { border-radius: 0; background: radial-gradient(circle at 50% 70%, #7fffd4 0 2.5px, #002a40 3px 3.6px, transparent 4px), linear-gradient(#7fffd4, #7fffd4) 50% 0 / 2px 55% no-repeat; }   /* balise : point et trait sans pointe, comme sur la carte */
 .sw-radar { background: linear-gradient(90deg, #4ec3ff, #00d700, #ffd400, #ff2a00); border-radius: 2px; }
 .sw-notam { background: transparent; border: 2px solid #ff3b30; }
 .sw-sup { background: #fff; border: 2px solid #b34700; border-radius: 2px; }

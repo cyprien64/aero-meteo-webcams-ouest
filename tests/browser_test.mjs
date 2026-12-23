@@ -145,6 +145,10 @@ async function run(name) {
       // la page interdit l'évaluation de texte (CSP script-src 'self') : waitForFunction y échoue, on relit les compteurs
       for (let k = 0; k < 40 && !await page.evaluate(() => { const s = window.AWW_reliefStats; return !!s && s.tiles + s.errors >= 8; }); k++) await page.waitForTimeout(500);
       const rs = await page.evaluate(() => window.AWW_reliefStats || null);
+      // contour de la France sans la côte : frontière de l'est (passe près de Strasbourg) et Pyrénées, aucun point sur l'Atlantique ni la Manche
+      const lb = await page.evaluate(() => { const c = window.AWW_landBorders && window.FRANCE && window.AWW_landBorders(window.FRANCE[0]); if (!c) return null;
+        const all = c.flat(); return { n: all.length, est: c[0].some((p) => p[0] > 48.4 && p[0] < 48.7 && p[1] > 7.6), pyr: c[1].every((p) => p[0] < 43.4), mer: all.filter((p) => (p[1] < -1.8 && p[0] > 43.4) || (p[0] > 48.5 && p[1] < 2)).length }; });
+      if (!lb || !lb.est || !lb.pyr || lb.mer) say(`contour de la France sans la côte : ${JSON.stringify(lb)}`);
       if (!rs || !rs.tiles) say(`fond « océan doux » : aucune tuile calculée (${JSON.stringify(rs)}) ${JSON.stringify(await page.evaluate(() => ({ canv: document.querySelectorAll('.relief-doux canvas').length, sel: document.querySelector('#basemap').value, sz: window.AWW.map.getSize(), z: window.AWW.map.getZoom(), url: location.search })))}`);
       else console.log(`${name} : fond calculé, ${rs.tiles} tuiles, ${(rs.ms / rs.tiles).toFixed(1)} ms de calcul par tuile (${rs.worker ? 'tâche de fond' : 'fil principal'}), attente ${(rs.wait / rs.tiles).toFixed(0)} ms téléchargement compris, ${rs.errors} erreur(s) sur ${rs.asked} demandées`);
       if (back && back.visible) { await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(800); const m = await backAt(); await page.setViewportSize({ width: 1280, height: 800 });

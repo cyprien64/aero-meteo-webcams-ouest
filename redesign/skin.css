@@ -1,10 +1,6 @@
 /* Nouveau graphisme (refonte #80) : chargé par theme.js seulement si html[data-skin=redesign] (?skin=redesign).
    Chaque règle reprend le sélecteur de map.css précédé de html[data-skin="redesign"] : plus précise, elle l'emporte quel que soit l'ordre des fichiers. Vide pour l'instant. */
 
-/* Retour à l'ancien graphisme (shell.js) : toujours visible, au-dessus des panneaux. Style provisoire, à reprendre par le Graphisme. */
-html[data-skin="redesign"] #skin-back { position: fixed; z-index: 10000; left: 50%; bottom: calc(6px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
-  padding: 6px 12px; border-radius: 999px; background: #0b1c2e; color: #fff; font: 600 13px/1.2 system-ui, -apple-system, sans-serif; text-decoration: underline; white-space: nowrap; }
-html[data-skin="redesign"] #skin-back:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 /* Nouveau graphisme (refonte #80) : charte « instrument de bord » (docs/refonte/charte.md). Chargé par theme.js seulement si html[data-skin=redesign] (?skin=redesign).
    Deux parties : 1) jetons (variables --aww-*, trois modes : sombre, clair, plein soleil) ; 2) composants (classes .aww-*), qui ne dépendent que des jetons.
    Règles : aucun texte sous 11 px ; aucune ombre ni filtre (la carte saccade sous Safari) ; coins droits (2 px au plus) ; orange = attention seulement. */
@@ -18,11 +14,6 @@ html[data-skin="redesign"] #skin-back:focus-visible { outline: 2px solid #fff; o
    Jour = data-theme="light", nuit = data-theme="dark" (défaut), plein soleil = clair + data-sun="1". Les NOMS des jetons --aww-… sont ceux de la piste précédente : le JS (AWW_col) les lit, ils ne changent pas.
    Règles : police du système ; aucun texte sous 11 px ; catégorie = forme + lettre + couleur ; le verdict est toujours sur un panneau opaque ; le flou ne sert que derrière les panneaux, jamais sur la carte. */
 
-/* Retour à l'ancien graphisme (shell.js) : toujours visible, au-dessus des panneaux. */
-html[data-skin="redesign"] #skin-back { display: block; min-height: 24px; margin: 2px 0 0; padding: 4px 0; border: 0; background: none; color: inherit; cursor: pointer;
-  font: 600 12px/1.2 -apple-system, system-ui, "SF Pro Text", "Segoe UI", sans-serif; text-decoration: underline; text-align: left; }
-@media (max-width: 700px) { html[data-skin="redesign"] #skin-back { min-height: 40px; } }   /* cible tactile du téléphone (Audit) */
-html[data-skin="redesign"] #skin-back:focus-visible { outline: 3px solid var(--aww-action); outline-offset: 2px; }
 
 /* 1) JETONS — NUIT par défaut ; JOUR = data-theme="light" ; PLEIN SOLEIL = jour + data-sun="1" */
 html[data-skin="redesign"] {
@@ -253,3 +244,108 @@ html[data-skin=redesign] .relief-ville span { display: inline-block; transform: 
   font: 600 12px/1.1 var(--aww-ff, system-ui, sans-serif); color: #4A4A44; text-shadow: 0 0 2px rgba(255,255,255,.6), 0 0 2px rgba(255,255,255,.6), 0 0 1px rgba(255,255,255,.6); }
 html[data-skin=redesign] .relief-ville.grande span { font-size: 14px; }
 html[data-skin=redesign][data-theme=dark] .relief-ville span { color: #AFB6D0; text-shadow: 0 0 2px rgba(14,23,56,.6), 0 0 2px rgba(14,23,56,.6), 0 0 1px rgba(14,23,56,.6); }
+
+/* ===== B2 : structure (shell.js) — arborescence 3.2 et 3.6, charte §6-8 bis. Téléphone ≤ 700 px ; iPad et Mac au-delà ===== */
+html[data-skin="redesign"] { --aww-nav-h: 66px; --aww-bas: calc(var(--aww-nav-h) + 20px + env(safe-area-inset-bottom, 0px)); }   /* hauteur réservée à la barre du bas (téléphone) */
+/* verre des éléments posés sur la carte : fond semi-transparent + flou, sans ombre ni cadre */
+html[data-skin="redesign"] :is(#aww-nav, .aww-rond, .aww-pastille, .aww-outils, #panel, #detail, #update-bar, #remind-bar, #loadbar, .leaflet-control-zoom) {
+  background: var(--aww-verre-carte); color: var(--aww-texte); border: 0; -webkit-backdrop-filter: var(--aww-flou); backdrop-filter: var(--aww-flou);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--aww-texte) 8%, transparent); }   /* filet de 1 px, pas une ombre : sans lui le verre clair disparaît sur le fond crème (à valider par le Graphisme) */
+html[data-skin="redesign"] #topbar { display: none; }   /* ses boutons sont déplacés (shell.js) ; Préparer et Historique restent appelés par la barre des rubriques */
+
+/* barre des 5 rubriques */
+html[data-skin="redesign"] #aww-nav { position: fixed; z-index: 1200; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); height: var(--aww-nav-h);
+  padding: 0 4px; align-items: center; border-radius: 33px; }
+html[data-skin="redesign"] #aww-nav .aww-nav__item { min-height: var(--aww-cible); border: 0; outline: 0; background: none; cursor: pointer; font-size: 11px; }
+html[data-skin="redesign"] #aww-nav .aww-nav__item::before { display: none; }
+html[data-skin="redesign"] #aww-nav .aww-nav__item--principal .aww-ico { width: 30px; height: 30px; padding: 4px; border-radius: 50%; background: var(--aww-action); color: var(--aww-action-texte); margin-top: -6px; }   /* Préparer : plein et surélevé, jamais orange */
+@media (min-width: 701px) {
+  html[data-skin="redesign"] #aww-nav { display: flex; gap: 2px; top: 24px; bottom: auto; left: 444px; right: 82px; width: max-content; max-width: calc(100% - 526px); margin: 0 auto;
+    height: 52px; padding: 0 4px 0 4px; border-radius: 26px; }
+  html[data-skin="redesign"] #aww-nav #aww-etat { position: static; margin-left: 6px; min-height: 40px; box-shadow: none; }
+  html[data-skin="redesign"] #aww-nav .aww-nav__item { font-size: 14px; padding: 0 16px; }
+  html[data-skin="redesign"] #aww-nav .aww-nav__item[aria-current="page"] { background: color-mix(in srgb, var(--aww-action-barre) 14%, transparent); color: var(--aww-action-barre); }
+  html[data-skin="redesign"] #aww-nav .aww-nav__item--principal .aww-ico { width: 24px; height: 24px; padding: 3px; margin: 0; }
+}
+@media (min-width: 701px) and (max-width: 1180px) {   /* iPad : la barre prend toute la largeur en haut, le panneau et la fiche passent dessous */
+  html[data-skin="redesign"] #aww-nav { left: 24px; max-width: calc(100% - 106px); }
+  html[data-skin="redesign"] #aww-nav .aww-nav__item { padding: 0 10px; font-size: 13px; }
+  html[data-skin="redesign"] #panel, html[data-skin="redesign"] #detail { top: 88px !important; max-height: calc(100% - 112px) !important; }
+}
+
+/* retour à l'ancien graphisme : lien discret sous le nom du site, dans l'en-tête du panneau */
+html[data-skin="redesign"] #skin-back { display: block; min-height: 24px; margin: 2px 0 0; padding: 4px 0; border: 0; background: none; color: inherit; cursor: pointer;
+  font: 600 12px/1.2 var(--aww-ff); text-decoration: underline; text-align: left; }
+@media (max-width: 700px) { html[data-skin="redesign"] #skin-back { min-height: 40px; } }   /* cible tactile du téléphone (Audit) */
+html[data-skin="redesign"] #skin-back:focus-visible, html[data-skin="redesign"] :is(.aww-rond, .aww-pastille, #aww-nav button, #aww-outils button):focus-visible { outline: 3px solid var(--aww-action); outline-offset: 2px; }
+
+/* pastille d'état avec l'heure UTC : symbole + mot */
+html[data-skin="redesign"] #aww-etat { position: fixed; z-index: 1150; right: 12px; top: calc(12px + env(safe-area-inset-top, 0px)); display: inline-flex; align-items: center; gap: 6px;
+  min-height: 40px; padding: 0 14px 0 10px; border-radius: 20px; font: 600 12px/1 var(--aww-ff); cursor: pointer; }
+html[data-skin="redesign"] #aww-etat[data-etat="ok"] .aww-etat__ico { color: var(--aww-ok-texte, #0E5B26); }
+html[data-skin="redesign"] #aww-etat[data-etat="verifier"] { background: var(--aww-verifier-fond); color: var(--aww-verifier-texte); }
+html[data-skin="redesign"] #aww-etat .aww-etat__ico:empty { display: none; }
+html[data-skin="redesign"] #aww-etat .aww-ico { width: 16px; height: 16px; }
+html[data-skin="redesign"] #aww-etat #clock { position: static; margin: 0; padding: 0 0 0 6px; border: 0; border-left: 1px solid var(--aww-ligne); border-radius: 0; background: none;
+  font: 600 12px/1 var(--aww-ff); font-variant-numeric: tabular-nums; color: inherit; white-space: nowrap; }
+
+/* colonne de boutons de carte : Couches, Outils, puis le zoom */
+html[data-skin="redesign"] .aww-ctl { position: fixed; z-index: 1100; right: 12px; top: calc(64px + env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; gap: 10px; }
+html[data-skin="redesign"] .aww-rond { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border-radius: 50%; cursor: pointer; }
+html[data-skin="redesign"] .aww-rond > span { display: none; }
+html[data-skin="redesign"] .aww-rond .ico, html[data-skin="redesign"] .aww-rond .aww-ico { width: 22px; height: 22px; margin: 0; }
+html[data-skin="redesign"] #btn-layers.on { color: var(--aww-action-barre); }
+html[data-skin="redesign"] .aww-outils { position: absolute; right: 56px; top: 56px; min-width: 210px; padding: 8px; border-radius: 22px; }
+html[data-skin="redesign"] .aww-outils[hidden] { display: none; }
+html[data-skin="redesign"] .aww-outils button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--aww-cible); padding: 0 12px; border: 0; border-radius: 14px;
+  background: none; color: inherit; font: 600 14px/1.2 var(--aww-ff); text-align: left; cursor: pointer; }
+html[data-skin="redesign"] .aww-outils button[hidden] { display: none; }
+html[data-skin="redesign"] .aww-outils button:hover, html[data-skin="redesign"] .aww-outils button.on { background: color-mix(in srgb, var(--aww-action-barre) 14%, transparent); }
+html[data-skin="redesign"] .aww-outils .ico { width: 20px; height: 20px; flex: none; margin: 0; }
+html[data-skin="redesign"] .leaflet-control-zoom { position: fixed; z-index: 1100; right: 12px; top: calc(176px + env(safe-area-inset-top, 0px)); margin: 0 !important; border-radius: 23px; overflow: hidden; }   /* sous Couches et Outils */
+html[data-skin="redesign"] .leaflet-control-zoom a { width: 46px; height: 44px; line-height: 44px; background: none; color: inherit; border: 0; }
+@media (min-width: 701px) {
+  html[data-skin="redesign"] .aww-ctl { right: 24px; top: 24px; }
+  html[data-skin="redesign"] .leaflet-control-zoom { right: 24px; top: 136px; }
+}
+
+/* panneau d'accueil et fiche : verre, coins de 30 px. Grand écran : à gauche ; téléphone : feuille au-dessus de la barre du bas */
+html[data-skin="redesign"] #panel, html[data-skin="redesign"] #detail { border-radius: 30px; }
+@media (min-width: 701px) {
+  html[data-skin="redesign"] #panel, html[data-skin="redesign"] #detail { top: 24px; left: 24px; max-height: calc(100% - 48px); }
+  html[data-skin="redesign"] #panel { width: 396px; }
+  html[data-skin="redesign"] #detail { width: min(460px, calc(100% - 48px)); }
+}
+@media (max-width: 700px) {
+  html[data-skin="redesign"] #panel, html[data-skin="redesign"] #detail { left: 10px; right: 10px; width: auto; bottom: var(--aww-bas); top: auto; padding-bottom: 0; }
+  html[data-skin="redesign"] :is(#panel, #detail).sh-min { height: 150px; }
+  html[data-skin="redesign"] :is(#panel, #detail).sh-mid { height: 48%; }
+  html[data-skin="redesign"] :is(#panel, #detail).sh-full { height: calc(100% - var(--aww-bas) - 64px - env(safe-area-inset-top, 0px)); }   /* 64 : en-tête (retour, pastille) toujours visible */
+  html[data-skin="redesign"] #detail { max-height: none; display: flex; flex-direction: column; }
+  html[data-skin="redesign"] #detail[hidden] { display: none; }
+  html[data-skin="redesign"] #detail-body { flex: 1; min-height: 0; overflow: auto; }
+  html[data-skin="redesign"] :is(.aww-ctl, .leaflet-control-zoom) { transition: opacity .2s; }
+  html[data-skin="redesign"] body:has(:is(#panel.sh-full, #detail.sh-full:not([hidden]))) :is(.aww-ctl, .leaflet-control-zoom) { opacity: 0; pointer-events: none; }
+}
+html[data-skin="redesign"] #detail .aww-feuille__poignee { display: none; }
+@media (max-width: 700px) {
+  html[data-skin="redesign"] #detail .aww-feuille__poignee { display: block; position: relative; flex: none; width: 100%; height: 24px; margin: 0; background: none; cursor: grab; touch-action: none; }
+  html[data-skin="redesign"] #detail .aww-feuille__poignee::after { content: ""; position: absolute; left: 50%; top: 9px; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: var(--aww-ligne-forte); }
+}
+
+/* bandeaux : une seule zone, au-dessus de la barre du bas et de la feuille réduite (téléphone), en bas au centre de la carte (grand écran). Un seul à la fois (shell.js) */
+html[data-skin="redesign"] :is(#update-bar, #remind-bar, #loadbar)[data-aww-attente] { display: none !important; }
+html[data-skin="redesign"] #loadbar:not(.has-bad) { display: none !important; }   /* chargement normal : la pastille d'état dit « Chargement » */
+html[data-skin="redesign"] :is(#update-bar, #remind-bar, #loadbar) { position: fixed; z-index: 1700; top: auto; transform: none; border-radius: 22px; padding: 10px 14px; }
+html[data-skin="redesign"] .aww-plus { margin-left: 6px; padding: 2px 8px; border-radius: 10px; background: var(--aww-panneau-2); font: 700 12px/1.2 var(--aww-ff); }
+@media (max-width: 700px) {
+  html[data-skin="redesign"] :is(#update-bar, #remind-bar, #loadbar) { left: 10px; right: 10px; max-width: none; bottom: calc(var(--aww-bas) + 8px); }
+  html[data-skin="redesign"] body:has(#panel.sh-min):not(:has(#detail:not([hidden]))) :is(#update-bar, #remind-bar, #loadbar) { bottom: calc(var(--aww-bas) + 158px); }
+  /* crédits de la carte : juste au-dessus de la feuille (charte §8 bis) ; feuille en plein écran : la carte est cachée, les crédits aussi */
+  html[data-skin="redesign"] .leaflet-bottom.leaflet-right { bottom: calc(var(--aww-bas) + 8px); max-width: calc(100% - 20px); }
+  html[data-skin="redesign"] body:has(#panel.sh-min):not(:has(#detail:not([hidden]))) .leaflet-bottom.leaflet-right, html[data-skin="redesign"] body:has(#detail.sh-min:not([hidden])) .leaflet-bottom.leaflet-right { bottom: calc(var(--aww-bas) + 158px); }
+  html[data-skin="redesign"] body:has(#panel.sh-mid):not(:has(#detail:not([hidden]))) .leaflet-bottom.leaflet-right, html[data-skin="redesign"] body:has(#detail.sh-mid:not([hidden])) .leaflet-bottom.leaflet-right { bottom: calc(48% + var(--aww-bas) + 8px); }
+}
+@media (min-width: 701px) {
+  html[data-skin="redesign"] :is(#update-bar, #remind-bar, #loadbar) { left: calc(50% + 210px); bottom: 40px; transform: translateX(-50%); max-width: min(560px, calc(100% - 470px)); width: max-content; }
+}

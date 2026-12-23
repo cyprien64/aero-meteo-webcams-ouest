@@ -1,15 +1,15 @@
 /* Fond « océan doux » calculé (refonte #80) : altitude des tuiles Terrarium → couleur selon l'altitude + ombrage léger.
    Tâche de fond (Worker, appelée par redesign/relief.js) ; aussi chargé comme simple script : repli sans Worker et tests (AWW_reliefPaint).
-   Palette : valeurs du Graphisme (rendu visé « A », charte #119, jetons --aww-carte-*). */
+   Palette : mer du Graphisme (charte #119, jetons --aww-carte-*) ; terre de jour : vert pâle du relief et crème des plaines de l'essai du 22/12, retenus par l'utilisateur. */
 (function (root) {
-  // [altitude m, r, g, b] ; mer : paliers de profondeur (pas de dégradé continu), sans ombrage
+  // [altitude m, r, g, b], du plus bas au plus haut. Mer : paliers de profondeur sans ombrage, reliés par une transition douce (pas de marche nette)
   const DAY = {
-    sea: [[-10, 201, 220, 235], [-50, 189, 213, 237], [-200, 186, 210, 234], [-Infinity, 158, 188, 219]],
-    land: [[0, 237, 237, 232], [150, 236, 237, 230], [400, 224, 228, 215], [800, 223, 228, 215], [1200, 223, 226, 216], [2000, 205, 207, 194], [2800, 220, 219, 211]],
+    sea: [[-600, 158, 188, 219], [-250, 186, 210, 234], [-80, 186, 210, 234], [-40, 189, 213, 237], [-14, 189, 213, 237], [-4, 201, 220, 235]],
+    land: [[0, 246, 244, 236], [150, 240, 241, 230], [400, 226, 234, 214], [900, 214, 226, 200], [1600, 226, 226, 214], [2400, 244, 243, 238]],
     shade: 0.24, light: 0.06, floor: [168, 170, 158],   // un versant à l'ombre n'est jamais plus sombre que #A8AA9E
   };
   const NIGHT = {   // la mer est plus claire et plus bleue que la terre, plus claire encore au large
-    sea: [[-10, 24, 56, 110], [-50, 26, 58, 112], [-200, 30, 64, 120], [-Infinity, 38, 75, 136]],
+    sea: [[-600, 38, 75, 136], [-250, 30, 64, 120], [-80, 30, 64, 120], [-40, 26, 58, 112], [-14, 26, 58, 112], [-4, 24, 56, 110]],
     land: [[0, 28, 39, 72], [400, 44, 58, 86], [1200, 51, 65, 91], [2400, 57, 71, 97]],
     shade: 0.30, light: 0.16, floor: null,
   };
@@ -18,7 +18,6 @@
     for (let i = 1; i < r.length; i++) if (h <= r[i][0]) { const a = r[i - 1], b = r[i], t = (h - a[0]) / (b[0] - a[0]); return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t]; }
     return r[r.length - 1].slice(1);
   };
-  const seaCol = (r, h) => r.find((x) => h > x[0]).slice(1);
   // a : pixels RGBA d'une tuile Terrarium (altitude = r × 256 + g + b / 256 − 32768), remplacés par la couleur du fond ; z, ty : tuile (latitude de l'échelle)
   function paint(a, w, h, z, ty, night) {
     const P = night ? NIGHT : DAY, n = w * h, e = new Float32Array(n);
@@ -29,7 +28,7 @@
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x, hh = e[i], o = i * 4;
       let col;
-      if (hh <= 0) col = seaCol(P.sea, hh);   // shortcut: une terre sous le niveau de la mer (marais) passe pour de la mer ; corriger avec le contour de la France si on le voit
+      if (hh <= 0) col = ramp(P.sea, hh);   // shortcut: une terre sous le niveau de la mer (marais) passe pour de la mer ; corriger avec le contour de la France si on le voit
       else {
         // shortcut: pente au bord de la tuile calculée d'un seul côté (pas de tuile voisine) ; léger raccord visible seulement sur fort relief
         const x0 = Math.max(x - 1, 0), x1 = Math.min(x + 1, w - 1), y0 = Math.max(y - 1, 0), y1 = Math.min(y + 1, h - 1);
@@ -46,11 +45,12 @@
   // vérifications : plaine, mer, nuit, versant à l'ombre borné
   const enc = (hs, w) => { const a = new Uint8ClampedArray(hs.length * 4); hs.forEach((m, i) => { const v = m + 32768; a[i * 4] = Math.floor(v / 256); a[i * 4 + 1] = Math.floor(v % 256); a[i * 4 + 2] = Math.round((v % 1) * 256); a[i * 4 + 3] = 255; }); return { a, w }; };
   const px = (hs, w, night, i = 4, z = 10) => { const t = enc(hs, w); paint(t.a, w, hs.length / w, z, 373, night); return [...t.a.slice(i * 4, i * 4 + 3)]; };
-  console.assert(px(Array(9).fill(100), 3, false).join() === '236,237,231' && px(Array(9).fill(-100), 3, false).join() === '186,210,234'
-    && px(Array(9).fill(-5), 3, true).join() === '24,56,110' && px(Array(9).fill(-500), 3, true).join() === '38,75,136' && px(Array(9).fill(0), 3, false).join() === '201,220,235',
-  'relief : plaine crème, mer par paliers, nuit marine (mer plus claire au large)');
+  console.assert(px(Array(9).fill(75), 3, false).join() === '243,242,233' && px(Array(9).fill(-100), 3, false).join() === '186,210,234'
+    && px(Array(9).fill(-2), 3, true).join() === '24,56,110' && px(Array(9).fill(-1000), 3, true).join() === '38,75,136' && px(Array(9).fill(0), 3, false).join() === '201,220,235'
+    && px(Array(9).fill(-425), 3, false).join() === '172,199,226',
+  'relief : plaine crème, mer par paliers reliés en douceur, nuit marine (mer plus claire au large)');
   console.assert((() => { const slope = [3000, 2000, 1000, 3000, 2000, 1000, 3000, 2000, 1000];   // versant tourné vers l'est (à l'ombre d'une lumière du nord-ouest)
-    const c = px(slope, 3, false, 4, 6); return c.every((v, j) => v >= [168, 170, 158][j]) && c[0] < 205; })(), 'relief : versant à l\'ombre plus sombre, jamais sous #A8AA9E');
+    const c = px(slope, 3, false, 4, 6), flat = px(Array(9).fill(2000), 3, false, 4, 6); return c.every((v, j) => v >= [168, 170, 158][j] && v < flat[j] * 0.93); })(), 'relief : versant à l\'ombre plus sombre, jamais sous #A8AA9E');
   root.AWW_reliefPaint = paint;
   // Worker : { id, src (ImageBitmap de la tuile d'altitude, téléchargée par la page), z, y, night } → { id, bmp (image calculée), ms } ou { id, err }
   if (typeof document === 'undefined' && typeof root.postMessage === 'function' && typeof root.importScripts === 'function') {

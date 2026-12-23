@@ -179,7 +179,14 @@
   };
   const skinCol = window.AWW_col;   // couleur du nouveau graphisme (variable CSS --aww-…) ou celle d'origine (theme.js)
   const windColor = (kmh) => kmh == null ? skinCol('--aww-vent-inconnu', '#9aa') : kmh < 10 ? skinCol('--aww-vent-1', '#3cdc6c') : kmh < 20 ? skinCol('--aww-vent-2', '#c7f03c') : kmh < 30 ? skinCol('--aww-vent-3', '#ffb21e') : kmh < 40 ? skinCol('--aww-vent-4', '#ff5a1e') : skinCol('--aww-vent-5', '#d11fd1');
+  // balises (#125) : vitesses reçues en km/h, affichées en kt ; flèche vers d'où vient le vent, comme le trait des METAR
+  // (OpenWindMap : « wind_heading … 0° means the wind is blowing from North ») ; direction absente : un rond, jamais une flèche du nord
+  const kt = (kmh) => (kmh == null ? null : Math.round(kmh / 1.852));
+  const svgDot = (col) => `<svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="6" fill="${col}" stroke="#002a40" stroke-width="1.2"/></svg>`;
+  const windMark = (hd, kmh) => (hd == null ? svgDot(windColor(kmh)) : svgArrow(hd, windColor(kmh)));
   const svgArrow = (deg, col) => `<svg width="26" height="26" viewBox="0 0 26 26" style="transform:rotate(${deg}deg)"><path d="M13 2l6.5 20L13 18l-6.5 4z" fill="${col}" stroke="#002a40" stroke-width="1.2"/></svg>`;
+  console.assert(kt(40) === 22 && kt(null) === null && !/rotate/.test(windMark(null, 20)) && /<circle/.test(windMark(undefined, 20)) && /rotate\(270deg\)/.test(windMark(270, 20)),
+    'balises : 40 km/h = 22 kt ; direction absente = rond, pas de flèche ; flèche vers d\'où vient le vent (270° → ouest)');
 
   const divIcon = (html, size, anchor, cls = 'mk') => L.divIcon({ html, className: cls, iconSize: size, iconAnchor: anchor });
 
@@ -540,11 +547,11 @@
         if (loc.latitude < BBOX.s || loc.latitude > BBOX.n || loc.longitude < BBOX.w || loc.longitude > BBOX.e) continue;
         if (!me.date || now - Date.parse(me.date) > 3 * 3600e3 || (p.status && p.status.state !== 'on')) continue;
         const avg = num(me.wind_speed_avg), max = num(me.wind_speed_max), hd = num(me.wind_heading);
-        const icon = divIcon(svgArrow((hd ?? 0) + 180, windColor(avg)), [26, 26], [13, 13]);
+        const icon = divIcon(windMark(hd, avg), [26, 26], [13, 13]);
         const name = (p.meta && p.meta.name) || 'PiouPiou ' + p.id;
         const age = Math.round((now - Date.parse(me.date)) / 60000);
         const wm = bindPick(L.marker([loc.latitude, loc.longitude], { icon })
-          .bindTooltip(`<b>${esc(name)}</b> (OpenWindMap)<br>Vent ${hd ?? '?'}° · moy ${avg ?? '?'} km/h · rafales ${max ?? '?'} km/h<br><span style="opacity:.7">il y a ${age} min</span>`, { className: 'tip', direction: 'top' }),
+          .bindTooltip(`<b>${esc(name)}</b> (OpenWindMap)<br>Vent ${hd == null ? '(direction non indiquée)' : `du ${Math.round(hd)}°`} · moy ${kt(avg) ?? '?'} kt · rafales ${kt(max) ?? '?'} kt<br><span style="opacity:.7">il y a ${age} min${hd == null ? '' : ' · la flèche montre d\'où vient le vent'}</span>`, { className: 'tip', direction: 'top' }),
         `💨 ${name}`, () => openWin(`https://www.openwindmap.org/PP${p.id}`, 800, 0));
         layers.wind.addLayer(wm); windLive.push(wm);
       }

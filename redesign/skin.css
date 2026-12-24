@@ -33,8 +33,6 @@ html[data-skin="redesign"] { --aww-fond: #0E1738; --aww-panneau: #141C38; --aww-
   --aww-coupe-fond: #0E1738; --aww-coupe-texte: #FFFFFF; --aww-coupe-axe: #C9D3EA; --aww-coupe-grille: rgba(255,255,255,.35); --aww-coupe-trait: #FFC96B; --aww-relief: #8d6e63;
   --aww-carte-mer-profonde: #264B88; --aww-carte-mer: #1A3A70; --aww-carte-mer-cote: #18386E; --aww-carte-cote: #193464; --aww-carte-foret: #293951; --aww-carte-plaine: #1C2748; --aww-carte-collines: #33415B; --aww-carte-montagne: #273652; --aww-carte-haute: #394761; --aww-carte-sommets: #2D3855; --aww-carte-nom: #AFB6D0; --aww-carte-nom-halo: rgba(14,23,56,.6);
 }
-html[data-skin="redesign"] { --aww-fond: #090E14; --aww-panneau: #111A24; --aww-panneau-2: #182533; --aww-ligne: #2B3B4D; --aww-ligne-forte: #6B8199; --aww-texte: #E6EDF3; --aww-texte-2: #93A4B5; --aww-action: #3DDCEB; --aww-action-texte: #04141A; --aww-bleu: #6DB2FF; --aww-turquoise: #3DDCEB; --aww-attention: #FF9F1A; --aww-attention-texte: #1A0F00; --aww-ok-fond: #1F4D2A; --aww-ok-texte: #C9F5D3; --aww-verifier-fond: #5A3D00; --aww-verifier-texte: #FFD98A; --aww-panne-fond: #5C1A1A; --aww-panne-texte: #FFC4C4; --aww-cat-vfr: #A6E36B; --aww-cat-mvfr: #0A84FF; --aww-cat-ifr: #FF453A; --aww-cat-lifr: #BF5AF2; --aww-cat-texte: #0A1220; --aww-coupe-fond: #090E14; --aww-coupe-texte: #E6EDF3; --aww-coupe-axe: #93A4B5; --aww-coupe-grille: rgba(230,237,243,.35); --aww-coupe-trait: #FFFFFF; --aww-relief: #8d6e63;
-  }
 html[data-skin="redesign"][data-theme="light"] { --aww-fond: #EEF2F5; --aww-panneau: #FFFFFF; --aww-panneau-2: #E1E8EE; --aww-ligne: #B8C4D0; --aww-ligne-forte: #5F7185; --aww-texte: #0A1A2F; --aww-texte-2: #46566A; --aww-action: #00727D; --aww-action-texte: #FFFFFF; --aww-bleu: #0A5BC4; --aww-turquoise: #00727D; --aww-attention: #B3480A; --aww-attention-texte: #FFFFFF; --aww-ok-fond: #D4F0DA; --aww-ok-texte: #14532D; --aww-verifier-fond: #FFE6B0; --aww-verifier-texte: #6B3F00; --aww-panne-fond: #FFD9D6; --aww-panne-texte: #8C1D18; --aww-cat-vfr: #1A7A33; --aww-cat-mvfr: #0A66D6; --aww-cat-ifr: #D4221B; --aww-cat-lifr: #9B35C9; --aww-cat-texte: #FFFFFF; --aww-coupe-fond: #FFFFFF; --aww-coupe-texte: #0A1A2F; --aww-coupe-axe: #46566A; --aww-coupe-grille: rgba(10,26,47,.35); --aww-coupe-trait: #0A1A2F; --aww-relief: #8d6e63;
 }
 html[data-skin="redesign"][data-theme="light"][data-sun="1"] { --aww-fond: #FFFFFF; --aww-panneau: #FFFFFF; --aww-panneau-2: #F0F3F6; --aww-ligne: #0A1A2F; --aww-ligne-forte: #0A1A2F; --aww-texte: #000A1A; --aww-texte-2: #2B3A4D; --aww-action: #00555E; --aww-action-texte: #FFFFFF; --aww-bleu: #0846A0; --aww-turquoise: #00555E; --aww-attention: #9A3A00; --aww-attention-texte: #FFFFFF; --aww-ok-fond: #D4F0DA; --aww-ok-texte: #0B3B1F; --aww-verifier-fond: #FFE6B0; --aww-verifier-texte: #4D2D00; --aww-panne-fond: #FFD9D6; --aww-panne-texte: #6E1410; --aww-cat-vfr: #14602A; --aww-cat-mvfr: #0846A0; --aww-cat-ifr: #B8160F; --aww-cat-lifr: #7E1FA8; --aww-cat-texte: #FFFFFF; --aww-trait: 2px; --aww-coupe-axe: #2B3A4D; --aww-coupe-trait: #000A1A;
@@ -348,4 +346,79 @@ html[data-skin="redesign"] .aww-plus { margin-left: 6px; padding: 2px 8px; borde
 }
 @media (min-width: 701px) {
   html[data-skin="redesign"] :is(#update-bar, #remind-bar, #loadbar) { left: calc(50% + 210px); bottom: 40px; transform: translateX(-50%); max-width: min(560px, calc(100% - 470px)); width: max-content; }
+}
+
+/* ===== B3 : écran Carte (shell.js carteEcran) — arborescence 3.7, écarts du Graphisme sur B2 ===== */
+/* panneau et fiche passent avant la carte dans la page (clavier) : au-dessus des coins de Leaflet (z 1000), qui viennent maintenant après eux */
+html[data-skin="redesign"] #panel, html[data-skin="redesign"] #detail { z-index: 1050; }
+html[data-skin="redesign"] .aww-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html[data-skin="redesign"] #aww-etat[data-etat="panne"] { background: var(--aww-panne-fond); color: var(--aww-panne-texte); }
+/* nuit : actions, interrupteurs et onglet actif en bleu, jamais en orange (l'orange reste aux alertes non bloquantes) */
+html[data-skin="redesign"]:not([data-theme="light"]) { --accent: var(--aww-action); --blue: var(--aww-action); --ff-blue: var(--aww-action); --on: var(--aww-action); }
+html[data-skin="redesign"] .sw-cam-aero { background: #ffd34d; }   /* légende : couleur réelle des webcams d'aérodrome sur la carte */
+html[data-skin="redesign"] #aww-nav .aww-nav__item[aria-current="page"] { color: var(--aww-action-barre); }
+/* compteurs NOTAM et webcams : lisibles de jour comme de nuit */
+html[data-skin="redesign"] :is(.nbadge, .tbadge) { min-width: 16px; padding: 0 5px; border-radius: 8px; background: var(--aww-attention); color: var(--aww-attention-texte); font: 700 11px/16px var(--aww-ff); text-align: center; }
+html[data-skin="redesign"] .nbadge.nnew { background: var(--aww-attention) !important; color: var(--aww-attention-texte) !important; box-shadow: 0 0 0 2px var(--aww-panneau); }
+/* boutons de carte : 44 px, icône 20 px, 8 px d'écart ; nuit : verre sans filet */
+html[data-skin="redesign"] .aww-ctl { gap: 8px; }
+html[data-skin="redesign"] .aww-rond { width: 44px; height: 44px; color: var(--aww-action-barre); }
+html[data-skin="redesign"] .aww-rond .ico, html[data-skin="redesign"] .aww-rond .aww-ico { width: 20px; height: 20px; }
+html[data-skin="redesign"] .leaflet-control-zoom { border-radius: 22px; top: calc(168px + env(safe-area-inset-top, 0px)); }
+html[data-skin="redesign"] .leaflet-control-zoom a { width: 44px; color: var(--aww-action-barre); }
+html[data-skin="redesign"] .leaflet-control-zoom a + a { border-top: 1px solid color-mix(in srgb, var(--aww-texte) 12%, transparent); }
+html[data-skin="redesign"]:not([data-theme="light"]) :is(#aww-nav, .aww-rond, .aww-pastille, .aww-outils, #panel, #detail, .leaflet-control-zoom) { background: rgba(16,24,52,.78); box-shadow: none; }
+@media (min-width: 701px) { html[data-skin="redesign"] .leaflet-control-zoom { top: 128px; } }
+/* bandeau du téléphone au-dessus de la feuille : opaque, 12 px, boutons de 44 px */
+@media (max-width: 700px) {
+  html[data-skin="redesign"] :is(#update-bar, #remind-bar, #loadbar) { background: var(--aww-panneau); -webkit-backdrop-filter: none; backdrop-filter: none; font-size: 12px; }
+  html[data-skin="redesign"] :is(#update-bar, #remind-bar, #loadbar) button { min-height: 44px; }
+}
+/* crédits de la carte : pilule en bas à droite ; sur téléphone, un « ⓘ » qui les montre à la demande */
+html[data-skin="redesign"] .leaflet-control-attribution { margin: 0 8px 8px 0 !important; padding: 3px 8px; border-radius: 10px; font-size: 11px; color: var(--aww-texte-2) !important;
+  background: rgba(16,24,52,.62) !important; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+html[data-skin="redesign"][data-theme="light"] .leaflet-control-attribution { background: rgba(255,255,255,.62) !important; }
+html[data-skin="redesign"] .leaflet-control-attribution a { color: inherit !important; }
+html[data-skin="redesign"] .aww-credit-btn { display: none; }
+@media (max-width: 700px) {
+  html[data-skin="redesign"] .aww-credit-btn { display: grid; place-items: center; float: right; clear: both; width: 32px; height: 32px; margin: 0 8px 8px 0; padding: 0; border: 0; border-radius: 50%;
+    background: var(--aww-verre-carte); color: var(--aww-texte); font: 600 16px/1 var(--aww-ff); cursor: pointer; pointer-events: auto; }
+  html[data-skin="redesign"] body:not(.aww-credits) .leaflet-control-attribution { display: none; }
+}
+/* logo « l'horizon » */
+html[data-skin="redesign"] #panel .logo { background: none; box-shadow: none; }
+html[data-skin="redesign"] #panel .logo img { border-radius: 0; }
+/* étiquettes des terrains selon le zoom : pastille seule sous 8, le code de 8 à 9, code et nom dès 10 */
+html[data-skin="redesign"] #map.aww-z-bas .apt-label { display: none; }
+html[data-skin="redesign"] #map.aww-z-moyen .apt-label small { display: none; }
+html[data-skin="redesign"] .apt-label { color: var(--aww-texte); text-shadow: 0 0 3px var(--aww-fond), 0 0 2px var(--aww-fond); }
+
+/* mes terrains (panneau d'accueil) et réglette de temps */
+html[data-skin="redesign"] .aww-terrains { margin: 10px 0 12px; }
+html[data-skin="redesign"] .aww-terrains__tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+html[data-skin="redesign"] .aww-terrains h2 { margin: 0; font: 700 17px/1.2 var(--aww-ff); }
+html[data-skin="redesign"] .aww-reglette { display: inline-flex; padding: 2px; border-radius: 18px; background: var(--aww-panneau-2); }
+html[data-skin="redesign"] .aww-reglette button { min-height: 32px; padding: 0 10px; border: 0; border-radius: 16px; background: none; color: var(--aww-texte); font: 600 12px/1 var(--aww-ff); cursor: pointer; }
+html[data-skin="redesign"] .aww-reglette button[aria-pressed="true"] { background: var(--aww-action); color: var(--aww-action-texte); }
+@media (max-width: 700px) { html[data-skin="redesign"] .aww-reglette button { min-height: 40px; } }
+html[data-skin="redesign"] .aww-terrains__src, html[data-skin="redesign"] .aww-terrains__zones { margin: 6px 0; font: 500 12px/1.35 var(--aww-ff); color: var(--aww-texte-2); }
+html[data-skin="redesign"] .aww-terrains__liste { margin: 0; padding: 0; list-style: none; }
+html[data-skin="redesign"] .aww-terrains__liste button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 6px 4px; border: 0; border-bottom: 1px solid var(--aww-ligne);
+  background: none; color: var(--aww-texte); font: 500 14px/1.25 var(--aww-ff); text-align: left; cursor: pointer; }
+html[data-skin="redesign"] .aww-terrains__nom { flex: 1; min-width: 0; }
+html[data-skin="redesign"] .aww-terrains__nom small { display: block; margin-top: 2px; font-size: 12px; color: var(--aww-texte-2); }
+html[data-skin="redesign"] .aww-terrains__vent { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--aww-action-barre); font: 700 14px/1 var(--aww-ff); font-variant-numeric: tabular-nums; }
+html[data-skin="redesign"] .aww-terrains__vent b { color: var(--aww-texte); }
+html[data-skin="redesign"] .aww-ancien { color: var(--aww-attention); font-weight: 700; }
+html[data-skin="redesign"] .aww-cat { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; font: 800 13px/1 var(--aww-ff); color: var(--aww-cat-texte, #fff); }
+html[data-skin="redesign"] .aww-cat--vfr { background: var(--aww-cat-vfr); } html[data-skin="redesign"] .aww-cat--mvfr { background: var(--aww-cat-mvfr); }
+html[data-skin="redesign"] .aww-cat--ifr { background: var(--aww-cat-ifr); } html[data-skin="redesign"] .aww-cat--lifr { background: var(--aww-cat-lifr); }
+html[data-skin="redesign"] .aww-cat--aucune { background: var(--aww-panneau-2); color: var(--aww-texte-2); }
+html[data-skin="redesign"] #favs:has(+ .aww-terrains) > button { display: none; }   /* les favoris sont dans « Mes terrains » ; restent l'aide et les alertes */
+/* nuit : les boutons principaux et actifs de l'ancien thème « cockpit » (map.css, ambre) passent au bleu d'action */
+html[data-skin="redesign"]:not([data-theme="light"]) :is(.btn.primary, .prep-actions .primary, .step.on, .quick button.main, .btn.on, .presets button.on, #update-bar button, #remind-bar button) { background: var(--aww-action); color: var(--aww-action-texte) !important; border-color: transparent; }
+html[data-skin="redesign"]:not([data-theme="light"]) :is(.step.on i, input[type=checkbox]:checked::after) { background: var(--aww-action-texte); color: var(--aww-action); }
+html[data-skin="redesign"]:not([data-theme="light"]) :is(.quick button.main, .btn.primary, .presets button.on) .ico { color: var(--aww-action-texte); stroke: currentColor; }
+@media (max-width: 700px) {   /* bandeau au-dessus de la feuille à mi-hauteur, pas par-dessus ses boutons */
+  html[data-skin="redesign"] body:has(#panel.sh-mid):not(:has(#detail:not([hidden]))) :is(#update-bar, #remind-bar, #loadbar) { bottom: calc(var(--aww-bas) + 48% + 8px); }
 }

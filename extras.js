@@ -74,7 +74,7 @@
       hist.after(mk('btn-state', 'Données', 'Données : cycle AIRAC, fraîcheur de chaque donnée, journal technique', 'M3 12h4l3-8 4 16 3-8h4', dashGo('state')));
     }
   }
-  const loadPrep = window.AWW_loadPrep = () => window.AWW_PREP ? Promise.resolve() : swNew ? Promise.reject(new Error('nouvelle version : recharger la page')) : prepP || (prepP = window.AWW_LOG.task('Préparation de vol', () => addScript('data/aircraft.js').then(() => addScript('prepavol.js')).then(() => addScript('prep-coupes.js')).then(() => addScript('prep-envol.js')).then(() => addScript('prep-docs.js'))
+  const loadPrep = window.AWW_loadPrep = () => window.AWW_PREP ? prepP || Promise.resolve() : swNew ? Promise.reject(new Error('nouvelle version : recharger la page')) : prepP || (prepP = window.AWW_LOG.task('Préparation de vol', () => addScript('data/aircraft.js').then(() => addScript('prepavol.js')).then(() => addScript('prep-coupes.js')).then(() => addScript('prep-envol.js')).then(() => addScript('prep-docs.js'))
     .then(() => document.documentElement.dataset.skin === 'redesign' && addScript('redesign/sky.js').then(() => addScript('redesign/resultat.js')).then(() => addScript('redesign/preparer.js')).then(() => addScript('redesign/ou.js')).catch((e) => console.warn(e))))
     .then(() => { if (window.AWW_PREP) return; prepP = null; alert('La préparation de vol n\'a pas pu se charger (réseau ?). Réessaie dans un instant.'); throw new Error('prepavol.js non chargé'); }));   // LOG.task ne rejette jamais : on regarde le drapeau
   // nouvelle version installée pendant que la page était ouverte : la carte en mémoire est l'ancienne, la préparation serait la nouvelle ;
@@ -530,7 +530,11 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 112, items: [
+  const NEWS = { v: 113, items: [
+    'Éclairs et radar : l\'heure de l\'image est écrite sur la carte. Une image de plus de 30 minutes n\'est plus montrée : la carte écrit « non disponible, à vérifier ». Une carte vide ne veut pas dire « pas d\'orage ».',
+    'Météo de route et « Où voler ? » : une prévision absente ou incomplète n\'est plus jamais « favorable ». Elle compte comme marginale, avec « non prévu, à vérifier ».',
+    'Briefing PDF : choisis « Briefing court » (alertes bloquantes, log de nav, carte, météo, NOTAM et SUP AIP, sources) ou « Complet ». La première page du court dit quelles pages emporter.',
+    'Voyage : la synthèse du PDF complet ne perd plus de texte quand il y a beaucoup d\'alertes. « Supprimer » efface la nav enregistrée choisie, après confirmation.',
     'Vent des balises : tout est en nœuds. Un trait sans pointe montre d\'où vient le vent, comme pour les METAR, avec la force écrite à côté. Un point seul : direction non indiquée ou vent faible.',
     'Vue satellite et carte sombre : nouvelles images. En France, photos aériennes de l\'IGN ; ailleurs, photo satellite de 2016, précise à 10 m : pistes et bâtiments ont pu changer.',
     'Carburant : le calcul compte toujours au moins la réserve finale minimale, 30 min de jour et 45 min de nuit, même si le réglage est plus bas. S\'il manque du carburant, le verdict passe au rouge.',

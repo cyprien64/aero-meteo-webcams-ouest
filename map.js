@@ -600,34 +600,39 @@
   const imgEtat = {}, imgCtl = L.control({ position: 'bottomright' });
   imgCtl.onAdd = () => { const d = document.createElement('div'); d.className = 'img-etat'; d.setAttribute('role', 'status'); return d; };
   function direImage(k, txt) {
-    imgEtat[k] = txt; imgCtl.remove();
-    const t = Object.values(imgEtat).filter(Boolean); if (!t.length) return;
-    imgCtl.addTo(map); imgCtl.getContainer().innerHTML = t.map(esc).join('<br>');
+    if ((imgEtat[k] || '') === txt) return;
+    imgEtat[k] = txt; const t = Object.values(imgEtat).filter(Boolean); if (!t.length) { imgCtl.remove(); return; }
+    if (!imgCtl._map) imgCtl.addTo(map);
+    const d = imgCtl.getContainer(); d.setAttribute('aria-live', t.some((x) => x.startsWith('⚠️')) ? 'polite' : 'off'); d.innerHTML = t.map(esc).join('<br>');   // l'heure du radar change à chaque image : seules les alertes sont lues à voix haute
   }
   // ---------- Radar pluie (RainViewer) ----------
-  let radarFrames = [], radarIdx = 0, radarTimer = null, radarLayers = [], radarPlaying = true;
+  let radarFrames = [], radarIdx = 0, radarTimer = null, radarLayers = [], radarPlaying = true, radarTrou = false;
+  function videRadar() {   // l'ancienne image est retirée : elle passerait pour la pluie de maintenant
+    radarLayers.forEach((l) => layers.radar.removeLayer(l)); radarLayers = []; radarFrames = [];
+    $('#radar-time').textContent = 'non disponible, à vérifier'; if (map.hasLayer(layers.radar)) direImage('radar', '⚠️ Radar non disponible, à vérifier');
+  }
   async function loadRadar() {
+    showRadarFrame();   // images d'une ouverture précédente ou d'avant la veille : vérifiées sans attendre le réseau
     try {
       const d = await getJSON('https://api.rainviewer.com/public/weather-maps.json');
       const past = ((d.radar && d.radar.past) || []).slice(-6); // 1 h, limite le nombre de tuiles
       if (!past.length || !imageOk(past[past.length - 1].time * 1000)) throw new Error('dernière image absente ou trop ancienne');
       radarLayers.forEach((l) => layers.radar.removeLayer(l));
-      radarFrames = past; direImage('radar', '');
+      radarFrames = past; radarTrou = false;
       radarLayers = radarFrames.map((f) => L.tileLayer(`${d.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`, {
         pane: 'radarPane', opacity: 0, maxNativeZoom: 7, maxZoom: 15, attribution: 'Radar © RainViewer',
-      }).on('tileerror', () => { if (map.hasLayer(layers.radar)) direImage('radar', '⚠️ Radar incomplet, à vérifier'); }));
+      }).on('tileerror', () => { radarTrou = true; showRadarFrame(); }));
       radarLayers.forEach((l) => layers.radar.addLayer(l));
       radarIdx = radarFrames.length - 1;
       showRadarFrame();
-    } catch (e) {   // l'ancienne image est retirée : elle passerait pour la pluie de maintenant
-      console.warn('radar', e); radarLayers.forEach((l) => layers.radar.removeLayer(l)); radarLayers = []; radarFrames = [];
-      $('#radar-time').textContent = 'non disponible, à vérifier'; if (map.hasLayer(layers.radar)) direImage('radar', '⚠️ Radar non disponible, à vérifier');
-    }
+    } catch (e) { console.warn('radar', e); videRadar(); }
   }
   function showRadarFrame() {
+    if (!radarFrames.length) return;
+    if (!imageOk(radarFrames[radarFrames.length - 1].time * 1000)) { videRadar(); return; }   // page endormie : la boucle repart avant la relecture
     radarLayers.forEach((l, i) => l.setOpacity(i === radarIdx ? 1 : 0));
-    const f = radarFrames[radarIdx];
-    if (f) $('#radar-time').textContent = new Date(f.time * 1000).toISOString().slice(11, 16) + ' UTC';
+    const h = new Date(radarFrames[radarIdx].time * 1000).toISOString().slice(11, 16) + ' UTC'; $('#radar-time').textContent = h;
+    if (map.hasLayer(layers.radar)) direImage('radar', radarTrou ? `⚠️ Radar incomplet, à vérifier (image de ${h})` : `Radar : image de ${h}`);
   }
   function radarLoop(on) {
     clearInterval(radarTimer);
@@ -693,7 +698,7 @@
       if (foudreLayer) suite(5 * 60e3);
     } catch (e) { ko(e); }
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && map.hasLayer(layers.foudre)) setFoudre(true); });   // tablette rallumée : l'image d'avant la veille est vérifiée tout de suite
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (map.hasLayer(layers.foudre)) setFoudre(true); if (map.hasLayer(layers.radar)) loadRadar(); });   // tablette rallumée : l'image d'avant la veille est vérifiée tout de suite
 
   // ---------- Gestion des calques ----------
   const layerState = store.get('layers', {});

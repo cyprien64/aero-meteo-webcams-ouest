@@ -79,7 +79,19 @@ async function run(name) {
   let v = await voir('foudre');
   if (!v.ecl || !v.txt.includes(`image de ${h5} UTC`)) say(`éclairs : image ou heure absente (${v.ecl} tuiles, « ${v.txt} »)`);
   const sansHeure = wms.filter((u) => new URL(u).searchParams.get('time') !== new Date(T5).toISOString().replace('.000', '')).length; if (sansHeure) say(`éclairs : ${sansHeure} image(s) demandée(s) sans l'heure exacte`);
-  v = await voir('radar'); if (!v.rad || v.h !== `${h5} UTC`) say(`radar : image ou heure absente (${v.rad} tuiles, « ${v.h} »)`);
+  v = await voir('radar'); if (!v.rad || v.h !== `${h5} UTC` || !v.txt.includes(`Radar : image de ${h5} UTC`)) say(`radar : image ou heure absente (${v.rad} tuiles, « ${v.h} »)`);
+  // onglet endormi 3 h avec le radar ouvert, puis réveillé : l'ancienne pluie disparaît sans attendre le réseau, puis l'image du moment arrive. En pause : la boucle ne peut pas masquer un réveil oublié
+  const h3 = new Date(T5 + 3 * 36e5).toISOString().slice(11, 16), etat = () => img.evaluate(() => ({ txt: (document.querySelector('.img-etat') || {}).textContent || '', rad: document.querySelectorAll('#map img[src*="tilecache.rainviewer"]').length }));
+  const reveil = (h) => img.evaluate((n) => { const vrai = window.vraiNow = window.vraiNow || Date.now; Date.now = () => vrai() + n * 36e5; }, h);
+  for (const pause of [true, false]) {
+    pluie = T5; await reveil(0); if (pause) await img.evaluate(() => document.querySelector('#radar-play').click());
+    v = await voir('radar'); if (!v.rad) say('radar, avant la veille : pas d\'image'); if (!pause) await img.evaluate(() => document.querySelector('#radar-play').click());
+    await reveil(3); if (!pause) await img.waitForTimeout(1500); else { pluie = T5 + 3 * 36e5; await img.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); }   // boucle en marche : elle s'arrête seule, même sans l'événement
+    if (!pause) { v = await etat(); if (v.rad || !/Radar non disponible, à vérifier/.test(v.txt)) say(`radar animé après 3 h de veille : ${v.rad} ancienne(s) tuile(s), « ${v.txt} »`); continue; }
+    await img.waitForTimeout(1500); v = await etat(); if (!v.rad || !v.txt.includes(`Radar : image de ${h3} UTC`)) say(`radar au réveil : image du moment absente (${v.rad} tuiles, « ${v.txt} »)`);
+    pluie = null; await reveil(6); const net = await img.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); return document.querySelectorAll('#map img[src*="tilecache.rainviewer"]').length; }); if (net) say(`radar au réveil : ${net} ancienne(s) tuile(s) laissée(s) en attendant le réseau`);
+  }
+  await reveil(0);
   // tuiles en panne : une autre heure, sinon le navigateur ressort les images déjà chargées
   for (const [cas, x, y] of [['trop ancienne', xml(T5 - 3 * 36e5), T5 - 3 * 36e5], ['sans heure', '<Layer></Layer>', null], ['service en panne', null, null], ['tuiles en panne', xml(T5 - 3e5), null]]) {
     cap = x; pluie = y; tuile = cas !== 'tuiles en panne';

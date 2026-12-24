@@ -74,7 +74,7 @@
       hist.after(mk('btn-state', 'Données', 'Données : cycle AIRAC, fraîcheur de chaque donnée, journal technique', 'M3 12h4l3-8 4 16 3-8h4', dashGo('state')));
     }
   }
-  const loadPrep = window.AWW_loadPrep = () => window.AWW_PREP ? Promise.resolve() : swNew ? Promise.reject(new Error('nouvelle version : recharger la page')) : prepP || (prepP = window.AWW_LOG.task('Préparation de vol', () => addScript('data/aircraft.js').then(() => addScript('prepavol.js')).then(() => addScript('prep-coupes.js')).then(() => addScript('prep-envol.js')).then(() => addScript('prep-docs.js'))
+  const loadPrep = window.AWW_loadPrep = () => window.AWW_PREP ? prepP || Promise.resolve() : swNew ? Promise.reject(new Error('nouvelle version : recharger la page')) : prepP || (prepP = window.AWW_LOG.task('Préparation de vol', () => addScript('data/aircraft.js').then(() => addScript('prepavol.js')).then(() => addScript('prep-coupes.js')).then(() => addScript('prep-envol.js')).then(() => addScript('prep-docs.js'))
     .then(() => document.documentElement.dataset.skin === 'redesign' && addScript('redesign/sky.js').then(() => addScript('redesign/resultat.js')).then(() => addScript('redesign/preparer.js')).then(() => addScript('redesign/ou.js')).catch((e) => console.warn(e))))
     .then(() => { if (window.AWW_PREP) return; prepP = null; alert('La préparation de vol n\'a pas pu se charger (réseau ?). Réessaie dans un instant.'); throw new Error('prepavol.js non chargé'); }));   // LOG.task ne rejette jamais : on regarde le drapeau
   // nouvelle version installée pendant que la page était ouverte : la carte en mémoire est l'ancienne, la préparation serait la nouvelle ;

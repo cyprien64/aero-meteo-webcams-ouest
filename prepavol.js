@@ -4828,7 +4828,8 @@
       run(false);
     }, 900);
   }
-  setTimeout(openShared, 300);
+  // après tous les fichiers de la préparation, dont les écrans du nouveau graphisme : ouvert trop tôt, le vol partagé gardait l'ancien formulaire
+  setTimeout(() => { if (window.AWW_loadPrep) window.AWW_loadPrep().then(openShared, openShared); else openShared(); }, 300);
 
   A.prepCalc = { legsPlan, climbExtra, massBalance, fuelLines, outsideHours, fuelAt };   // pour le vol de référence de tests/test_site.js
   // outils repris par prep-coupes.js, prep-envol.js et prep-docs.js (chargés juste après) ; VAC est chargé plus tard, d'où une fonction

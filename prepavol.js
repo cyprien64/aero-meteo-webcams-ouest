@@ -2246,8 +2246,14 @@
     if (low != null && low >= 50 && baseAmsl != null && baseAmsl < cruiseFt + 500) { level = Math.max(level, 1); why.push(`base ~${baseAmsl} ft < croisière`); }
     if (wc != null && wc >= 95) { level = 2; why.push('orages'); } else if (rr != null && rr >= 1) { level = Math.max(level, 1); why.push(`pluie ${rr} mm/h`); }
     if (gust != null && gust >= 25) { level = Math.max(level, 1); why.push(`rafales ${Math.round(gust)} kt`); }
-    return { ...w, baseAgl, baseAmsl, level, why };
+    // visibilité, nuages bas ou base absents de la prévision : jamais « favorable » par défaut, compté comme marginal (même règle que « météo inconnue »)
+    const manque = [vis == null && 'visibilité', (low == null || (low >= 50 && baseAgl == null)) && 'nuages bas'].filter(Boolean), incomplet = manque.length > 0;
+    if (incomplet) { level = Math.max(level, 1); why.push(`${manque.join(' et ')} non prévu${manque.length > 1 ? 's' : manque[0] === 'visibilité' ? 'e' : 's'}, à vérifier`); }
+    return { ...w, baseAgl, baseAmsl, level, why, incomplet };
   }
+  console.assert((() => { const w = { T: 15, Td: 5, low: 10, vis: 30000, rr: 0, wc: 1, gust: 10, elevFt: 0 }, v = (o) => wxLevel({ ...w, ...o }, 2500);
+    return v({}).level === 0 && !v({}).incomplet && v({ vis: null }).level === 1 && v({ vis: undefined, low: undefined, T: undefined, Td: undefined }).level === 1 && v({ low: null }).level === 1 && v({ low: 80, T: null }).level === 1
+      && v({ low: 10, T: null }).level === 0 && v({ low: null, vis: 3000 }).level === 2 && v({ vis: null }).why.join() === 'visibilité non prévue, à vérifier'; })(), 'wxLevel : prévision vide ou incomplète jamais favorable');
   console.assert(wxLevel({ T: 10, Td: 9, low: 90, vis: 20000, rr: 0, wc: 3, gust: 10, elevFt: 0 }, 2500).level === 2 && wxLevel({ T: 15, Td: 5, low: 10, vis: 30000, rr: 0, wc: 1, gust: 10, elevFt: 0 }, 2500).level === 0, 'wxLevel');
   async function routeWeather(pts, legs, depT, cruiseFt) {
     const horizon = (depT - Date.now()) / 864e5;
@@ -3595,12 +3601,15 @@
   function whereMinima(x, mins, qfus) {
     if (!A.minimaCheck || x.wm.unknown || x.wa.unknown) return null;   // météo inconnue (ou map.js d'avant la v70 encore en cache) : non vérifié, jamais « dans les minimums »
     const r = A.minimaCheck(fcMetar(x.wm), { ceil: mins.ceil, vis: mins.vis }), a = A.minimaCheck(fcMetar(x.wa), mins, qfus);
-    return [r.length && `route : ${r.join(', ')}`, a.length && `arrivée : ${a.join(', ')}`].filter(Boolean);
+    const out = [r.length && `route : ${r.join(', ')}`, a.length && `arrivée : ${a.join(', ')}`].filter(Boolean);
+    return out.length || !(x.wm.incomplet || x.wa.incomplet) ? out : null;   // prévision incomplète sans dépassement connu : non vérifié
   }
   if (A.minimaCheck) console.assert(whereMinima({ wm: { low: 80, baseAgl: 1200, vis: 20000 }, wa: { low: 10, baseAgl: 600, vis: 3000, wspd: 12, gust: 22, wdir: 240 } }, { ceil: 1500, vis: 5, wind: 20, xw: 10 }, [270]).join('|')
     === 'route : plafond 1200 ft < 1500 ft|arrivée : visibilité 3 km < 5 km, vent 22 kt > 20 kt, travers 14 kt > 10 kt (meilleure piste, pire cas)'
     && !whereMinima({ wm: { low: 80, baseAgl: 3000, vis: 5000 }, wa: { low: 90, baseAgl: 2000, vis: 30000, wspd: 8, gust: 12, wdir: 270 } }, { ceil: 1500, vis: 5, wind: 20, xw: 10 }, [270]).length
-    && whereMinima({ wm: { level: 1, unknown: true }, wa: { vis: 30000 } }, { vis: 5 }, []) === null, 'whereMinima');
+    && whereMinima({ wm: { level: 1, unknown: true }, wa: { vis: 30000 } }, { vis: 5 }, []) === null
+    && whereMinima({ wm: { low: null, vis: 30000, incomplet: true }, wa: { low: 10, vis: 30000 } }, { ceil: 1500, vis: 5 }, []) === null
+    && whereMinima({ wm: { low: null, vis: 30000, incomplet: true }, wa: { low: 10, vis: 3000 } }, { ceil: 1500, vis: 5 }, []).length === 1, 'whereMinima');
   // minutes d'aller : distance / vitesse sol (vent de face retranché, 30 kt au moins) + 10 min de départ et d'arrivée
   const whereMin = (d, tas, wspd, wdir, trk) => d / Math.max(30, tas - wspd * Math.cos(rad(wdir - trk))) * 60 + 10;
   console.assert(Math.round(whereMin(105, 105, 0, 0, 90)) === 70 && Math.round(whereMin(100, 105, 25, 90, 90)) === 85, 'whereMin : vent de face compté');

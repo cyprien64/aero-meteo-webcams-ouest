@@ -4737,6 +4737,11 @@
     if (e.form.time && new Date(e.form.time) > new Date()) $('#pf-time').value = e.form.time;
     ['exit', 'entry'].forEach((k) => setTimeout(() => { const el = $('#pf-' + k); if (el && [...el.options].some((o) => o.value === e.form[k])) el.value = e.form[k]; }, 600));
   }
+  async function histDel(e) {   // retire cette préparation et ses fichiers
+    if (window.caches) { const c = await caches.open(HIST_CACHE); for (const n of e.files) await c.delete(`hist/${e.id}/${encodeURIComponent(n)}`); }
+    store.set('hist', store.get('hist', []).filter((h) => h.id !== e.id));
+  }
+  window.AWW_PILOTE = { histFile, histDel, redo, addLog };   // écran Moi du nouveau graphisme (redesign/moi.js)
   function showHistory() {
     const list = store.get('hist', []);
     A.showPanel('Historique des préparations', list.length ? list.map((e, i) => `
@@ -4750,9 +4755,7 @@
     body.querySelectorAll('[data-hf]').forEach((x) => x.addEventListener('click', () => { const [i, j] = x.dataset.hf.split(':').map(Number); histFile(list[i].id, list[i].files[j]); }));
     body.querySelectorAll('[data-redo]').forEach((x) => x.addEventListener('click', () => redo(list[+x.dataset.redo])));
     body.querySelectorAll('[data-del]').forEach((x) => x.addEventListener('click', async () => {
-      const e = list[+x.dataset.del];
-      if (window.caches) { const c = await caches.open(HIST_CACHE); for (const n of e.files) await c.delete(`hist/${e.id}/${encodeURIComponent(n)}`); }
-      store.set('hist', store.get('hist', []).filter((h) => h.id !== e.id)); showHistory();
+      await histDel(list[+x.dataset.del]); showHistory();
     }));
   }
   if ($('#btn-hist')) $('#btn-hist').addEventListener('click', showHistory);

@@ -225,12 +225,13 @@
     let last = ''; setInterval(() => { const k = Object.keys(A.metars).length + '/' + Object.keys(A.tafs).length + '/' + A.favs().join(); if (k !== last) { last = k; draw(); planifie(); } }, 2000);
   }
 
-  window.AWW_kit = { symbole, windSvg, ventTxt, raf, orage, ico, el };   // mêmes dessins pour l'écran Météo (meteo.js)
-  // écran Météo : script et styles lus au premier appui ; en panne, la « Météo des terrains » d'origine s'ouvre
-  let meteoP = null;
+  window.AWW_kit = { symbole, windSvg, ventTxt, raf, orage, ico, el };   // mêmes dessins pour les écrans Météo et Moi (meteo.js, moi.js)
+  // écrans Météo et Moi : script et styles lus au premier appui ; en panne, la « Météo des terrains » ou l'historique d'origine s'ouvre
   const lire = (tag, k, src) => new Promise((ok, ko) => { const e = el(tag); if (tag === 'link') e.rel = 'stylesheet'; e.onload = ok; e.onerror = () => ko(new Error(`${src} introuvable`)); e[k] = src; document.head.append(e); });
-  const meteo = () => (meteoP = meteoP || Promise.all([window.AWW_loadStyle ? window.AWW_loadStyle('redesign/meteo.css') : lire('link', 'href', 'redesign/meteo.css'), lire('script', 'src', 'redesign/meteo.js')]))
-    .then(() => window.AWW_meteo()).catch((e) => { console.error('écran Météo', e); meteoP = null; const q = $('#q-dash'); if (q) q.click(); });
+  const ecran = (nom, repli) => { let P = null; return () => (P = P || Promise.all([window.AWW_loadStyle ? window.AWW_loadStyle(`redesign/${nom}.css`) : lire('link', 'href', `redesign/${nom}.css`), lire('script', 'src', `redesign/${nom}.js`)]))
+    .then(() => window['AWW_' + nom]()).catch((e) => { console.error(`écran ${nom}`, e); P = null; repli(); }); };
+  let ancienMoi = false;   // repli : l'historique d'origine, sans repasser par l'écran Moi
+  const meteo = ecran('meteo', () => { const q = $('#q-dash'); if (q) q.click(); }), moi = ecran('moi', () => { ancienMoi = true; $('#btn-hist').click(); });
 
   const start = () => {
     if (!document.getElementById('map') || typeof MutationObserver === 'undefined') return;   // carte seulement (guide.html charge aussi theme.js) ; pas dans le faux navigateur de tests/test_site.js
@@ -252,9 +253,10 @@
       ['carte', 'Carte', carte],
       ['meteo', 'Météo', meteo],
       ['preparer', 'Préparer', () => { if (!['AWW_revoir', 'AWW_reprendre'].some((k) => window[k] && window[k]())) $('#btn-prep').click(); }],   // de la carte, retour au résultat ou au formulaire en cours
-      ['moi', 'Moi', () => $('#btn-hist').click()],   // shortcut: « Mes préparations » ; profil, avions, carnet et réglages regroupés plus tard
+      ['moi', 'Moi', moi],
       ['aide', 'Aide', () => $('#btn-tour').click()],
     ];
+    if ($('#btn-hist')) $('#btn-hist').addEventListener('click', (e) => { if (ancienMoi) return; e.stopImmediatePropagation(); moi(); }, true);   // « Reprendre une préparation » : la liste est dans Moi
     const nav = el('nav', 'aww-nav aww-barre'); nav.id = 'aww-nav'; nav.setAttribute('aria-label', 'Rubriques');
     R.forEach(([id, txt, go]) => {
       const it = el('button', 'aww-nav__item' + (id === 'preparer' ? ' aww-nav__item--principal' : ''), `${ico(id)}<span>${txt}</span>`);
@@ -270,7 +272,7 @@
     if (lay) { lay.classList.add('aww-rond'); lay.setAttribute('aria-label', 'Couches'); ctl.append(lay); }
     const tb = el('button', 'aww-rond', ico('outils')), menu = el('div', 'aww-outils aww-verre-carte');
     tb.type = 'button'; tb.id = 'aww-outils-btn'; tb.setAttribute('aria-label', 'Outils de carte'); tb.setAttribute('aria-expanded', 'false'); menu.id = 'aww-outils'; menu.hidden = true;
-    ['#btn-measure', '#btn-clear', '#btn-carnet', '#btn-theme'].forEach((s) => { const x = $(s); if (x) menu.append(x); });   // shortcut: Thème ira dans Moi > Réglages
+    ['#btn-measure', '#btn-clear', '#btn-carnet', '#btn-theme'].forEach((s) => { const x = $(s); if (x) menu.append(x); });   // Mon carnet et Thème sont aussi dans Moi
     const showMenu = (o) => { menu.hidden = !o; tb.setAttribute('aria-expanded', String(o)); };
     tb.addEventListener('click', (e) => { e.stopPropagation(); showMenu(menu.hidden); });
     menu.addEventListener('click', (e) => { if (e.target.closest('button')) showMenu(false); });

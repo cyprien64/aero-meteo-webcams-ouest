@@ -80,7 +80,8 @@ async function run(name) {
   if (!v.ecl || !v.txt.includes(`image de ${h5} UTC`)) say(`éclairs : image ou heure absente (${v.ecl} tuiles, « ${v.txt} »)`);
   const sansHeure = wms.filter((u) => new URL(u).searchParams.get('time') !== new Date(T5).toISOString().replace('.000', '')).length; if (sansHeure) say(`éclairs : ${sansHeure} image(s) demandée(s) sans l'heure exacte`);
   v = await voir('radar'); if (!v.rad || v.h !== `${h5} UTC`) say(`radar : image ou heure absente (${v.rad} tuiles, « ${v.h} »)`);
-  for (const [cas, x, y] of [['trop ancienne', xml(T5 - 3 * 36e5), T5 - 3 * 36e5], ['sans heure', '<Layer></Layer>', null], ['service en panne', null, null], ['tuiles en panne', xml(T5), null]]) {
+  // tuiles en panne : une autre heure, sinon le navigateur ressort les images déjà chargées
+  for (const [cas, x, y] of [['trop ancienne', xml(T5 - 3 * 36e5), T5 - 3 * 36e5], ['sans heure', '<Layer></Layer>', null], ['service en panne', null, null], ['tuiles en panne', xml(T5 - 3e5), null]]) {
     cap = x; pluie = y; tuile = cas !== 'tuiles en panne';
     v = await voir('foudre'); if (v.ecl || !/Éclairs non disponibles, à vérifier/.test(v.txt)) say(`éclairs, ${cas} : ${v.ecl} tuiles dessinées, « ${v.txt} »`);
     v = await voir('radar'); if (v.rad || !/Radar non disponible, à vérifier/.test(v.txt)) say(`radar, ${cas} : ${v.rad} tuiles dessinées, « ${v.txt} »`);

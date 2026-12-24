@@ -502,7 +502,10 @@
     $('#help-state').addEventListener('click', dashGo('state'));
     $('#help-backup').addEventListener('click', () => window.AWW_backup());
     $('#help-restore').addEventListener('click', () => window.AWW_restore());
-    const ib = $('#help-install');
+    relieInstall(document);
+  }
+  function relieInstall(racine) {
+    const ib = racine.querySelector('#help-install');
     if (ib) ib.addEventListener('click', async () => {
       const ev = installEvt; if (!ev) return; installEvt = null; ev.prompt();
       const r = await ev.userChoice.catch(() => ({}));
@@ -510,6 +513,7 @@
     });
   }
   $('#btn-tour').addEventListener('click', showHelp);
+  window.AWW_installer = { html: () => installHtml(), relie: relieInstall };   // écran Moi du nouveau graphisme (redesign/moi.js)
 
   // ---------- installation comme application (PWA) : invite du navigateur (Android, ordinateur), explications sur iPhone / iPad
   let installEvt = null;

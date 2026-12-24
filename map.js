@@ -2046,7 +2046,7 @@
   window.AWW = {
     bases, setBase, frOutline,   // fonds de carte et contour de la France : le nouveau graphisme ajoute son fond et allège le contour (redesign/relief.js)
     map, L, esc, openWin, getLive, getJSON, distKm, IS_EXT, fmtT, fl, isActive, notamColor, altFt,
-    metars, tafs, metHist, tafHours, layers, drawAerodromes, aptByIcao, APTS, SOURCES, minimaCheck, xwWorst, airac, MODELS, PLEVELS, levelFor, cmpCells, metarTrend, tafBarHtml, tafHtml, favs, favAlertList, showAerodrome: (i) => showAerodrome(i),
+    metars, tafs, metHist, tafHours, layers, drawAerodromes, aptByIcao, APTS, SOURCES, minimaCheck, xwWorst, airac, MODELS, PLEVELS, levelFor, cmpCells, metarTrend, tafBarHtml, tafHtml, favs, drawFavs, favAlertList, showAerodrome: (i) => showAerodrome(i),
     get camStatus() { return camSt; },
     get vigilance() { return VIG; }, depOf: (la, lo) => (depAt(la, lo) || { properties: {} }).properties.n,
     showStack: (la, lo, t) => showStack(la, lo, t),

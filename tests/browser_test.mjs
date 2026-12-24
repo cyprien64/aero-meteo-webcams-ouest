@@ -137,6 +137,35 @@ async function run(name) {
         });
         e.forEach((x) => say(`écran Préparer ${w} px : ${x}`));
       }
+      for (const [w, h] of [[1440, 900], [390, 844]]) {   // écran Moi (redesign/moi.js) : rien ne déborde, une valeur absente est écrite, chaque enregistrement et chaque suppression touche la bonne donnée (pilote et vols inventés)
+        await prep.setViewportSize({ width: w, height: h }); await prep.waitForTimeout(400);
+        const e = await prep.evaluate(async () => {
+          const out = [], q = (s) => document.querySelector(s), wait = (n) => new Promise((r) => setTimeout(r, n)), vu = (x) => x.getClientRects().length > 0, lit = (k, d) => JSON.parse(localStorage.getItem('aww.' + k) || d);
+          const cles = ['prep2.pilots', 'prep2.form', 'prep2.hist', 'minima', 'theme', 'lastBackup'].map((k) => ['aww.' + k, localStorage.getItem('aww.' + k)]), ok = (c, t) => { if (!c) out.push(t); }, conf = window.AWW_confirm;
+          const clic = async (s) => { const b = q(`#aww-moi ${s}`); if (!b) { out.push(`bouton absent : ${s}`); return; } b.click(); await wait(150); }, tx = (k) => q(`#aww-moi [data-c=${k}]`).textContent;
+          const taille = (t) => { const S = q('#aww-moi'); ok(S.scrollWidth <= S.clientWidth + 1, `${t} : déborde en largeur, ${S.scrollWidth} px`);
+            [...S.querySelectorAll('*')].filter((x) => vu(x) && !x.children.length && x.textContent.trim()).forEach((x) => ok(parseFloat(getComputedStyle(x).fontSize) >= 11, `${t} : texte sous 11 px « ${x.textContent.slice(0, 20)} »`));
+            [...S.querySelectorAll('button, summary, input:not([type=checkbox])')].filter(vu).forEach((x) => ok(x.getBoundingClientRect().height >= 43.5, `${t} : cible sous 44 px « ${(x.textContent || x.name).slice(0, 20)} »`)); };
+          try {
+            cles.forEach(([k]) => localStorage.removeItem(k));
+            q('#aww-nav [data-rub=moi]').click(); for (let i = 0; i < 40 && (q('#aww-moi') || { hidden: true }).hidden; i++) await wait(250);
+            if (!q('#i-corps > *')) return ['écran absent'];
+            taille('vide'); ok(/Aucune sauvegarde/.test(tx('alerte')), 'absence de sauvegarde non signalée'); ok((tx('profil').match(/non indiqu/g) || []).length === 4 && /non vérifiée : carnet vide/.test(tx('profil')), 'profil vide : valeurs absentes non écrites'); ok((tx('mins').match(/non réglé/g) || []).length === 4, 'minimums vides non écrits');
+            await clic('[data-a=profil]'); taille('saisie'); const f = q('#aww-moi form'); f.nom.value = 'Pilote Exemple'; f.med.value = '2020-01-31'; f.requestSubmit(); await wait(150);
+            ok((lit('prep2.pilots', '{}')['Pilote Exemple'] || {}).med === '2020-01-31' && lit('prep2.form', '{}').pil === 'Pilote Exemple', 'profil non enregistré'); ok(/expirée depuis le 31\/01\/2020/.test(tx('profil')), 'certificat médical expiré non signalé');
+            await clic('[data-a=carnet]'); const c = q('#aww-moi form'); c.n.value = '2'; c.requestSubmit(); await wait(150); ok(/2 atterrissages[^.]*3 requis/.test(tx('profil')), 'carnet : 2 atterrissages non comptés ou manque non dit');
+            await clic('[data-a=profil]'); const g = q('#aww-moi form'); g.nom.value = 'Autre Exemple'; g.requestSubmit(); await wait(150); const P = lit('prep2.pilots', '{}'); ok(Object.keys(P).join() === 'Autre Exemple' && (P['Autre Exemple'].log || []).length === 1, 'profil renommé : carnet perdu');
+            await clic('[data-a=mins]'); const m = q('#aww-moi form'); m.ceil.value = '1500'; m.requestSubmit(); await wait(150); ok(lit('minima', '{}').ceil === 1500 && lit('minima', '{}').xw === '', 'minimums non enregistrés');
+            localStorage.setItem('aww.prep2.hist', JSON.stringify([1, 2, 3].map((id) => ({ id, at: Date.now(), title: `LFBP → LFB${'ZTD'[id - 1]}`, reg: 'F-TEST', dep: new Date().toISOString(), form: {}, files: ['a.pdf'] })))); await clic('[data-a=theme][data-id=""]');
+            ok(localStorage.getItem('aww.theme') === null, 'thème Auto : un choix reste enregistré');
+            window.AWW_confirm = async () => false; await clic('[data-a=oter][data-id="2"]'); ok(lit('prep2.hist', '[]').length === 3, 'préparation supprimée malgré « Annuler »');
+            window.AWW_confirm = async () => true; await clic('[data-a=oter][data-id="2"]'); await wait(200); ok(lit('prep2.hist', '[]').map((x) => x.id).join() === '1,3', 'suppression : mauvaise préparation retirée'); taille('rempli');
+          } finally { window.AWW_confirm = conf; cles.forEach(([k, v]) => { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); }); window.AWW_theme.set(window.AWW_theme.choix()); }
+          q('#aww-nav [data-rub=preparer]').click(); await wait(300); ok(q('#aww-moi').hidden && document.body.classList.contains('aww-resultat'), '« Préparer » ne ramène pas au résultat');
+          return [...new Set(out)];
+        });
+        e.forEach((x) => say(`écran Moi ${w} px : ${x}`));
+      }
       for (const [w, h] of [[1440, 900], [390, 844]]) {   // écran Météo (redesign/meteo.js) : quatre onglets, rien ne déborde, une donnée absente ou ancienne est écrite et perd sa couleur
         await prep.setViewportSize({ width: w, height: h }); await prep.waitForTimeout(400);
         const e = await prep.evaluate(async () => {

@@ -5,7 +5,8 @@
   const apply = () => { root.dataset.theme = saved() || (mq.matches ? 'dark' : 'light'); document.dispatchEvent(new Event('aww-theme')); };
   apply();
   if (mq.addEventListener) mq.addEventListener('change', apply);
-  window.AWW_theme = { toggle() { const n = root.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('aww.theme', n); } catch (e) { /* stockage bloqué */ } root.dataset.theme = n; document.dispatchEvent(new Event('aww-theme')); } };
+  window.AWW_theme = { choix: () => saved() || '', set(t) { try { if (t) localStorage.setItem('aww.theme', t); else localStorage.removeItem('aww.theme'); } catch (e) { /* stockage bloqué */ } apply(); if (t) root.dataset.theme = t; },   // '' = auto : suit l'appareil
+    toggle() { const n = root.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('aww.theme', n); } catch (e) { /* stockage bloqué */ } root.dataset.theme = n; document.dispatchEvent(new Event('aww-theme')); } };
 })();
 /* Graphisme : l'ancien (legacy) par défaut, le nouveau (redesign, refonte #80) sur demande. ?skin=redesign|legacy le choisit et l'enregistre (aww.skin) ; html[data-skin] le dit au CSS. */
 (function () {

@@ -170,8 +170,7 @@
   console.assert(tafAt({ rawTAF: 'TAF LFBO 121455Z 1214/1318 27010KT 9999 BKN020 BECMG 1300/1302 0800 FG', validTimeFrom: Date.UTC(2026, 10, 12, 14) / 1000, validTimeTo: Date.UTC(2026, 10, 13, 18) / 1000 }, new Date(Date.UTC(2026, 10, 13, 10))).bad.length === 1, 'tafAt BECMG persistant');
 
   // ---------- NOTAM de fermeture (terrain QFALC, piste QMRLC, ou texte « AD/RWY … CLSD / FERME »)
-  const isClosure = (n) => /^(FA|MR)LC$/.test(n.q || '') || (!/^MX/.test(n.q || '') && /\b(AD|RWY|AERODROME|PISTE)\b/i.test(n.e || '') && /\b(CLSD|CLOSED|FERMEE?|FERMÉE?)\b/i.test(n.e || ''));
-  const notamAt = (n, when) => { const a = Date.parse(n.from), z = Date.parse(n.to), t = when.getTime(); return !(a > t + 1800e3) && !(z < t - 1800e3); };
+  const { isClosure, notamAt, isSummer, atsHours, hoursCheck, outsideHours, adwxHourly } = window.AWW_outils;   // outils-vol.js, chargé juste avant : partagé avec la carte du nouveau graphisme
 
   // ---------- horaires ATS publiés (VAC, rubrique ATS) : fenêtre la plus large de la saison, ignorée si H24 ou introuvable
   // fuseau de l'appareil différent de Paris (tablette en UTC, téléphone à l'étranger) : toutes les « heures locales » saisies seraient décalées
@@ -179,121 +178,6 @@
   const tzMismatch = (d = new Date()) => d.getTimezoneOffset() !== parisOffset(d);
   console.assert(parisOffset(new Date(Date.UTC(2026, 0, 15))) === -60 && parisOffset(new Date(Date.UTC(2026, 6, 15))) === -120, 'parisOffset');
   const tzWarn = () => (tzMismatch() ? `L'appareil n'est pas à l'heure de Paris (fuseau UTC${-new Date().getTimezoneOffset() >= 0 ? '+' : ''}${-new Date().getTimezoneOffset() / 60}) : les heures « locales » saisies et affichées sont celles de l'appareil, pas celles de la France.` : '');
-  const isSummer = (d) => /\+2/.test(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', timeZoneName: 'shortOffset' }).format(d));
-  console.assert(isSummer(new Date(Date.UTC(2026, 6, 1))) && !isSummer(new Date(Date.UTC(2026, 0, 1))), 'isSummer');
-  function atsHours(v) {
-    const txt = (v && v.infos) || '', blk = (txt.split(/Location :1 -/)[1] || '').split(/ATS :2 -/)[0];
-    if (!blk || /\bH\s?24\b/.test(blk)) return null;
-    return { blk, shift: /HOR ETE : -1HR/.test(txt), ppr: /PPR/.test(blk) };
-  }
-  function outsideHoursWide(v, when) {   // ancien calcul (plage la plus large de la saison) : secours si le texte n'est pas compris par jour
-    const h = atsHours(v); if (!h) return null;
-    const summer = isSummer(when), lines = h.blk.split('\n').filter((l) => !/^MIL\b/.test(l.trim()));
-    const seasonal = lines.some((l) => /^(ETE|HIV)\b/.test(l.trim()));
-    const use = seasonal ? lines.filter((l) => l.trim().startsWith(summer ? 'ETE' : 'HIV')) : lines;
-    const rg = use.flatMap((l) => [...l.matchAll(/\b([0-2]\d)([0-5]\d)-([0-2]\d)([0-5]\d)\b/g)].map((m) => [+m[1] * 60 + +m[2], +m[3] * 60 + +m[4]]));
-    if (!rg.length) return null;
-    const off = !seasonal && h.shift && summer ? -60 : 0, lo = Math.min(...rg.map((r) => r[0])) + off, hi = Math.max(...rg.map((r) => r[1])) + off;
-    const t = when.getUTCHours() * 60 + when.getUTCMinutes(), hm = (x) => `${pad(Math.floor(x / 60))}${pad(x % 60)}`;
-    return t < lo || t > hi ? { win: `${hm(lo)}-${hm(hi)} UTC`, ppr: h.ppr, wide: true } : null;
-  }
-
-  // ---------- horaires selon le jour : LUN-VEN / SAM, DIM et JF / sauf JF / non assuré / du 15/04 au 15/09 / 01/01 et 25/12 fermé
-  // jours fériés français (fixes + Pâques, Ascension, Pentecôte) -> Set de 'MM-DD'
-  function frHolidays(y) {
-    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30,
-      i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
-    const easter = Date.UTC(y, mo - 1, da), md = (t) => new Date(t).toISOString().slice(5, 10);
-    return new Set(['01-01', '05-01', '05-08', '07-14', '08-15', '11-01', '11-11', '12-25', md(easter + 864e5), md(easter + 39 * 864e5), md(easter + 50 * 864e5)]);
-  }
-  console.assert(frHolidays(2026).has('04-06') && frHolidays(2026).has('05-14') && frHolidays(2026).has('05-25') && frHolidays(2027).has('03-29') && !frHolidays(2026).has('04-05'), 'frHolidays (Pâques 2026 = 5 avril, 2027 = 28 mars)');
-  const DAY_RE = /\b(LUN|MAR|MER|JEU|VEN|SAM|DIM|MON|TUE|WED|THU|FRI|SAT|SUN)\b(?:\s*-\s*\b(LUN|MAR|MER|JEU|VEN|SAM|DIM|MON|TUE|WED|THU|FRI|SAT|SUN)\b)?/g;
-  const dayIdx = (t) => { const i = ['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM', 'DIM'].indexOf(t); return i >= 0 ? i : ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'].indexOf(t); };
-  function daysIn(txt) {   // 0 = lundi … 6 = dimanche, 7 = jour férié
-    const out = new Set(), core = txt.replace(/(sauf|except)\s+(public\s+)?(JF|HOL)\b/gi, '');
-    for (const m of core.matchAll(DAY_RE)) { const a = dayIdx(m[1]), b = m[2] ? dayIdx(m[2]) : a; for (let k = a; ; k = (k + 1) % 7) { out.add(k); if (k === b) break; } }
-    if (/\b(JF|HOL)\b/.test(core)) out.add(7);
-    return out;
-  }
-  console.assert([...daysIn('SAM, DIM et JF / SAT, SUN and HOL')].sort().join() === '5,6,7' && [...daysIn('LUN-VEN sauf JF')].sort().join() === '0,1,2,3,4' && [...daysIn('VEN-LUN')].sort().join() === '0,4,5,6', 'daysIn');
-  // texte ATS -> { R: {jour: [[début, fin] min UTC]}, C: {jour: 'fermé' | 'PPR'}, shut: Set 'MM-DD', any } pour la date « when »
-  // « ETE / SUM : … HIV / WIN : … » sur une ligne : ne garder que la saison de « when » (null = ligne de l'autre saison) ; « (ETE : -1 HR) » ignoré
-  function seasonPart(line, summer) {
-    const iE = line.search(/\b(?:ETE|SUM)\b[^:()]{0,8}:(?!\s*-\s*1)/), iH = line.search(/\b(?:HIV|WIN)\b[^:()]{0,8}:(?!\s*-\s*1)/);
-    if (iE < 0 && iH < 0) return line;
-    if (iE >= 0 && iH >= 0) return summer ? line.slice(iE, iH > iE ? iH : undefined) : line.slice(iH, iE > iH ? iE : undefined);
-    return iE >= 0 ? (summer ? line.slice(iE) : null) : (summer ? null : line.slice(iH));
-  }
-  console.assert(seasonPart('AFIS : ETE / SUM : VEN-DIM : 0800-1000', false) === null && seasonPart(' HIV / WIN : SAM-DIM : 1200-1530.', false).startsWith('HIV')
-    && seasonPart('ETE / SUM : 0700-1600, HIV / WIN : 0800-1600.', true) === 'ETE / SUM : 0700-1600, ' && seasonPart('HOR : 0400-2200 (ETE / SUM : -1 HR)', true) === 'HOR : 0400-2200 (ETE / SUM : -1 HR)', 'seasonPart');
-  function hoursByDay(blk, when) {
-    const R = {}, C = {}, shut = new Set(), md = when.toISOString().slice(5, 10), mdv = (x) => x.slice(3, 5) + '-' + x.slice(0, 2);
-    const closedRe = /non assuré|not provided|fermé|closed/i, SEG = /(?<=\d{4}\s*)[,;.]?\s*(?=(?:LUN|MAR|MER|JEU|VEN|SAM|DIM|MON|TUE|WED|THU|FRI|SAT|SUN)\b)/;
-    let inPeriod = true, any = false;
-    for (const raw of blk.split('\n')) {
-      const line = (seasonPart(raw, isSummer(when)) || '').trim(); if (!line || /^MIL\b|\b(TEL|FAX|E-?mail)\b|bureau|office hours/i.test(line)) continue;
-      const per = line.match(/du (\d\d\/\d\d) au (\d\d\/\d\d)/);
-      if (per) { const a = mdv(per[1]), b = mdv(per[2]); inPeriod = a <= b ? md >= a && md <= b : md >= a || md <= b; }
-      if (!inPeriod) continue;
-      const paren = [...line.matchAll(/\(([^)]*)\)/g)].map((m) => m[1]);
-      let lastDays = new Set();
-      // « LUN-VEN : 0700-1700, SAM-DIM et JF : 0800-1100 » : un segment par groupe de jours placé après des heures
-      for (const seg of line.replace(/\([^)]*\)/g, ' ').split(SEG)) {
-        const times = [...seg.matchAll(/\b([0-2]\d)([0-5]\d)\s*-\s*([0-2]\d)([0-5]\d)\b/g)].map((m) => [+m[1] * 60 + +m[2], +m[3] * 60 + +m[4]]);
-        const dates = [...seg.matchAll(/\b(\d\d)\/(\d\d)\b/g)];
-        if (!times.length && dates.length && closedRe.test(seg) && !per) { dates.forEach((m) => shut.add(`${m[2]}-${m[1]}`)); any = true; continue; }
-        let days = daysIn(per ? seg.split(':').slice(1).join(':') : seg);
-        if (!days.size && times.length) days = new Set([0, 1, 2, 3, 4, 5, 6, 7]);
-        if (!days.size) continue;
-        any = true; lastDays = days;
-        if (times.length) days.forEach((d) => { if (!C[d]) (R[d] = R[d] || []).push(...times); });
-        else if (closedRe.test(seg)) days.forEach((d) => { C[d] = 'fermé'; delete R[d]; });
-        else if (/PPR|sur demande|on request|O\/R/i.test(seg)) days.forEach((d) => { if (!R[d]) C[d] = 'sur PPR'; });
-      }
-      // « (HIV / WIN , JF / public HOL : non assuré) » : jours entre parenthèses fermés ; HIV en hiver -> les jours de la ligne aussi
-      for (const p of paren) if (closedRe.test(p)) {
-        const pd = daysIn(p); if (/\b(HIV|WIN)\b/.test(p) && !isSummer(when)) lastDays.forEach((d) => pd.add(d));
-        pd.forEach((d) => { C[d] = 'fermé'; delete R[d]; });
-      }
-    }
-    return { R, C, shut, any };
-  }
-  const LBL_DAY = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche', 'jour férié'];
-  // texte d'horaires -> null si « when » est dedans, sinon { win, ppr, day, closed } ; undefined si le texte n'est pas compris par jour
-  function hoursCheck(blk, shift, when, ppr = false) {
-    const P = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', weekday: 'short', month: '2-digit', day: '2-digit' }).formatToParts(when), get = (t) => (P.find((x) => x.type === t) || {}).value;
-    const wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(get('weekday')), mdd = `${get('month')}-${get('day')}`, hol = frHolidays(when.getUTCFullYear()).has(mdd);
-    const D = hoursByDay(blk, when); if (!D.any) return undefined;
-    const cls = hol && (D.R[7] || D.C[7]) ? 7 : wd, label = hol ? `${LBL_DAY[7]} (${LBL_DAY[wd]})` : LBL_DAY[wd];
-    if (D.shut.has(mdd)) return { win: `fermé le ${mdd.slice(3)}/${mdd.slice(0, 2)}`, ppr: false, day: label, closed: true };
-    if (D.C[cls]) return { win: `${D.C[cls]} le ${label}`, ppr: D.C[cls] === 'sur PPR', day: label, closed: D.C[cls] === 'fermé' };
-    const rg = D.R[cls] || (cls === 7 ? D.R[wd] : null);
-    if (!rg) return undefined;
-    const off = shift && isSummer(when) ? -60 : 0, t = when.getUTCHours() * 60 + when.getUTCMinutes(), hm = (x) => `${pad(Math.floor(((x % 1440) + 1440) % 1440 / 60))}${pad(((x % 60) + 60) % 60)}`;
-    const inside = rg.some(([a, b]) => (b >= a ? t >= a + off && t <= b + off : t >= a + off || t <= b + off));
-    return inside ? null : { win: `${rg.map(([a, b]) => `${hm(a + off)}-${hm(b + off)}`).join(', ')} UTC le ${label}`, ppr, day: label };
-  }
-  function outsideHours(v, when) {
-    const h = atsHours(v); if (!h) return null;
-    if (/^\s*HX\b/.test(h.blk)) return { win: 'horaires irréguliers (HX), se renseigner', ppr: true, day: '' };
-    const r = hoursCheck(h.blk, h.shift, when, h.ppr);
-    return r === undefined ? outsideHoursWide(v, when) : r;
-  }
-  console.assert((() => {
-    const V = (blk) => ({ infos: `Location :1 -\n${blk}\nATS :2 -` }), at = (iso) => new Date(iso);
-    const ba = V('LUN-VEN : 0700-1700, SAM-DIM et JF : 0800-1100 1215-1700.\nMON-FRI : 0700-1700, SAT-SUN and public HOL: 0800-1100 1215-1700.');
-    const ci = V('LUN-JEU / MON-THU : 0700-1700.\nVEN / FRI : 0700-1100, 1300-1700.\nSAM et DIM / SAT and SUN : 1300-1700 (HIV / WIN , JF / public HOL : non assuré / not provided).');
-    const dh = V('AFIS - LUN-VEN / MON-FRI : 0830-1100, 1300-1630 sauf JF / except public HOL.\nSAM, DIM et JF : assuré uniquement avec PPR le jour ouvrable précédent avant 1500.');
-    const ch = V('AFIS du 15/04 au 15/09 / from 15 APR to 15 SEP : LUN-DIM / MON-SUN : 0800-1800,\ndu 16/09 au 14/04 / from 16 SEP to 14 APR : LUN-VEN / MON-FRI : 0800-1100, 1315-1600,\nSAM, DIM et JF / SAT, SUN and HOL : 0800-1130, 1245-1600.\n01/01 et 25/12 AFIS fermé / 01 JAN and 25 DEC AFIS closed.');
-    return !outsideHours(ba, at('2026-11-25T07:30Z')) && outsideHours(ba, at('2026-11-29T07:30Z'))   // mercredi 0730 ouvert, dimanche 0730 fermé
-      && outsideHours(ba, at('2026-11-29T11:30Z')) && !outsideHours(ba, at('2026-11-29T13:00Z'))   // pause de midi le dimanche
-      && outsideHours(ci, at('2026-11-28T14:00Z')).closed && !outsideHours(ci, at('2026-06-27T14:00Z'))   // samedi : fermé l'hiver, ouvert l'été
-      && outsideHours(ci, at('2026-07-14T09:00Z')).closed && !outsideHours(ci, at('2026-07-15T09:00Z'))   // 14 juillet (mardi) fermé, lendemain ouvert
-      && outsideHours(dh, at('2026-11-28T10:00Z')).ppr && !outsideHours(dh, at('2026-11-27T10:00Z')) && outsideHours(dh, at('2026-11-11T10:00Z')).ppr   // samedi et 11 novembre : PPR
-      && outsideHours(V(' AFIS : ETE / SUM : VEN-DIM/ FRI-SUN : 0800-1000 ; 1130-1630,\n HIV / WIN : SAM-DIM/ SAT-SUN : 1200-1530.'), at('2026-11-28T09:00Z'))   // LFNB : samedi d'hiver 9 h fermé
-      && !outsideHours(V(' AFIS : ETE / SUM : VEN-DIM/ FRI-SUN : 0800-1000 ; 1130-1630,\n HIV / WIN : SAM-DIM/ SAT-SUN : 1200-1530.'), at('2026-07-04T09:00Z'))   // samedi d'été 9 h ouvert
-      && !outsideHours(ch, at('2026-07-05T17:00Z')) && outsideHours(ch, at('2026-11-29T12:00Z')) && !outsideHours(ch, at('2026-11-29T13:00Z')) && outsideHours(ch, at('2026-12-25T10:00Z')).closed;
-  })(), 'outsideHours par jour (LFBA, LFCI, LFDH, LFCH)');
   // ---------- carburant à une heure donnée (rubrique « Carburant / Fuel » de la VAC) : automate, horaires par jour / saison, O/R
   const MON = { JAN: '01', FEB: '02', MAR: '03', APR: '04', MAY: '05', JUN: '06', JUL: '07', AUG: '08', SEP: '09', OCT: '10', NOV: '11', DEC: '12' };
   function fuelSection(v) { const m = /Carburants? \/ Fuel([\s\S]*?)(?:AVT :10|RFFS :11|$)/.exec((v && v.infos) || ''); return m ? m[1] : ''; }
@@ -511,16 +395,6 @@
       .then(() => store.keys()).then((k) => k.length > 200 && Promise.all(k.slice(0, k.length - 200).map((x) => store.delete(x)))).catch(() => {});
     return omSeen(url, j, now, false);
   }
-  // prévision horaire des terrains publiée par la collecte GitHub (adwx.json, toutes les 3 h) : même forme qu'une réponse Open-Meteo,
-  // pour ne demander à Open-Meteo que les points propres à la route (le quota est par connexion)
-  function adwxHourly(file, id) {
-    const d = file && file.data && file.data[id]; if (!d) return null;
-    const t0 = Date.parse(file.start + 'Z'), h = { time: d[0].map((_, k) => new Date(t0 + k * 36e5).toISOString().slice(0, 13) + ':00') };
-    file.vars.forEach((v, i) => { if (v === 'visibility_hm') h.visibility = d[i].map((x) => (x == null ? null : x * 100)); else h[v] = d[i]; });   // visibilité publiée en hectomètres (fichier allégé)
-    return h;
-  }
-  console.assert(adwxHourly({ start: '2026-11-26T00:00', vars: ['visibility_hm'], data: { LFBP: [[95, null]] } }, 'LFBP').visibility.join() === '9500,', 'adwxHourly visibility_hm');
-  console.assert((() => { const h = adwxHourly({ start: '2026-11-26T00:00', vars: ['temperature_2m', 'cape'], data: { LFBP: [[5, 6], [0, 10]] } }, 'LFBP'); return h.time[1] === '2026-11-26T01:00' && h.cape[1] === 10 && h.temperature_2m[0] === 5; })(), 'adwxHourly');
   // série du terrain si elle couvre toutes les heures demandées (sinon null : Open-Meteo)
   const adH = (id, ...ts) => { const h = adwxHourly(ADWX, id); return h && ts.every((t) => h.time.includes(roundHour(new Date(t)))) ? h : null; };
   // ---------- météo de secours quand Open-Meteo refuse cette connexion (limite atteinte, panne) : prévision des terrains publiée
@@ -3643,6 +3517,10 @@
   }
   console.assert(whyShort(['nuages bas ~1200 ft sol', 'base ~1600 ft < croisière', 'nuages bas ~1600 ft sol', 'plafond ~800 ft sol', 'base ~1400 ft < croisière', 'visi 6.5 km', 'visi 4.2 km']).join('|') === 'plafond ~800 ft sol|visi 4.2 km|base ~1400 ft < croisière'
     && whyShort(['rafales 25 kt', 'rafales 31 kt', 'météo inconnue']).join('|') === 'rafales 31 kt|météo inconnue' && whyShort([]).length === 0, 'whyShort');
+  // points déjà reçus d'Open-Meteo pour « Où voler ? » (30 min, comme omCache) : changer l'heure, la durée ou un minimum ne redemande que les points nouveaux (#83)
+  const wherePts = new Map(), whereKey = (p, days) => `${p[0].toFixed(3)},${p[1].toFixed(3)}|${days[0]}|${days[days.length - 1]}`;
+  const whereSort = (idx, key, now) => { const vus = [], neufs = []; idx.forEach((i) => { const c = wherePts.get(key(i)); (c && now - c.t < OM_TTL ? vus : neufs).push(i); }); return [vus, neufs]; };
+  console.assert((() => { wherePts.set('a', { t: 1000 }); wherePts.set('b', { t: 1000 - OM_TTL }); const r = JSON.stringify(whereSort([0, 1, 2], (i) => 'abc'[i], 2000)); wherePts.clear(); return r === '[[0],[1,2]]'; })(), 'whereSort : seuls les points absents ou de plus de 30 min sont redemandés');
   async function whereToFly(f, maxMin, say) {
     const a0 = A.aptByIcao[f.dep]; if (!a0) throw new Error('Indique un terrain de départ connu.');
     const depT = new Date(f.time); if (isNaN(depT)) throw new Error('Heure de départ invalide.');
@@ -3660,14 +3538,18 @@
     const lvl = (h, k, elevFt) => wxLevel({ T: h.temperature_2m[k], Td: h.dew_point_2m[k], low: h.cloud_cover_low[k], vis: h.visibility[k], rr: h.precipitation[k], wc: h.weather_code[k], gust: h.wind_gusts_10m[k], wspd: (h.wind_speed_10m || [])[k], wdir: (h.wind_direction_10m || [])[k], elevFt }, f.ft);
     pts.forEach((x, i) => { const h = x.ad && adH(x.ad.icao, x.at); if (h) W[i] = lvl(h, h.time.indexOf(roundHour(x.at)), +x.ad.elev || 0); else rest.push(i); });
     const days = [...new Set(pts.map((x) => x.at.toISOString().slice(0, 10)))].sort();
-    for (let i = 0; i < rest.length; i += 100) {
-      const ch = rest.slice(i, i + 100).map((k) => pts[k]);
-      let d = await omFetch(`https://api.open-meteo.com/v1/forecast?latitude=${ch.map((x) => x.p[0].toFixed(3)).join(',')}&longitude=${ch.map((x) => x.p[1].toFixed(3)).join(',')}`
-        + `&hourly=temperature_2m,dew_point_2m,cloud_cover_low,visibility,precipitation,weather_code,wind_gusts_10m,wind_speed_10m,wind_direction_10m&wind_speed_unit=kn&timezone=UTC&start_date=${days[0]}&end_date=${days[days.length - 1]}`).catch(() => null);
+    const cle = (k) => whereKey(pts[k].p, days), pose = (k, c) => { W[k] = lvl(c.h, c.h.time.indexOf(roundHour(pts[k].at)), c.elevFt); }, [vus, neufs] = whereSort(rest, cle, Date.now());
+    vus.forEach((k) => { const c = wherePts.get(cle(k)); omSeen('', null, c.t, false); pose(k, c); });   // l'âge de la prévision reste celui de sa réception
+    for (let i = 0; i < neufs.length; i += 100) {
+      const ch = neufs.slice(i, i + 100).map((k) => pts[k]);
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${ch.map((x) => x.p[0].toFixed(3)).join(',')}&longitude=${ch.map((x) => x.p[1].toFixed(3)).join(',')}`
+        + `&hourly=temperature_2m,dew_point_2m,cloud_cover_low,visibility,precipitation,weather_code,wind_gusts_10m,wind_speed_10m,wind_direction_10m&wind_speed_unit=kn&timezone=UTC&start_date=${days[0]}&end_date=${days[days.length - 1]}`;
+      let d = await omFetch(url).catch(() => null);
       // secours : terrain publié le plus proche (40 NM), sinon « météo inconnue » comptée comme marginale
-      if (!d) { ch.forEach((x, j) => { const n = adNear(x.p, x.at, 40); W[rest[i + j]] = n ? lvl(n.h, n.k, n.elevFt) : { level: 1, unknown: true, why: ['météo inconnue (service météo indisponible)'] }; }); continue; }
+      if (!d) { ch.forEach((x, j) => { const n = adNear(x.p, x.at, 40); W[neufs[i + j]] = n ? lvl(n.h, n.k, n.elevFt) : { level: 1, unknown: true, why: ['météo inconnue (service météo indisponible)'] }; }); continue; }
       if (!Array.isArray(d)) d = [d];
-      ch.forEach((x, j) => { const h = d[j].hourly; W[rest[i + j]] = lvl(h, h.time.indexOf(roundHour(x.at)), Math.round((d[j].elevation || 0) * 3.281)); });
+      const t = (omCache.get(url) || { t: Date.now() }).t; if (wherePts.size > 600) wherePts.clear();
+      ch.forEach((x, j) => { const k = neufs[i + j], c = { h: d[j].hourly, elevFt: Math.round((d[j].elevation || 0) * 3.281), t }; if (c.h.visibility.some((v) => v != null)) wherePts.set(cle(k), c); pose(k, c); });   // prévision vide : jamais gardée, redemandée à la recherche suivante
     }
     const pz = ((ZONES && ZONES.data) || []).filter((z) => z.type === 'P' && (parseAlt(z.lower) ?? 0) < f.ft);
     const mins = A.store.get('minima', {}), minsSet = ['ceil', 'vis', 'wind', 'xw'].some((k) => mins[k] !== '' && mins[k] != null);
@@ -4831,7 +4713,7 @@
   // après tous les fichiers de la préparation, dont les écrans du nouveau graphisme : ouvert trop tôt, le vol partagé gardait l'ancien formulaire
   setTimeout(() => { if (window.AWW_loadPrep) window.AWW_loadPrep().then(openShared, openShared); else openShared(); }, 300);
 
-  A.prepCalc = { legsPlan, climbExtra, massBalance, fuelLines, outsideHours, fuelAt };   // pour le vol de référence de tests/test_site.js
+  A.prepCalc = { legsPlan, climbExtra, massBalance, fuelLines, outsideHours, fuelAt, whereOublie: () => wherePts.clear() };   // pour le vol de référence de tests/test_site.js
   // outils repris par prep-coupes.js, prep-envol.js et prep-docs.js (chargés juste après) ; VAC est chargé plus tard, d'où une fonction
   Object.assign(PV, {
     adCheck, avecAvion, cgSvg, finalRes, massBalance, nightAt, recentAlerts, redo, rwyLength, localInput, shiftDay,   // redesign/preparer.js, redesign/ou.js

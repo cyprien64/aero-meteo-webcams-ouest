@@ -850,23 +850,26 @@
     for (i++; i < toks.length && toks[i] !== 'RMK'; i++) {
       const t = toks[i]; let r;
       if (/^(BECMG|TEMPO|PROB\d\d)$/.test(t)) { if (t === 'TEMPO' && g.k === 'T' && !g.t) continue; groups.push(g); g = { k: t === 'BECMG' ? 'B' : 'T', toks: [] }; continue; }
-      if ((r = /^FM(\d\d)(\d\d)\d\d$/.exec(t))) { groups.push(g); g = { k: 'B', t: [at(r[1], r[2]), v1], toks: [] }; continue; }
+      if ((r = /^FM(\d\d)(\d\d)\d\d$/.exec(t))) { groups.push(g); g = { k: 'B', fm: true, t: [at(r[1], r[2]), v1], toks: [] }; continue; }
       if (!g.t && span(t)) { g.t = span(t); continue; }
       g.toks.push(t);
     }
     groups.push(g);
+    // p : pluie, neige, averses, orage écrits dans le TAF à cette heure (« NSW » ou FM les effacent) ; vide ne veut pas dire « sec »
+    const eau = (x) => x.toks.filter((t) => /^(?:[-+]|VC)?(?:[A-Z]{2}){0,2}(?:DZ|RA|SN|SG|PL|GR|GS|UP|TS|SH)(?:[A-Z]{2}){0,2}$/.test(t));
     const out = [];
     for (let h = v0; h < v1 && out.length < 36; h += 36e5) {
-      let s = { vis: 10, ceil: 99999 }, w = null;
-      for (const x of groups) if (x.t && x.k === 'B' && h >= x.t[0]) s = read(x.toks, s);   // état de base à cette heure, puis TEMPO / PROB par-dessus
-      for (const x of groups) if (x.t && x.k === 'T' && h >= x.t[0] && h < x.t[1]) { const c = cat(read(x.toks, s)); if (!w || RANK[c] > RANK[w]) w = c; }
-      const c = cat(s); out.push({ h, c, t: w && RANK[w] > RANK[c] ? w : null });
+      let s = { vis: 10, ceil: 99999 }, w = null, p = [];
+      for (const x of groups) if (x.t && x.k === 'B' && h >= x.t[0]) { s = read(x.toks, s); const e = eau(x); if (e.length || x.fm || x.toks.includes('NSW')) p = e; }   // état de base à cette heure, puis TEMPO / PROB par-dessus
+      for (const x of groups) if (x.t && x.k === 'T' && h >= x.t[0] && h < x.t[1]) { const c = cat(read(x.toks, s)); if (!w || RANK[c] > RANK[w]) w = c; p = p.concat(eau(x)); }
+      const c = cat(s); out.push({ h, c, t: w && RANK[w] > RANK[c] ? w : null, p: [...new Set(p)].join(' ') });
     }
     return out;
   }
   {
     const H = tafHours('TAF LFBP 171100Z 1712/1812 24010KT 9999 SCT030 BECMG 1714/1716 27015G25KT TEMPO 1718/1722 4000 SHRA BKN012CB PROB30 TEMPO 1800/1806 0800 FG=', Date.UTC(2026, 11, 17, 11));
     console.assert(H.length === 24 && H[0].c === 'VFR' && !H[0].t && H[6].t === 'IFR' && !H[10].t && H[12].t === 'LIFR' && new Date(H[12].h).getUTCDate() === 18, 'tafHours', H);
+    console.assert(H[6].p === 'SHRA' && !H[0].p && !H[12].p && tafHours('TAF LFXX 171100Z 1712/1812 9999 -RA BKN030 BECMG 1714/1715 NSW TEMPO 1716/1717 TSRA FM171800 9999 FEW040=', Date.UTC(2026, 11, 17, 11)).map((x) => x.p).slice(0, 7).join('|') === '-RA|-RA|||TSRA||', 'tafHours : pluie');
     console.assert(tafHours('TAF LFXX 171100Z 1712/1812 VRB03KT 3000 BR OVC004 FM171800 25010KT 9999 FEW040=', Date.UTC(2026, 11, 17, 11)).map((x) => x.c).join('').startsWith('LIFR'.repeat(6) + 'VFR'), 'tafHours FM');
     console.assert(!tafHours('TAF LFXX 171100Z NIL=').length && !tafHours('TAF AMD LFXX 171500Z 1712/1812 CNL=').length, 'tafHours NIL / CNL');
     console.assert(tafHours('TAF KXXX 171100Z 1712/1714 24010KT 5SM BR OVC050', Date.UTC(2026, 11, 17, 11))[0].c === 'MVFR', 'tafHours 5SM');
@@ -1205,6 +1208,7 @@
       store.set('prep2.form', { ...store.get('prep2.form', {}), [k]: icao, [k === 'dep' ? 'exit' : 'entry']: undefined });
       $('#btn-prep').click();
     }));
+    if (window.AWW_fiche) window.AWW_fiche(icao);   // nouveau graphisme : fermeture par NOTAM et horaires du service en haut de la fiche (redesign/carte.js)
     detail.hidden = false;
     if (fly) map.flyTo([a.la, a.lo], Math.max(map.getZoom(), 9), { duration: .6 });
   }
@@ -1869,7 +1873,7 @@
       const col = z.type === 'P' ? skinCol('--aww-zone-p', '#e0105a') : z.type === 'D' ? skinCol('--aww-zone-d', '#ff8a00') : skinCol('--aww-zone-r', '#9c27b0');
       const tip = `<b>${esc(z.id)} ${esc(z.name)}</b><br>${esc(z.lower)} – ${esc(z.upper)}${slots ? `<br><b style="color:#ff6b6b">RTBA active aujourd'hui : ${esc(slots.join(', '))} UTC</b>` : ''}<br><span style="opacity:.75">${esc((z.rmk || '').slice(0, 180))}</span><br><span style="opacity:.7">Clic : espaces superposés ici et règles</span>`;
       if (z.rtba && slots) L.polygon(z.poly, { color: skinCol('--aww-rtba-trait', '#c4001a'), weight: 3, fillColor: skinCol('--aww-rtba', '#ff3b30'), fillOpacity: .3 }).bindTooltip(tip, { className: 'tip', sticky: true }).on('click', stackOnClick).addTo(layers.rtba);
-      L.polygon(z.poly, { smoothFactor: 1.5, color: darken(col, .25), weight: 2, fillColor: col, fillOpacity: z.type === 'P' ? .3 : .14 }).bindTooltip(tip, { className: 'tip', sticky: true }).on('click', stackOnClick).addTo(layers.zones);
+      L.polygon(z.poly, { zone: z, smoothFactor: 1.5, color: darken(col, .25), weight: 2, fillColor: col, fillOpacity: z.type === 'P' ? .3 : .14 }).bindTooltip(tip, { className: 'tip', sticky: true }).on('click', stackOnClick).addTo(layers.zones);
     }
     for (const [ad, pts] of Object.entries(AIR.vfr)) {
       for (const p of pts) {
@@ -2087,7 +2091,7 @@
     get camStatus() { return camSt; },
     get vigilance() { return VIG; }, depOf: (la, lo) => (depAt(la, lo) || { properties: {} }).properties.n,
     showStack: (la, lo, t) => showStack(la, lo, t),
-    get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,
+    get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, loadNotamAd, rtbaToday, vacOf: (icao) => VACD[icao] || null, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,
     showPanel(title, html) { showList(title, html); },
     detailBody, detail, store, highlight,
     setPickOff(v) { pickOff = v; },

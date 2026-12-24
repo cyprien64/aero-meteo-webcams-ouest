@@ -60,7 +60,7 @@
       .sort((p, q) => A.distKm(+a.la, +a.lo, p.la, p.lo) - A.distKm(+a.la, +a.lo, q.la, q.lo))[0];
     if (!near) return '';
     const im = ((st.imgs || {})[near.img]) || {}, lm = im.lm ? Date.parse(im.lm) : null, old = near.frozen || near.oldPreview;
-    const when = lm ? `image de ${new Date(lm).toISOString().slice(11, 16)} UTC le ${new Date(lm).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} (contrôle de la collecte)` : 'heure de l\'image inconnue';
+    const when = lm ? `image de ${new Date(lm).toISOString().slice(11, 16)} UTC le ${new Date(lm).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })} (contrôle de la collecte)` : 'heure de l\'image inconnue';
     return `<figure class="dash-cam"><a href="${esc(near.u)}" target="_blank" rel="noopener"><img loading="lazy" alt="${esc(near.n)}" src="${esc(near.img)}"></a>
       <figcaption>${dot(old ? 'bad' : lm && Date.now() - lm > 3 * 36e5 ? 'mid' : lm ? 'ok' : 'mid', old ? 'image figée' : 'webcam')} ${esc(near.n)} · ${esc(when)}</figcaption></figure>`;
   }

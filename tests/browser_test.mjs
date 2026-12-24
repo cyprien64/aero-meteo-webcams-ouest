@@ -106,13 +106,14 @@ async function run(name) {
     const court = await prep.evaluate(async () => {
       document.querySelector('#pf-pdf').click(); const d = document.querySelector('#pf-pdfchoix'), vals = d && [...d.querySelectorAll('button')].map((x) => x.value).join(); if (d) d.close('');
       if (vals !== 'pdf-court,pdf,') return `choix court / complet : ${vals}`;
-      const P = window.AWW.prep, b0 = window.AWW_LASTTRIP[0], b = { ...b0, mb: { ...b0.mb, mass: 5000 }, depInfo: { ...b0.depInfo, m: null } };
+      const P = window.AWW.prep, b0 = window.AWW_LASTTRIP[0], b = { ...b0, mb: { ...b0.mb, mass: 5000 }, depInfo: { ...b0.depInfo, m: null }, zones: [...b0.zones, { z: { id: 'R 999', name: 'ESSAI', type: 'R', lower: 'SFC', upper: '3000ft AMSL', poly: b0.pts }, d: 0, crossed: true, below: true, gap: 0, act: { st: 'activable', why: 'activation par NOTAM' } }] };
       const lire = async (o) => { const t = new TextDecoder('latin1').decode(await P.buildPdf(b, () => {}, { raw: true, ...o })); return t.split('endstream').slice(0, -1).map((p) => [...p.matchAll(/\(((?:\\.|[^\\)])*)\) Tj/g)].map((m) => m[1].replace(/\\(.)/g, '$1')).join(' ')); };
       const long = await lire({}), pages = await lire({ court: true }), nb = (t) => t.split('BLOQUANT : ').length - 1, V = P.verdict(b), plat = (t) => t.replace(/\s+/g, ' ');
       const n = nb(long.find((p) => /BRIEFING ROUTE/.test(p) && /BLOQUANT/.test(p)) || '');
       if (!V.red || n !== V.red || nb(pages[0]) !== n) return `bloquantes : verdict ${V.red}, complet ${n}, première page du court ${nb(pages[0])}`;
       const abs = V.all.slice(0, V.red).filter((r) => !plat(pages[0]).includes(plat(P.latin(r)))); if (abs.length) return `absent de la première page : ${abs.join(' | ')}`;
       if (!/emporter : pages \d+ . \d+/.test(pages[0])) return 'ligne « À emporter » absente';
+      if (!/Zone R 999 ESSAI .*activable, . v.rifier/.test(pages[0])) return 'zone R activable traversée absente de la première page';
       if (!pages.some((p) => /METAR : . v.rifier/.test(p))) return 'METAR manquant non signalé';
       return pages.some((p) => /SOURCES ET VALIDIT/.test(p)) && pages.some((p) => /NOTAM ET SUP AIP/.test(p)) ? '' : 'page NOTAM ou sources absente';
     }).catch((e) => `erreur : ${e.message}`);

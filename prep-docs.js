@@ -5,7 +5,7 @@
   const A = window.AWW, PV = A && A.prep;
   if (!PV) return;
   const {
-    $, CHECK_ITEMS, MODELS, MOUNTAIN_RULES, WXTXT, airfieldPhoto, alertsOf, pdfAlerts, pdfVerdictAlerts, checkKey, cutGeom, cutSvg, deadReckoning, destPt, diversions, download, drawGramet, esc, fuelLines, grametSummary, hhmm, histSave, icaoRoute, landmarksOf, latin, loadMargins, nightAlong, ogimetUrl, pnrEtp, r3, rad, radioCard, resolvePt, routeDist, routeMarks, semiCircular, store, tripCost, utc, verdict, vfrOf,
+    $, CHECK_ITEMS, MODELS, MOUNTAIN_RULES, WXTXT, airfieldPhoto, alertsOf, pdfAlerts, pdfVerdictAlerts, checkKey, cutGeom, cutSvg, deadReckoning, destPt, diversions, download, drawGramet, esc, fuelLines, grametSummary, hhmm, histSave, icaoRoute, landmarksOf, latin, loadMargins, nightAlong, ogimetUrl, pnrEtp, r3, rad, radioCard, resolvePt, routeDist, routeMarks, semiCircular, store, tripCost, utc, verdict, vfrOf, zoneCross,
   } = PV;
 
   // ================================================================== LOG EXCEL (modèle ACB rempli tel quel)
@@ -245,15 +245,26 @@
   // points d'attention du briefing complet : ⛔ de la route, puis les autres raisons rouges du verdict (carburant, masse, centrage, branches impossibles, météo), puis les remarques
   const routeAlerts = (V, al) => pdfAlerts([...al.filter((x) => /^⛔/.test(x)), ...V.all.slice(V.stop, V.red).map((r) => '⛔ ' + r), ...al.filter((x) => !/^⛔/.test(x))]).lines;
   // briefing court : toutes les bloquantes et toutes les remarques ; seules les zones de parachutage et de voltige proches sont comptées au lieu d'être écrites
-  function courtAlerts(V, al) {
+  // zones R / D traversées à l'altitude prévue sans être connues inactives : seul le tableau du complet les montre (les actives sont déjà ⛔, les ZRT des SUP AIP ont leur alerte)
+  // RTBA : créneaux AZBA pas encore publiés = état inconnu (même règle que l'onglet de l'écran)
+  function zonesAVerifier(b) {
+    const jour = (d) => d.toISOString().slice(0, 10), azba = b.azbaKnown && (jour(b.depT) <= jour(new Date()) || (b.rtba || []).some((r) => r.slots.length));
+    return (b.zones || []).filter((x) => x.crossed && x.below && !x.z.sup && (x.z.rtba ? !azba : x.act && x.act.st === 'activable'))
+      .map((x) => `Zone ${x.z.id} ${x.z.name} (${x.z.lower} – ${x.z.upper}) activable, à vérifier : ${zoneCross(b.f.ft, x.gap, x.z.lower, x.z.upper)} — ${x.z.rtba ? 'créneaux AZBA non publiés' : x.act.why}, demander au SIV.`);
+  }
+  function courtAlerts(V, al, b) {
     const L = pdfVerdictAlerts(V, al).lines, autres = L.slice(V.all.length), garde = autres.filter((l) => !/^Zone de (parachutage|voltige) /.test(l.t));
-    return { stops: L.filter((l) => l.stop).map((l) => l.t), notes: [...L.slice(V.red, V.all.length), ...garde].map((l) => l.t), more: autres.length - garde.length };
+    return { stops: L.filter((l) => l.stop).map((l) => l.t), notes: [...L.slice(V.red, V.all.length).map((l) => l.t), ...zonesAVerifier(b), ...garde.map((l) => l.t)], more: autres.length - garde.length };
   }
   // une alerte bloquante du complet absente du court : jamais
-  const courtManque = (V, al) => { const c = courtAlerts(V, al).stops; return routeAlerts(V, al).filter((l) => l.stop && !c.includes(l.t)).map((l) => l.t); };
+  const courtManque = (V, al, b) => { const c = courtAlerts(V, al, b).stops; return routeAlerts(V, al).filter((l) => l.stop && !c.includes(l.t)).map((l) => l.t); };
   console.assert((() => {
-    const V = { all: ['R1 active', 'P 5 traversée', 'carburant insuffisant (-4 L)', 'masse 900 kg > 865 kg', 'vent traversier'], stop: 2, red: 4 }, al = ['Zone de voltige 6660', '⛔ R1 active', '⛔ P 5 traversée', 'SIGMET non disponibles sur le site'], c = courtAlerts(V, al);
-    return !courtManque(V, al).length && c.stops.length === 4 && c.notes.join('|') === 'vent traversier|SIGMET non disponibles sur le site' && c.more === 1; })(), 'briefing court : une alerte bloquante du complet manque, ou une remarque n\'est pas comptée');
+    const V = { all: ['R1 active', 'P 5 traversée', 'carburant insuffisant (-4 L)', 'masse 900 kg > 865 kg', 'vent traversier'], stop: 2, red: 4 }, al = ['Zone de voltige 6660', '⛔ R1 active', '⛔ P 5 traversée', 'SIGMET non disponibles sur le site'], c = courtAlerts(V, al, {});
+    return !courtManque(V, al, {}).length && c.stops.length === 4 && c.notes.join('|') === 'vent traversier|SIGMET non disponibles sur le site' && c.more === 1; })(), 'briefing court : une alerte bloquante du complet manque, ou une remarque n\'est pas comptée');
+  console.assert((() => {
+    const z = (id, st, o = {}) => ({ z: { id, name: 'X', lower: 'SFC', upper: '3000ft AMSL', ...o.z }, crossed: true, below: true, gap: 0, act: st && { st, why: 'activation par NOTAM' }, ...o.x }), b = { f: { ft: 2500 }, depT: new Date(), azbaKnown: false, rtba: [], zones: [
+      z('R 1', 'activable'), z('D 2', 'activable'), z('R 3', 'inactive'), z('R 4', 'active'), z('R 5', 'activable', { x: { below: false } }), z('R 6', 'activable', { x: { crossed: false } }), z('R 7', null, { z: { rtba: true } })] };
+    return courtAlerts({ all: [], stop: 0, red: 0 }, [], b).notes.map((t) => t.slice(5, 8)).join() === 'R 1,D 2,R 7' && !zonesAVerifier({ ...b, azbaKnown: true }).some((t) => /R 7/.test(t)); })(), 'briefing court : zone R ou D activable traversée absente de la première page');
 
   // opts.court : briefing court (première page, log de nav, carte, météo, NOTAM et SUP AIP, sources). opts.pages reçoit les pages à emporter.
   async function buildPdf(b, progress, opts = {}) {
@@ -355,8 +366,8 @@
       doc.setTextColor(0);
       doc.addPage('a4', 'landscape');
     } else {
-      const V = verdict(b), al = alertsOf(b), C = courtAlerts(V, al), gris = [90, 90, 90];
-      console.assert(!courtManque(V, al).length, 'briefing court : alerte bloquante manquante');
+      const V = verdict(b), al = alertsOf(b), C = courtAlerts(V, al, b), gris = [90, 90, 90];
+      console.assert(!courtManque(V, al, b).length, 'briefing court : alerte bloquante manquante');
       curSub = 'BRIEFING COURT'; bar(curSub); toc.push([curSub, 1]);
       y = 34;   // au-dessus : le cadre « À emporter », écrit à la fin quand les numéros de page sont connus
       doc.setFillColor(...[[36, 138, 61], [178, 90, 0], [200, 0, 0]][V.lv]); doc.roundedRect(M, y, W - 2 * M, 12, 2, 2, 'F'); doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
@@ -372,7 +383,7 @@
       C.notes.forEach((t) => para('- ' + t, { size: 8.5, color: [150, 60, 0], gap: .8 }));
       if (C.more) para(`+ ${C.more} zone(s) de parachutage ou de voltige près de la route : liste à l'écran et dans le briefing complet.`, { size: 8.5, bold: true });
       if (!C.notes.length && !C.more) para('Aucun point relevé automatiquement.', { size: 8.5 });
-      para('Pas dans ce briefing court : cartes VAC, consignes des terrains, photo d\'arrivée, bandes de carte, coupes, zones P / R / D et AZBA non bloquantes, compléments. Tout est dans le briefing complet.', { size: 8, color: gris });
+      para('Pas dans ce briefing court : cartes VAC, consignes des terrains, photo d\'arrivée, bandes de carte, coupes, zones P / R / D et AZBA inactives, non traversées ou hors altitude, compléments. Tout est dans le briefing complet.', { size: 8, color: gris });
       doc.setTextColor(0); W = 297; H = 210; curSub = 'LOG DE NAVIGATION';
       doc.addPage('a4', 'landscape');
     }
@@ -877,9 +888,11 @@
     let y = doc.lastAutoTable.finalY + 6;
     const para = (t, col = [0, 0, 0], size = 9, bold = false) => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(...col); doc.splitTextToSize(latin(t), W - 2 * M).forEach((l) => { if (pages && y > 284) { doc.addPage(); y = 15; doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(...col); } doc.text(l, M, y); y += size * 0.45; }); y += 1.5; doc.setTextColor(0); };
     if (pages) {   // court : toutes les bloquantes du voyage en tête de la première page
-      const stops = trip.flatMap((b) => courtAlerts(verdict(b), alertsOf(b)).stops.map((t) => `Étape ${b.stage} - BLOQUANT : ${t}`));
+      const stops = trip.flatMap((b) => courtAlerts(verdict(b), alertsOf(b), b).stops.map((t) => `Étape ${b.stage} - BLOQUANT : ${t}`));
       para(`Alertes bloquantes (${stops.length})`, [0, 80, 130], 11, true);
       if (stops.length) stops.forEach((t) => para(t, [200, 0, 0], 9, true)); else para('Aucune alerte bloquante détectée automatiquement.');
+      const zv = trip.flatMap((b) => zonesAVerifier(b).map((t) => `Étape ${b.stage} - ${t}`));
+      if (zv.length) { para(`Zones R / D traversées, à vérifier (${zv.length})`, [0, 80, 130], 11, true); zv.forEach((t) => para(t, [150, 60, 0], 8.5)); }
       y += 2;
     }
     para('Check-list carburant et horaires', [0, 80, 130], 11, true);

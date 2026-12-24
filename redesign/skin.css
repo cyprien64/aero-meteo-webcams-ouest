@@ -414,6 +414,7 @@ html[data-skin="redesign"] .aww-tl .nbadge { margin-left: 5px; }
 html[data-skin="redesign"] #map.aww-z-moyen .apt-label small { display: none; }
 html[data-skin="redesign"][data-theme] .apt-label { color: var(--aww-texte); text-shadow: 0 0 3px var(--aww-fond), 0 0 2px var(--aww-fond); }
 html[data-skin="redesign"][data-theme] .apt-plain svg circle { fill: var(--aww-panneau); stroke: var(--aww-ligne-forte); }   /* terrain sans METAhtml[data-skin="redesign"] : neutre, jamais vert */
+html[data-skin="redesign"] .mk circle[fill="#7fffd4"] { fill: var(--aww-panneau); stroke: var(--aww-action-barre); }   /* balise sans mesure ici (lien FFVL) : pas de turquoise */
 html[data-skin="redesign"] .halo { display: none; }   /* ronds jaunes « points superposés » : un appui propose toujours la liste */
 html[data-skin="redesign"] #panel label.aww-loin::after { content: " · visible en zoomant"; font-size: 11px; color: var(--aww-texte-2); }
 

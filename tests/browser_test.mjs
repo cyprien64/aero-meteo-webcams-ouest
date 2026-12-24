@@ -102,6 +102,21 @@ async function run(name) {
       return /SOURCES ET VALIDIT/.test(new TextDecoder('latin1').decode(buf)) ? '' : 'page « Sources et validités » absente';
     }).catch((e) => `erreur : ${e.message}`);
     if (pdf) say(`PDF du briefing : ${pdf}`);
+    // briefing court : le choix s'ouvre ; chaque « BLOQUANT » du complet est sur sa première page (vol alourdi exprès, METAR retiré : « à vérifier ») ; moins de pages que le complet
+    const court = await prep.evaluate(async () => {
+      document.querySelector('#pf-pdf').click(); const d = document.querySelector('#pf-pdfchoix'), vals = d && [...d.querySelectorAll('button')].map((x) => x.value).join(); if (d) d.close('');
+      if (vals !== 'pdf-court,pdf,') return `choix court / complet : ${vals}`;
+      const P = window.AWW.prep, b0 = window.AWW_LASTTRIP[0], b = { ...b0, mb: { ...b0.mb, mass: 5000 }, depInfo: { ...b0.depInfo, m: null } };
+      const lire = async (o) => { const t = new TextDecoder('latin1').decode(await P.buildPdf(b, () => {}, { raw: true, ...o })); return t.split('endstream').slice(0, -1).map((p) => [...p.matchAll(/\(((?:\\.|[^\\)])*)\) Tj/g)].map((m) => m[1].replace(/\\(.)/g, '$1')).join(' ')); };
+      const long = await lire({}), pages = await lire({ court: true }), nb = (t) => t.split('BLOQUANT : ').length - 1, V = P.verdict(b), plat = (t) => t.replace(/\s+/g, ' ');
+      const n = nb(long.find((p) => /BRIEFING ROUTE/.test(p) && /BLOQUANT/.test(p)) || '');
+      if (!V.red || n !== V.red || nb(pages[0]) !== n) return `bloquantes : verdict ${V.red}, complet ${n}, première page du court ${nb(pages[0])}`;
+      const abs = V.all.slice(0, V.red).filter((r) => !plat(pages[0]).includes(plat(P.latin(r)))); if (abs.length) return `absent de la première page : ${abs.join(' | ')}`;
+      if (!/emporter : pages \d+ . \d+/.test(pages[0])) return 'ligne « À emporter » absente';
+      if (!pages.some((p) => /METAR : . v.rifier/.test(p))) return 'METAR manquant non signalé';
+      return pages.some((p) => /SOURCES ET VALIDIT/.test(p)) && pages.some((p) => /NOTAM ET SUP AIP/.test(p)) ? '' : 'page NOTAM ou sources absente';
+    }).catch((e) => `erreur : ${e.message}`);
+    if (court) say(`briefing court : ${court}`);
     // « Comparer les routes » sur la vraie route : les lignes ajoutées (vent dans l'axe, météo, alertes, NOTAM, SUP) s'affichent sans erreur
     const cr = await prep.evaluate(async () => {
       const b = document.querySelector('#detail [id^="pf-routes"]'); if (!b) return 'bouton absent'; b.click();

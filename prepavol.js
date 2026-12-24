@@ -1080,7 +1080,7 @@
       $('#pf-regime').value = (near.find((r) => cur && r.rpm === cur.rpm) || near[0]).i;
     });
     $('#pf-calc').addEventListener('click', () => { showNext = true; run(false); });
-    $('#pf-pdf').addEventListener('click', () => { showNext = true; run('pdf'); });
+    $('#pf-pdf').addEventListener('click', pdfChoix);
     $('#pf-xlsx').addEventListener('click', () => { showNext = true; run('xlsx'); });
     $('#pf-train').addEventListener('click', trainingStart);
     $('#pf-where').addEventListener('click', async () => {
@@ -1356,6 +1356,19 @@
     bar.hidden = false; wrap.hidden = true;
     bar.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
+  // briefing court ou complet : demandé à chaque création du PDF (posé sur la page : le formulaire est caché quand le résultat est affiché)
+  function pdfChoix() {
+    const d = document.createElement('dialog'); d.id = 'pf-pdfchoix'; d.className = 'box glass'; d.setAttribute('aria-label', 'Choix du briefing PDF');
+    d.style.cssText = 'margin:auto;width:min(420px,92vw);padding:16px;color:inherit';
+    d.innerHTML = `<form method="dialog" style="display:grid;gap:10px"><h3 style="margin:0">Quel briefing PDF ?</h3>
+      <button class="btn primary" value="pdf-court" style="min-height:44px">Briefing court</button>
+      <p class="meta" style="margin:0">Alertes bloquantes, log de nav, carte, météo, NOTAM et SUP AIP du trajet, sources.</p>
+      <button class="btn" value="pdf" style="min-height:44px">Complet</button>
+      <p class="meta" style="margin:0">Tout le dossier : aussi les terrains, les cartes VAC, les coupes et les compléments.</p>
+      <button class="btn" value="" style="min-height:44px">Annuler</button></form>`;
+    d.addEventListener('close', () => { const v = d.returnValue; d.remove(); if (v) { showNext = true; run(v); } });
+    document.body.append(d); d.showModal();
+  }
   async function run(makePdf) {
     const prog = $('#pf-prog'), out = $('#pf-out'), my = ++runSeq;
     const show = showNext || !out.querySelector('.verdict, .warn'); showNext = false;
@@ -1393,10 +1406,11 @@
       showResult(f, show);
       const histId = makePdf ? Date.now() : null;
       if (makePdf) histStart(histId, trip);
-      if (makePdf === 'pdf' || makePdf === true) {
+      if (makePdf === 'pdf' || makePdf === 'pdf-court' || makePdf === true) {
+        const court = makePdf === 'pdf-court';
         prog.textContent = 'Génération du PDF…';
-        if (trip.length === 1) await PV.buildPdf(trip[0], (t) => { prog.textContent = t; }, { histId });
-        else await PV.buildTripPdf(trip, (t) => { prog.textContent = t; }, histId);
+        if (trip.length === 1) await PV.buildPdf(trip[0], (t) => { prog.textContent = t; }, { histId, court });
+        else await PV.buildTripPdf(trip, (t) => { prog.textContent = t; }, histId, court);
         prog.textContent = 'Génération du log Excel…';
         try { for (const b of trip) await PV.buildXlsx(b, { histId }); prog.textContent = 'PDF + log Excel générés ✔'; } catch (e) { console.warn(e); prog.textContent = 'PDF généré ✔ (log Excel : ' + e.message + ')'; }
       } else if (makePdf === 'xlsx') {

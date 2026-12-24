@@ -242,17 +242,33 @@
 
   // ================================================================== PDF
 
+  // points d'attention du briefing complet : ⛔ de la route, puis les autres raisons rouges du verdict (carburant, masse, centrage, branches impossibles, météo), puis les remarques
+  const routeAlerts = (V, al) => pdfAlerts([...al.filter((x) => /^⛔/.test(x)), ...V.all.slice(V.stop, V.red).map((r) => '⛔ ' + r), ...al.filter((x) => !/^⛔/.test(x))]).lines;
+  // briefing court : toutes les bloquantes et toutes les remarques ; seules les zones de parachutage et de voltige proches sont comptées au lieu d'être écrites
+  function courtAlerts(V, al) {
+    const L = pdfVerdictAlerts(V, al).lines, autres = L.slice(V.all.length), garde = autres.filter((l) => !/^Zone de (parachutage|voltige) /.test(l.t));
+    return { stops: L.filter((l) => l.stop).map((l) => l.t), notes: [...L.slice(V.red, V.all.length), ...garde].map((l) => l.t), more: autres.length - garde.length };
+  }
+  // une alerte bloquante du complet absente du court : jamais
+  const courtManque = (V, al) => { const c = courtAlerts(V, al).stops; return routeAlerts(V, al).filter((l) => l.stop && !c.includes(l.t)).map((l) => l.t); };
+  console.assert((() => {
+    const V = { all: ['R1 active', 'P 5 traversée', 'carburant insuffisant (-4 L)', 'masse 900 kg > 865 kg', 'vent traversier'], stop: 2, red: 4 }, al = ['Zone de voltige 6660', '⛔ R1 active', '⛔ P 5 traversée', 'SIGMET non disponibles sur le site'], c = courtAlerts(V, al);
+    return !courtManque(V, al).length && c.stops.length === 4 && c.notes.join('|') === 'vent traversier|SIGMET non disponibles sur le site' && c.more === 1; })(), 'briefing court : une alerte bloquante du complet manque, ou une remarque n\'est pas comptée');
+
+  // opts.court : briefing court (première page, log de nav, carte, météo, NOTAM et SUP AIP, sources). opts.pages reçoit les pages à emporter.
   async function buildPdf(b, progress, opts = {}) {
+    const full = !opts.court, manque = 'à vérifier';
     const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
-    let W = 297, H = 210, y = 0;
+    const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: full ? 'landscape' : 'portrait' });
+    let W = full ? 297 : 210, H = full ? 210 : 297, y = 0;
     const M = 10;
     const title = latin(`${b.ids.filter((x) => !x.startsWith('DT')).join(' -> ')}${b.f.alt ? ` (dégagement ${b.f.alt})` : ''}`);
     // texte raccourci au mot près (avec « ... ») pour tenir dans la largeur : plus de titre coupé au milieu
     const fit = (t, w) => { t = latin(t); if (doc.getTextWidth(t) <= w) return t; const ws = t.split(' '); while (ws.length > 1 && doc.getTextWidth(ws.join(' ') + ' ...') > w) ws.pop(); return ws.join(' ') + ' ...'; };
     // une couleur par partie du dossier (bandeau, sommaire) pour s'y retrouver d'un coup d'œil
     const SECTIONS = [[/^LOG/, [0, 102, 153], 'Log de navigation'], [/^(CARTE|BANDE|TERRAIN D)/, [0, 128, 120], 'Cartes'], [/^GRAMET/, [92, 72, 160], 'Coupe météo (GRAMET)'],
-      [/^BRIEFING (DÉPART|ARRIVÉE|DÉGAGEMENT)/, [36, 124, 70], 'Terrains'], [/^BRIEFING ROUTE/, [196, 96, 0], 'Route : alertes, météo, NOTAM'], [/^COMPLÉMENTS/, [84, 96, 110], 'Compléments'], [/^SOURCES/, [84, 96, 110], 'Sources et validités']];
+      [/^BRIEFING (DÉPART|ARRIVÉE|DÉGAGEMENT)/, [36, 124, 70], 'Terrains'], [/^BRIEFING ROUTE/, [196, 96, 0], 'Route : alertes, météo, NOTAM'], [/^COMPLÉMENTS/, [84, 96, 110], 'Compléments'], [/^SOURCES/, [84, 96, 110], 'Sources et validités'],
+      [/^BRIEFING COURT/, [0, 102, 153], 'Première page'], [/^MÉTÉO/, [196, 96, 0], 'Météo'], [/^NOTAM/, [160, 60, 20], 'NOTAM et SUP AIP']];
     const secOf = (sub) => SECTIONS.find(([re]) => re.test(sub)) || SECTIONS[0];
     const toc = [];   // [titre de la page, n° de page] : sommaire de la page de garde
     const bar = (sub) => {
@@ -297,7 +313,9 @@
 
     // ---------------------------------------------------------------- 0. PAGE DE GARDE : verdict, chiffres clés, croquis de la route
     progress('PDF : page de garde…');
-    {
+    const F = fuelLines(b), tiles = [['Distance', `${b.totDist.toFixed(0)} NM`], ['Temps de vol', hhmm(b.totMin)], ['Arrivée', utc(b.eta)], ['Carburant requis', `${b.reqFuel} L`],
+      ['Embarqué', `${b.f.fuel + (b.f.aux || 0)} L (marge ${F.margin} L)`], ['Masse décollage', `${Math.round(b.mb.mass)} / ${b.f.T.mtow} kg`], ['Altitude', `${b.f.ft} ft`], ['Nuit aéro', b.night ? utc(b.night.night) : '-']];
+    if (full) {
       const V = verdict(b), col = [[52, 199, 89], [255, 149, 0], [255, 59, 48]][V.lv], e = b.ens && !b.ens.err ? b.ens.both : null;
       doc.setFillColor(0, 102, 153); doc.rect(0, 0, W, 44, 'F'); doc.setTextColor(255);
       doc.setFont('helvetica', 'bold'); doc.setFontSize(22); doc.text(latin(`${b.f.dep}  ->  ${b.f.arr}`), M + 4, 20);
@@ -319,8 +337,6 @@
       if (more) doc.text(latin(`+ ${more} autre(s)${moreStop ? `, dont ${moreStop} BLOQUANT(S)` : ''} : voir « Points d'attention » (Briefing route).`), M + 6, 71 + room + 2);
       if (e != null) { doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text(latin(`Probabilité VFR : ${e} % (${b.ens.n} scénarios ECMWF)`), M + 6, 105); }
       // chiffres clés
-      const F = fuelLines(b), tiles = [['Distance', `${b.totDist.toFixed(0)} NM`], ['Temps de vol', hhmm(b.totMin)], ['Arrivée', utc(b.eta)], ['Carburant requis', `${b.reqFuel} L`],
-        ['Embarqué', `${b.f.fuel + (b.f.aux || 0)} L (marge ${F.margin} L)`], ['Masse décollage', `${Math.round(b.mb.mass)} / ${b.f.T.mtow} kg`], ['Altitude', `${b.f.ft} ft`], ['Nuit aéro', b.night ? utc(b.night.night) : '-']];
       tiles.forEach(([k, v], i) => { const x = M + (i % 4) * 32, yt = 118 + Math.floor(i / 4) * 24;
         doc.setFillColor(238, 244, 249); doc.roundedRect(x, yt, 30, 21, 3, 3, 'F'); doc.setTextColor(100); doc.setFontSize(7); doc.setFont('helvetica', 'normal'); doc.text(latin(k.toUpperCase()), x + 2.5, yt + 6);
         doc.setTextColor(0); doc.setFont('helvetica', 'bold'); doc.setFontSize(v.length > 12 ? 8 : 11); doc.text(doc.splitTextToSize(latin(v), 26).slice(0, 2), x + 2.5, yt + 13); });
@@ -338,7 +354,29 @@
       doc.setTextColor(120); doc.setFontSize(7); doc.text(latin('Croquis de la route (nord en haut) - carte OACI pages suivantes'), bx + 4, by + bh - 4);
       doc.setTextColor(0);
       doc.addPage('a4', 'landscape');
+    } else {
+      const V = verdict(b), al = alertsOf(b), C = courtAlerts(V, al), gris = [90, 90, 90];
+      console.assert(!courtManque(V, al).length, 'briefing court : alerte bloquante manquante');
+      curSub = 'BRIEFING COURT'; bar(curSub); toc.push([curSub, 1]);
+      y = 34;   // au-dessus : le cadre « À emporter », écrit à la fin quand les numéros de page sont connus
+      doc.setFillColor(...[[36, 138, 61], [178, 90, 0], [200, 0, 0]][V.lv]); doc.roundedRect(M, y, W - 2 * M, 12, 2, 2, 'F'); doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
+      doc.text(latin(['On peut partir', 'À surveiller', 'Ne pas partir en l\'état'][V.lv]), M + 5, y + 8.2); doc.setTextColor(0); y += 19;
+      h2(`Alertes bloquantes (${C.stops.length})`);
+      C.stops.forEach((t) => para('BLOQUANT : ' + t, { color: [200, 0, 0], bold: true }));
+      if (!C.stops.length) para('Aucune alerte bloquante détectée automatiquement.');
+      h2('Chiffres clés');
+      table(null, [0, 4].flatMap((k) => [tiles.slice(k, k + 4).map((x) => ({ content: x[0], styles: { textColor: gris, fontSize: 7 } })), tiles.slice(k, k + 4).map((x) => ({ content: x[1] === '-' ? manque : x[1], styles: { fontStyle: 'bold' } }))]), { size: 9 });
+      if (b.night) para(`Coucher du soleil à ${b.f.arr} ${utc(b.night.set)} · nuit aéronautique ${utc(b.night.night)} · dernier décollage possible ${utc(b.night.latestDep)} pour arriver de jour.`, { size: 8.5, bold: true });
+      if (b.ens && !b.ens.err) para(`Probabilité VFR : ${b.ens.both} % (${b.ens.n} scénarios ECMWF).`, { size: 8.5 });
+      h2('À surveiller, à vérifier');
+      C.notes.forEach((t) => para('- ' + t, { size: 8.5, color: [150, 60, 0], gap: .8 }));
+      if (C.more) para(`+ ${C.more} zone(s) de parachutage ou de voltige près de la route : liste à l'écran et dans le briefing complet.`, { size: 8.5, bold: true });
+      if (!C.notes.length && !C.more) para('Aucun point relevé automatiquement.', { size: 8.5 });
+      para('Pas dans ce briefing court : cartes VAC, consignes des terrains, photo d\'arrivée, bandes de carte, coupes, zones P / R / D et AZBA non bloquantes, compléments. Tout est dans le briefing complet.', { size: 8, color: gris });
+      doc.setTextColor(0); W = 297; H = 210; curSub = 'LOG DE NAVIGATION';
+      doc.addPage('a4', 'landscape');
     }
+    const logPage = doc.getNumberOfPages();
 
     // ---------------------------------------------------------------- 1. LOG DE NAVIGATION (paysage, inspiré du log ACB)
     progress('PDF : log de navigation…');
@@ -348,7 +386,7 @@
       visi: m.visib != null ? (String(m.visib).includes('+') ? '9999' : `${Math.round(parseFloat(m.visib) * 1609)} m`) : '',
       clouds: (m.clouds || []).map((c) => c.cover + (c.base != null ? String(Math.round(c.base / 100)).padStart(3, '0') : '')).join(' ') || (m.rawOb.includes('CAVOK') ? 'CAVOK' : ''),
       tt: m.temp != null ? `${m.temp}/${m.dewp ?? '?'}` : '', qnh: m.altim != null ? Math.round(m.altim) : '',
-    } : { vw: '', visi: '', clouds: '', tt: '', qnh: '' };
+    } : full ? { vw: '', visi: '', clouds: '', tt: '', qnh: '' } : { vw: manque, visi: manque, clouds: manque, tt: manque, qnh: manque };
     const infoBox = (t, label) => {
       const mm = fmtMetar(t.m), v = t.v || {};
       const atis = (v.freqs || []).find((x) => /^ATIS/.test(x));
@@ -395,7 +433,7 @@
       const lg = b.legs[i];
       if (lg) {
         fuelLeft -= lg.fuel;
-        body.push([lg.safe ? String(lg.safe.alt) : '', `${lg.ft && lg.ft !== b.f.ft ? lg.ft + ' ft  ' : ''}Rm ${r3(lg.tm)}°  Cm ${r3(lg.hm)}°  (vent ${lg.wind ? r3(lg.wind.dir) + '/' + Math.round(lg.wind.spd) : '-'}, Vs ${Math.round(lg.gs)})`,
+        body.push([lg.safe ? String(lg.safe.alt) : full ? '' : manque, `${lg.ft && lg.ft !== b.f.ft ? lg.ft + ' ft  ' : ''}Rm ${r3(lg.tm)}°  Cm ${r3(lg.hm)}°  (vent ${lg.wind ? r3(lg.wind.dir) + '/' + Math.round(lg.wind.spd) : full ? '-' : manque}, Vs ${Math.round(lg.gs)})`,
           lg.dist.toFixed(0), `${lg.min}'`, '', '', `${lg.fuel} L`, '', freqTxt(lg)]);
       }
     });
@@ -472,6 +510,12 @@
     if (b.f.T.landing && !b.f.T.landing.table) para(`${b.f.T.landing.note} : ${b.f.T.landing.hard} m (dur)${b.f.T.landing.grass ? ` / ${b.f.T.landing.grass} m (herbe)` : ''} (abaques du manuel de vol).`, { size: 7, color: [90, 90, 90] });
 
     // ---------------------------------------------------------------- 2. BRIEFINGS DÉPART / ARRIVÉE (portrait)
+    const notamTerrain = (t) => {
+      if (t.notams.length) {
+        h2(`NOTAM ${t.id} (${t.notams.length})`);
+        table(['Réf.', 'Validité', 'Texte'], t.notams.map((n) => [n.ref, `${A.fmtT(n.from)}\n${A.fmtT(n.to)}`, n.efr || n.e || '']), { size: 7, at: { columnStyles: { 0: { cellWidth: 18 }, 1: { cellWidth: 24 } } } });
+      } else para(A.notamAsked && A.notamAsked(t.id) ? `Aucun NOTAM ${t.id} sur la période du vol.` : `NOTAM ${t.id} non récupérés : à vérifier sur SOFIA avant le vol.`, { size: 8 });
+    };
     const briefTerrain = (t, kind) => {
       newPage('portrait', `BRIEFING ${kind}`);
       const v = t.v || {};
@@ -526,14 +570,12 @@
       if (own.length) own.forEach((s) => para('- ' + s, { size: 8.5, gap: .6 })); else para('Pas de consigne spécifique extraite : lire la VAC.', { size: 8.5 });
       if (t.cons.gen.length) { h2('Consignes générales et dangers (VAC)'); t.cons.gen.forEach((s) => para('- ' + s, { size: 8.2, gap: .5 })); }
       if (t.infos.length) { h2('Informations pratiques (VAC)'); t.infos.forEach((s) => para('- ' + s, { size: 7.8, gap: .4 })); }
-      if (t.notams.length) {
-        h2(`NOTAM ${t.id} (${t.notams.length})`);
-        table(['Réf.', 'Validité', 'Texte'], t.notams.map((n) => [n.ref, `${A.fmtT(n.from)}\n${A.fmtT(n.to)}`, n.efr || n.e || '']), { size: 7, at: { columnStyles: { 0: { cellWidth: 18 }, 1: { cellWidth: 24 } } } });
-      } else para(A.notamAsked && A.notamAsked(t.id) ? `Aucun NOTAM ${t.id} sur la période du vol.` : `NOTAM ${t.id} non récupérés : à vérifier sur SOFIA avant le vol.`, { size: 8 });
+      notamTerrain(t);
       const cams = kind === 'DÉPART' ? b.cams.dep : b.cams.arr;
       if (cams.length) { h2('Webcams à proximité'); cams.forEach((c) => para(`- ${c.s.n} (${c.d.toFixed(0)} km) : ${c.s.u}`, { size: 7.5, gap: .3 })); }
       if (t.v) para(`VAC officielle (cycle ${b.vacCycle || '?'}) : ${t.v.url}`, { size: 7.5, color: [0, 80, 160] });
     };
+    const logEnd = doc.getNumberOfPages();
     const missing = [];   // pages demandées mais absentes du PDF : signalées à l'utilisateur
     try {
       const nm = await renderNavMap(b, progress);
@@ -548,7 +590,8 @@
         doc.setTextColor(0);
       }
     } catch (e) { console.warn('carte OACI', e); missing.push('carte OACI'); }
-    try {   // photo du terrain d'arrivée avec le schéma du tour de piste (déjà chargée dans le résumé, sinon chargée ici)
+    const mapPage = doc.getNumberOfPages();   // court : dernière page à emporter
+    if (full) try {   // photo du terrain d'arrivée avec le schéma du tour de piste (déjà chargée dans le résumé, sinon chargée ici)
       const ph = b.arrPhoto || await airfieldPhoto(b);
       if (!ph) missing.push('photo du terrain');
       else {
@@ -560,7 +603,7 @@
     } catch (e) { console.warn('photo terrain', e); missing.push('photo du terrain'); }
     // bande de carte (strip-map) : une image OACI par branche ; branches est-ouest en bandes horizontales (2 l'une sous l'autre),
     // branches nord-sud en bandes verticales (2 côte à côte) ; une nouvelle page quand l'orientation change
-    try {
+    if (full) try {
       const legs = b.legs.filter((lg) => lg.dist >= 6);
       let page = null, slot = 0;
       for (let i = 0; i < legs.length; i++) {
@@ -577,7 +620,7 @@
         slot++;
       }
     } catch (e) { console.warn('bande de carte', e); missing.push('bandes de carte'); }
-    if (b.gramet && !b.gramet.err) {
+    if (full && b.gramet && !b.gramet.err) {
       try {
         const cv = document.createElement('canvas'); cv.width = 2000; cv.height = 1000; drawGramet(cv, b.gramet, b);
         newPage('landscape', 'GRAMET - COUPE MÉTÉO DE LA ROUTE');
@@ -588,75 +631,92 @@
         doc.text(latin(`Prévision modèle Open-Meteo (niveaux 1000 à 500 hPa) à l'heure de passage · givrage = nuage ou HR >= 90 % entre 0 et -15 °C · indicatif : à confronter aux TEMSI / WINTEM. GRAMET officiel : ${ogimetUrl(b)}`), M, H - 9, { maxWidth: W - 2 * M });
         doc.setTextColor(0);
       } catch (e) { console.warn('gramet pdf', e); missing.push('GRAMET'); }
-    } else if (b.gramet) missing.push('GRAMET');
+    } else if (full && b.gramet) missing.push('GRAMET');
     progress('PDF : briefings départ / arrivée…');
-    briefTerrain(b.depInfo, 'DÉPART');
-    briefTerrain(b.arrInfo, 'ARRIVÉE');
-    if (b.altInfo) briefTerrain(b.altInfo, 'DÉGAGEMENT');
+    const terrains = [[b.depInfo, 'DÉPART'], [b.arrInfo, 'ARRIVÉE'], [b.altInfo, 'DÉGAGEMENT']].filter(([t]) => t);
+    if (full) terrains.forEach(([t, kind]) => briefTerrain(t, kind));
 
     // ---------------------------------------------------------------- 3. ROUTE, MÉTÉO, NOTAM, SUP AIP, AZBA
-    newPage('portrait', 'BRIEFING ROUTE');
-    const al = alertsOf(b);
-    h2('Points d\'attention');
-    // ⛔ de la route, puis les autres raisons rouges du verdict (carburant, masse, centrage, branches impossibles, météo), puis les remarques
-    const V = verdict(b), why = V.all.slice(V.stop, V.red);
-    if (al.length || why.length) pdfAlerts([...al.filter((x) => /^⛔/.test(x)), ...why.map((r) => '⛔ ' + r), ...al.filter((x) => !/^⛔/.test(x))]).lines.forEach((l) => para(l.stop ? 'BLOQUANT : ' + l.t : '- ' + l.t, l.stop ? { color: [200, 0, 0], bold: true } : { color: [170, 40, 0] })); else para('Aucune alerte majeure détectée automatiquement.');
-    if (b.night) para(`Coucher du soleil à ${b.f.arr} ${utc(b.night.set)} · nuit aéronautique ${utc(b.night.night)} · dernier décollage possible ${utc(b.night.latestDep)} pour arriver de jour.`, { size: 8.5, bold: true });
-    if (b.changes) {
-      h2(`Changements depuis le briefing du ${b.changes.since.toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`);
-      if (b.changes.list.length) b.changes.list.forEach((x) => para('- ' + x.t, { size: 8, color: x.k === 'add' ? [170, 40, 0] : [40, 90, 40] }));
-      else para('Aucun changement détecté (NOTAM, AZBA, météo, alertes).', { size: 8 });
+    if (full) {
+      newPage('portrait', 'BRIEFING ROUTE');
+      const al = alertsOf(b);
+      h2('Points d\'attention');
+      const lines = routeAlerts(verdict(b), al);
+      if (lines.length) lines.forEach((l) => para(l.stop ? 'BLOQUANT : ' + l.t : '- ' + l.t, l.stop ? { color: [200, 0, 0], bold: true } : { color: [170, 40, 0] })); else para('Aucune alerte majeure détectée automatiquement.');
+      if (b.night) para(`Coucher du soleil à ${b.f.arr} ${utc(b.night.set)} · nuit aéronautique ${utc(b.night.night)} · dernier décollage possible ${utc(b.night.latestDep)} pour arriver de jour.`, { size: 8.5, bold: true });
+      if (b.changes) {
+        h2(`Changements depuis le briefing du ${b.changes.since.toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`);
+        if (b.changes.list.length) b.changes.list.forEach((x) => para('- ' + x.t, { size: 8, color: x.k === 'add' ? [170, 40, 0] : [40, 90, 40] }));
+        else para('Aucun changement détecté (NOTAM, AZBA, météo, alertes).', { size: 8 });
+      }
+      if (b.mountain) {
+        h2('Vol en montagne');
+        table(['Branche', 'Relief max', 'Franchir à', 'Vent crêtes', 'Isotherme 0°C', 'Cols proches', 'Dégagements en vallée'], b.mountain.legs.map((x) => [
+          `${x.lg.from}-${x.lg.to}`, `${x.hi.ft} ft`, `${x.minAlt} ft`, x.wind ? `${r3(x.wind.dir)}/${Math.round(x.wind.spd)} kt` : '-', x.iso0 != null ? `${Math.round(x.iso0 / 100) * 100} ft` : '-',
+          x.cols.map((c) => `${c.n} ${c.ft} ft`).join('\n') || '-', x.valley.map((v) => `${v.a.icao} ${v.a.elev} ft ${r3(v.brg)}° ${v.d.toFixed(0)} NM`).join('\n') || '-']), { size: 7 });
+        MOUNTAIN_RULES.forEach((r) => para('- ' + r, { size: 7.5, gap: .4 }));
+      }
+      progress('PDF : croquis…');
+      ensure(116); drawSketch(doc, b, M, y + 1, W - 2 * M, 110, latin); y += 115;
+      if (b.detours.length) {
+        h2('Points de contournement');
+        table(['Point', 'Position', 'Contourne'], b.detours.map((d) => [d.id, `${d.p[0].toFixed(4)} ${d.p[1].toFixed(4)}`, d.around]), { size: 8 });
+      }
+      // coupe : même dessin qu'à l'écran (version claire), sinon l'ancien tracé
+      const cut = b.vprofile ? await svgToJpeg(cutSvg(b.vprofile, b, { light: true }), 2000, 660).catch((e) => { console.warn('coupe PDF', e); return null; }) : null;
+      if (cut) {
+        const cw = W - 2 * M, ch = cw * 0.33; ensure(ch + 22); h2('Coupe verticale');
+        doc.addImage(cut, 'JPEG', M, y, cw, ch); y += ch + 2;
+        para(`Rose : profil prévu (montée et descente comprises)${cutGeom(b.vprofile, b).opt ? ' · vert pointillé : profil conseillé' : ''} · espaces colorés par classe (A rouge, C bleu foncé, D bleu, E vert), contour rouge = traversé à l'altitude prévue · gris : nuages (rouge clair : givrage) · bleu pointillé : isotherme 0 °C${nightAlong(b) != null ? ' · zone sombre : nuit aéronautique' : ''}. Altitudes en ft, distances en NM.`, { size: 7, color: [90, 90, 90] });
+      } else { ensure(74); h2('Coupe verticale'); drawProfilePdf(doc, b, M, y + 1, W - 2 * M, 62); y += 72; }
+    } else {
+      newPage('portrait', 'MÉTÉO');
+      terrains.forEach(([t, kind]) => {
+        const m = t.m, taf = A.tafs[t.id] || (m && A.tafs[m.icaoId]);
+        para(`${kind} ${t.id} ${t.a ? t.a.name : ''}${kind === 'DÉPART' ? ` · départ ${utc(b.depT)}` : kind === 'ARRIVÉE' ? ` · arrivée estimée ${utc(b.eta)}` : ''}`, { bold: true, gap: .4 });
+        if (m) para(`${m.icaoId !== t.id ? `METAR le plus proche (${m.icaoId}) : ` : ''}${m.rawOb}`, { mono: true, size: 7.5, gap: .4 }); else para('METAR : à vérifier sur aviation.meteo.fr.', { size: 8, gap: .4 });
+        if (taf) para(taf.rawTAF, { mono: true, size: 7.5 }); else para('TAF : à vérifier sur aviation.meteo.fr.', { size: 8 });
+      });
+      alertsOf(b).filter((x) => /SIGMET/.test(x)).forEach((x) => para(x.replace(/^⛔\s*/, 'BLOQUANT : '), { size: 8, color: [170, 40, 0] }));
     }
-    if (b.mountain) {
-      h2('Vol en montagne');
-      table(['Branche', 'Relief max', 'Franchir à', 'Vent crêtes', 'Isotherme 0°C', 'Cols proches', 'Dégagements en vallée'], b.mountain.legs.map((x) => [
-        `${x.lg.from}-${x.lg.to}`, `${x.hi.ft} ft`, `${x.minAlt} ft`, x.wind ? `${r3(x.wind.dir)}/${Math.round(x.wind.spd)} kt` : '-', x.iso0 != null ? `${Math.round(x.iso0 / 100) * 100} ft` : '-',
-        x.cols.map((c) => `${c.n} ${c.ft} ft`).join('\n') || '-', x.valley.map((v) => `${v.a.icao} ${v.a.elev} ft ${r3(v.brg)}° ${v.d.toFixed(0)} NM`).join('\n') || '-']), { size: 7 });
-      MOUNTAIN_RULES.forEach((r) => para('- ' + r, { size: 7.5, gap: .4 }));
-    }
-    progress('PDF : croquis…');
-    ensure(116); drawSketch(doc, b, M, y + 1, W - 2 * M, 110, latin); y += 115;
-    if (b.detours.length) {
-      h2('Points de contournement');
-      table(['Point', 'Position', 'Contourne'], b.detours.map((d) => [d.id, `${d.p[0].toFixed(4)} ${d.p[1].toFixed(4)}`, d.around]), { size: 8 });
-    }
-    // coupe : même dessin qu'à l'écran (version claire), sinon l'ancien tracé
-    const cut = b.vprofile ? await svgToJpeg(cutSvg(b.vprofile, b, { light: true }), 2000, 660).catch((e) => { console.warn('coupe PDF', e); return null; }) : null;
-    if (cut) {
-      const cw = W - 2 * M, ch = cw * 0.33; ensure(ch + 22); h2('Coupe verticale');
-      doc.addImage(cut, 'JPEG', M, y, cw, ch); y += ch + 2;
-      para(`Rose : profil prévu (montée et descente comprises)${cutGeom(b.vprofile, b).opt ? ' · vert pointillé : profil conseillé' : ''} · espaces colorés par classe (A rouge, C bleu foncé, D bleu, E vert), contour rouge = traversé à l'altitude prévue · gris : nuages (rouge clair : givrage) · bleu pointillé : isotherme 0 °C${nightAlong(b) != null ? ' · zone sombre : nuit aéronautique' : ''}. Altitudes en ft, distances en NM.`, { size: 7, color: [90, 90, 90] });
-    } else { ensure(74); h2('Coupe verticale'); drawProfilePdf(doc, b, M, y + 1, W - 2 * M, 62); y += 72; }
+    const trou = full ? '?' : manque;
     h2('Météo le long de la route (prévision modèle à l\'heure de passage)');
     if (b.wxRoute && b.wxRoute.pts) {
       table(['Heure', 'Pos.', 'Avis', 'Nuages bas', 'Base est.', 'Visi', 'Pluie', 'Rafales', 'Détail'], b.wxRoute.pts.map((p) => [utc(p.at), `${p.along.toFixed(0)} NM`,
         { content: WXTXT[p.level], styles: { textColor: p.level === 2 ? [190, 20, 20] : p.level === 1 ? [200, 110, 0] : [20, 130, 40], fontStyle: 'bold' } },
-        p.low != null ? `${p.low} %` : '?', p.baseAgl != null ? `${p.baseAgl} ft sol / ${p.baseAmsl} ft` : '?', p.vis != null ? `${Math.round(p.vis / 1000)} km` : '?',
-        p.rr != null ? `${p.rr} mm` : '?', p.gust != null ? `${Math.round(p.gust)} kt` : '?', p.why.join(', ')]), { size: 7 });
+        p.low != null ? `${p.low} %` : trou, p.baseAgl != null ? `${p.baseAgl} ft sol / ${p.baseAmsl} ft` : trou, p.vis != null ? `${Math.round(p.vis / 1000)} km` : trou,
+        p.rr != null ? `${p.rr} mm` : trou, p.gust != null ? `${Math.round(p.gust)} kt` : trou, p.why.join(', ')]), { size: 7 });
       para('Base estimée par l\'écart température / point de rosée (x 400 ft) - indicatif, ne remplace pas les TEMSI.', { size: 7, color: [90, 90, 90] });
       if (b.ens && !b.ens.err) para(`Probabilité VFR (${b.ens.n} scénarios ECMWF) : ${b.ens.both} % (plafond > 1500 ft sol partout : ${b.ens.ceil} %, rafales < 25 kt partout : ${b.ens.gust} %).`, { size: 7.5, color: b.ens.both >= 80 ? [20, 130, 40] : [190, 90, 0] });
       if (b.conf && b.conf.bad && b.conf.n > 1) para(b.conf.bad.length ? `Prévision incertaine (modèles ${Object.values(MODELS).join(', ')}) : ${b.conf.bad.slice(0, 3).map((x) => `vers ${x.along.toFixed(0)} NM (${utc(x.at)}) : ${x.why.join(' ; ')}`).join(' · ')}.` : `Confiance : ${b.conf.n} modèles d'accord aux ${b.conf.pts.length} points comparés.`, { size: 7.5, color: b.conf.bad.length ? [190, 90, 0] : [20, 130, 40] });
-    } else para('Prévision en route indisponible.', { size: 8 });
+    } else para(`Prévision en route indisponible${full ? '' : ' : à vérifier sur aviation.meteo.fr'}.`, { size: 8 });
     h2('Vent et stations le long de la route');
     if (b.winds) para(`Vent prévu à ${b.f.ft} ft (Open-Meteo, interpolé entre niveaux, à l'heure de passage de chaque branche) : ${b.legs.map((l) => `${l.from}-${l.to} ${r3(l.wind.dir)}°/${Math.round(l.wind.spd)} kt ${Math.round(l.wind.t)}°C`).join(' · ')}. Isotherme 0° ~${Math.round((b.winds[0].iso || 0) * 3.281 / 100) * 100} ft.`, { size: 8 });
-    else para(b.windErr || '', { size: 8 });
+    else para(full ? b.windErr || '' : `Vent en altitude : à vérifier. ${b.windErr || ''}`, { size: 8 });
     b.wxNear.forEach((x) => para(`${x.m.rawOb}  [${x.m.fltCat || '?'}] (${x.r.d.toFixed(0)} NM)`, { mono: true, size: 7.3, gap: .4 }));
     para('Compléter avec TEMSI / WINTEM / prévisions officielles sur aviation.meteo.fr.', { size: 7.5, color: [90, 90, 90] });
     progress('PDF : NOTAM…');
+    if (!full) {
+      newPage('portrait', 'NOTAM ET SUP AIP');
+      terrains.filter(([t], i) => terrains.findIndex(([u]) => u.id === t.id) === i).forEach(([t]) => notamTerrain(t));
+    }
     h2(`NOTAM en route (couloir ±${b.f.cor} NM, collecte ${b.notamGenerated ? b.notamGenerated.slice(0, 16).replace('T', ' ') + 'Z' : '?'})`);
     const nRow = (n, extra = '') => [n.ref, `${A.fmtT(n.from)}\n${A.fmtT(n.to)}`, `${A.fl(n.lower)}-${A.fl(n.upper)}${extra}`, n.efr || n.e || ''];
     const nCols = { columnStyles: { 0: { cellWidth: 17 }, 1: { cellWidth: 23 }, 2: { cellWidth: 21 } } };
-    if (b.enroute.length) table(['Réf.', 'Validité', 'Niveaux', 'Texte'], b.enroute.map((x) => nRow(x.n, `\nà ${x.along.toFixed(0)} NM`)), { size: 7, at: nCols }); else para('Aucun.', { size: 8 });
+    if (b.enroute.length) table(['Réf.', 'Validité', 'Niveaux', 'Texte'], b.enroute.map((x) => nRow(x.n, `\nà ${x.along.toFixed(0)} NM`)), { size: 7, at: nCols }); else para(full || b.notamGenerated ? 'Aucun.' : 'NOTAM non récupérés : à vérifier sur SOFIA avant le vol.', { size: 8 });
     if (b.obst.length) { para(`Obstacles (${b.obst.length})`, { bold: true }); table(['Réf.', 'Validité', 'Niveaux', 'Texte'], b.obst.map((x) => nRow(x.n, `\nà ${x.along.toFixed(0)} NM`)), { size: 6.5, at: nCols }); }
     if (b.general.length) { para(`NOTAM de portée FIR (${b.general.length})`, { bold: true }); table(['Réf.', 'Validité', 'Niveaux', 'Texte'], b.general.map((n) => nRow(n)), { size: 6.5, at: nCols }); }
     h2('SUP AIP');
     if (b.sups.length) table(['SUP', 'Titre', 'Validité', 'Dist.'], b.sups.map((x) => [x.s.num, x.s.title, `${x.s.from || '?'} -> ${x.s.to || '?'}`, `${x.d.toFixed(0)} NM`]), { size: 7.5, at: { columnStyles: { 0: { cellWidth: 17 }, 2: { cellWidth: 32 }, 3: { cellWidth: 14 } } } });
+    else if (!full && !A.SUPGEN) para('SUP AIP non récupérés : à vérifier sur le site du SIA avant le vol.', { size: 8 });
     else para('Aucun SUP AIP localisé près de la route (localisation d\'après les titres : voir la liste du SIA).', { size: 8 });
-    h2('AZBA (RTBA) et zones P / R / D');
-    if (b.rtba.length) table(['Zone RTBA', 'Limites', 'Position', 'Créneaux du jour (UTC)', 'Conflit'], b.rtba.map((r) => [`${r.z.id} ${r.z.name}`, `${r.z.lower} - ${r.z.upper}`, r.crossed ? 'traversée' : `à ${r.d.toFixed(0)} NM`, r.slots.join(', ') || (b.azbaKnown ? 'non active' : 'inconnu'), r.conflict && r.crossed ? 'OUI' : '-']), { size: 7.5 });
-    else para('Aucune zone RTBA dans le couloir.', { size: 8 });
-    const others = b.zones.filter((x) => !x.z.rtba);
-    if (others.length) table(['Zone', 'Limites', 'Position', 'Remarques'], others.map((x) => [`${x.z.id} ${x.z.name}`, `${x.z.lower} - ${x.z.upper}`, (x.crossed ? 'TRAVERSÉE' : `à ${x.d.toFixed(0)} NM`) + (x.below ? '' : '\nhors altitude'), (x.z.rmk || '').slice(0, 240)]), { size: 6.8, at: { columnStyles: { 0: { cellWidth: 36 }, 1: { cellWidth: 30 }, 2: { cellWidth: 20 } } } });
+    if (full) {
+      h2('AZBA (RTBA) et zones P / R / D');
+      if (b.rtba.length) table(['Zone RTBA', 'Limites', 'Position', 'Créneaux du jour (UTC)', 'Conflit'], b.rtba.map((r) => [`${r.z.id} ${r.z.name}`, `${r.z.lower} - ${r.z.upper}`, r.crossed ? 'traversée' : `à ${r.d.toFixed(0)} NM`, r.slots.join(', ') || (b.azbaKnown ? 'non active' : 'inconnu'), r.conflict && r.crossed ? 'OUI' : '-']), { size: 7.5 });
+      else para('Aucune zone RTBA dans le couloir.', { size: 8 });
+      const others = b.zones.filter((x) => !x.z.rtba);
+      if (others.length) table(['Zone', 'Limites', 'Position', 'Remarques'], others.map((x) => [`${x.z.id} ${x.z.name}`, `${x.z.lower} - ${x.z.upper}`, (x.crossed ? 'TRAVERSÉE' : `à ${x.d.toFixed(0)} NM`) + (x.below ? '' : '\nhors altitude'), (x.z.rmk || '').slice(0, 240)]), { size: 6.8, at: { columnStyles: { 0: { cellWidth: 36 }, 1: { cellWidth: 30 }, 2: { cellWidth: 20 } } } });
+    }
 
     // ---------------------------------------------------------------- sources et validités : d'où vient chaque donnée, quand, jusqu'à quand
     progress('PDF : sources et validités…');
@@ -669,55 +729,57 @@
     }
 
     // ---------------------------------------------------------------- compléments : altitude, déroutements, charge, coût, radio, check-list
-    progress('PDF : compléments…');
-    newPage('portrait', 'COMPLÉMENTS');
-    if (b.altCmp && b.altCmp.best) {
-      h2('Altitude de croisière selon le vent');
-      table(['Altitude', 'Temps', 'Carburant', 'Régime', 'Remarque'], b.altCmp.rows.map((r) => [`${r.alt} ft${r.cur ? ' (prévue)' : ''}${r === b.altCmp.best ? ' *' : ''}`, hhmm(r.min), `${r.fuel} L`, r.rg,
-        [r.low && 'sous l\'alti sécu', !r.semi && 'hors règle semi-circulaire'].filter(Boolean).join(', ') || 'OK']), { size: 7.5 });
-    }
-    if (b.optAlt) {
-      h2('Altitude optimale par branche');
-      table(['Branche', 'Altitude', 'Plancher', 'Plafond', 'A noter'], b.optAlt.plan.map((c) => [`${c.lg.from} -> ${c.lg.to}`, c.hard.length ? 'IMPOSSIBLE' : `${c.alt} ft`, c.floor ? `${c.floor.alt} ft : ${c.floor.why}` : '-', c.ceil ? `${c.ceil.alt} ft : ${c.ceil.why}` : '9500 ft',
-        [...c.hard.map((h) => 'INTERDIT : ' + h.why), ...c.soft.map((h) => h.why)].join(' ; ') || 'OK']), { size: 7.3 });
-      para(`Profil conseillé : ${b.optAlt.plan.map((c) => (c.hard.length ? 'IMPOSSIBLE' : c.alt)).join(' -> ')} ft (${b.optAlt.tot.fuel} L). ${b.optAlt.uni.hard ? `Altitude unique la moins contrainte : ${b.optAlt.uni.alt} ft, mais : ${b.optAlt.uni.why.join(' ; ')}.` : `Altitude unique conseillée : ${b.optAlt.uni.alt} ft (${b.optAlt.uni.fuel} L).`}`, { size: 8 });
-    }
-    const semi = semiCircular(b);
-    if (semi.length) para(`Règle semi-circulaire (au-dessus de 3000 ft sol : Rm 000-179 milliers impairs + 500, Rm 180-359 milliers pairs + 500) : ${semi.map((x) => `${x.lg.from}-${x.lg.to} Rm ${r3(x.lg.tm)} -> ${x.sug || '?'} ft`).join(' ; ')}.`, { size: 8, color: [170, 40, 0] });
-    const drr = deadReckoning(b);
-    if (drr.some((x) => x.cps.length)) {
-      h2('Contrôle de l\'estime');
-      table(['Branche', 'Repères attendus (heure UTC, minute, côté) — si rien à +2 min : vérifier cap et vent ; à +5 min : repère suivant ou SIV'], drr.map((x) => [`${x.lg.from} -> ${x.lg.to}\nCm ${r3(x.lg.hm)} - ${x.lg.min} min`, x.cps.map((c) => `${utc(c.at)} (+${c.min}') ${c.n} (${c.side})`).join('\n') || 'peu de repères : cap et temps']), { size: 7.3 });
-    }
-    const lmk = landmarksOf(b);
-    if (lmk.some((x) => x.list.length)) {
-      h2('Repères visuels par branche');
-      table(['Branche', 'Repères (minute depuis le début de la branche, côté)'], lmk.map((x) => [`${x.lg.from} -> ${x.lg.to}`, x.list.map((t) => `${t.min}' ${t.n} (${t.side})`).join(' · ') || '-']), { size: 7.3 });
-    }
-    h2('Terrains de déroutement le long de la route');
-    table(['Branche', 'Terrains à moins de 10 NM (distance, position)', 'Plus loin d\'un terrain'], diversions(b).map((x) => [`${x.lg.from} -> ${x.lg.to}`,
-      x.list.slice(0, 6).map((t) => `${t.a.icao} ${t.a.name} (${t.d.toFixed(0)} NM, à ${t.along.toFixed(0)} NM)`).join('\n') || 'aucun', `${x.worst.d.toFixed(0)} NM${x.glide != null ? `\nplané ~${x.glide.toFixed(0)} NM` : ''}`]), { size: 7.3 });
-    const pe = pnrEtp(b);
-    if (pe) { h2('Point équitemps et point de non-retour'); para(`Point équitemps à ${pe.etp.toFixed(0)} NM du départ (${pe.etpAt}), Vs aller ${pe.go} kt / retour ${pe.gb} kt. ${pe.pnrAt ? `Point de non-retour à ${pe.pnr.toFixed(0)} NM (${pe.pnrAt}).` : 'Pas de point de non-retour (retour possible depuis la destination, réserve gardée).'}`, { size: 8.5 }); }
-    h2('Charge restante');
-    const lm = loadMargins(b);
-    para(`Marge sous la masse max ${lm.margin} kg : encore ${lm.fuel} L de carburant (limite ${lm.limitFuel}) ou ${lm.bag} kg de bagages (limite ${lm.limitBag}).`, { size: 8.5 });
-    if (!b.stage || b.stage === 1) {
-      const tc = tripCost(b.trip || [b]);
-      h2('Coût du vol');
-      para(`${b.f.ac.reg} : ${hhmm(tc.min)} x ${tc.price || '?'} EUR/h${tc.fees ? ` + ${tc.fees} EUR de taxes` : ''} = ${tc.cost != null ? tc.cost + ' EUR' : '?'}${tc.cost != null && (b.f.share || 1) > 1 ? `, soit ${Math.round(tc.cost / b.f.share)} EUR par personne` : ''}.`, { size: 8.5 });
-      table(['Avion', 'Temps', 'Coût', 'Possible ?'], tc.cmp.map((x) => [`${x.ac.reg} ${x.T.label}`, hhmm(x.min), `${x.cost} EUR`, x.why.join(', ') || 'oui']), { size: 7.5 });
-    }
-    h2('Fiche radio (messages types, à adapter)');
-    table(['Phase', 'Fréq.', 'Message'], radioCard(b), { size: 7.5, at: { columnStyles: { 0: { cellWidth: 32 }, 1: { cellWidth: 16 } } } });
-    if (!b.stage || b.stage === 1) {
-      h2('Check-list avant départ');
-      const st = store.get(checkKey(b), []);
-      CHECK_ITEMS.forEach((t, i) => para(`[${st[i] ? 'X' : ' '}] ${t}`, { size: 8.5, gap: .6 }));
+    if (full) {
+      progress('PDF : compléments…');
+      newPage('portrait', 'COMPLÉMENTS');
+      if (b.altCmp && b.altCmp.best) {
+        h2('Altitude de croisière selon le vent');
+        table(['Altitude', 'Temps', 'Carburant', 'Régime', 'Remarque'], b.altCmp.rows.map((r) => [`${r.alt} ft${r.cur ? ' (prévue)' : ''}${r === b.altCmp.best ? ' *' : ''}`, hhmm(r.min), `${r.fuel} L`, r.rg,
+          [r.low && 'sous l\'alti sécu', !r.semi && 'hors règle semi-circulaire'].filter(Boolean).join(', ') || 'OK']), { size: 7.5 });
+      }
+      if (b.optAlt) {
+        h2('Altitude optimale par branche');
+        table(['Branche', 'Altitude', 'Plancher', 'Plafond', 'A noter'], b.optAlt.plan.map((c) => [`${c.lg.from} -> ${c.lg.to}`, c.hard.length ? 'IMPOSSIBLE' : `${c.alt} ft`, c.floor ? `${c.floor.alt} ft : ${c.floor.why}` : '-', c.ceil ? `${c.ceil.alt} ft : ${c.ceil.why}` : '9500 ft',
+          [...c.hard.map((h) => 'INTERDIT : ' + h.why), ...c.soft.map((h) => h.why)].join(' ; ') || 'OK']), { size: 7.3 });
+        para(`Profil conseillé : ${b.optAlt.plan.map((c) => (c.hard.length ? 'IMPOSSIBLE' : c.alt)).join(' -> ')} ft (${b.optAlt.tot.fuel} L). ${b.optAlt.uni.hard ? `Altitude unique la moins contrainte : ${b.optAlt.uni.alt} ft, mais : ${b.optAlt.uni.why.join(' ; ')}.` : `Altitude unique conseillée : ${b.optAlt.uni.alt} ft (${b.optAlt.uni.fuel} L).`}`, { size: 8 });
+      }
+      const semi = semiCircular(b);
+      if (semi.length) para(`Règle semi-circulaire (au-dessus de 3000 ft sol : Rm 000-179 milliers impairs + 500, Rm 180-359 milliers pairs + 500) : ${semi.map((x) => `${x.lg.from}-${x.lg.to} Rm ${r3(x.lg.tm)} -> ${x.sug || '?'} ft`).join(' ; ')}.`, { size: 8, color: [170, 40, 0] });
+      const drr = deadReckoning(b);
+      if (drr.some((x) => x.cps.length)) {
+        h2('Contrôle de l\'estime');
+        table(['Branche', 'Repères attendus (heure UTC, minute, côté) — si rien à +2 min : vérifier cap et vent ; à +5 min : repère suivant ou SIV'], drr.map((x) => [`${x.lg.from} -> ${x.lg.to}\nCm ${r3(x.lg.hm)} - ${x.lg.min} min`, x.cps.map((c) => `${utc(c.at)} (+${c.min}') ${c.n} (${c.side})`).join('\n') || 'peu de repères : cap et temps']), { size: 7.3 });
+      }
+      const lmk = landmarksOf(b);
+      if (lmk.some((x) => x.list.length)) {
+        h2('Repères visuels par branche');
+        table(['Branche', 'Repères (minute depuis le début de la branche, côté)'], lmk.map((x) => [`${x.lg.from} -> ${x.lg.to}`, x.list.map((t) => `${t.min}' ${t.n} (${t.side})`).join(' · ') || '-']), { size: 7.3 });
+      }
+      h2('Terrains de déroutement le long de la route');
+      table(['Branche', 'Terrains à moins de 10 NM (distance, position)', 'Plus loin d\'un terrain'], diversions(b).map((x) => [`${x.lg.from} -> ${x.lg.to}`,
+        x.list.slice(0, 6).map((t) => `${t.a.icao} ${t.a.name} (${t.d.toFixed(0)} NM, à ${t.along.toFixed(0)} NM)`).join('\n') || 'aucun', `${x.worst.d.toFixed(0)} NM${x.glide != null ? `\nplané ~${x.glide.toFixed(0)} NM` : ''}`]), { size: 7.3 });
+      const pe = pnrEtp(b);
+      if (pe) { h2('Point équitemps et point de non-retour'); para(`Point équitemps à ${pe.etp.toFixed(0)} NM du départ (${pe.etpAt}), Vs aller ${pe.go} kt / retour ${pe.gb} kt. ${pe.pnrAt ? `Point de non-retour à ${pe.pnr.toFixed(0)} NM (${pe.pnrAt}).` : 'Pas de point de non-retour (retour possible depuis la destination, réserve gardée).'}`, { size: 8.5 }); }
+      h2('Charge restante');
+      const lm = loadMargins(b);
+      para(`Marge sous la masse max ${lm.margin} kg : encore ${lm.fuel} L de carburant (limite ${lm.limitFuel}) ou ${lm.bag} kg de bagages (limite ${lm.limitBag}).`, { size: 8.5 });
+      if (!b.stage || b.stage === 1) {
+        const tc = tripCost(b.trip || [b]);
+        h2('Coût du vol');
+        para(`${b.f.ac.reg} : ${hhmm(tc.min)} x ${tc.price || '?'} EUR/h${tc.fees ? ` + ${tc.fees} EUR de taxes` : ''} = ${tc.cost != null ? tc.cost + ' EUR' : '?'}${tc.cost != null && (b.f.share || 1) > 1 ? `, soit ${Math.round(tc.cost / b.f.share)} EUR par personne` : ''}.`, { size: 8.5 });
+        table(['Avion', 'Temps', 'Coût', 'Possible ?'], tc.cmp.map((x) => [`${x.ac.reg} ${x.T.label}`, hhmm(x.min), `${x.cost} EUR`, x.why.join(', ') || 'oui']), { size: 7.5 });
+      }
+      h2('Fiche radio (messages types, à adapter)');
+      table(['Phase', 'Fréq.', 'Message'], radioCard(b), { size: 7.5, at: { columnStyles: { 0: { cellWidth: 32 }, 1: { cellWidth: 16 } } } });
+      if (!b.stage || b.stage === 1) {
+        h2('Check-list avant départ');
+        const st = store.get(checkKey(b), []);
+        CHECK_ITEMS.forEach((t, i) => para(`[${st[i] ? 'X' : ' '}] ${t}`, { size: 8.5, gap: .6 }));
+      }
     }
 
     // sommaire de la page de garde : une ligne par partie, à sa couleur, avec son numéro de page
-    {
+    if (full) {
       doc.setPage(1); const parts = [];
       toc.forEach(([sub, pg]) => { const sec = secOf(sub); if (!parts.some((x) => x[0] === sec)) parts.push([sec, pg, []]); parts.find((x) => x[0] === sec)[2].push(sub); });
       const x0 = M, y0 = 168; doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(60); doc.text(latin(opts.raw ? `Sommaire de l'étape ${b.stage}` : 'Sommaire'), x0, y0);
@@ -726,6 +788,13 @@
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(30); doc.text(latin(sec[2]), x + 5, yy);
         doc.setTextColor(110); doc.text(`p. ${pg}`, x + 61, yy, { align: 'right' }); });
       doc.setTextColor(0);
+    } else {   // court : ce qu'il faut emporter, et où trouver le reste
+      const carte = mapPage > logEnd; if (opts.pages) Object.assign(opts.pages, { de: logPage, a: mapPage, n: doc.getNumberOfPages(), carte });
+      doc.setPage(1); doc.setDrawColor(0, 102, 153); doc.setLineWidth(.5); doc.roundedRect(M, 17, 210 - 2 * M, 14, 2, 2, 'S');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.setTextColor(0, 80, 130);
+      doc.text(latin(`À emporter : pages ${logPage} à ${mapPage}${carte ? ' (log de nav et carte)' : ' (log de nav). CARTE ABSENTE : prendre la carte OACI'}`), M + 4, 23);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(60);
+      doc.text(latin(toc.filter(([t]) => !/^(BRIEFING COURT|LOG DE NAVIGATION -)/.test(t)).map(([t, p]) => `${secOf(t)[2]} p. ${p}`).join('  ·  ')), M + 4, 28); doc.setTextColor(0);
     }
     // pied de page
     const n = doc.getNumberOfPages();
@@ -740,8 +809,8 @@
     // ---------------------------------------------------------------- 4. VAC jointes (pdf-lib)
     if (missing.length) $('#pf-out').insertAdjacentHTML('beforeend', `<div class="warn">Pages absentes du PDF (${esc(b.f.dep + '-' + b.f.arr)}) : ${esc([...new Set(missing)].join(', '))}.</div>`);
     if (opts.raw) return doc.output('arraybuffer');
-    const name = `briefing_${b.userIds.join('-')}_${b.f.ac.reg}_${b.depT.toISOString().slice(0, 10)}.pdf`;
-    await finishPdf([doc.output('arraybuffer')], [b.f.dep, b.f.arr, b.f.alt], name, progress, opts.histId);
+    const name = `briefing_${full ? '' : 'court_'}${b.userIds.join('-')}_${b.f.ac.reg}_${b.depT.toISOString().slice(0, 10)}.pdf`;
+    await finishPdf([doc.output('arraybuffer')], full ? [b.f.dep, b.f.arr, b.f.alt] : [], name, progress, opts.histId);
   }
   async function finishPdf(parts, vacList, name, progress, histId) {
     let bytes = parts[0];
@@ -778,14 +847,15 @@
     setTimeout(() => URL.revokeObjectURL(url), 300000);
     if (failed.length) $('#pf-out').insertAdjacentHTML('beforeend', `<div class="warn">VAC ${failed.join(', ')} non jointes ${A.IS_EXT ? '' : '(le SIA bloque le téléchargement depuis une page web : l\'extension Chrome les joint automatiquement)'} — liens dans le PDF.</div>`);
   }
-  // PDF d'un voyage : page de synthèse + briefing complet de chaque étape + VAC
-  async function buildTripPdf(trip, progress, histId) {
-    const parts = [tripOverviewPdf(trip)];
-    for (const b of trip) parts.push(await buildPdf(b, (t) => progress(`Étape ${b.stage}/${trip.length} — ${t}`), { raw: true }));
-    const name = `briefing_voyage_${[trip[0].f.dep, ...trip.map((b) => b.f.arr)].join('-')}_${trip[0].f.ac.reg}_${trip[0].depT.toISOString().slice(0, 10)}.pdf`;
-    await finishPdf(parts, [...new Set(trip.flatMap((b) => [b.f.dep, b.f.arr, b.f.alt]))], name, progress, histId);
+  // PDF d'un voyage : page de synthèse + briefing de chaque étape (complet avec les VAC, ou court)
+  async function buildTripPdf(trip, progress, histId, court) {
+    const parts = [], pages = [];
+    for (const b of trip) { const p = {}; pages.push(p); parts.push(await buildPdf(b, (t) => progress(`Étape ${b.stage}/${trip.length} — ${t}`), { raw: true, court, pages: p })); }
+    parts.unshift(tripOverviewPdf(trip, court && pages));
+    const name = `briefing_${court ? 'court_' : ''}voyage_${[trip[0].f.dep, ...trip.map((b) => b.f.arr)].join('-')}_${trip[0].f.ac.reg}_${trip[0].depT.toISOString().slice(0, 10)}.pdf`;
+    await finishPdf(parts, court ? [] : [...new Set(trip.flatMap((b) => [b.f.dep, b.f.arr, b.f.alt]))], name, progress, histId);
   }
-  function tripOverviewPdf(trip) {
+  function tripOverviewPdf(trip, pages) {   // pages : briefing court, pages à emporter de chaque étape
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
     const W = 210, M = 10, b0 = trip[0];
@@ -796,7 +866,7 @@
     doc.setTextColor(0);
     const totMin = trip.reduce((s, b) => s + b.totMin, 0), totFuel = trip.reduce((s, b) => s + b.totFuel, 0), totDist = trip.reduce((s, b) => s + b.totDist, 0);
     doc.autoTable({
-      startY: 22, theme: 'grid', styles: { fontSize: 8.5, cellPadding: 1.4 }, headStyles: { fillColor: [0, 102, 153] },
+      startY: pages ? 28 + pages.length * 5 : 22, theme: 'grid', styles: { fontSize: 8.5, cellPadding: 1.4 }, headStyles: { fillColor: [0, 102, 153] },
       head: [['#', 'Étape', 'Départ', 'Arrivée', 'Durée', 'Dist.', 'À bord', 'Conso', 'Reste', 'Requis', 'Dernier déc.'].map(latin)],
       body: trip.map((b) => {
         const rem = Math.round(b.loaded - b.totFuel), need = b.reqFuel - b.totFuel;
@@ -805,7 +875,13 @@
       }).concat([['', 'TOTAL', '', '', hhmm(totMin), `${totDist.toFixed(0)} NM`, '', `${totFuel} L`, '', '', '']]),
     });
     let y = doc.lastAutoTable.finalY + 6;
-    const para = (t, col = [0, 0, 0], size = 9, bold = false) => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(...col); doc.splitTextToSize(latin(t), W - 2 * M).forEach((l) => { doc.text(l, M, y); y += size * 0.45; }); y += 1.5; doc.setTextColor(0); };
+    const para = (t, col = [0, 0, 0], size = 9, bold = false) => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(...col); doc.splitTextToSize(latin(t), W - 2 * M).forEach((l) => { if (pages && y > 284) { doc.addPage(); y = 15; doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(...col); } doc.text(l, M, y); y += size * 0.45; }); y += 1.5; doc.setTextColor(0); };
+    if (pages) {   // court : toutes les bloquantes du voyage en tête de la première page
+      const stops = trip.flatMap((b) => courtAlerts(verdict(b), alertsOf(b)).stops.map((t) => `Étape ${b.stage} - BLOQUANT : ${t}`));
+      para(`Alertes bloquantes (${stops.length})`, [0, 80, 130], 11, true);
+      if (stops.length) stops.forEach((t) => para(t, [200, 0, 0], 9, true)); else para('Aucune alerte bloquante détectée automatiquement.');
+      y += 2;
+    }
     para('Check-list carburant et horaires', [0, 80, 130], 11, true);
     trip.forEach((b) => {
       const rem = Math.round(b.loaded - b.totFuel), need = b.reqFuel - b.totFuel;
@@ -818,13 +894,17 @@
     // bloquantes d'abord et toutes ; 6 alertes au plus par étape, le nombre manquant est dit
     // ce qui rend le verdict de l'étape rouge d'abord, en gras, jamais coupé (comme sa page de garde) ; puis 6 lignes au plus en tout, le nombre manquant est dit
     trip.forEach((b) => {
-      const P = pdfVerdictAlerts(verdict(b), alertsOf(b), 6), red = P.lines.filter((l) => l.stop).map((l) => 'BLOQUANT : ' + l.t), rest = P.lines.filter((l) => !l.stop).map((l) => l.t);
-      if (P.more) rest.push(`+ ${P.more} autre(s) dans le briefing de l'étape`);
-      if (!red.length && !rest.length) { para(`Étape ${b.stage} : aucune alerte majeure.`, [0, 0, 0], 8); return; }
+      const P = pdfVerdictAlerts(verdict(b), alertsOf(b), 6), red = pages ? [] : P.lines.filter((l) => l.stop).map((l) => 'BLOQUANT : ' + l.t), rest = P.lines.filter((l) => !l.stop).map((l) => l.t);
+      if (P.more) rest.push(`+ ${P.more} autre(s) ${pages ? 'à l\'écran et dans le briefing complet' : 'dans le briefing de l\'étape'}`);
+      if (!red.length && !rest.length) { para(`Étape ${b.stage} : ${pages ? 'aucun autre point relevé' : 'aucune alerte majeure'}.`, [0, 0, 0], 8); return; }
       if (red.length) para(`Étape ${b.stage} : ${red.join(' | ')}`, [200, 0, 0], 8, true);
       if (rest.length) para(`${red.length ? '' : `Étape ${b.stage} : `}${rest.join(' | ')}`, [170, 40, 0], 8);
     });
     doc.setFontSize(7); doc.setTextColor(100); doc.text(latin('Briefing détaillé de chaque étape dans les pages suivantes. Outil d\'aide : la préparation réglementaire reste SOFIA / SIA / aviation.meteo.fr.'), M, 290);
+    if (pages) {   // numéros dans le fichier entier (ceux de l'impression), et ceux écrits en bas de page
+      let avant = doc.getNumberOfPages(); doc.setPage(1); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(0, 80, 130); doc.text(latin('À emporter (numéros de page du fichier)'), M, 22);
+      pages.forEach((p, i) => { doc.text(latin(`Étape ${i + 1} : pages ${avant + p.de} à ${avant + p.a} (en bas de page : ${p.de}/${p.n} à ${p.a}/${p.n})${p.carte ? '' : ' - CARTE ABSENTE : prendre la carte OACI'}`), M + 3, 27 + i * 5); avant += p.n; });
+    }
     return doc.output('arraybuffer');
   }
 

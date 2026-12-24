@@ -1391,6 +1391,7 @@
       lastTrip = trip; window.AWW_LASTTRIP = trip;
       prog.textContent = '';
       showResult(f, show);
+      if (window.AWW_resultat) window.AWW_resultat(trip, out);   // nouveau graphisme : même résultat, autre présentation (redesign/resultat.js)
       const histId = makePdf ? Date.now() : null;
       if (makePdf) histStart(histId, trip);
       if (makePdf === 'pdf' || makePdf === true) {
@@ -4799,7 +4800,7 @@
   A.prepCalc = { legsPlan, climbExtra, massBalance, fuelLines, outsideHours, fuelAt };   // pour le vol de référence de tests/test_site.js
   // outils repris par prep-coupes.js, prep-envol.js et prep-docs.js (chargés juste après) ; VAC est chargé plus tard, d'où une fonction
   Object.assign(PV, {
-    $, airfieldPhoto, alertsOf, pdfAlerts, pdfVerdictAlerts, bearing, sourcesOf, callPoints, CHECK_ITEMS, checkKey, deadReckoning, destPt, distNm, diversions, download, esc, fuelLines, glideGaps, hhmm, histSave, icaoRoute, inPoly, isGrass, landmarksOf, latin, loadMargins, MODELS, MOUNTAIN_RULES, omFetch, parseAlt, pnrEtp, polyRouteDist, r3, rad, radioCard, resolvePt, routeDist, routeMarks, routePosAt, semiCircular, store, sunTimes, TAXI_L, tripCost, turnBacks, utc, vacAt, verdict, vfrOf, WXCOL, WXTXT,
+    $, airfieldPhoto, alertsOf, pdfAlerts, pdfVerdictAlerts, bearing, sourcesOf, callPoints, CHECK_ITEMS, checkKey, deadReckoning, destPt, distNm, diversions, download, esc, fuelLines, glideGaps, hhmm, histSave, icaoRoute, inPoly, isGrass, landmarksOf, latin, loadMargins, MODELS, MOUNTAIN_RULES, omFetch, parseAlt, pnrEtp, polyRouteDist, r3, rad, radioCard, resolvePt, routeDist, routeMarks, routePosAt, semiCircular, store, sunTimes, tafGroups, TAXI_L, tripCost, turnBacks, utc, vacAt, verdict, vfrOf, WXCOL, WXTXT,
     vac: () => VAC,
   });
 })();

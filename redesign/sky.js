@@ -1,4 +1,4 @@
-/* Ciel de fond (refonte #80, arborescence partie 3.8) : fonction pure, sans DOM ni réseau. Pas encore chargée par la page : la structure (shell.js) l'appellera.
+/* Ciel de fond (refonte #80, arborescence partie 3.8) : fonction pure, sans DOM ni réseau. Chargée avec la préparation (extras.js), appelée par resultat.js.
    skyOf({ sources, night, personalWind }) → { sky, night, from }
    - sources : [{ label: 'METAR LFBP 16:50Z', raw?: message brut (METAR ou TAF, tendance comprise), cat?: 'VFR'|'MVFR'|'IFR'|'LIFR', route?: 0 favorable | 1 marginale | 2 défavorable, missing?: true }]
      L'appelant met missing: true pour une source attendue mais absente ou trop vieille (METAR > 90 min, TAF périmé, collecte échouée, météo de route non calculée).

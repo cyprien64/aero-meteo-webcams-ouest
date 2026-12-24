@@ -225,13 +225,14 @@
     let last = ''; setInterval(() => { const k = Object.keys(A.metars).length + '/' + Object.keys(A.tafs).length + '/' + A.favs().join(); if (k !== last) { last = k; draw(); planifie(); } }, 2000);
   }
 
-  window.AWW_kit = { symbole, windSvg, ventTxt, raf, orage, ico, el };   // mêmes dessins pour les écrans Météo et Moi (meteo.js, moi.js)
-  // écrans Météo et Moi : script et styles lus au premier appui ; en panne, la « Météo des terrains » ou l'historique d'origine s'ouvre
+  window.AWW_kit = { symbole, windSvg, ventTxt, raf, orage, ico, el };   // mêmes dessins pour les autres écrans (meteo.js, moi.js, ou.js, aide.js)
+  // écrans Météo, Moi et Aide : script et styles lus au premier appui ; en panne, la « Météo des terrains », l'historique ou l'aide d'origine s'ouvre
   const lire = (tag, k, src) => new Promise((ok, ko) => { const e = el(tag); if (tag === 'link') e.rel = 'stylesheet'; e.onload = ok; e.onerror = () => ko(new Error(`${src} introuvable`)); e[k] = src; document.head.append(e); });
-  const ecran = (nom, repli) => { let P = null; return () => (P = P || Promise.all([window.AWW_loadStyle ? window.AWW_loadStyle(`redesign/${nom}.css`) : lire('link', 'href', `redesign/${nom}.css`), lire('script', 'src', `redesign/${nom}.js`)]))
+  const ecran = (nom, repli) => { let P = null; return () => (P = P || Promise.all([window.AWW_kit.style(`redesign/${nom}.css`), lire('script', 'src', `redesign/${nom}.js`)]))
     .then(() => window['AWW_' + nom]()).catch((e) => { console.error(`écran ${nom}`, e); P = null; repli(); }); };
-  let ancienMoi = false;   // repli : l'historique d'origine, sans repasser par l'écran Moi
-  const meteo = ecran('meteo', () => { const q = $('#q-dash'); if (q) q.click(); }), moi = ecran('moi', () => { ancienMoi = true; $('#btn-hist').click(); });
+  window.AWW_kit.style = (f) => (window.AWW_loadStyle ? window.AWW_loadStyle(f) : lire('link', 'href', f));
+  let ancienMoi = false, ancienneAide = false;   // repli : l'historique d'origine, sans repasser par l'écran Moi
+  const meteo = ecran('meteo', () => { const q = $('#q-dash'); if (q) q.click(); }), moi = ecran('moi', () => { ancienMoi = true; $('#btn-hist').click(); }), aide = ecran('aide', () => { ancienneAide = true; $('#btn-tour').click(); });
 
   const start = () => {
     if (!document.getElementById('map') || typeof MutationObserver === 'undefined') return;   // carte seulement (guide.html charge aussi theme.js) ; pas dans le faux navigateur de tests/test_site.js
@@ -252,11 +253,12 @@
     const R = [
       ['carte', 'Carte', carte],
       ['meteo', 'Météo', meteo],
-      ['preparer', 'Préparer', () => { if (!['AWW_revoir', 'AWW_reprendre'].some((k) => window[k] && window[k]())) $('#btn-prep').click(); }],   // de la carte, retour au résultat ou au formulaire en cours
+      ['preparer', 'Préparer', () => { if (!['AWW_revoir', 'AWW_ouRevoir', 'AWW_reprendre'].some((k) => window[k] && window[k]())) $('#btn-prep').click(); }],   // de la carte, retour au résultat, à « Où voler ? » ou au formulaire en cours
       ['moi', 'Moi', moi],
-      ['aide', 'Aide', () => $('#btn-tour').click()],
+      ['aide', 'Aide', aide],
     ];
     if ($('#btn-hist')) $('#btn-hist').addEventListener('click', (e) => { if (ancienMoi) return; e.stopImmediatePropagation(); moi(); }, true);   // « Reprendre une préparation » : la liste est dans Moi
+    if ($('#btn-tour')) $('#btn-tour').addEventListener('click', (e) => { if (ancienneAide) return; e.stopImmediatePropagation(); aide(); }, true);
     const nav = el('nav', 'aww-nav aww-barre'); nav.id = 'aww-nav'; nav.setAttribute('aria-label', 'Rubriques');
     R.forEach(([id, txt, go]) => {
       const it = el('button', 'aww-nav__item' + (id === 'preparer' ? ' aww-nav__item--principal' : ''), `${ico(id)}<span>${txt}</span>`);

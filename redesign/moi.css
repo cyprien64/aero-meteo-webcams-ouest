@@ -1,33 +1,34 @@
-/* Écran Moi (redesign/moi.js), lu avec lui au premier appui : hors du démarrage. Mêmes jetons que skin.css ; panneaux pleins sur le ciel neutre. */
-#aww-moi { position: fixed; inset: 0; z-index: 1150; overflow: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 92px 60px 32px; font: 400 14px/1.45 var(--aww-ff); color: var(--aww-texte); font-variant-numeric: tabular-nums; }
-#aww-moi[hidden] { display: none; }
-[data-sun="1"] #aww-moi { background: var(--aww-fond); }
-#aww-moi > * { max-width: 1400px; margin-inline: auto; }
-#aww-moi :is(h2, h3, p) { margin: 0; padding: 0; } #aww-moi :is(button, input, summary) { font-family: inherit; }
-#aww-moi :is(button, summary, input):focus-visible { outline: 3px solid var(--aww-action); outline-offset: 2px; }
-#aww-moi h2 { margin-bottom: 12px; font: 700 26px/44px var(--aww-ff); letter-spacing: -.02em; color: #fff; } [data-sun="1"] #aww-moi h2 { color: var(--aww-texte); }
+/* Écrans Moi (redesign/moi.js) et Aide (redesign/aide.js), lu avec eux au premier appui : hors du démarrage. Mêmes jetons que skin.css ; panneaux pleins sur le ciel neutre. */
+:is(#aww-moi, #aww-aide) { position: fixed; inset: 0; z-index: 1150; overflow: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 92px 60px 32px; font: 400 14px/1.45 var(--aww-ff); color: var(--aww-texte); font-variant-numeric: tabular-nums; }
+:is(#aww-moi, #aww-aide)[hidden] { display: none; }
+[data-sun="1"] :is(#aww-moi, #aww-aide) { background: var(--aww-fond); }
+:is(#aww-moi, #aww-aide) > * { max-width: 1400px; margin-inline: auto; }
+:is(#aww-moi, #aww-aide) :is(h2, h3, p) { margin: 0; padding: 0; } :is(#aww-moi, #aww-aide) :is(button, input, summary) { font-family: inherit; }
+:is(#aww-moi, #aww-aide) :is(button, summary, input):focus-visible { outline: 3px solid var(--aww-action); outline-offset: 2px; }
+:is(#aww-moi, #aww-aide) h2 { margin-bottom: 12px; font: 700 26px/44px var(--aww-ff); letter-spacing: -.02em; color: #fff; } [data-sun="1"] :is(#aww-moi, #aww-aide) h2 { color: var(--aww-texte); }
 #i-corps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 14px; align-items: start; } .i-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .i-carte { min-width: 0; box-sizing: border-box; padding: 14px 18px; border-radius: 22px; background: var(--aww-panneau); overflow-wrap: anywhere; }
-#aww-moi h3 { margin-bottom: 6px; font: 700 16px/1.4 var(--aww-ff); color: var(--aww-texte); }
-.i-al { display: flex; align-items: center; gap: 8px; color: var(--aww-attention); } #aww-moi .i-al h3 { margin: 0; color: inherit; } .i-al + p { margin: 6px 0 10px !important; }
-.i-lg { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 8px 0; border-top: 1px solid var(--aww-ligne); } #aww-moi :is(h3, .i-puces) + .i-lg { border-top: 0; }
+:is(#aww-moi, #aww-aide) h3 { margin-bottom: 6px; font: 700 16px/1.4 var(--aww-ff); color: var(--aww-texte); }
+.i-al { display: flex; align-items: center; gap: 8px; color: var(--aww-attention); } :is(#aww-moi, #aww-aide) .i-al h3 { margin: 0; color: inherit; } .i-al + p { margin: 6px 0 10px !important; }
+.i-lg { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 8px 0; border-top: 1px solid var(--aww-ligne); } :is(#aww-moi, #aww-aide) :is(h3, .i-puces) + .i-lg { border-top: 0; }
 .i-lg small { flex: none; max-width: 50%; font-size: 13px; color: var(--aww-texte-2); } .i-lg b { font-weight: 600; text-align: right; }
-.i-lg [data-etat] { color: var(--aww-attention); } .i-lg [data-etat="panne"] { color: var(--aww-stop); } #aww-moi :is(.i-lg, p) .aww-ico { width: 15px; height: 15px; vertical-align: -2px; }
+.i-lg [data-etat] { color: var(--aww-attention); } .i-lg [data-etat="panne"] { color: var(--aww-stop); } :is(#aww-moi, #aww-aide) :is(.i-lg, p) .aww-ico { width: 15px; height: 15px; vertical-align: -2px; }
 .i-saut { align-items: center; } .i-croix { flex: none; width: 44px; height: 44px; margin: -8px 0; border: 0; background: none; color: var(--aww-texte-2); font-size: 15px; cursor: pointer; }
-.i-vol { padding: 8px 0; border-top: 1px solid var(--aww-ligne); } #aww-moi h3 + .i-vol { border-top: 0; } .i-vol b { display: block; font-size: 15px; } .i-vol small { font-size: 13px; color: var(--aww-texte-2); }
+.i-vol { padding: 8px 0; border-top: 1px solid var(--aww-ligne); } :is(#aww-moi, #aww-aide) h3 + .i-vol { border-top: 0; } .i-vol b { display: block; font-size: 15px; } .i-vol small { font-size: 13px; color: var(--aww-texte-2); }
 .i-actes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.i-btn, #aww-moi .i-inst .btn { min-height: 44px; margin-top: 8px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--aww-panneau-2); color: var(--aww-action-barre); font-size: 14px; font-weight: 600; cursor: pointer; } .i-actes .i-btn { margin-top: 0; }
-.i-btn.i-pri, #aww-moi .i-inst .btn { background: var(--aww-action); color: var(--aww-action-texte); }
-#aww-moi .i-note { margin-top: 8px; font-size: 12px; color: var(--aww-texte-2); } #aww-moi .i-suite { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--aww-ligne); } .i-inst { margin-top: 8px; font-size: 13px; color: var(--aww-texte-2); }
+.i-btn, :is(#aww-moi, #aww-aide) .i-inst .btn { min-height: 44px; margin-top: 8px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--aww-panneau-2); color: var(--aww-action-barre); font-size: 14px; font-weight: 600; cursor: pointer; } .i-actes .i-btn { margin-top: 0; }
+.i-btn.i-pri, :is(#aww-moi, #aww-aide) .i-inst .btn { background: var(--aww-action); color: var(--aww-action-texte); }
+:is(#aww-moi, #aww-aide) .i-note { margin-top: 8px; font-size: 12px; color: var(--aww-texte-2); } :is(#aww-moi, #aww-aide) .i-suite { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--aww-ligne); } .i-inst { margin-top: 8px; font-size: 13px; color: var(--aww-texte-2); }
 .i-puces { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; } .i-puces button { min-height: 44px; padding: 0 14px; border: 1px solid var(--aww-ligne-forte); border-radius: 22px; background: none; color: var(--aww-texte); font-size: 13px; font-weight: 600; cursor: pointer; }
 .i-seg { display: flex; width: fit-content; gap: 4px; padding: 4px; border-radius: 26px; background: var(--aww-panneau-2); } .i-seg button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: none; color: var(--aww-texte-2); font-size: 14px; font-weight: 600; cursor: pointer; }
 :is(.i-puces, .i-seg) button[aria-pressed="true"] { border-color: transparent; background: var(--aww-action); color: var(--aww-action-texte); } .i-type { padding: 4px 0 6px !important; }
-#aww-moi form { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; } #aww-moi label { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--aww-texte-2); }
-#aww-moi label input { flex: none; box-sizing: border-box; width: 170px; height: 44px; padding: 0 12px; border: 1px solid var(--aww-ligne-forte); border-radius: 12px; background: var(--aww-panneau-2); color: var(--aww-texte); font-size: 16px; } #aww-moi .i-case { justify-content: flex-start; min-height: 44px; } #aww-moi .i-case input { width: 22px; height: 22px; accent-color: var(--aww-action); }
+:is(#aww-moi, #aww-aide) form { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; } :is(#aww-moi, #aww-aide) label { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--aww-texte-2); }
+:is(#aww-moi, #aww-aide) label input { flex: none; box-sizing: border-box; width: 170px; height: 44px; padding: 0 12px; border: 1px solid var(--aww-ligne-forte); border-radius: 12px; background: var(--aww-panneau-2); color: var(--aww-texte); font-size: 16px; } :is(#aww-moi, #aww-aide) .i-case { justify-content: flex-start; min-height: 44px; } :is(#aww-moi, #aww-aide) .i-case input { width: 22px; height: 22px; accent-color: var(--aww-action); }
 .i-carte summary { min-height: 44px; font-size: 14px; font-weight: 600; line-height: 44px; color: var(--aww-action-barre); cursor: pointer; }
-@media (max-width: 1000px) { #aww-moi { padding-inline: 24px; } }
+html:not([data-theme="light"]) :is(#aww-moi, #aww-aide) input { color-scheme: dark; }   /* l'icône du calendrier était noire sur fond sombre */
+@media (max-width: 1000px) { :is(#aww-moi, #aww-aide) { padding-inline: 24px; } }
 @media (max-width: 700px) {
-  #aww-moi { padding: calc(60px + env(safe-area-inset-top, 0px)) 12px calc(96px + env(safe-area-inset-bottom, 0px)); }
-  #aww-moi h2 { position: absolute; left: 16px; top: calc(10px + env(safe-area-inset-top, 0px)); margin: 0; font-size: 20px; } .i-carte { padding: 14px 16px; }
-  html[data-skin="redesign"] body.aww-moi :is(#update-bar, #remind-bar, #loadbar) { bottom: calc(var(--aww-bas) + 8px) !important; }   /* bandeaux juste au-dessus de la barre */
+  :is(#aww-moi, #aww-aide) { padding: calc(60px + env(safe-area-inset-top, 0px)) 12px calc(96px + env(safe-area-inset-bottom, 0px)); }
+  :is(#aww-moi, #aww-aide) h2 { position: absolute; left: 16px; top: calc(10px + env(safe-area-inset-top, 0px)); margin: 0; font-size: 20px; } .i-carte { padding: 14px 16px; }
+  html[data-skin="redesign"] body:is(.aww-moi, .aww-aide) :is(#update-bar, #remind-bar, #loadbar) { bottom: calc(var(--aww-bas) + 8px) !important; }   /* bandeaux juste au-dessus de la barre */
 }

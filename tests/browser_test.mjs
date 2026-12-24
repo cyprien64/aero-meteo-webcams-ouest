@@ -194,6 +194,42 @@ async function run(name) {
         e.forEach((x) => say(`écran Météo ${w} px : ${x}`));
       }
       await prep.setViewportSize({ width: 1440, height: 900 });
+      // écrans « Où voler ? » (redesign/ou.js) et « Aide » (redesign/aide.js), dans une page à part : météo simulée, puis prévision vide, puis état de la collecte illisible
+      const ou = await ctx.newPage(), om = []; let vide = false; ou.on('pageerror', (e) => say(`écrans « Où voler ? » et « Aide » : ${e.message}`));
+      await ou.route(/adwx\.json|status\.json/, (r) => r.abort());   // aucune prévision publiée : tout vient de la météo simulée
+      await ou.route(/open-meteo\.com/, (r) => { const u = new URL(r.request().url()), q = u.searchParams, la = (q.get('latitude') || '').split(','); if (!/\/forecast/.test(u.pathname)) return r.abort(); om.push(la.length);
+        const time = []; for (let x = Date.parse(q.get('start_date')); x < Date.parse(q.get('end_date')) + 864e5; x += 36e5) time.push(new Date(x).toISOString().slice(0, 16));
+        const val = { temperature_2m: 12, dew_point_2m: 4, cloud_cover_low: 10, visibility: 24000, precipitation: 0, weather_code: 1, wind_gusts_10m: 14, wind_speed_10m: 9, wind_direction_10m: 270 };
+        const h = { time, ...Object.fromEntries((q.get('hourly') || '').split(',').map((k) => [k, time.map(() => (vide ? null : val[k] ?? 0))])) };
+        return r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: JSON.stringify(la.map(() => ({ elevation: 150, hourly: h }))) }); });
+      await ou.goto(mapUrl('p=1')); await ou.waitForSelector('#aww-nav [data-rub=aide]'); await ou.waitForTimeout(3000);
+      const mesure = (sel) => ou.evaluate((s0) => { const S = document.querySelector(s0), out = [], vu = (x) => x.getClientRects().length > 0; if (S.scrollWidth > S.clientWidth + 1) out.push(`déborde en largeur, ${S.scrollWidth} px`);
+        [...S.querySelectorAll('*')].filter((x) => vu(x) && !x.children.length && x.textContent.trim() && parseFloat(getComputedStyle(x).fontSize) < 11).forEach((x) => out.push(`texte sous 11 px « ${x.textContent.slice(0, 20)} »`));
+        [...S.querySelectorAll('button, summary, input')].filter((x) => vu(x) && x.getBoundingClientRect().height < 43.5).forEach((x) => out.push(`cible sous 44 px « ${(x.textContent || x.id).slice(0, 20)} »`)); return [...new Set(out)]; }, sel);
+      const liste = () => ou.evaluate(() => ({ v: [...document.querySelectorAll('#pf-out .o-t')].map((x) => x.dataset.v).join(''), t: (document.querySelector('#pf-out .aww-ou') || {}).textContent || '', pts: document.querySelectorAll('#map .o-pt').length }));
+      for (const [w, h] of [[1440, 900], [390, 844]]) {
+        await ou.setViewportSize({ width: w, height: h }); vide = false; om.length = 0;
+        await ou.evaluate(() => document.querySelector('#q-where').click()); await ou.waitForSelector('#pf-out .aww-ou', { timeout: 30000 }).catch(() => say(`« Où voler ? » ${w} px : liste absente`)); await ou.waitForTimeout(600);
+        let l = await liste(); if (!/^f+$/.test(l.v) || l.pts !== l.v.length + 1) say(`« Où voler ? » ${w} px : beau temps partout, verdicts « ${l.v} », ${l.pts} repères`);
+        if (w === 1440 && (om.length !== 1 || om[0] > 80)) say(`« Où voler ? » : ${om.length} requête(s) météo de ${om.join()} points, 1 de 80 au plus attendue`);
+        (await mesure('#pf-out')).forEach((x) => say(`« Où voler ? » ${w} px : ${x}`));
+        vide = true; await ou.evaluate(() => { document.querySelector('#pf-out .aww-ou').dataset.vieux = '1'; document.querySelector('[data-where-min="45"]').click(); }); await ou.waitForSelector('#pf-out .aww-ou:not([data-vieux])', { timeout: 30000 }).catch(() => say('« Où voler ? » : changer la durée ne relance pas')); l = await liste();
+        if (!/^u+$/.test(l.v) || !/Aucun terrain évalué/.test(l.t)) say(`« Où voler ? » ${w} px : prévision vide, verdicts « ${l.v} » au lieu de « non évalué »`);
+        await ou.evaluate(() => document.querySelector('#aww-nav [data-rub=carte]').click()); await ou.waitForTimeout(300); if ((await liste()).pts) say('« Où voler ? » : repères laissés sur la carte après fermeture');
+        await ou.evaluate(() => document.querySelector('#aww-nav [data-rub=preparer]').click()); await ou.waitForTimeout(300); if (!(await ou.evaluate(() => document.body.classList.contains('aww-ou')))) say('« Où voler ? » : « Préparer » ne ramène pas à la liste');
+        await ou.evaluate(() => document.querySelector('#aww-nav [data-rub=aide]').click()); await ou.waitForSelector('#aww-aide .a-ch', { timeout: 15000 }).catch(() => say(`Aide ${w} px : guide absent`)); await ou.waitForTimeout(800);
+        const a = await ou.evaluate(async () => { const doc = new DOMParser().parseFromString(await (await fetch('guide.html')).text(), 'text/html'), ids = [...doc.querySelectorAll('main > h2[id]')].map((x) => x.id), lus = [...document.querySelectorAll('.a-ch')].map((x) => x.dataset.ch), z = (k) => document.querySelector(`#aww-aide [data-c=${k}]`).textContent;
+          document.querySelectorAll('#aww-aide details').forEach((x) => { x.open = true; });
+          return { manque: ids.filter((i) => lus.filter((k) => k === i).length !== 1), autres: [...document.querySelectorAll('#aww-aide h4')].some((x) => x.textContent === 'Autres'), etat: z('etat'), airac: /Cycle AIRAC en vigueurdu \d\d\/\d\d\/\d{4}/.test(z('etat')), liens: document.querySelectorAll('#aww-aide [data-c=liens] .a-rang').length, tous: document.querySelectorAll('#tools button').length }; });
+        if (a.manque.length || a.autres) say(`Aide : chapitres du guide absents, en double ou non rangés : ${a.manque.join() || 'rubrique « Autres »'}`);
+        if (!/inconnu, à vérifier/.test(a.etat) || /toutes les données sont bonnes|Fiabilité : bon/.test(a.etat) || !a.airac) say(`Aide ${w} px : état de la collecte illisible mal dit « ${a.etat.slice(0, 160)} »`);
+        if (a.liens !== a.tous) say(`Aide : ${a.liens} liens sur ${a.tous}`);
+        (await mesure('#aww-aide')).forEach((x) => say(`Aide ${w} px : ${x}`));
+        await ou.evaluate(() => document.querySelector('#aww-nav [data-rub=carte]').click());
+      }
+      vide = false; await ou.evaluate(() => document.querySelector('#q-where').click()); await ou.waitForSelector('#pf-out .aww-ou:not([data-vieux]) [data-v="f"]', { timeout: 30000 }).catch(() => {});
+      const go = await ou.evaluate(() => { const b = document.querySelector('#pf-out .o-t'), i = b && b.dataset.goto; if (b) b.click(); return [i, document.querySelector('#pf-arr').value]; }); if (!go[0] || go[0] !== go[1]) say(`« Où voler ? » : le terrain touché (${go[0]}) n'est pas l'arrivée (${go[1]})`);
+      await ou.close();
     }
     // bouton « Profil » de la barre : montre le profil vertical du résultat ouvert (son onglet)
     prep.once('dialog', (dl) => dl.dismiss());   // sans relief : message, le résultat reste ouvert

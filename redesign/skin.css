@@ -310,6 +310,7 @@ html[data-skin="redesign"] #panel, html[data-skin="redesign"] #detail { border-r
   html[data-skin="redesign"] #panel, html[data-skin="redesign"] #detail { top: 24px; left: 24px; max-height: calc(100% - 48px); }
   html[data-skin="redesign"] #panel { width: 396px; }
   html[data-skin="redesign"] #detail { width: min(460px, calc(100% - 48px)); }
+  html[data-skin="redesign"] #detail-close { top: 10px; right: 10px; width: 44px; height: 44px; border-radius: 50%; }
 }
 @media (max-width: 700px) {
   html[data-skin="redesign"] #panel, html[data-skin="redesign"] #detail { left: 10px; right: 10px; width: auto; bottom: var(--aww-bas); top: auto; padding-bottom: 0; }

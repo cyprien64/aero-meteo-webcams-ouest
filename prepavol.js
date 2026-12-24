@@ -1089,8 +1089,8 @@
       if (!A.aptByIcao[dep.value.trim().toUpperCase()]) dep.value = whereHome(A.store.get('favs', []), A.aptByIcao);
       prog.textContent = 'Recherche des destinations…'; prog.scrollIntoView({ block: 'center', behavior: 'smooth' });
       try {
-        const f = readForm(), min = +$('#pf-where-min').value || 60, h = await whereToFly(f, min, (t) => { if (my === runSeq) prog.textContent = t; });
-        if (my === runSeq) { $('#pf-out').innerHTML = h; prog.textContent = ''; $('#pf-more').open = false; showResult({ ...f, where: min }, true); }
+        const f = readForm(), min = +$('#pf-where-min').value || 60, w = await whereToFly(f, min, (t) => { if (my === runSeq) prog.textContent = t; });
+        if (my === runSeq) { $('#pf-out').innerHTML = w.html; prog.textContent = ''; $('#pf-more').open = false; showResult({ ...f, where: min }, true); if (window.AWW_ou) window.AWW_ou({ ...w, f }, $('#pf-out')); }   // nouveau graphisme : même liste, présentée par redesign/ou.js
       } catch (e) { if (my === runSeq) { prog.textContent = '⚠️ ' + e.message; showForm(); } }
     });
     $('#pf-out').addEventListener('click', (e) => {
@@ -3654,7 +3654,7 @@
       x.mins = minsSet ? whereMinima(x, mins, (e.qfu || []).map(Number).filter((q) => q > 0)) : [];
       const line = Array.from({ length: Math.ceil(x.d / 2) + 1 }, (_, k) => destPt(P0, bearing(P0, [+x.a.la, +x.a.lo]), Math.min(x.d, k * 2)));
       x.pz = pz.find((z) => line.some((p) => inPoly(p, z.poly)));
-      x.closed = outsideHours(vacAt(x.a.icao), x.eta); x.rwy = adCheck(x.a.icao, f.T); x.fee = A.feeFor ? A.feeFor(x.a.icao) : null;
+      x.closed = outsideHours(vacAt(x.a.icao), x.eta); x.rwy = adCheck(x.a.icao, f.T); x.fee = A.feeFor ? A.feeFor(x.a.icao) : null; x.piste = rwyLength(vacAt(x.a.icao)); x.herbe = isGrass(vacAt(x.a.icao));
       x.score = whereScore(x);
       // temps d'aller avec le vent prévu au milieu de la route (composante de face), s'il est connu
       if (x.wm && Number.isFinite(x.wm.wspd) && Number.isFinite(x.wm.wdir)) x.min = whereMin(x.d, f.tas, x.wm.wspd, x.wm.wdir, bearing(P0, [+x.a.la, +x.a.lo]));
@@ -3663,7 +3663,7 @@
     if (!keep.length) throw new Error(`Aucun terrain à moins de ${maxMin} min avec le vent prévu.`);
     keep.sort((x, y) => x.score - y.score || y.d - x.d);
     const dot = (l) => `<span style="color:${WXCOL[l.level]}">●</span>`;
-    return `<h4>Où voler au départ de ${esc(f.dep)} (${utc(depT)}, ${maxMin} min aller au plus, ${Math.round(f.tas)} kt)</h4>
+    return { keep, depT, maxMin, minsSet, html: `<h4>Où voler au départ de ${esc(f.dep)} (${utc(depT)}, ${maxMin} min aller au plus, ${Math.round(f.tas)} kt)</h4>
       <p class="meta">Du plus favorable au moins favorable, selon la météo prévue pour un départ <b>${depT.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'numeric' })} à ${localInput(depT).slice(11)}</b> (heure locale, ${utc(depT)}). <b>Touche un terrain</b> pour préparer ce vol.</p>
       <div class="row where-day" role="group" aria-label="Jour et heure du départ">Départ : ${[['today', "Aujourd'hui"], ['tomorrow', 'Demain'], ['sat', 'Samedi']].map(([k, l]) => `<button type="button" class="btn" data-where-day="${k}">${l}</button>`).join('')} <input type="time" id="where-hour" value="${localInput(depT).slice(11)}" aria-label="Heure locale du départ"></div>
       <div class="row where-min">Temps aller max : ${[30, 45, 60, 90, 120].map((m) => `<button type="button" class="btn${m === maxMin ? ' primary' : ''}" data-where-min="${m}">${m} min</button>`).join('')}</div>
@@ -3672,7 +3672,7 @@
         return `<li><button type="button" class="btn" data-goto="${esc(x.a.icao)}" title="Préparer ce vol">${esc(x.a.icao)} ›</button> <b>${esc(x.a.name)}</b>
           <span class="where-meta"><span title="Météo au milieu de la route : ${esc(x.wm.why.join(', ') || 'rien de signalé')}">${dot(x.wm)}</span> <span title="Météo à l'arrivée : ${esc(x.wa.why.join(', ') || 'rien de signalé')}">${dot(x.wa)}</span> ${Math.round(x.min)} min · ${x.d.toFixed(0)} NM</span>
           <span class="where-note">${esc([...why, ...note].join(' · ') || 'rien de signalé')}</span></li>`; }).join('')}</ul>
-      <p class="meta">Ligne directe, vent prévu au milieu de la route compté quand il est connu, 10 min ajoutées pour le départ et l'arrivée. Météo : prévision Open-Meteo au milieu de la route et à l'arrivée (● vert favorable, orange marginal, rouge défavorable ; premier point = milieu de la route, second = arrivée). Zones R / D, AZBA et NOTAM sont vérifiés en cliquant « Préparer ».${minsSet ? ' Mes minimums personnels sont comparés à cette prévision (plafond estimé d\'après l\'écart température / point de rosée, vent à 10 m), pas au TAF : à vérifier. Hors minimums = classé en dernier.' : ''}</p>`;
+      <p class="meta">Ligne directe, vent prévu au milieu de la route compté quand il est connu, 10 min ajoutées pour le départ et l'arrivée. Météo : prévision Open-Meteo au milieu de la route et à l'arrivée (● vert favorable, orange marginal, rouge défavorable ; premier point = milieu de la route, second = arrivée). Zones R / D, AZBA et NOTAM sont vérifiés en cliquant « Préparer ».${minsSet ? ' Mes minimums personnels sont comparés à cette prévision (plafond estimé d\'après l\'écart température / point de rosée, vent à 10 m), pas au TAF : à vérifier. Hors minimums = classé en dernier.' : ''}</p>` };
   }
 
   // ================================================================== mode entraînement : nav tirée au hasard, à préparer seul puis à comparer
@@ -4809,7 +4809,7 @@
   A.prepCalc = { legsPlan, climbExtra, massBalance, fuelLines, outsideHours, fuelAt };   // pour le vol de référence de tests/test_site.js
   // outils repris par prep-coupes.js, prep-envol.js et prep-docs.js (chargés juste après) ; VAC est chargé plus tard, d'où une fonction
   Object.assign(PV, {
-    adCheck, avecAvion, cgSvg, finalRes, massBalance, nightAt, recentAlerts, redo, rwyLength,   // redesign/preparer.js
+    adCheck, avecAvion, cgSvg, finalRes, massBalance, nightAt, recentAlerts, redo, rwyLength, localInput, shiftDay,   // redesign/preparer.js, redesign/ou.js
     $, airfieldPhoto, alertsOf, pdfAlerts, pdfVerdictAlerts, bearing, sourcesOf, callPoints, CHECK_ITEMS, checkKey, deadReckoning, destPt, distNm, diversions, download, esc, fuelLines, glideGaps, hhmm, histSave, icaoRoute, inPoly, isGrass, landmarksOf, latin, loadMargins, MODELS, MOUNTAIN_RULES, omFetch, parseAlt, pnrEtp, polyRouteDist, r3, rad, radioCard, resolvePt, routeDist, routeMarks, routePosAt, semiCircular, store, sunTimes, tafGroups, TAXI_L, tripCost, turnBacks, utc, vacAt, verdict, vfrOf, WXCOL, WXTXT,
     vac: () => VAC,
   });

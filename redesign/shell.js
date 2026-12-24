@@ -225,6 +225,13 @@
     let last = ''; setInterval(() => { const k = Object.keys(A.metars).length + '/' + Object.keys(A.tafs).length + '/' + A.favs().join(); if (k !== last) { last = k; draw(); planifie(); } }, 2000);
   }
 
+  window.AWW_kit = { symbole, windSvg, ventTxt, raf, orage, ico, el };   // mêmes dessins pour l'écran Météo (meteo.js)
+  // écran Météo : script et styles lus au premier appui ; en panne, la « Météo des terrains » d'origine s'ouvre
+  let meteoP = null;
+  const lire = (tag, k, src) => new Promise((ok, ko) => { const e = el(tag); if (tag === 'link') e.rel = 'stylesheet'; e.onload = ok; e.onerror = () => ko(new Error(`${src} introuvable`)); e[k] = src; document.head.append(e); });
+  const meteo = () => (meteoP = meteoP || Promise.all([window.AWW_loadStyle ? window.AWW_loadStyle('redesign/meteo.css') : lire('link', 'href', 'redesign/meteo.css'), lire('script', 'src', 'redesign/meteo.js')]))
+    .then(() => window.AWW_meteo()).catch((e) => { console.error('écran Météo', e); meteoP = null; const q = $('#q-dash'); if (q) q.click(); });
+
   const start = () => {
     if (!document.getElementById('map') || typeof MutationObserver === 'undefined') return;   // carte seulement (guide.html charge aussi theme.js) ; pas dans le faux navigateur de tests/test_site.js
     const body = document.body;
@@ -243,7 +250,7 @@
     const carte = () => { if (detailOpen()) $('#detail-close').click(); const p = $('#panel'); if (p && p.classList.contains('collapsed')) $('#btn-layers').click(); };
     const R = [
       ['carte', 'Carte', carte],
-      ['meteo', 'Météo', () => { const q = $('#q-dash'); if (q) q.click(); else carte(); }],   // « Météo des terrains » (METAR, TAF, tendance, webcams des favoris) ; pistes, radar, webcams : plus tard
+      ['meteo', 'Météo', meteo],
       ['preparer', 'Préparer', () => { if (!['AWW_revoir', 'AWW_reprendre'].some((k) => window[k] && window[k]())) $('#btn-prep').click(); }],   // de la carte, retour au résultat ou au formulaire en cours
       ['moi', 'Moi', () => $('#btn-hist').click()],   // shortcut: « Mes préparations » ; profil, avions, carnet et réglages regroupés plus tard
       ['aide', 'Aide', () => $('#btn-tour').click()],

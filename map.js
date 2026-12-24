@@ -1251,14 +1251,15 @@
   const favsNoMetar = (list, M, mins) => ['ceil', 'vis', 'wind', 'xw'].some((k) => mins && mins[k] !== '' && mins[k] != null) ? list.filter((i) => !M[i]) : [];
   console.assert(favsNoMetar(['LFBP', 'LFXX'], { LFBP: {} }, { ceil: 1500 }).join() === 'LFXX' && !favsNoMetar(['LFXX'], {}, {}).length
     && !favsNoMetar(['LFXX'], {}, { ceil: '' }).length && !favsNoMetar(['LFXX'], {}, null).length, 'favsNoMetar');
-  function favAlertHtml() {
+  function favAlertList() {
     let ad = {}; try { ad = NOTAM.ad || {}; } catch { /* NOTAM pas encore déclaré au tout premier dessin */ }
     const al = favAlerts(favs(), metars, ad, Object.fromEntries(favs().filter((i) => tafs[i]).map((i) => [i, tafs[i].rawTAF])));
     const mins = store.get('minima', {}), qfu = (i) => (((escaleOf(i) || {}).qfu) || []).map(Number).filter((x) => x > 0);
     al.push(...favs().filter((i) => metars[i] && minimaCheck(metars[i], mins, qfu(i)).length).map((i) => `${i} hors de mes minimums`));
     al.push(...favsNoMetar(favs(), metars, mins).map((i) => `${i} : pas de METAR, minimums non vérifiés`));
-    return al.length ? `<div class="warn fav-alert">⚠️ ${esc(al.join(' · '))}</div>` : '';
+    return al;
   }
+  function favAlertHtml() { const al = favAlertList(); return al.length ? `<div class="warn fav-alert">⚠️ ${esc(al.join(' · '))}</div>` : ''; }
   function drawFavs() {
     const el = $('#favs'); if (!el) return;
     el.innerHTML = favs().map((i) => {
@@ -2045,18 +2046,19 @@
   window.AWW = {
     bases, setBase, frOutline,   // fonds de carte et contour de la France : le nouveau graphisme ajoute son fond et allège le contour (redesign/relief.js)
     map, L, esc, openWin, getLive, getJSON, distKm, IS_EXT, fmtT, fl, isActive, notamColor, altFt,
-    metars, tafs, metHist, tafHours, layers, drawAerodromes, aptByIcao, APTS, SOURCES, minimaCheck, xwWorst, airac, MODELS, PLEVELS, levelFor, cmpCells, metarTrend, tafBarHtml, tafHtml, favs, showAerodrome: (i) => showAerodrome(i),
+    metars, tafs, metHist, tafHours, layers, drawAerodromes, aptByIcao, APTS, SOURCES, minimaCheck, xwWorst, airac, MODELS, PLEVELS, levelFor, cmpCells, metarTrend, tafBarHtml, tafHtml, favs, favAlertList, showAerodrome: (i) => showAerodrome(i),
     get camStatus() { return camSt; },
+    get vigilance() { return VIG; }, depOf: (la, lo) => (depAt(la, lo) || { properties: {} }).properties.n,
     showStack: (la, lo, t) => showStack(la, lo, t),
     get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,
     showPanel(title, html) { showList(title, html); },
     detailBody, detail, store, highlight,
     setPickOff(v) { pickOff = v; },
     get AIR() { return AIR; }, loadAirLayers,
-    vigOnRoute(pts, a, b) {   // départements traversés en vigilance orange / rouge pendant le vol
+    vigOnRoute(pts, a, b, min = 2) {   // départements traversés en vigilance orange / rouge pendant le vol
       if (!VIG) return [];
       const out = new Map();
-      pts.forEach(([la, lo]) => { const f = depAt(la, lo); if (f && !out.has(f.properties.n)) out.set(f.properties.n, vigOf(f.properties.n, a, b).filter((w) => w.lvl >= 2)); });
+      pts.forEach(([la, lo]) => { const f = depAt(la, lo); if (f && !out.has(f.properties.n)) out.set(f.properties.n, vigOf(f.properties.n, a, b).filter((w) => w.lvl >= min)); });
       return [...out].filter(([, w]) => w.length).map(([dep, w]) => ({ dep, w }));
     },
     setNotamWindow(a, b) {

@@ -48,21 +48,6 @@ jobs:
           (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock eslint@9.39.5 globals@16.5.0)
           tests/node_modules/.bin/eslint -c tests/eslint.config.mjs *.js data/*.js
 
-      # même test que la publication (pages.yml), sur les données de data/live du dépôt (sans collecte) : Open-Meteo coupé
-      - name: Préparation du site pour le test navigateur
-        run: mkdir _site && cp -r index.html map.html guide.html guide *.js *.css *.json app.webmanifest icons lib data redesign _site/
-
-      - name: Test dans de vrais navigateurs (Chrome, Safari / WebKit)
-        timeout-minutes: 15
-        run: |
-          (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock playwright@1.65.1 && npx playwright install --with-deps chromium webkit > /dev/null)
-          python3 claude-app/build.py
-          LIVE_PARTIAL=1 node tests/browser_test.mjs _site   # data/live du dépôt : sans status.json ni vigilance.json (pas de collecte)
-
-      - name: Test dans de vrais navigateurs, nouveau graphisme (?skin=redesign, Chrome et Safari / WebKit)
-        timeout-minutes: 15
-        run: SKIN=redesign LIVE_PARTIAL=1 node tests/browser_test.mjs _site 8791
-
       - name: Test des règles de sécurité du carnet (PostgreSQL, 39 cas)
         run: |
           sudo apt-get update -q
@@ -74,6 +59,33 @@ jobs:
           if grep -rEn 'service_role|sb_secret_' . --exclude-dir=.git --exclude-dir=docs --exclude-dir=tests --exclude-dir=lib --exclude-dir=node_modules --exclude-dir=.github; then
             echo "Clé secrète Supabase trouvée : à retirer"; exit 1
           fi
+
+  # même test que la publication (pages.yml), sur les données de data/live du dépôt (sans collecte) : Open-Meteo coupé. Un graphisme par tâche, en parallèle.
+  # Navigateurs déjà installés dans l'image Playwright : « playwright install --with-deps » restait parfois bloqué sur les paquets d'Ubuntu (15 min, tâche coupée).
+  navigateurs:
+    name: navigateurs (${{ matrix.skin || 'ancien graphisme' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        skin: ['', redesign]   # '' : sans paramètre, comme un visiteur
+    env:
+      PW: 1.65.1   # même version pour le module npm et pour l'image
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Préparation du site
+        run: |
+          mkdir _site && cp -r index.html map.html guide.html guide *.js *.css *.json app.webmanifest icons lib data redesign _site/
+          python3 claude-app/build.py
+          (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock "playwright@$PW")
+
+      - name: Test dans de vrais navigateurs (Chrome, Safari / WebKit)
+        # LIVE_PARTIAL : data/live du dépôt, sans status.json ni vigilance.json (pas de collecte)
+        run: docker run --rm --init --ipc=host -v "$PWD:/w" -w /w -e LIVE_PARTIAL=1 -e "SKIN=${{ matrix.skin }}" "mcr.microsoft.com/playwright:v$PW-noble" node tests/browser_test.mjs _site
 
   # Refonte (#80) : l'ancien graphisme doit rester identique, image par image. Référence = dernier commit de main contenu dans la branche testée.
   # Séries comparées : la branche sans paramètre, avec ?skin=legacy, et le retour depuis le nouveau graphisme enregistré (retour…?skin=legacy).

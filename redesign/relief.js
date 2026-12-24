@@ -119,13 +119,16 @@
       for (const [nm, la, lo, pop] of towns) {
         if (placed.length >= 30) break;
         if (pop < min || !b.contains([la, lo])) continue;
-        const p = A.map.latLngToContainerPoint([la, lo]); p.w = labelW(nm, pop >= 100000);
-        if (placed.some((q) => overlap(q, p))) continue;
+        // marqueurs et étiquettes de terrains (redesign/shell.js) : le nom passe juste dessous, sinon juste dessus, sinon il n'est pas écrit
+        const c = A.map.latLngToContainerPoint([la, lo]), w = labelW(nm, pop >= 100000);
+        const p = [0, 24, -24, 42].map((dy) => ({ x: c.x, y: c.y + dy, w })).find((q) => !placed.some((o) => overlap(o, q)) && !(window.AWW_occupe || []).some((r) => r.x < q.x + w / 2 && r.x + r.w > q.x - w / 2 && r.y < q.y + 9 && r.y + r.h > q.y - 9));
+        if (!p) continue;
         placed.push(p);
-        labels.addLayer(L.marker([la, lo], { interactive: false, keyboard: false, pane: 'relief-noms',
+        labels.addLayer(L.marker(A.map.containerPointToLatLng([p.x, p.y]), { interactive: false, keyboard: false, pane: 'relief-noms',
           icon: L.divIcon({ className: 'relief-ville' + (pop >= 100000 ? ' grande' : ''), html: `<span>${A.esc(nm)}</span>`, iconSize: null }) }));
       }
     };
+    const bouge = () => { if (!window.AWW_occupe) draw(); };   // marqueurs placés par shell.js : on attend leur nouvelle place (« aww-marqueurs »)
     // repli : après 6 tuiles d'altitude en échec de suite (hors ligne, service en panne), retour au fond schéma, sans l'enregistrer
     let fails = 0;
     tiles.on('add tileload', () => { fails = 0; });
@@ -138,10 +141,10 @@
     const Names = L.Layer.extend({
       onAdd(map) {
         if (!map.getPane('relief-noms')) map.createPane('relief-noms');
-        labels.addTo(map); map.on('moveend zoomend', draw);
+        labels.addTo(map); map.on('moveend zoomend', bouge); document.addEventListener('aww-marqueurs', draw);
         if (towns) draw(); else fetch('data/landmarks.json').then((r) => r.json()).then((d) => { towns = (d.towns || []).slice().sort((a, b) => b[3] - a[3]); draw(); }).catch(() => { towns = []; });
       },
-      onRemove(map) { map.off('moveend zoomend', draw); map.removeLayer(labels); },
+      onRemove(map) { map.off('moveend zoomend', bouge); document.removeEventListener('aww-marqueurs', draw); map.removeLayer(labels); },
     });
     A.bases.relief = L.layerGroup([tiles, new Names()]);
     lightOutline(A);

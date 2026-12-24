@@ -205,14 +205,24 @@
   };
   const skinCol = window.AWW_col;   // couleur du nouveau graphisme (variable CSS --aww-…) ou celle d'origine (theme.js)
   const windColor = (kmh) => kmh == null ? skinCol('--aww-vent-inconnu', '#9aa') : kmh < 10 ? skinCol('--aww-vent-1', '#3cdc6c') : kmh < 20 ? skinCol('--aww-vent-2', '#c7f03c') : kmh < 30 ? skinCol('--aww-vent-3', '#ffb21e') : kmh < 40 ? skinCol('--aww-vent-4', '#ff5a1e') : skinCol('--aww-vent-5', '#d11fd1');
-  // balises (#125) : vitesses reçues en km/h, affichées en kt ; flèche vers d'où vient le vent, comme le trait des METAR
-  // (OpenWindMap : « wind_heading … 0° means the wind is blowing from North ») ; direction absente : un rond, jamais une flèche du nord
+  // balises (#125) : vitesses reçues en km/h, affichées en kt. Même dessin que les METAR : un point et un trait SANS POINTE, du point vers d'où vient le vent
+  // (une pointe se lit « le vent va par là », donc à l'envers). OpenWindMap : « wind_heading … 0° means the wind is blowing from North ».
+  // Direction absente : le point seul, jamais un trait vers le nord. Comme les METAR, pas de trait sous 3 kt (la bulle écrit la direction et « vent faible »).
+  // La force moyenne en kt est écrite à côté, lisible sans survol.
   const kt = (kmh) => (kmh == null ? null : Math.round(kmh / 1.852));
-  const svgDot = (col) => `<svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="6" fill="${col}" stroke="#002a40" stroke-width="1.2"/></svg>`;
-  const windMark = (hd, kmh) => (hd == null ? svgDot(windColor(kmh)) : svgArrow(hd, windColor(kmh)));
-  const svgArrow = (deg, col) => `<svg width="26" height="26" viewBox="0 0 26 26" style="transform:rotate(${deg}deg)"><path d="M13 2l6.5 20L13 18l-6.5 4z" fill="${col}" stroke="#002a40" stroke-width="1.2"/></svg>`;
-  console.assert(kt(40) === 22 && kt(null) === null && !/rotate/.test(windMark(null, 20)) && /<circle/.test(windMark(undefined, 20)) && /rotate\(270deg\)/.test(windMark(270, 20)),
-    'balises : 40 km/h = 22 kt ; direction absente = rond, pas de flèche ; flèche vers d\'où vient le vent (270° → ouest)');
+  const deg360 = (d) => (Math.round(d) % 360 + 360) % 360 || 360;   // cap écrit comme en aviation : 360°, jamais 0°
+  const windTip = (deg, r) => [19 + r * Math.sin(deg * Math.PI / 180), 19 - r * Math.cos(deg * Math.PI / 180)].map((v) => +v.toFixed(1));   // point à r px du centre, vers deg
+  const windMark = (hd, kmh) => {
+    const col = windColor(kmh), k = kt(kmh), len = Math.min(10, 4 + (k || 0) / 2), dir = hd != null && !(k != null && k < 3), a = dir ? windTip(hd, 6) : null, b = dir ? windTip(hd, 6 + len) : null;
+    const line = a ? `<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="#002a40" stroke-width="4" stroke-linecap="round"/><path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="${col}" stroke-width="2" stroke-linecap="round"/>` : '';
+    const t = dir ? windTip(hd + 180, 11) : [29, 32];   // force écrite du côté opposé au trait, pour ne jamais le couvrir
+    const txt = k == null ? '' : `<text x="${t[0]}" y="${(t[1] + 4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" stroke="#002a40" stroke-width="3" paint-order="stroke" font-family="system-ui,sans-serif">${k}</text>`;
+    return `<svg width="38" height="38" viewBox="0 0 38 38">${line}<circle cx="19" cy="19" r="5" fill="${col}" stroke="#002a40" stroke-width="1.2"/>${txt}</svg>`;
+  };
+  console.assert(kt(40) === 22 && kt(null) === null && deg360(0) === 360 && deg360(359.6) === 360 && deg360(90) === 90 && deg360(-90) === 270
+    && windTip(270, 10)[0] === 9 && windTip(270, 10)[1] === 19 && windTip(360, 10)[1] === 9
+    && !/<path/.test(windMark(null, 20)) && /<circle/.test(windMark(undefined, 20)) && !/z"/i.test(windMark(270, 20)) && /M13 19L/.test(windMark(270, 20)) && />11</.test(windMark(270, 20)) && !/<path/.test(windMark(270, 4)) && />3</.test(windMark(270, 5.6)) && /<path/.test(windMark(270, 5.6)),
+  'balises : 40 km/h = 22 kt ; 360° jamais 0° ; direction absente ou moins de 3 kt = point seul ; vent du 270° = trait sans pointe vers l\'ouest, force écrite');
 
   const divIcon = (html, size, anchor, cls = 'mk') => L.divIcon({ html, className: cls, iconSize: size, iconAnchor: anchor });
 
@@ -337,6 +347,7 @@
     const m = metars[a.icao];
     const nN = (NOTAM.ad[a.icao] || []).length, nNew = (NOTAM.ad[a.icao] || []).filter((n) => n.isNew).length;
     const badge = nN ? `<b class="nbadge${nNew ? ' nnew' : ''}" title="${nN} NOTAM${nNew ? ` dont ${nNew} nouveau(x)` : ''}">${nN}</b>` : '';
+    if (m && window.AWW_aptIcon) return divIcon(window.AWW_aptIcon(a, m, badge), [44, 44], [22, 22], 'mk apt-metar');   // nouveau graphisme (redesign/shell.js)
     const lbl = `<span class="apt-label" style="position:absolute;left:${m ? 27 : 9}px;top:${m ? 5 : -7}px">${a.icao}${badge}<small>${esc(a.name)}</small></span>`;
     if (m) return divIcon(`<div style="position:relative">${svgMetar(m.fltCat || 'UNK', m)}${lbl}</div>`, [34, 34], [17, 17], 'mk apt-metar');
     return divIcon(`<div style="position:relative"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="#073450" stroke="#6fe000" stroke-width="2.6"/></svg>${lbl}</div>`, [14, 14], [7, 7], 'mk apt-plain');
@@ -573,11 +584,11 @@
         if (loc.latitude < BBOX.s || loc.latitude > BBOX.n || loc.longitude < BBOX.w || loc.longitude > BBOX.e) continue;
         if (!me.date || now - Date.parse(me.date) > 3 * 3600e3 || (p.status && p.status.state !== 'on')) continue;
         const avg = num(me.wind_speed_avg), max = num(me.wind_speed_max), hd = num(me.wind_heading);
-        const icon = divIcon(windMark(hd, avg), [26, 26], [13, 13]);
+        const icon = divIcon(windMark(hd, avg), [38, 38], [19, 19]);
         const name = (p.meta && p.meta.name) || 'PiouPiou ' + p.id;
         const age = Math.round((now - Date.parse(me.date)) / 60000);
         const wm = bindPick(L.marker([loc.latitude, loc.longitude], { icon })
-          .bindTooltip(`<b>${esc(name)}</b> (OpenWindMap)<br>Vent ${hd == null ? '(direction non indiquée)' : `du ${Math.round(hd)}°`} · moy ${kt(avg) ?? '?'} kt · rafales ${kt(max) ?? '?'} kt<br><span style="opacity:.7">il y a ${age} min${hd == null ? '' : ' · la flèche montre d\'où vient le vent'}</span>`, { className: 'tip', direction: 'top' }),
+          .bindTooltip(`<b>${esc(name)}</b> (OpenWindMap)<br>Vent ${hd == null ? '(direction non indiquée)' : `du ${deg360(hd)}°${kt(avg) != null && kt(avg) < 3 ? ' (vent faible)' : ''}`} · moy ${kt(avg) ?? '?'} kt · rafales ${kt(max) ?? '?'} kt<br><span style="opacity:.7">il y a ${age} min${hd == null || (kt(avg) != null && kt(avg) < 3) ? '' : ' · le trait montre d\'où vient le vent'}</span>`, { className: 'tip', direction: 'top' }),
         `💨 ${name}`, () => openWin(`https://www.openwindmap.org/PP${p.id}`, 800, 0));
         layers.wind.addLayer(wm); windLive.push(wm);
       }
@@ -2034,7 +2045,7 @@
   window.AWW = {
     bases, setBase, frOutline,   // fonds de carte et contour de la France : le nouveau graphisme ajoute son fond et allège le contour (redesign/relief.js)
     map, L, esc, openWin, getLive, getJSON, distKm, IS_EXT, fmtT, fl, isActive, notamColor, altFt,
-    metars, tafs, metHist, aptByIcao, APTS, SOURCES, minimaCheck, xwWorst, airac, MODELS, PLEVELS, levelFor, cmpCells, metarTrend, tafBarHtml, tafHtml, favs, showAerodrome: (i) => showAerodrome(i),
+    metars, tafs, metHist, tafHours, layers, drawAerodromes, aptByIcao, APTS, SOURCES, minimaCheck, xwWorst, airac, MODELS, PLEVELS, levelFor, cmpCells, metarTrend, tafBarHtml, tafHtml, favs, showAerodrome: (i) => showAerodrome(i),
     get camStatus() { return camSt; },
     showStack: (la, lo, t) => showStack(la, lo, t),
     get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,

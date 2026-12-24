@@ -16,7 +16,7 @@ console.log(`OK : démarrage de la carte ${total.toFixed(0)} Ko compressés (bud
 
 // Nouveau graphisme (?skin=redesign, refonte #80) : fichiers redesign/ chargés en plus par theme.js, et ce que leurs CSS appellent (polices, images).
 // Budget à part : l'ancien graphisme garde le sien (340 Ko) ; celui-ci compte seulement le surplus du nouveau.
-const REDESIGN_KO = 80;   // 0 Ko le 22/12/2026 (fichiers vides) ; polices et menus compris
+const REDESIGN_KO = 40;   // 30 Ko le 24/12/2026, sans les polices B612 (jamais utilisées : la charte prend la police du système) ; menus compris
 const refs = (f) => [...readFileSync(join(ROOT, f), 'utf8').matchAll(f.endsWith('.css') ? /url\(\s*['"]?([^'")?#]+)/g : /(redesign\/[\w./-]+\.(?:js|css))/g)]
   .map((m) => (f.endsWith('.css') ? join(dirname(f), m[1]) : m[1])).filter((x) => !/^data:/.test(x));
 const extra = [...new Set(refs('theme.js'))];

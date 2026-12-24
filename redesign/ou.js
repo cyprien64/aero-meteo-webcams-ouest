@@ -34,11 +34,12 @@
   }
 
   // la liste est affichée : terrains sur la carte et rubrique « Préparer » ; formulaire, résultat ou carte seule : les repères disparaissent
+  const haut = () => ['#detail', '#detail-body'].forEach((s) => { $(s).scrollTop = 0; });   // la recherche fait défiler vers sa ligne d'attente, panneau compris
   const mode = () => {
     const d = $('#detail'), w = $('#pf-formwrap'), on = !d.hidden && !!d.querySelector('#pf-out > .aww-ou') && !!w && w.hidden, b = document.body;
     if (on === b.classList.contains('aww-ou')) return;
     b.classList.toggle('aww-ou', on);
-    if (on) { points.addTo(A.map); if (cadre) cadre(); $('#detail-body').scrollTop = 0; } else points.remove();
+    if (on) { points.addTo(A.map); if (cadre) cadre(); haut(); } else points.remove();
     if (on || d.hidden) document.querySelectorAll('#aww-nav [data-rub]').forEach((x) => (x.dataset.rub === (on ? 'preparer' : 'carte') ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')));
   };
   if (typeof MutationObserver !== 'undefined') new MutationObserver(mode).observe($('#detail'), { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true });
@@ -50,19 +51,20 @@
   const range = (w, out) => {
     const { f, depT, maxMin, minsSet } = w, RANG = { f: 0, m: 0, d: 0, u: 1 };   // même classement que le site ; seuls les terrains non évalués passent derrière
     const tous = w.keep.map((x) => ({ ...x, minsSet, v: verdict(x), nuit: nuit(x.eta, x.a) })).sort((x, y) => RANG[x.v] - RANG[y.v]), liste = tous.slice(0, 25), h = PV.localInput(depT).slice(11), a = A.aptByIcao[f.dep], sans = tous.filter((x) => x.v === 'u').length;
+    const caches = tous.slice(25).filter((x) => x.v === 'u');
     const jour = (k) => PV.localInput(depT).slice(0, 10) === PV.shiftDay(PV.localInput(depT), k).slice(0, 10);
     const o = el('div', 'aww-ou', `<h2>Où voler ?</h2>
       <div class="o-dep"><p class="o-ad"><span>Départ</span> <b>${esc(f.dep)}</b> ${esc(a.name)}</p><p><input type="time" id="where-hour" value="${h}" aria-label="Heure locale du départ"> <span>loc · ${utc(depT)}</span></p>
         <div class="o-ch" role="group" aria-label="Jour du départ">${[['today', 'Aujourd\'hui'], ['tomorrow', 'Demain'], ['sat', 'Samedi']].map(([k, l]) => `<button type="button" data-where-day="${k}" aria-pressed="${jour(k)}">${l}</button>`).join('')}</div>
         <div class="o-ch" role="group" aria-label="Temps de vol aller au plus, en minutes"><span>Aller max</span>${[30, 45, 60, 90, 120].map((m) => `<button type="button" data-where-min="${m}" aria-pressed="${m === maxMin}">${m}${m === 120 ? ' min' : ''}</button>`).join('')}</div></div>
       ${nuit(depT, a) ? `<p class="o-sans">${ico('verifier')}<span><b>Départ de nuit aéronautique</b> à ${esc(f.dep)}.</span></p>` : ''}<p class="o-j">Prévision pour un départ le <b>${depT.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à ${h}</b>, à ${Math.round(f.tas)} kt.<span class="o-mac"> Touche un terrain pour préparer ce vol.</span></p>
-      ${sans ? `<p class="o-sans">${ico('verifier')}<span><b>${sans === tous.length ? 'Aucun terrain évalué' : `${sans} terrain${sans > 1 ? 's' : ''} non évalué${sans > 1 ? 's' : ''}`}</b> : prévision absente ou incomplète. À vérifier avant de choisir.</span></p>` : ''}
+      ${sans ? `<p class="o-sans">${ico('verifier')}<span><b>${sans === tous.length ? 'Aucun terrain évalué' : `${sans} terrain${sans > 1 ? 's' : ''} non évalué${sans > 1 ? 's' : ''}`}</b>${caches.length ? ` (non affichés : ${caches.map((x) => esc(x.a.icao)).join(', ')})` : ''} : prévision absente ou incomplète. À vérifier avant de choisir.</span></p>` : ''}
       <ul class="o-liste">${liste.map(carte).join('')}</ul>
       ${tous.length > liste.length ? `<p class="o-note">${tous.length - liste.length} autre(s) terrain(s) non affiché(s), classé(s) après.</p>` : ''}
       <p class="o-note">Du plus favorable au moins favorable, terrains non évalués en dernier. Météo : prévision au milieu de la route et à l'arrivée. Ligne directe, vent prévu compté quand il est connu, 10 min ajoutées pour le départ et l'arrivée. Zones R / D, AZBA et NOTAM sont vérifiés au calcul du vol.${minsSet ? ' Mes minimums sont comparés à cette prévision (plafond estimé, vent à 10 m), pas au TAF : à vérifier. Hors minimums : classé derrière.' : ''}</p>
       <p class="o-note">${esc(window.AWW_LOG.omText())}</p>`);
     pose(w, liste); out.replaceChildren(o); dep = +depT;
-    if (document.body.classList.contains('aww-ou')) { cadre(); $('#detail-body').scrollTop = 0; } else mode();   // nouvelle recherche, liste déjà ouverte
+    if (document.body.classList.contains('aww-ou')) { cadre(); haut(); } else mode();   // nouvelle recherche, liste déjà ouverte
   };
   const style = K.style('redesign/ou.css');
   // une panne de présentation ne masque jamais la liste calculée : elle reste affichée comme dans l'ancien graphisme

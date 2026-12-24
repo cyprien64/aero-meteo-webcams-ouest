@@ -1087,7 +1087,7 @@
       const prog = $('#pf-prog'), my = ++runSeq, dep = $('#pf-dep');
       // premier essai, formulaire vide : départ = terrain de l'accueil (1er terrain ★, LFBP sinon), comme la carte « Bonjour »
       if (!A.aptByIcao[dep.value.trim().toUpperCase()]) dep.value = whereHome(A.store.get('favs', []), A.aptByIcao);
-      prog.textContent = 'Recherche des destinations…'; prog.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      prog.textContent = 'Recherche des destinations…'; prog.scrollIntoView({ block: 'center', behavior: window.AWW_ou ? 'auto' : 'smooth' });   // nouveau graphisme : un défilement encore en cours couperait le haut de la liste
       try {
         const f = readForm(), min = +$('#pf-where-min').value || 60, w = await whereToFly(f, min, (t) => { if (my === runSeq) prog.textContent = t; });
         if (my === runSeq) { $('#pf-out').innerHTML = w.html; prog.textContent = ''; $('#pf-more').open = false; showResult({ ...f, where: min }, true); if (window.AWW_ou) window.AWW_ou({ ...w, f }, $('#pf-out')); }   // nouveau graphisme : même liste, présentée par redesign/ou.js

@@ -355,7 +355,7 @@
   // tuiles d'accueil et thème
   $('#q-prep').addEventListener('click', () => $('#btn-prep').click());
   $('#q-measure').addEventListener('click', () => $('#btn-measure').click());
-  $('#q-where').addEventListener('click', () => (swNew && !window.AWW_PREP ? reloadFirst('#btn-prep') : loadPrep().then(() => { if (!$('#pf-where') || $('#detail').hidden) $('#btn-prep').click(); const w = $('#pf-where'); if (w) { const d = w.closest('details'); if (d) d.open = true; w.scrollIntoView({ block: 'center', behavior: 'smooth' }); w.click(); } }, () => {})));
+  $('#q-where').addEventListener('click', () => (swNew && !window.AWW_PREP ? reloadFirst('#btn-prep') : loadPrep().then(() => { if (!$('#pf-where') || $('#detail').hidden) $('#btn-prep').click(); const w = $('#pf-where'); if (w) { const d = w.closest('details'); if (d) d.open = true; w.scrollIntoView({ block: 'center', behavior: window.AWW_ou ? 'auto' : 'smooth' }); w.click(); } }, () => {})));
   $('#btn-theme').addEventListener('click', () => window.AWW_theme && window.AWW_theme.toggle());
 
   // ================================================================ tiroir du panneau sur téléphone : réduit / moitié / plein écran (toucher ou glisser la poignée)

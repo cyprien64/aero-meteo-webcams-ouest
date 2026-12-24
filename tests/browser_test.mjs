@@ -214,6 +214,7 @@ async function run(name) {
         if (w === 1440 && (om.length !== 1 || om[0] > 80)) say(`« Où voler ? » : ${om.length} requête(s) météo de ${om.join()} points, 1 de 80 au plus attendue`);
         (await mesure('#pf-out')).forEach((x) => say(`« Où voler ? » ${w} px : ${x}`));
         vide = true; await ou.evaluate(() => { document.querySelector('#pf-out .aww-ou').dataset.vieux = '1'; document.querySelector('[data-where-min="45"]').click(); }); await ou.waitForSelector('#pf-out .aww-ou:not([data-vieux])', { timeout: 30000 }).catch(() => say('« Où voler ? » : changer la durée ne relance pas')); l = await liste();
+        await ou.waitForTimeout(700); const haut = await ou.evaluate(() => document.querySelector('#detail').scrollTop + document.querySelector('#detail-body').scrollTop); if (haut) say(`« Où voler ? » ${w} px : nouvelle recherche, haut du panneau coupé de ${haut} px`);
         if (!/^u+$/.test(l.v) || !/Aucun terrain évalué/.test(l.t)) say(`« Où voler ? » ${w} px : prévision vide, verdicts « ${l.v} » au lieu de « non évalué »`);
         await ou.evaluate(() => document.querySelector('#aww-nav [data-rub=carte]').click()); await ou.waitForTimeout(300); if ((await liste()).pts) say('« Où voler ? » : repères laissés sur la carte après fermeture');
         await ou.evaluate(() => document.querySelector('#aww-nav [data-rub=preparer]').click()); await ou.waitForTimeout(300); if (!(await ou.evaluate(() => document.body.classList.contains('aww-ou')))) say('« Où voler ? » : « Préparer » ne ramène pas à la liste');

@@ -516,7 +516,7 @@ html[data-skin="redesign"] .r-etapes { display: flex; gap: 8px; overflow-x: auto
 html[data-skin="redesign"] .r-etapes button { flex: none; min-height: 48px; padding: 6px 16px; border: 0; border-radius: 24px; background: var(--aww-panneau); color: var(--aww-texte); font: 700 13px/1.25 var(--aww-ff); cursor: pointer; }
 html[data-skin="redesign"] .r-etapes small { display: block; font-size: 12px; font-weight: 500; } html[data-skin="redesign"] .r-etapes [aria-pressed="true"] { background: var(--aww-action); color: var(--aww-action-texte); }
 /* frise du vol */
-html[data-skin="redesign"] .r-frise { padding: 16px 16px 12px; } html[data-skin="redesign"] .r-dessin { min-height: 240px; } html[data-skin="redesign"] .r-dessin svg { display: block; }
+html[data-skin="redesign"] .r-frise { padding: 16px 16px 12px; } html[data-skin="redesign"] .r-dessin { min-height: 240px; } html[data-skin="redesign"] .r-dessin svg { display: block; max-width: 100%; }   /* rotation : jamais plus large que l’écran en attendant le nouveau dessin */
 html[data-skin="redesign"] .r-frise p { margin: 6px 0 0; font-size: 12px; color: var(--aww-texte-2); } html[data-skin="redesign"] .r-frise p b { color: var(--aww-texte); }
 html[data-skin="redesign"] .r-dessin text { font-family: var(--aww-ff); fill: var(--aww-texte); }
 html[data-skin="redesign"] .r-h { font-size: 15px; font-weight: 700; } html[data-skin="redesign"] .r-z { font-size: 12px; } html[data-skin="redesign"] .r-n { font-size: 12px; font-weight: 700; } html[data-skin="redesign"] :is(.r-v, .r-bt) { font-size: 12px; font-weight: 500; }

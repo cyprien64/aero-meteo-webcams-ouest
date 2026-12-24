@@ -530,7 +530,11 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 112, items: [
+  const NEWS = { v: 113, items: [
+    'Éclairs et radar : l\'heure de l\'image est écrite sur la carte. Une image de plus de 30 minutes n\'est plus montrée : la carte écrit « non disponible, à vérifier ». Une carte vide ne veut pas dire « pas d\'orage ».',
+    'Météo de route et « Où voler ? » : une prévision absente ou incomplète n\'est plus jamais « favorable ». Elle compte comme marginale, avec « non prévu, à vérifier ».',
+    'Briefing PDF : choisis « Briefing court » (alertes bloquantes, log de nav, carte, météo, NOTAM et SUP AIP, sources) ou « Complet ». La première page du court dit quelles pages emporter.',
+    'Voyage : la synthèse du PDF complet ne perd plus de texte quand il y a beaucoup d\'alertes. « Supprimer » efface la nav enregistrée choisie, après confirmation.',
     'Vent des balises : tout est en nœuds. Un trait sans pointe montre d\'où vient le vent, comme pour les METAR, avec la force écrite à côté. Un point seul : direction non indiquée ou vent faible.',
     'Vue satellite et carte sombre : nouvelles images. En France, photos aériennes de l\'IGN ; ailleurs, photo satellite de 2016, précise à 10 m : pistes et bâtiments ont pu changer.',
     'Carburant : le calcul compte toujours au moins la réserve finale minimale, 30 min de jour et 45 min de nuit, même si le réglage est plus bas. S\'il manque du carburant, le verdict passe au rouge.',

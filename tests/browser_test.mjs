@@ -160,7 +160,19 @@ async function run(name) {
       if (fb.fond !== 'schema' || fb.garde !== JSON.stringify('oaci')) say(`fond « océan doux » en panne : pas de repli sur le fond schéma (${JSON.stringify(fb)})`);
       await page.unroute(/elevation-tiles-prod/);
       await page.evaluate((v) => window.AWW.map.setView([v[0], v[1]], v[2], { animate: false }), v0);
-      if (back && back.visible) { await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(800); const m = await backAt(); await page.setViewportSize({ width: 1280, height: 800 });
+      // écran Carte (B3) : au zoom 8, aucun rond de regroupement (sauf SUP AIP, couche cochée exprès), symboles à lettre, étiquette du favori (LFBP) avec son vent, étiquettes qui ne se touchent pas et ne couvrent aucun symbole
+      const carte = async (la) => { await page.evaluate((x) => window.AWW.map.setView([x, -0.6], 8, { animate: false }), la); await page.waitForTimeout(1200);
+        return page.evaluate(() => { const vu = (e) => getComputedStyle(e).visibility === 'visible' && e.getBoundingClientRect().width > 0, R = (e) => e.getBoundingClientRect(), hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+          const tl = [...document.querySelectorAll('#map .aww-tl')].filter(vu), sym = [...document.querySelectorAll('#map .aww-sym')], fav = tl.find((e) => e.dataset.i === 'LFBP'), li = document.querySelector('.aww-terrains__liste button'), p = R(document.querySelector('#panel'));
+          return { ronds: [...document.querySelectorAll('#map .clu b')].filter((b) => /webcam|observation|balise|terrain/.test(b.title)).length, tl: tl.length, fav: fav ? fav.textContent : '', lettres: sym.length > 0 && sym.every((e) => /^[VMIL?]$/.test(e.querySelector('text').textContent)),
+            touche: tl.some((a, i) => tl.some((b, j) => j > i && hit(R(a), R(b))) || sym.some((b) => hit(R(a), R(b)))), chiffres: li ? li.querySelectorAll('.aww-nbs b').length : 0, ligne: !!li && R(li).bottom <= p.bottom,
+            zones: document.querySelector('.aww-zones').open, zoneTxt: document.querySelector('.aww-zones summary').textContent }; }); };
+      const carteOk = (w, c, max) => { if (c.ronds || !c.lettres || !/(kt|calme|non indiqué)/.test(c.fav) || c.tl > max || c.touche || c.chiffres !== 3 || !c.ligne || c.zones || !/^(Zones|État des zones)/.test(c.zoneTxt)) say(`écran Carte (${w}) : ${JSON.stringify(c)}`); };
+      carteOk('grand écran', await carte(43.5), 12);
+      await page.evaluate((v) => window.AWW.map.setView([v[0], v[1]], v[2], { animate: false }), v0);
+      if (back && back.visible) { await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(800); const m = await backAt();
+        carteOk('téléphone', await carte(42.6), 6);   // plus au sud : LFBP au-dessus de la feuille
+        await page.evaluate((v) => window.AWW.map.setView([v[0], v[1]], v[2], { animate: false }), v0); await page.setViewportSize({ width: 1280, height: 800 });
         [['grand écran', back, 24], ['téléphone', m, 40]].forEach(([w, v, hMin]) => { if (!v.visible) say(`retour (${w}) : bouton caché`); if (v.h < hMin) say(`retour (${w}) : bouton de ${v.h} px de haut, ${hMin} px au moins`); if (v.over.length) say(`retour (${w}) : bouton posé sur ${v.over.join(', ')}`); });
         // page qui vient de s'ouvrir : le premier appui sur Tab va au bouton
         await quiet(); await page.reload(); await page.waitForSelector('#skin-back', { timeout: 30000 }); await page.keyboard.press('Tab');

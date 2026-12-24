@@ -347,6 +347,7 @@
     const m = metars[a.icao];
     const nN = (NOTAM.ad[a.icao] || []).length, nNew = (NOTAM.ad[a.icao] || []).filter((n) => n.isNew).length;
     const badge = nN ? `<b class="nbadge${nNew ? ' nnew' : ''}" title="${nN} NOTAM${nNew ? ` dont ${nNew} nouveau(x)` : ''}">${nN}</b>` : '';
+    if (m && window.AWW_aptIcon) return divIcon(window.AWW_aptIcon(a, m, badge), [44, 44], [22, 22], 'mk apt-metar');   // nouveau graphisme (redesign/shell.js)
     const lbl = `<span class="apt-label" style="position:absolute;left:${m ? 27 : 9}px;top:${m ? 5 : -7}px">${a.icao}${badge}<small>${esc(a.name)}</small></span>`;
     if (m) return divIcon(`<div style="position:relative">${svgMetar(m.fltCat || 'UNK', m)}${lbl}</div>`, [34, 34], [17, 17], 'mk apt-metar');
     return divIcon(`<div style="position:relative"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="#073450" stroke="#6fe000" stroke-width="2.6"/></svg>${lbl}</div>`, [14, 14], [7, 7], 'mk apt-plain');
@@ -2044,7 +2045,7 @@
   window.AWW = {
     bases, setBase, frOutline,   // fonds de carte et contour de la France : le nouveau graphisme ajoute son fond et allège le contour (redesign/relief.js)
     map, L, esc, openWin, getLive, getJSON, distKm, IS_EXT, fmtT, fl, isActive, notamColor, altFt,
-    metars, tafs, metHist, tafHours, layers, aptByIcao, APTS, SOURCES, minimaCheck, xwWorst, airac, MODELS, PLEVELS, levelFor, cmpCells, metarTrend, tafBarHtml, tafHtml, favs, showAerodrome: (i) => showAerodrome(i),
+    metars, tafs, metHist, tafHours, layers, drawAerodromes, aptByIcao, APTS, SOURCES, minimaCheck, xwWorst, airac, MODELS, PLEVELS, levelFor, cmpCells, metarTrend, tafBarHtml, tafHtml, favs, showAerodrome: (i) => showAerodrome(i),
     get camStatus() { return camSt; },
     showStack: (la, lo, t) => showStack(la, lo, t),
     get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,

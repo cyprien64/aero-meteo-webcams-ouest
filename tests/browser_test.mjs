@@ -82,6 +82,37 @@ async function run(name) {
     const r = await prep.evaluate(() => { const ids = [...document.querySelectorAll('[id]')].map((e) => e.id); return { legs: document.querySelectorAll('table.legs tr').length, txt: /Route LFBP\b[^\n]*LFBZ/i.test(document.body.innerText), dup: [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))] }; });
     if (r.legs < 2 || !r.txt) say(`préparation Pau → Biarritz incomplète (${r.legs} lignes de log de nav)`);
     if (r.dup.length) say(`identifiants en double (un bouton peut ne rien faire) : ${r.dup.join(', ')}`);   // un id en double : le clic est relié au premier élément, le second bouton ne fait rien
+    if (SKIN === 'redesign') {   // écran Résultat (redesign/resultat.js) : rien de bloquant derrière un appui, sur grand écran et sur téléphone
+      for (const [w, h] of [[1440, 900], [390, 844]]) {
+        await prep.setViewportSize({ width: w, height: h }); await prep.waitForTimeout(700);
+        const e = await prep.evaluate(() => {
+          const out = [], q = (s) => document.querySelector(s), vu = (x) => !!x && x.getClientRects().length > 0, V = window.AWW.prep.verdict(window.AWW_LASTTRIP[0]), v = q('.r-verdict'), b = q('#detail-body');
+          if (!document.body.classList.contains('aww-resultat') || !vu(v)) return ['écran Résultat absent'];
+          if (v.querySelector('h2').textContent !== q('#pf-out > .verdict .vd-txt > b').textContent) out.push('verdict différent de celui du calcul');
+          const li = [...v.querySelectorAll('li.r-non')].filter(vu).map((x) => x.textContent); V.all.slice(0, V.red).forEach((x) => { if (!li.includes(x)) out.push(`raison bloquante non visible : ${x}`); });
+          const tout = [...v.querySelectorAll('li')].map((x) => x.textContent); V.all.forEach((x) => { if (!tout.includes(x)) out.push(`raison absente : ${x}`); });
+          if ([...document.querySelectorAll('.r-case')].filter(vu).length !== 6) out.push('6 cases attendues');
+          if (!vu(q('.r-dessin svg'))) out.push('frise absente'); else if ([...document.querySelectorAll('.r-dessin text')].some((t) => parseFloat(getComputedStyle(t).fontSize) < 11)) out.push('frise : texte sous 11 px');
+          document.querySelectorAll('.r-actions button, #detail-close, #pf-edit, .r-alertes').forEach((x) => { const r = x.getBoundingClientRect(); if (r.height < 44 || r.left < 0 || r.right > innerWidth) out.push(`bouton « ${x.textContent} » trop petit ou hors de l'écran`); });
+          if (b.scrollWidth > b.clientWidth + 1) out.push(`déborde en largeur : ${b.scrollWidth} px pour ${b.clientWidth}`);
+          if (vu(q('#aww-nav')) !== innerWidth > 700) out.push('barre des rubriques : visible sur grand écran, remplacée par la barre d\'action sur téléphone');
+          return out;
+        });
+        e.forEach((x) => say(`écran Résultat ${w} px : ${x}`));
+      }
+      await prep.setViewportSize({ width: 1440, height: 900 }); await prep.click('#detail-close'); await prep.waitForTimeout(1500);
+      const c = await prep.evaluate(() => {   // retour à la carte : étiquettes de terrain hors de la route, vigilance jaune discrète, puis retour au résultat par Préparer
+        const { map, layers } = window.AWW, o = map.getContainer().getBoundingClientRect(), out = [], P = window.AWW_LASTTRIP[0].pts.map((p) => map.latLngToContainerPoint(p));
+        const R = [...document.querySelectorAll('.aww-avec .aww-tl')].map((x) => [x.dataset.i, x.getBoundingClientRect()]);
+        for (let k = 1; k < P.length; k++) for (let j = 0; j <= 200; j++) { const x = o.left + P[k - 1].x + (P[k].x - P[k - 1].x) * j / 200, y = o.top + P[k - 1].y + (P[k].y - P[k - 1].y) * j / 200;
+          R.forEach(([i, r]) => { if (x > r.left && x < r.right && y > r.top && y < r.bottom && !out.includes(`étiquette ${i} sur la route`)) out.push(`étiquette ${i} sur la route`); }); }
+        layers.vig.eachLayer((g) => g.eachLayer && g.eachLayer((l) => { const jaune = l.options.color === '#ffd60a'; if (jaune ? l.options.fillOpacity > .05 : l.options.fillOpacity < .3) out.push(`vigilance ${l.options.color} : remplissage ${l.options.fillOpacity}`); }));
+        document.querySelector('#aww-nav [data-rub=preparer]').click(); if (document.querySelector('#detail').hidden || !document.querySelector('#pf-out > .aww-r')) out.push('Préparer ne ramène pas au résultat');
+        document.querySelector('#pf-edit').click(); const f = document.querySelector('#pf-formwrap'), rv = document.querySelector('.r-revoir'); if (f.hidden) out.push('Modifier n\'ouvre pas le formulaire'); else { rv.click(); if (!f.hidden) out.push('« Revenir au résultat » sans effet'); }
+        return [...new Set(out)];
+      });
+      c.forEach((x) => say(`carte avec route : ${x}`));
+    }
     // bouton « Profil » de la barre : montre le profil vertical du résultat ouvert (son onglet)
     prep.once('dialog', (dl) => dl.dismiss());   // sans relief : message, le résultat reste ouvert
     const pv = await prep.evaluate(() => { const b = document.getElementById('btn-prof'); if (!b) return 'sans bouton'; b.click(); const sv = document.querySelector('#detail [id^="pf-vp"]');

@@ -130,6 +130,9 @@
     // zones (#127) : P en trait plein ; R, D et RTBA sans créneau en pointillés, « activité à vérifier » (RTBA active : couche à part, trait plein)
     map.on('layeradd', (e) => { const l = e.layer; if (l._awwZ || !A.layers.zones.hasLayer(l)) return; l._awwZ = 1;
       if (l.options.fillOpacity < .3) { l.setStyle({ dashArray: '7 6' }); const t = l.getTooltip(); if (t) t.setContent(t.getContent().replace('<br>', '<br><b>Activité à vérifier</b> : aucun créneau dans les NOTAM du site (AZBA, SOFIA)<br>')); } });
+    // vigilance jaune : contour fin, presque pas de remplissage ; orange et rouge restent tels quels
+    const jaune = window.AWW_col('--aww-vigilance-jaune', '#ffd60a');
+    map.on('layeradd', (e) => { const l = e.layer; if (l.setStyle && l.feature && l.options.color === jaune && l.options.fillOpacity > .1) l.setStyle({ weight: 1, opacity: .55, fillOpacity: .03 }); });
     document.querySelectorAll('#panel details.sec[open]').forEach((d) => { d.open = false; });   // le panneau montre d'abord mes terrains et les actions
 
     // marqueur d'un terrain avec METAR : symbole, trait de vent, étiquette (code, vent, rafales, catégorie, plafond, visibilité) placée par plan()
@@ -142,9 +145,9 @@
         <small>${cat || 'catégorie ?'} · ${c.ceil === 'aucun' ? 'sans plafond' : A.esc(c.ceil === 'non indiqué' ? 'plafond ?' : c.ceil)} · ${A.esc(c.vis === 'non indiquée' ? 'visi ?' : c.vis)}</small>${/ancien/.test(c.age) ? '<em>METAR ancien</em>' : ''}</span>`;
     };
     // qui garde son étiquette (arborescence 3.7) : les favoris, puis la moins bonne catégorie ; 6 sur téléphone, 12 sur grand écran, dès le zoom 8 (les VFR hors favoris dès 10). Sinon le code seul, sinon le symbole
-    // shortcut: la route préparée n'est pas évitée ; à ajouter avec l'écran Résultat
     const RANG = { LIFR: 0, IFR: 1, MVFR: 2, '': 3, VFR: 4 };
-    let minuteur = 0;
+    let minuteur = 0, route = [];   // route préparée (resultat.js) : une liste de points par étape
+    document.addEventListener('aww-route', (e) => { route = e.detail; planifie(); }); window.addEventListener('aww-clear', () => { route = []; planifie(); });
     const planifie = () => { clearTimeout(minuteur); minuteur = setTimeout(plan, 60); };
     function plan() {
       const z = map.getZoom(), o = mapEl.getBoundingClientRect(), favs = A.favs(), M = [], murs = [], noms = [];
@@ -155,6 +158,9 @@
         if (!ui.some((r) => touche(r, { x: p.x, y: p.y, w: 1, h: 1 }))) M.push({ l, t, x: p.x, y: p.y, w: t.offsetWidth, h: t.offsetHeight, f: favs.indexOf(t.dataset.i), c: RANG[t.dataset.cat] }); });
       vus(A.layers.apt, (l, p) => { const n = l._icon.querySelector('.apt-label'); murs.push({ x: p.x - 7, y: p.y - 7, w: 14, h: 14 }); if (n) noms.push({ x: p.x + 2, y: p.y - 14, w: n.offsetWidth, h: n.offsetHeight }); });
       vus(mes, (l, p) => murs.push({ x: p.x - 18, y: p.y - 14, w: 36, h: 44 }));   // favoris au futur : symbole et code
+      route.forEach((R) => R.forEach((q, k) => { if (!k) return; const [a, b] = [R[k - 1], q].map((x) => map.latLngToContainerPoint(x)), n = Math.ceil(a.distanceTo(b) / 12);
+        for (let j = 0; j <= n && n < 2000; j++) { const x = a.x + (b.x - a.x) * j / n, y = a.y + (b.y - a.y) * j / n; if (x > -20 && y > -20 && x < o.width + 20 && y < o.height + 20) murs.push({ x: x - 8, y: y - 8, w: 16, h: 16 }); } }));
+      if (route.length) mapEl.querySelectorAll('.leg-box, .wp-lbl').forEach((e) => { const r = e.getBoundingClientRect(); murs.push({ x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height }); });   // et ses propres étiquettes
       M.sort((a, b) => (a.f < 0) - (b.f < 0) || a.f - b.f || a.c - b.c);
       const pris = ui.concat(murs, noms), T = z < 8 ? [] : placer(z < 10 ? M.filter((i) => i.f >= 0 || i.t.dataset.cat !== 'VFR') : M, pris, wide.matches ? 12 : 6), avec = new Set(T.map((i) => i.l));
       const nus = M.filter((i) => !avec.has(i.l)), bout = nus.filter((i) => i.t.dataset.d).map((i) => ({ x: i.x + 17 * Math.sin(i.t.dataset.d * Math.PI / 180) - 4, y: i.y - 17 * Math.cos(i.t.dataset.d * Math.PI / 180) - 4, w: 8, h: 8 }));   // bout des traits de vent
@@ -238,7 +244,7 @@
     const R = [
       ['carte', 'Carte', carte],
       ['meteo', 'Météo', () => { const q = $('#q-dash'); if (q) q.click(); else carte(); }],   // « Météo des terrains » (METAR, TAF, tendance, webcams des favoris) ; pistes, radar, webcams : plus tard
-      ['preparer', 'Préparer', () => $('#btn-prep').click()],
+      ['preparer', 'Préparer', () => { if (!(window.AWW_revoir && window.AWW_revoir())) $('#btn-prep').click(); }],   // de la carte, retour au résultat encore affiché
       ['moi', 'Moi', () => $('#btn-hist').click()],   // shortcut: « Mes préparations » ; profil, avions, carnet et réglages regroupés plus tard
       ['aide', 'Aide', () => $('#btn-tour').click()],
     ];

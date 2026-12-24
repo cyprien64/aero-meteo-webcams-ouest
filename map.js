@@ -410,14 +410,14 @@
     if (el) el.textContent = copyText(copies);
   }
   // délai maximum : une requête bloquée (réseau mobile, GitHub lent) ne laisse plus le chargement tourner sans fin
-  async function getJSON(url, cache = 'no-store', ms = 25000) {
+  async function getJSON(url, cache = 'no-store', ms = 25000, lire = 'json') {
     const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
     try {
       const r = await fetch(url, { cache, signal: c.signal });
       if (!r.ok) throw Object.assign(new Error(r.status + ' ' + url), { http: true });
       const cp = r.headers && r.headers.get ? r.headers.get('X-AWW-Copie') : null;   // sw.js : réponse servie depuis la copie de l'appareil (hors ligne ou réseau lent)
       noteCopy(url, cp);
-      return await r.json();
+      return await r[lire]();
     } catch (e) {
       throw e.name === 'AbortError' ? new Error(`délai dépassé (${ms / 1000} s) : ${url}`) : e;
     } finally { clearTimeout(t); }
@@ -594,20 +594,35 @@
     } catch (e) { console.warn('pioupiou', e); throw e; }
   }
 
+  // ---------- Images météo (radar, éclairs) : jamais d'image sans heure ni de plus de 30 min (seuil du site). Sinon rien n'est dessiné et c'est écrit sur la carte : une carte vide ne doit pas se lire « pas d'orage »
+  const imageOk = (t, now = Date.now()) => Number.isFinite(t) && now - t <= 30 * 60e3 && t - now < 5 * 60e3;
+  console.assert(imageOk(0, 30 * 60e3) && !imageOk(0, 31 * 60e3) && !imageOk(NaN, 0) && !imageOk(10 * 60e3, 0), 'imageOk : ancienne, sans heure ou future, refusée');
+  const imgEtat = {}, imgCtl = L.control({ position: 'bottomright' });
+  imgCtl.onAdd = () => { const d = document.createElement('div'); d.className = 'img-etat'; d.setAttribute('role', 'status'); return d; };
+  function direImage(k, txt) {
+    imgEtat[k] = txt; imgCtl.remove();
+    const t = Object.values(imgEtat).filter(Boolean); if (!t.length) return;
+    imgCtl.addTo(map); imgCtl.getContainer().innerHTML = t.map(esc).join('<br>');
+  }
   // ---------- Radar pluie (RainViewer) ----------
   let radarFrames = [], radarIdx = 0, radarTimer = null, radarLayers = [], radarPlaying = true;
   async function loadRadar() {
     try {
       const d = await getJSON('https://api.rainviewer.com/public/weather-maps.json');
-      radarFrames = ((d.radar && d.radar.past) || []).slice(-6); // 1 h, limite le nombre de tuiles
+      const past = ((d.radar && d.radar.past) || []).slice(-6); // 1 h, limite le nombre de tuiles
+      if (!past.length || !imageOk(past[past.length - 1].time * 1000)) throw new Error('dernière image absente ou trop ancienne');
       radarLayers.forEach((l) => layers.radar.removeLayer(l));
+      radarFrames = past; direImage('radar', '');
       radarLayers = radarFrames.map((f) => L.tileLayer(`${d.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`, {
         pane: 'radarPane', opacity: 0, maxNativeZoom: 7, maxZoom: 15, attribution: 'Radar © RainViewer',
-      }));
+      }).on('tileerror', () => { if (map.hasLayer(layers.radar)) direImage('radar', '⚠️ Radar incomplet, à vérifier'); }));
       radarLayers.forEach((l) => layers.radar.addLayer(l));
       radarIdx = radarFrames.length - 1;
       showRadarFrame();
-    } catch (e) { console.warn('radar', e); $('#radar-time').textContent = 'indisponible'; }
+    } catch (e) {   // l'ancienne image est retirée : elle passerait pour la pluie de maintenant
+      console.warn('radar', e); radarLayers.forEach((l) => layers.radar.removeLayer(l)); radarLayers = []; radarFrames = [];
+      $('#radar-time').textContent = 'non disponible, à vérifier'; if (map.hasLayer(layers.radar)) direImage('radar', '⚠️ Radar non disponible, à vérifier');
+    }
   }
   function showRadarFrame() {
     radarLayers.forEach((l, i) => l.setOpacity(i === radarIdx ? 1 : 0));
@@ -654,13 +669,31 @@
   function depAt(la, lo) {
     return DEPS.find((f) => { const g = f.geometry, polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates; return polys.some((p) => inRing(lo, la, p[0])); });
   }
-  let foudreLayer = null, foudreTimer = null;
-  function setFoudre(on) {
-    clearInterval(foudreTimer);
-    if (!on) { layers.foudre.clearLayers(); foudreLayer = null; return; }
-    if (!foudreLayer) foudreLayer = L.tileLayer.wms('https://view.eumetsat.int/geoserver/wms', { layers: 'mtg_fd:li_afa', format: 'image/png', transparent: true, version: '1.3.0', opacity: .9, attribution: 'Éclairs : EUMETSAT MTG Lightning Imager' }).addTo(layers.foudre);
-    foudreTimer = setInterval(() => foudreLayer.setParams({ _t: Date.now() }), 5 * 60 * 1000);   // dernière image toutes les 5 min
+  // éclairs : l'heure est toujours demandée. Sans elle, EUMETSAT peut rendre une image gardée en mémoire depuis des mois, différente selon le zoom (constaté le 24/12/2026)
+  const heureFoudre = (xml) => Date.parse((/<Dimension[^>]*name="time"[^>]*default="([^"]+)"/.exec(xml) || [])[1] || '');
+  console.assert(heureFoudre('<Dimension name="time" default="2026-12-24T19:10:00Z" units="ISO8601">') === Date.UTC(2026, 11, 24, 19, 10) && Number.isNaN(heureFoudre('<html>')), 'heureFoudre');
+  let foudreLayer = null, foudreT = 0, foudreTimer = null, foudreNo = 0;
+  const videFoudre = () => { layers.foudre.clearLayers(); foudreLayer = null; foudreT = 0; };
+  const direFoudre = (txt) => direImage('foudre', txt);
+  function setFoudre(on) { clearTimeout(foudreTimer); foudreNo++; if (on) majFoudre(foudreNo); else { videFoudre(); direFoudre(''); } }
+  async function majFoudre(no) {   // no : une réponse arrivée après un changement de la case est ignorée
+    const suite = (ms) => { clearTimeout(foudreTimer); foudreTimer = setTimeout(() => majFoudre(no), ms); };
+    const ko = (e) => { if (no !== foudreNo) return; console.warn('éclairs', e); videFoudre(); direFoudre('⚠️ Éclairs non disponibles, à vérifier'); suite(60e3); };
+    if (!foudreLayer) direFoudre('Éclairs : chargement…');
+    try {
+      const t = heureFoudre(await getJSON('https://view.eumetsat.int/geoserver/mtg_fd/li_afa/wms?service=WMS&version=1.3.0&request=GetCapabilities', 'no-store', 25000, 'text'));
+      if (no !== foudreNo) return;
+      if (!imageOk(t)) throw new Error('heure de la dernière image inconnue ou trop ancienne');
+      if (t !== foudreT) {
+        videFoudre(); foudreT = t; const h = new Date(t).toISOString();
+        const l = foudreLayer = L.tileLayer.wms('https://view.eumetsat.int/geoserver/wms', { layers: 'mtg_fd:li_afa', format: 'image/png', transparent: true, version: '1.3.0', time: h.replace('.000', ''), opacity: .9, attribution: 'Éclairs : EUMETSAT MTG Lightning Imager' });
+        direFoudre('Éclairs : chargement…');
+        l.on('tileerror', () => { if (l === foudreLayer) ko(new Error('image incomplète')); }).on('load', () => { if (l === foudreLayer) direFoudre(`Éclairs : image de ${h.slice(11, 16)} UTC`); }).addTo(layers.foudre);
+      }
+      if (foudreLayer) suite(5 * 60e3);
+    } catch (e) { ko(e); }
   }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && map.hasLayer(layers.foudre)) setFoudre(true); });   // tablette rallumée : l'image d'avant la veille est vérifiée tout de suite
 
   // ---------- Gestion des calques ----------
   const layerState = store.get('layers', {});
@@ -679,8 +712,7 @@
       if (k === 'vig' && cb.checked) drawVig();
       if (k === 'radar') {
         $('#radar-ctrl').hidden = !cb.checked;
-        if (cb.checked && !radarFrames.length) loadRadar().then(() => radarLoop(true));
-        else radarLoop(cb.checked);
+        if (cb.checked) loadRadar().then(() => radarLoop(map.hasLayer(layers.radar))); else { radarLoop(false); direImage('radar', ''); }   // relu à chaque ouverture : des images d'une ouverture précédente peuvent dater
       }
     };
     cb.addEventListener('change', apply); apply();
@@ -2155,7 +2187,7 @@
   const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
   idle(() => { T('Fiches escale (VAC)', loadEscale); loadCamStatus(); T('Vigilance', loadVig); T('Sources de données', loadSourceStatus); });
   setInterval(() => T('METAR / TAF', loadMetarTaf), 5 * 60 * 1000);
-  setInterval(() => { T('Balises vent', loadPiouPiou); T('NOTAM / SUP AIP', loadNotamSup); if (radarFrames.length) loadRadar(); }, REFRESH_MS);
+  setInterval(() => { T('Balises vent', loadPiouPiou); T('NOTAM / SUP AIP', loadNotamSup); if (map.hasLayer(layers.radar)) loadRadar(); }, REFRESH_MS);
   $('#btn-log').addEventListener('click', () => {
     showList('Signaler un problème', `<p>Le <b>journal</b> est un petit fichier texte qui liste ce qui a chargé ou échoué sur cet appareil. Il aide à trouver la panne.</p>
       <p><b>Le plus simple :</b> copie le rapport (version, navigateur, erreurs) et colle-le dans ton message avec deux mots sur ce que tu faisais.</p>

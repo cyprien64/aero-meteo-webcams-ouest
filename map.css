@@ -244,6 +244,8 @@ a.lnk { color: var(--link); cursor: pointer; text-decoration: underline; }
 .leaflet-tooltip.tip code { white-space: normal; word-break: break-word; }
 .leaflet-control-attribution { background: rgba(0,40,70,.7) !important; color: #cde !important; font-size: 11px; }
 .leaflet-control-attribution a { color: #fff !important; }
+.img-etat { padding: 6px 12px; border-radius: 12px; background: var(--glass-solid); color: var(--text); font-size: 12px; font-weight: 600; }   /* heure des éclairs, ou image météo non disponible */
+@media (max-width: 700px) { .img-etat { position: fixed; top: calc(84px + var(--sat)); left: 50%; transform: translateX(-50%); white-space: nowrap; } }   /* téléphone : en haut, jamais sous le tiroir */
 .leaflet-control-zoom { border: none !important; box-shadow: 0 6px 18px rgba(0,0,0,.35) !important; border-radius: 16px !important; overflow: hidden; }
 .leaflet-control-zoom a { background: var(--glass-solid) !important; color: #fff !important; border-color: rgba(255,255,255,.2) !important; width: 40px !important; height: 40px !important; line-height: 40px !important; }
 .leaflet-top.leaflet-left { left: 354px; top: 70px; }

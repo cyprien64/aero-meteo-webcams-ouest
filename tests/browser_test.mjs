@@ -65,6 +65,29 @@ async function run(name) {
   if (st.alert) say('bandeau « erreur au démarrage » affiché');
   st.log.filter((l) => !(process.env.LIVE_PARTIAL && /Error: 404 data\/live\/|\[ERREUR\] (Sources de données|Vigilance) /.test(l))).forEach((l) => say(`journal : ${l}`));   // LIVE_PARTIAL : test de pull request, sans collecte (data/live du dépôt, incomplet)
 
+  // éclairs et radar : jamais d'image sans heure ni trop ancienne ; service en panne : rien de dessiné, et c'est écrit sur la carte
+  const img = await ctx.newPage(), wms = []; let cap = null, pluie = null, tuile = true;
+  const T5 = Math.floor(Date.now() / 3e5) * 3e5 - 6e5, h5 = new Date(T5).toISOString().slice(11, 16), xml = (ms) => `<Layer><Dimension name="time" default="${new Date(ms).toISOString().replace('.000', '')}" units="ISO8601" nearestValue="1">x</Dimension></Layer>`;
+  await img.route(/view\.eumetsat\.int/, (r) => { const u = r.request().url(), cors = { 'Access-Control-Allow-Origin': '*' };
+    if (/GetCapabilities/.test(u)) return cap == null ? r.fulfill({ status: 502, headers: cors, body: '' }) : r.fulfill({ status: 200, headers: cors, contentType: 'text/xml', body: cap });
+    wms.push(u); return tuile ? r.fulfill({ status: 200, contentType: 'image/png', body: TILE }) : r.abort(); });
+  await img.route(/rainviewer\.com/, (r) => (/weather-maps\.json/.test(r.request().url())
+    ? r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: JSON.stringify({ host: 'https://tilecache.rainviewer.com', radar: { past: pluie ? [{ time: pluie / 1000, path: '/v2/radar/x' }] : [] } }) }) : r.fulfill({ status: 200, contentType: 'image/png', body: TILE })));
+  const voir = async (k) => { await img.evaluate((x) => { const c = document.querySelector(`input[data-layer="${x}"]`); if (c.checked) c.click(); c.click(); }, k); await img.waitForTimeout(1500);
+    return img.evaluate(() => ({ txt: (document.querySelector('.img-etat') || {}).textContent || '', ecl: document.querySelectorAll('#map img[src*="eumetsat"]').length, rad: document.querySelectorAll('#map img[src*="tilecache.rainviewer"]').length, h: (document.querySelector('#radar-time') || {}).textContent })); };
+  cap = xml(T5); pluie = T5; await img.goto(mapUrl('p=1')); await img.waitForTimeout(3000);
+  let v = await voir('foudre');
+  if (!v.ecl || !v.txt.includes(`image de ${h5} UTC`)) say(`éclairs : image ou heure absente (${v.ecl} tuiles, « ${v.txt} »)`);
+  const sansHeure = wms.filter((u) => new URL(u).searchParams.get('time') !== new Date(T5).toISOString().replace('.000', '')).length; if (sansHeure) say(`éclairs : ${sansHeure} image(s) demandée(s) sans l'heure exacte`);
+  v = await voir('radar'); if (!v.rad || v.h !== `${h5} UTC`) say(`radar : image ou heure absente (${v.rad} tuiles, « ${v.h} »)`);
+  for (const [cas, x, y] of [['trop ancienne', xml(T5 - 3 * 36e5), T5 - 3 * 36e5], ['sans heure', '<Layer></Layer>', null], ['service en panne', null, null], ['tuiles en panne', xml(T5), null]]) {
+    cap = x; pluie = y; tuile = cas !== 'tuiles en panne';
+    v = await voir('foudre'); if (v.ecl || !/Éclairs non disponibles, à vérifier/.test(v.txt)) say(`éclairs, ${cas} : ${v.ecl} tuiles dessinées, « ${v.txt} »`);
+    v = await voir('radar'); if (v.rad || !/Radar non disponible, à vérifier/.test(v.txt)) say(`radar, ${cas} : ${v.rad} tuiles dessinées, « ${v.txt} »`);
+  }
+  await img.evaluate(() => ['foudre', 'radar'].forEach((k) => { const c = document.querySelector(`input[data-layer="${k}"]`); if (c.checked) c.click(); }));
+  if (await img.evaluate(() => !!document.querySelector('.img-etat'))) say('éclairs et radar fermés : le message reste sur la carte');
+
   // 2. préparation Pau → Biarritz par lien partagé (départ dans 2 h)
   // recherche : « pau » classe LFBP en tête et Entrée ouvre sa fiche
   try {   // une erreur ici ne doit pas arrêter le reste du test navigateur

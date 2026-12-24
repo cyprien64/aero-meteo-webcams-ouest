@@ -2272,11 +2272,11 @@
       + `&wind_speed_unit=kn&timezone=UTC&start_date=${days[0]}&end_date=${days[days.length - 1]}`;
     let d;
     try { d = await omFetch(url); } catch (e) {
-      // secours : terrain publié le plus proche (25 NM) ; points sans terrain proche laissés de côté
+      // secours : terrain publié le plus proche (25 NM) ; point sans prévision de secours : gardé, valeurs absentes = « non prévus, à vérifier » (wxLevel), jamais retiré du verdict
       const near = await Promise.all(samp.map((x) => adNear(x.p, x.at) || metnoAt(x.p, x.at)));
-      const pts2 = samp.map((x, i) => { const n = near[i]; if (!n) return null; const g = (v) => n.h[v][n.k];
-        return { ...x, ...wxLevel({ T: g('temperature_2m'), Td: g('dew_point_2m'), low: g('cloud_cover_low'), vis: g('visibility'), rr: g('precipitation'), wc: g('weather_code'), gust: g('wind_gusts_10m'), elevFt: n.elevFt }, cruiseFt), near: n.a.icao }; }).filter(Boolean);
-      if (!pts2.length) throw e;
+      const pts2 = samp.map((x, i) => { const n = near[i], g = (v) => (n ? n.h[v][n.k] : null);
+        return { ...x, ...wxLevel({ T: g('temperature_2m'), Td: g('dew_point_2m'), low: g('cloud_cover_low'), vis: g('visibility'), rr: g('precipitation'), wc: g('weather_code'), gust: g('wind_gusts_10m'), elevFt: n ? n.elevFt : 0 }, cruiseFt), near: n ? n.a.icao : null }; });
+      if (!near.some(Boolean)) throw e;
       return { pts: pts2, worst: Math.max(0, ...pts2.map((x) => x.level)), fallback: true };
     }
     if (!Array.isArray(d)) d = [d];
@@ -3863,7 +3863,8 @@
   // ---------- vent traversier aux terrains (meilleure piste), rafales comprises : METAR si vol dans les 2 h, sinon prévision le long de la route
   // max : vent traversier démontré (manuel de vol, information) ; pmax : limite personnelle (minimums de la fiche terrain) ; worst : pire cas (A.xwWorst)
   function crossWinds(b) {
-    const pts = (b.wxRoute && b.wxRoute.pts) || [], max = (b.f.T.speeds || {})['Vw 90° max'] || null, mins = A.store ? A.store.get('minima', {}) : {};
+    const pts = ((b.wxRoute && b.wxRoute.pts) || []).filter((p) => p.gust != null),   // rafale du point le plus proche qui en a une (un point sans prévision ne vaut pas « pas de rafale »)
+      max = (b.f.T.speeds || {})['Vw 90° max'] || null, mins = A.store ? A.store.get('minima', {}) : {};
     const pmax = mins.xw !== '' && mins.xw != null && Number.isFinite(+mins.xw) ? +mins.xw : null;
     return [b.depInfo, b.arrInfo, b.altInfo].filter((t) => t && t.rw && t.rw.best.cross != null).map((t) => {
       const fcG = t.role === 'DÉPART' ? (pts[0] || {}).gust : (pts[pts.length - 1] || {}).gust, wspd = Math.hypot(t.rw.best.head || 0, t.rw.best.cross || 0);

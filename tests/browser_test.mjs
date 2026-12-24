@@ -154,6 +154,16 @@ async function run(name) {
       return pages.some((p) => /SOURCES ET VALIDIT/.test(p)) && pages.some((p) => /NOTAM ET SUP AIP/.test(p)) ? '' : 'page NOTAM ou sources absente';
     }).catch((e) => `erreur : ${e.message}`);
     if (court) say(`briefing court : ${court}`);
+    // synthèse d'un voyage très chargé : aucun texte sous le bas de la page, et la dernière étape y est encore
+    for (const cas of ['complet', 'court']) {
+      const syn = await prep.evaluate((c) => {
+        const P = window.AWW.prep, b0 = window.AWW_LASTTRIP[0], trip = Array.from({ length: 9 }, (_, i) => ({ ...b0, stage: i + 1, mb: { ...b0.mb, mass: 5000 }, depInfo: { ...b0.depInfo, m: null } }));
+        const t = new TextDecoder('latin1').decode(P.tripOverviewPdf(trip, c === 'court' && trip.map(() => ({ de: 1, a: 2, n: 3, carte: true })))), y = [...t.matchAll(/([-\d.]+) Td\s*\(/g)].map((m) => +m[1]);
+        if (y.length < 40) return `${y.length} lignes lues`;
+        return y.some((v) => v < 15) ? `${y.filter((v) => v < 15).length} ligne(s) sous le bas de la page` : /tape 9 : /.test(t.slice(t.lastIndexOf('tape 8 : '))) ? '' : 'dernière étape absente';
+      }, cas).catch((e) => `erreur : ${e.message}`);
+      if (syn) say(`synthèse du voyage (${cas}) : ${syn}`);
+    }
     // « Comparer les routes » sur la vraie route : les lignes ajoutées (vent dans l'axe, météo, alertes, NOTAM, SUP) s'affichent sans erreur
     const cr = await prep.evaluate(async () => {
       const b = document.querySelector('#detail [id^="pf-routes"]'); if (!b) return 'bouton absent'; b.click();
@@ -174,6 +184,19 @@ async function run(name) {
     if (!c.inconnu) say('avion sans bras de levier : « Centrage non calculé » absent');
     if (!c.etSi) say('avion sans bras de levier : la ligne « Et si… » ne dit pas « centrage non calculé »');
     if (c.faux) say('avion sans bras de levier : centrage affiché comme bon (✅)');
+    // « Mes navs » : la nav choisie reste choisie ; « Supprimer » demande, « Annuler » garde tout, « OK » enlève celle-là seulement
+    const nav = await grob.evaluate(async () => {
+      const cle = 'aww.prep2.favs', q = (s) => document.querySelector(s), att = async (f) => { for (let i = 0; i < 40 && !f(); i++) await new Promise((ok) => setTimeout(ok, 100)); return f(); };
+      const lire = () => JSON.parse(localStorage.getItem(cle) || '[]').map((x) => x.name).join();
+      localStorage.setItem(cle, JSON.stringify(['A', 'B', 'C'].map((name) => ({ name, form: { dep: 'LFBP', arr: 'LFBT' } })))); q('#btn-prep').click();
+      if (!await att(() => q('#pf-fav'))) return 'liste absente';
+      q('#pf-fav').value = '1'; q('#pf-fav').dispatchEvent(new Event('change', { bubbles: true }));
+      if (q('#pf-arr').value !== 'LFBT' || q('#pf-fav').value !== '1') return `nav B choisie, liste sur « ${q('#pf-fav').value} »`;
+      const rep = async (mot) => { q('#pf-fav-del').click(); const d = await att(() => [...document.querySelectorAll('[role=dialog]')].find((x) => /Supprimer « B »/.test(x.textContent))); if (d) [...d.querySelectorAll('button')].find((x) => x.textContent === mot).click(); await new Promise((ok) => setTimeout(ok, 100)); return d ? lire() : 'pas de confirmation'; };
+      const non = await rep('Annuler'), oui = non === 'A,B,C' ? await rep('OK') : ''; localStorage.removeItem(cle);
+      return non === 'A,B,C' && oui === 'A,C' ? '' : `après Annuler : ${non} ; après OK : ${oui}`;
+    }).catch((e) => `erreur : ${e.message}`);
+    if (nav) say(`Mes navs : ${nav}`);
   }
   errs.forEach(say);
   console.log(`${name} : ${st.poly} zones, préparation ${ok ? 'affichée' : 'ABSENTE'}, ${errs.length} erreur(s) JavaScript`);

@@ -1109,7 +1109,7 @@
       store.set('favs', favs.slice(0, 40)); $('#pf-prog').textContent = `⭐ « ${name} » enregistrée.`;
     });
     if ($('#pf-fav')) {
-      $('#pf-fav').addEventListener('change', (e) => { const x = store.get('favs', [])[+e.target.value]; if (!x) return; const t = $('#pf-time').value; store.set('form', { ...store.get('form', {}), ...x.form }); openForm(); $('#pf-time').value = t; });
+      $('#pf-fav').addEventListener('change', (e) => { const x = store.get('favs', [])[+e.target.value]; if (!x) return; const t = $('#pf-time').value; store.set('form', { ...store.get('form', {}), ...x.form }); openForm(); $('#pf-time').value = t; $('#pf-fav').value = e.target.value; });   // la nav reste choisie : « Supprimer » agit sur elle
       $('#pf-fav-del').addEventListener('click', async () => { const i = $('#pf-fav').value; if (i === '') return; const favs = store.get('favs', []); if (!(await window.AWW_confirm(`Supprimer « ${favs[+i].name} » ?`))) return; favs.splice(+i, 1); store.set('favs', favs); openForm(); });
     }
     $('#pf-cmp').addEventListener('click', compareTimes);

@@ -886,7 +886,7 @@
       }).concat([['', 'TOTAL', '', '', hhmm(totMin), `${totDist.toFixed(0)} NM`, '', `${totFuel} L`, '', '', '']]),
     });
     let y = doc.lastAutoTable.finalY + 6;
-    const para = (t, col = [0, 0, 0], size = 9, bold = false) => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(...col); doc.splitTextToSize(latin(t), W - 2 * M).forEach((l) => { if (pages && y > 284) { doc.addPage(); y = 15; doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(...col); } doc.text(l, M, y); y += size * 0.45; }); y += 1.5; doc.setTextColor(0); };
+    const para = (t, col = [0, 0, 0], size = 9, bold = false) => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(...col); doc.splitTextToSize(latin(t), W - 2 * M).forEach((l) => { if (y > 284) { doc.addPage(); y = 15; doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(...col); } doc.text(l, M, y); y += size * 0.45; }); y += 1.5; doc.setTextColor(0); };
     if (pages) {   // court : toutes les bloquantes du voyage en tête de la première page
       const stops = trip.flatMap((b) => courtAlerts(verdict(b), alertsOf(b), b).stops.map((t) => `Étape ${b.stage} - BLOQUANT : ${t}`));
       para(`Alertes bloquantes (${stops.length})`, [0, 80, 130], 11, true);
@@ -1128,6 +1128,6 @@
     doc.text(latin('Croquis indicatif - rose : route (jaune : contournement) · rouge : RTBA · framboise : P · orange : D · violet : R · pointillés bleus : CTR/TMA traversées'), x0 + 1.5, y0 + h - 1.5);
     doc.setTextColor(0);
   }
-  Object.assign(PV, { buildPdf, buildTripPdf, buildXlsx, exportFpl, exportGpx, fplFile, gpxFile });
+  Object.assign(PV, { buildPdf, buildTripPdf, tripOverviewPdf, buildXlsx, exportFpl, exportGpx, fplFile, gpxFile });
   window.AWW_PREP = true;   // préparation complète (prepavol.js + documents) : extras.js laisse passer les clics
 })();

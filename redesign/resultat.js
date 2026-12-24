@@ -31,6 +31,31 @@
   console.assert((() => { const P = (along, level, vis = 9999) => ({ along, level, vis, low: 10 }), r = troncons([P(0, 0), P(10, 0), P(20, 2), P(30, 0, null)], 30);
     return r.map((x) => `${x.a}-${x.z}:${x.lv}`).join() === '0-15:0,15-25:2,25-30:-1' && troncons(null, 30)[0].lv === -1; })(), 'troncons : non calculé jamais vert');
 
+  // parties de la route concernées par une raison bloquante du calcul (⛔ ou branche sans altitude possible). Affichage seulement : le classement météo ne change pas
+  function bloques(b, stop) {
+    const R = []; let acc = 0;
+    b.legs.forEach((l, i) => { const c = b.optAlt && b.optAlt.plan[i]; if (c && c.hard.length) R.push({ a: acc, z: acc + l.dist, mot: 'aucune altitude possible' }); acc += l.dist; });
+    (b.zones || []).filter((x) => x.crossed && x.z.poly && stop.some((s) => s.includes(`${x.z.id} ${x.z.name} (`) || s.includes(`${x.z.name} (${x.z.id},`))).forEach((x) => {
+      let d0 = 0, a = null, z = null;
+      b.legs.forEach((l) => { const n = Math.max(1, Math.ceil(l.dist * 4)); for (let k = 0; k <= n; k++) if (PV.inPoly([l.a[0] + (l.b[0] - l.a[0]) * k / n, l.a[1] + (l.b[1] - l.a[1]) * k / n], x.z.poly)) { const d = d0 + l.dist * k / n; a = a ?? d; z = d; } d0 += l.dist; });
+      if (a == null) a = z = Math.min(...x.z.poly.map((p) => PV.routeDist(p, b.pts)).sort((p, q) => p.d - q.d).slice(0, 1).map((p) => p.along));   // zone seulement effleurée
+      R.push({ a: Math.max(0, a - .5), z: Math.min(acc, z + .5), mot: `zone ${x.z.id}` });
+    });
+    return R;
+  }
+  // tronçons météo, coupés là où une raison bloquante commence ou finit : le bloquant l'emporte
+  function avecBloques(T, R) {
+    const out = [];
+    T.forEach((t) => [t.a, t.z, ...R.flatMap((r) => [r.a, r.z])].filter((x) => x >= t.a && x <= t.z).sort((x, y) => x - y).forEach((x, i, B) => {
+      if (!i || x - B[i - 1] < .01) return;
+      const a = B[i - 1], m = (a + x) / 2, r = R.find((y) => m > y.a && m < y.z), d = out[out.length - 1], n = { a, z: x, lv: r ? 2 : t.lv, bl: r ? r.mot : '' };
+      if (d && d.lv === n.lv && d.bl === n.bl) d.z = x; else out.push(n);
+    }));
+    return out;
+  }
+  console.assert((() => { const f = (T, R) => avecBloques(T, R).map((x) => `${x.a}-${x.z}:${x.bl || x.lv}`).join();
+    return f([{ a: 0, z: 10, lv: 0 }, { a: 10, z: 30, lv: 1 }], [{ a: 5, z: 20, mot: 'zone' }]) === '0-5:0,5-20:zone,20-30:1' && f([{ a: 0, z: 10, lv: -1 }], []) === '0-10:-1' && f([{ a: 0, z: 10, lv: 0 }, { a: 10, z: 30, lv: 1 }], [{ a: 0, z: 30, mot: 'x' }]) === '0-30:x'; })(), 'avecBloques : le bloquant l\'emporte sur la météo');
+
   // sources du ciel (3.8) : météo de route de toutes les étapes, METAR et TAF des terrains à l'heure de passage
   function sources(trip, now = Date.now()) {
     const S = [], vus = new Set(), m0 = Object.keys(A.metars).length, t0 = Object.keys(A.tafs).length;
@@ -62,6 +87,7 @@
 
   // frise : heures et points, vent, coupe (relief, base des nuages, route), puis météo par tronçon. Dessinée à la largeur réelle : le texte garde sa taille sur téléphone
   function frise(b, W) {
+    const stop = PV.alertsOf(b).filter((x) => /^⛔/.test(x)), rouge = (id) => stop.some((s) => new RegExp(`(^|[^\\w-])${id.replace(/[^\w-]/g, '\\$&')}($|[^\\w-])`).test(s));   // point ou terrain cité par une alerte bloquante
     const v = b.vprofile, tot = (v && v.total) || b.totDist, L = 12, R = 12, H = 264, y0 = 88, y1 = 200, X = (nm) => L + nm / tot * (W - L - R), n1 = (x) => x.toFixed(1), out = [];
     const P = [{ id: b.ids[0], x: 0, at: b.depT }]; let acc = 0;
     b.legs.forEach((l) => { acc += l.dist; P.push({ id: l.to, x: acc, at: l.eto }); });
@@ -70,7 +96,7 @@
     [0, D, ...P.keys()].filter((i, k, t) => t.indexOf(i) === k).forEach((i) => {
       const p = P[i], bout = i === 0 || i === D, w = bout ? 74 : 44, an = i === 0 ? 'start' : i === D ? 'end' : 'middle', x = X(p.x), a = i === 0 ? x : i === D ? x - w : x - w / 2;
       out.push(`<path class="r-pt" d="M${n1(x)} ${y0}V${y1}"/>`);
-      if (libre(a, a + w, 'h')) out.push(`<text class="r-h" x="${n1(x)}" y="15" text-anchor="${an}">${lt(p.at)}</text><text class="r-z" x="${n1(x)}" y="30" text-anchor="${an}">${utc(p.at)}</text><text class="r-n" x="${n1(x)}" y="46" text-anchor="${an}">${esc(p.id)}</text>`);
+      if (libre(a, a + w, 'h')) out.push(`<text class="r-h" x="${n1(x)}" y="15" text-anchor="${an}">${lt(p.at)}</text><text class="r-z" x="${n1(x)}" y="30" text-anchor="${an}">${utc(p.at)}</text><text class="r-n${rouge(p.id) ? ' r-nr' : ''}" x="${n1(x)}" y="46" text-anchor="${an}">${rouge(p.id) ? '✕ ' : ''}${esc(p.id)}</text>`);
     });
     acc = 0;
     b.legs.forEach((l) => {   // vent de la branche : trait vers d'où il vient, sans pointe, et valeurs écrites
@@ -95,10 +121,10 @@
     acc = 0;
     out.push(`<path class="r-rte" d="${b.legs.map((l, i) => { const a = acc; acc += l.dist; return `${i ? 'L' : 'M'}${n1(X(a))} ${n1(Y(alt[i]))}H${n1(X(acc))}`; }).join('')}"/><text class="r-rt" x="${L + 8}" y="${n1(Y(alt[0]) - 7)}">route ${alt[0]} ft</text>`);
     if (base) out.push(`<text class="r-bt" x="${n1(Math.max(86, Math.min(W - 86, base.x)))}" y="${n1(Math.min(y1 - 6, base.y + 14))}" text-anchor="middle">base ~${base.ft} ft (modèle)</text>`);
-    const T = troncons(pts, tot);
-    T.forEach((t) => { const x = X(t.a) + 1, w = Math.max(3, X(t.z) - X(t.a) - 2), mot = t.lv < 0 ? 'non calculé' : w > 120 ? SIGNE[t.lv][1] : '';
+    const T = avecBloques(troncons(pts, tot), bloques(b, stop));
+    T.forEach((t) => { const x = X(t.a) + 1, w = Math.max(3, X(t.z) - X(t.a) - 2), mot = t.bl ? [`Bloquant : ${t.bl}`, 'Bloquant'].find((m) => w > m.length * 7 + 24) || '' : t.lv < 0 ? 'non calculé' : w > 120 ? SIGNE[t.lv][1] : '';
       out.push(`<rect class="r-tr" data-lv="${t.lv}" x="${n1(x)}" y="212" width="${n1(w)}" height="24" rx="6"/>${w > 16 ? `<text class="r-tt" data-lv="${t.lv}" x="${n1(x + w / 2)}" y="228" text-anchor="middle">${t.lv < 0 ? (w > 74 ? mot : '?') : SIGNE[t.lv][0] + (mot ? ' ' + mot : '')}</text>` : ''}`); });
-    const dit = T.map((t) => `de ${Math.round(t.a)} à ${Math.round(t.z)} NM ${t.lv < 0 ? 'non calculé' : SIGNE[t.lv][1]}`).join(', ');
+    const dit = T.map((t) => `de ${Math.round(t.a)} à ${Math.round(t.z)} NM ${t.bl ? `bloquant, ${t.bl}` : t.lv < 0 ? 'non calculé' : SIGNE[t.lv][1]}`).join(', ');
     return `<svg viewBox="0 0 ${W} ${H - 24}" width="${W}" height="${H - 24}" role="img" aria-label="Frise du vol ${esc(b.ids.join(', '))} : ${dit}${base ? `. Base des nuages la plus basse ${base.ft} pieds, estimée par le modèle` : ''}"><defs><pattern id="r-hach" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#8993A3"/><path d="M0 0V6" stroke="#5A6578" stroke-width="4"/></pattern><linearGradient id="r-nuage" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#8492A8" stop-opacity=".9"/><stop offset="1" stop-color="#8492A8" stop-opacity=".25"/></linearGradient></defs>${out.join('')}</svg>`;
   }
 
@@ -150,7 +176,7 @@
     const blocs = trip.map((b, i) => {
       const c = b.changes, e = b.ens, dr = el('div', 'r-vue'), ga = el('div', 'r-onglets');
       dr.innerHTML = `<section class="r-frise"><div class="r-dessin"></div>
-          <p>Coupe : relief réel, base des nuages estimée (modèle). ✓ VFR favorable · ! marginal · ✕ défavorable, prévu à l'heure de passage.</p>
+          <p>Coupe : relief réel, base des nuages estimée (modèle). ✓ VFR favorable · ! marginal · ✕ défavorable, prévu à l'heure de passage. <b>✕ Bloquant</b> : une raison de ne pas partir touche ce tronçon.</p>
           <p>${e && !e.err ? `<b>Chance VFR ${e.both} %</b> : part des ${e.n} scénarios ECMWF qui gardent partout un plafond au-dessus de 1500 ft sol et des rafales sous 25 kt à l'heure de passage.` : '<b>Chance VFR —</b> : non disponible.'}</p></section>
         <section class="r-cases">${cases(b)}</section><div class="r-cartes">${cartes(b)}</div>`;
       const w = i || trip.length > 1 ? out.querySelectorAll('details.stage')[i].querySelector('.tabwrap') : out.querySelector('.tabwrap'), res = w.querySelector('[data-tabp="res"]'), sec = w.querySelector('.tab[data-tab="sec"]'), rte = w.querySelector('.tab[data-tab="route"]');

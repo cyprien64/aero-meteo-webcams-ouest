@@ -95,6 +95,8 @@ async function run(name) {
           if (!vu(q('.r-dessin svg'))) out.push('frise absente'); else if ([...document.querySelectorAll('.r-dessin text')].some((t) => parseFloat(getComputedStyle(t).fontSize) < 11)) out.push('frise : texte sous 11 px');
           document.querySelectorAll('.r-actions button, #detail-close, #pf-edit, .r-alertes').forEach((x) => { const r = x.getBoundingClientRect(); if (r.height < 44 || r.left < 0 || r.right > innerWidth) out.push(`bouton « ${x.textContent} » trop petit ou hors de l'écran`); });
           if (b.scrollWidth > b.clientWidth + 1) out.push(`déborde en largeur : ${b.scrollWidth} px pour ${b.clientWidth}`);
+          const T = window.AWW_LASTTRIP[0], bl = T.optAlt ? T.optAlt.plan.filter((c) => c.hard.length).length : 0;   // frise : branche sans altitude possible = tronçon rouge avec ✕, jamais « marginal »
+          if (bl && !/bloquant/.test(q('.r-dessin svg').getAttribute('aria-label'))) out.push('frise : tronçon bloquant non marqué');
           if (vu(q('#aww-nav')) !== innerWidth > 700) out.push('barre des rubriques : visible sur grand écran, remplacée par la barre d\'action sur téléphone');
           return out;
         });
@@ -112,6 +114,30 @@ async function run(name) {
         return [...new Set(out)];
       });
       c.forEach((x) => say(`carte avec route : ${x}`));
+      for (const [w, h] of [[1440, 900], [390, 844]]) {   // écran Préparer (redesign/preparer.js) : aucun champ perdu, « Calculer » toujours visible, rien ne déborde
+        await prep.setViewportSize({ width: w, height: h }); await prep.waitForTimeout(400);
+        const e = await prep.evaluate(async () => {
+          const out = [], q = (s) => document.querySelector(s), vu = (x) => !!x && x.getClientRects().length > 0, b = q('#detail-body'), wait = (n) => new Promise((r) => setTimeout(r, n));
+          q('#pf-edit').click(); await wait(300); if (!document.body.classList.contains('aww-preparer')) return ['écran Préparer absent'];
+          ['dep', 'arr', 'alt', 'wps', 'time', 'reg', 'regime', 'ft', 'res', 'm1', 'm2', 'm3', 'm4', 'fuel', 'aux', 'cor', 'avoid', 'pil', 'immat', 'empty', 'exit', 'entry', 'stages', 'turn', 'refuel', 'stalts', 'legft', 'stload', 'fuelprice', 'local', 'ldur', 'lrad', 'rt', 'lic', 'med', 'nuit', 'wxres', 'share']
+            .forEach((k) => { if (!q(`.p-carte #pf-${k}`)) out.push(`champ pf-${k} perdu`); });
+          for (const n of [1, 2, 3]) {
+            q(`.steps [data-step="${n}"]`).click(); await wait(200);
+            const p = q(n === 2 ? '.p-suite' : '#pf-calc'), r = p.getBoundingClientRect(); if (!vu(p) || r.height < 44 || r.bottom > innerHeight || r.right > innerWidth) out.push(`étape ${n} : bouton principal hors de l'écran`);
+            if (b.scrollWidth > b.clientWidth + 1) out.push(`étape ${n} : déborde en largeur, ${b.scrollWidth} px pour ${b.clientWidth}`);
+            [...b.querySelectorAll('input:not([type=checkbox]), select')].filter(vu).forEach((x) => { if (parseFloat(getComputedStyle(x).fontSize) < 16) out.push(`${x.id} : champ sous 16 px`); });
+          }
+          q('#pf-m1').value = '149'; q('#pf-m2').value = '149'; q('#pf-m3').value = '240'; q('#pf-m3').dispatchEvent(new Event('input', { bubbles: true })); await wait(200);
+          if (!/Au-dessus de la masse maxi/.test(q('.p-direct').textContent)) out.push('masse dépassée non signalée en direct');
+          q('.steps [data-step="1"]').click(); const i = q('#pf-arr'), v = i.value; i.value = 'LFZX'; i.dispatchEvent(new Event('change', { bubbles: true })); await wait(200);
+          if (!/Terrain inconnu/.test(q('.p-terrain[data-ad="arr"]').textContent)) out.push('terrain inconnu non signalé');
+          i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); await wait(200); if (!/NM/.test(q('.p-dist').textContent)) out.push('distance directe absente');
+          q('.p-ret').click(); await wait(200); if (!document.body.classList.contains('aww-resultat')) out.push('« ‹ Résultat » ne ramène pas au résultat');
+          return out;
+        });
+        e.forEach((x) => say(`écran Préparer ${w} px : ${x}`));
+      }
+      await prep.setViewportSize({ width: 1440, height: 900 });
     }
     // bouton « Profil » de la barre : montre le profil vertical du résultat ouvert (son onglet)
     prep.once('dialog', (dl) => dl.dismiss());   // sans relief : message, le résultat reste ouvert

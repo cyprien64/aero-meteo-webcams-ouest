@@ -6,7 +6,7 @@ const SHELL = [
   'lib/pdf/pdf-lib.min.js', 'lib/pdf/jszip.min.js', 'data/basemap.js', 'data/sources.js', 'data/france.js', 'data/aircraft.js',
   'data/vfr_points.json', 'data/quality.json', 'data/fees.json', 'data/landmarks.json', 'data/template/log_nav_acb.xlsx', 'data/template/log_meta.json',
   'icons/icon48.png', 'icons/icon192.png', 'icons/signature.jpg',
-  'redesign/skin.css', 'redesign/shell.js', 'redesign/sky.js', 'redesign/resultat.js', 'redesign/relief.js', 'redesign/relief-worker.js',   // nouveau graphisme (refonte #80) : hors ligne aussi
+  'redesign/skin.css', 'redesign/shell.js', 'redesign/sky.js', 'redesign/resultat.js', 'redesign/preparer.js', 'redesign/relief.js', 'redesign/relief-worker.js',   // nouveau graphisme (refonte #80) : hors ligne aussi
 ];
 // vac.json (2 Mo) n'est pas préchargé : mis en cache à la première préparation de vol
 const LIVE = ['metar.json', 'taf.json', 'notam.json', 'notam_ad.json', 'notam_idx.json', 'supaip.json', 'zones.json', 'escale.json', 'escale_idx.json', 'vfr_points.json', 'airspaces.json', 'fees_club.json', 'pratique_club.json', 'osm_near.json', 'vigilance.json', 'special.json', 'sigmet.json', 'runways.json'].map((f) => `data/live/${f}`);

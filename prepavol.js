@@ -1099,7 +1099,7 @@
       const x = e.target.closest('[data-goto]'); if (!x) return; $('#pf-arr').value = x.dataset.goto; $('#pf-wps').value = ''; $('#pf-stages').value = ''; $('#pf-alt').value = ''; showNext = true; run(false); });
     $('#pf-out').addEventListener('change', (e) => { if (e.target.id === 'where-hour' && /^\d\d:\d\d$/.test(e.target.value)) { $('#pf-time').value = `${$('#pf-time').value.slice(0, 10)}T${e.target.value}`; $('#pf-where').click(); } });   // l'heure choisie dans « Où voler ? » relance la recherche
     ['#pf-dep', '#pf-arr', '#pf-alt', '#pf-stages', '#pf-wps', '#pf-reg'].forEach((x) => $(x) && $(x).addEventListener('change', adCheckHtml));
-    loadAip().then(adCheckHtml).catch(() => {});
+    const aip = loadAip().then(adCheckHtml).catch(() => {});
     // navs enregistrées (sur cet appareil) : tout le formulaire sauf l'heure
     $('#pf-fav-save').addEventListener('click', async () => {
       const f = readForm(), name = await window.AWW_ask('Nom de la nav :', [f.dep, f.arr, ...(f.stages || '').split(/\s+/).filter(Boolean)].join(' → ') + (f.rt ? ' (A/R)' : ''));
@@ -1132,6 +1132,7 @@
       if (hit.length) { e.target.value = hit[0].icao; e.target.dispatchEvent(new Event('change')); if (hit.length > 1) $('#pf-prog').textContent = `« ${v} » : ${hit.slice(0, 4).map((a) => a.icao + ' ' + a.name).join(', ')}${hit.length > 4 ? '…' : ''} — ${hit[0].icao} retenu.`; }
     }));
     document.querySelectorAll('.pick-btn[data-pick]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); startPick(b.dataset.pick, b); }));
+    if (window.AWW_preparer) window.AWW_preparer(aip);   // nouveau graphisme : range ces mêmes champs (redesign/preparer.js)
   }
   const normTxt = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
 
@@ -1196,6 +1197,10 @@
     f.immat = f.immat.replace(/[^A-Z0-9-]/g, '').slice(0, 10);   // case 7 du plan de vol, nom de feuille Excel et de fichier
     store.set('form', { ...f, time: undefined, lic: undefined, med: undefined });
     if (f.pil) { const all = store.get('pilots', {}); all[f.pil] = { ...(all[f.pil] || {}), m: f.m1, lic: f.lic, med: f.med, nuit: $('#pf-nuit').checked }; store.set('pilots', all); }
+    return avecAvion(f);
+  }
+  // avion, bras de levier de l'appareil et régime du formulaire ; ne garde rien (sert aussi au centrage en direct de redesign/preparer.js)
+  function avecAvion(f) {
     const base = FLEET.find((x) => x.reg === f.reg) || FLEET[0];
     const ac = { ...base, baseReg: base.reg, reg: f.immat || base.reg, empty: f.empty || base.empty };
     const T0 = TYPES[ac.type], o = store.get('arms.' + base.reg, {});
@@ -4028,7 +4033,7 @@
     const col = (cg, m) => (b.mb.inEnv(cg, m) ? '#2ecc40' : '#ff4136');
     return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:360px;display:block" role="img" aria-label="Enveloppe de centrage">
       <polygon points="${env.map(([x, m]) => `${X(x)},${Y(m)}`).join(' ')}" fill="rgba(0,150,220,.15)" stroke="#39c" />
-      <line x1="${X(b.mb.cg)}" y1="${Y(b.mb.mass)}" x2="${X(b.mb.ldgCg)}" y2="${Y(b.landMass)}" stroke="currentColor" stroke-dasharray="3 3"/>
+      ${b.mb.ldgCg != null ? `<line x1="${X(b.mb.cg)}" y1="${Y(b.mb.mass)}" x2="${X(b.mb.ldgCg)}" y2="${Y(b.landMass)}" stroke="currentColor" stroke-dasharray="3 3"/>` : ''}
       ${pt(b.mb.cg, b.mb.mass, 'Déc.', col(b.mb.cg, b.mb.mass))}${b.mb.ldgCg != null ? pt(b.mb.ldgCg, b.landMass, 'Att.', col(b.mb.ldgCg, b.landMass)) : ''}
       <text x="30" y="${H - 5}" font-size="9" fill="currentColor">${x0.toFixed(2)} m</text><text x="${W - 40}" y="${H - 5}" font-size="9" fill="currentColor">${x1.toFixed(2)} m</text>
       <text x="2" y="${Y(b.f.T.mtow) + 3}" font-size="9" fill="currentColor">${b.f.T.mtow}</text></svg>`;
@@ -4727,6 +4732,11 @@
     if (/\.pdf$/.test(name)) window.open(URL.createObjectURL(new Blob([blob], { type: 'application/pdf' })), '_blank');
     else download(blob, name);
   }
+  function redo(e) {   // reprendre une préparation gardée sur l'appareil
+    store.set('form', e.form); openForm();
+    if (e.form.time && new Date(e.form.time) > new Date()) $('#pf-time').value = e.form.time;
+    ['exit', 'entry'].forEach((k) => setTimeout(() => { const el = $('#pf-' + k); if (el && [...el.options].some((o) => o.value === e.form[k])) el.value = e.form[k]; }, 600));
+  }
   function showHistory() {
     const list = store.get('hist', []);
     A.showPanel('Historique des préparations', list.length ? list.map((e, i) => `
@@ -4738,11 +4748,7 @@
       </div>`).join('') + '<p class="meta small-print">Conservé sur cet appareil (25 dernières préparations).</p>' : '<p class="meta">Aucune préparation enregistrée : l\'historique se remplit à chaque génération de PDF ou de log Excel.</p>');
     const body = document.getElementById('detail-body');
     body.querySelectorAll('[data-hf]').forEach((x) => x.addEventListener('click', () => { const [i, j] = x.dataset.hf.split(':').map(Number); histFile(list[i].id, list[i].files[j]); }));
-    body.querySelectorAll('[data-redo]').forEach((x) => x.addEventListener('click', () => {
-      const e = list[+x.dataset.redo]; store.set('form', e.form); openForm();
-      if (e.form.time && new Date(e.form.time) > new Date()) $('#pf-time').value = e.form.time;
-      ['exit', 'entry'].forEach((k) => setTimeout(() => { const el = $('#pf-' + k); if (el && [...el.options].some((o) => o.value === e.form[k])) el.value = e.form[k]; }, 600));
-    }));
+    body.querySelectorAll('[data-redo]').forEach((x) => x.addEventListener('click', () => redo(list[+x.dataset.redo])));
     body.querySelectorAll('[data-del]').forEach((x) => x.addEventListener('click', async () => {
       const e = list[+x.dataset.del];
       if (window.caches) { const c = await caches.open(HIST_CACHE); for (const n of e.files) await c.delete(`hist/${e.id}/${encodeURIComponent(n)}`); }
@@ -4800,6 +4806,7 @@
   A.prepCalc = { legsPlan, climbExtra, massBalance, fuelLines, outsideHours, fuelAt };   // pour le vol de référence de tests/test_site.js
   // outils repris par prep-coupes.js, prep-envol.js et prep-docs.js (chargés juste après) ; VAC est chargé plus tard, d'où une fonction
   Object.assign(PV, {
+    adCheck, avecAvion, cgSvg, finalRes, massBalance, nightAt, recentAlerts, redo, rwyLength,   // redesign/preparer.js
     $, airfieldPhoto, alertsOf, pdfAlerts, pdfVerdictAlerts, bearing, sourcesOf, callPoints, CHECK_ITEMS, checkKey, deadReckoning, destPt, distNm, diversions, download, esc, fuelLines, glideGaps, hhmm, histSave, icaoRoute, inPoly, isGrass, landmarksOf, latin, loadMargins, MODELS, MOUNTAIN_RULES, omFetch, parseAlt, pnrEtp, polyRouteDist, r3, rad, radioCard, resolvePt, routeDist, routeMarks, routePosAt, semiCircular, store, sunTimes, tafGroups, TAXI_L, tripCost, turnBacks, utc, vacAt, verdict, vfrOf, WXCOL, WXTXT,
     vac: () => VAC,
   });

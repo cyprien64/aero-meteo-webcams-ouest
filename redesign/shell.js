@@ -244,7 +244,7 @@
     const R = [
       ['carte', 'Carte', carte],
       ['meteo', 'Météo', () => { const q = $('#q-dash'); if (q) q.click(); else carte(); }],   // « Météo des terrains » (METAR, TAF, tendance, webcams des favoris) ; pistes, radar, webcams : plus tard
-      ['preparer', 'Préparer', () => { if (!(window.AWW_revoir && window.AWW_revoir())) $('#btn-prep').click(); }],   // de la carte, retour au résultat encore affiché
+      ['preparer', 'Préparer', () => { if (!['AWW_revoir', 'AWW_reprendre'].some((k) => window[k] && window[k]())) $('#btn-prep').click(); }],   // de la carte, retour au résultat ou au formulaire en cours
       ['moi', 'Moi', () => $('#btn-hist').click()],   // shortcut: « Mes préparations » ; profil, avions, carnet et réglages regroupés plus tard
       ['aide', 'Aide', () => $('#btn-tour').click()],
     ];

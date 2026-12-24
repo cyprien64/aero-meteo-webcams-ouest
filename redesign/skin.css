@@ -351,6 +351,7 @@ html[data-skin="redesign"] .aww-plus { margin-left: 6px; padding: 2px 8px; borde
 /* ===== B3 : écran Carte (shell.js carteEcran) — arborescence 3.7, écarts du Graphisme sur B2 ===== */
 /* panneau et fiche passent avant la carte dans la page (clavier) : au-dessus des coins de Leaflet (z 1000), qui viennent maintenant après eux */
 html[data-skin="redesign"] #panel, html[data-skin="redesign"] #detail { z-index: 1050; }
+html[data-skin="redesign"][data-skin] { --glass: var(--aww-verre-carte); --glass-solid: var(--aww-panneau); }   /* verre de l'ancien thème (panneau, bandeaux) = verre de la charte */
 html[data-skin="redesign"] .aww-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 html[data-skin="redesign"] #aww-etat[data-etat="panne"] { background: var(--aww-panne-fond); color: var(--aww-panne-texte); }
 /* nuit : actions, interrupteurs et onglet actif en bleu, jamais en orange (l'orange reste aux alertes non bloquantes) */
@@ -358,7 +359,7 @@ html[data-skin="redesign"]:not([data-theme="light"]) { --accent: var(--aww-actio
 html[data-skin="redesign"] .sw-cam-aero { background: #ffd34d; }   /* légende : couleur réelle des webcams d'aérodrome sur la carte */
 html[data-skin="redesign"] #aww-nav .aww-nav__item[aria-current="page"] { color: var(--aww-action-barre); }
 /* compteurs NOTAM et webcams : lisibles de jour comme de nuit */
-html[data-skin="redesign"] :is(.nbadge, .tbadge) { min-width: 16px; padding: 0 5px; border-radius: 8px; background: var(--aww-attention); color: var(--aww-attention-texte); font: 700 11px/16px var(--aww-ff); text-align: center; }
+html[data-skin="redesign"] :is(.nbadge, .tbadge) { text-shadow: none; min-width: 16px; padding: 0 5px; border-radius: 8px; background: var(--aww-attention); color: var(--aww-attention-texte); font: 700 11px/16px var(--aww-ff); text-align: center; }
 html[data-skin="redesign"] .nbadge.nnew { background: var(--aww-attention) !important; color: var(--aww-attention-texte) !important; box-shadow: 0 0 0 2px var(--aww-panneau); }
 /* boutons de carte : 44 px, icône 20 px, 8 px d'écart ; nuit : verre sans filet */
 html[data-skin="redesign"] .aww-ctl { gap: 8px; }
@@ -371,7 +372,7 @@ html[data-skin="redesign"]:not([data-theme="light"]) :is(#aww-nav, .aww-rond, .a
 @media (min-width: 701px) { html[data-skin="redesign"] .leaflet-control-zoom { top: 128px; } }
 /* bandeau du téléphone au-dessus de la feuille : opaque, 12 px, boutons de 44 px */
 @media (max-width: 700px) {
-  html[data-skin="redesign"] :is(#update-bar, #remind-bar, #loadbar) { background: var(--aww-panneau); -webkit-backdrop-filter: none; backdrop-filter: none; font-size: 12px; }
+  html[data-skin="redesign"] :is(#update-bar, #remind-bar, #loadbar) { background: var(--aww-panneau) !important; -webkit-backdrop-filter: none; backdrop-filter: none; font-size: 12px; }
   html[data-skin="redesign"] :is(#update-bar, #remind-bar, #loadbar) button { min-height: 44px; }
 }
 /* crédits de la carte : pilule en bas à droite ; sur téléphone, un « ⓘ » qui les montre à la demande */
@@ -410,11 +411,11 @@ html[data-skin="redesign"] .aww-terrains__nom small { display: block; margin-top
 html[data-skin="redesign"] .aww-terrains__vent { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--aww-action-barre); font: 700 14px/1 var(--aww-ff); font-variant-numeric: tabular-nums; }
 html[data-skin="redesign"] .aww-terrains__vent b { color: var(--aww-texte); }
 html[data-skin="redesign"] .aww-ancien { color: var(--aww-attention); font-weight: 700; }
-html[data-skin="redesign"] .aww-cat { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; font: 800 13px/1 var(--aww-ff); color: var(--aww-cat-texte, #fff); }
-html[data-skin="redesign"] .aww-cat--vfr { background: var(--aww-cat-vfr); } html[data-skin="redesign"] .aww-cat--mvfr { background: var(--aww-cat-mvfr); }
-html[data-skin="redesign"] .aww-cat--ifr { background: var(--aww-cat-ifr); } html[data-skin="redesign"] .aww-cat--lifr { background: var(--aww-cat-lifr); }
-html[data-skin="redesign"] .aww-cat--aucune { background: var(--aww-panneau-2); color: var(--aww-texte-2); }
-html[data-skin="redesign"] #favs:has(+ .aww-terrains) > button { display: none; }   /* les favoris sont dans « Mes terrains » ; restent l'aide et les alertes */
+html[data-skin="redesign"] .aww-tcat { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; font: 800 13px/1 var(--aww-ff); color: var(--aww-cat-texte, #fff); }
+html[data-skin="redesign"] .aww-tcat { background: var(--aww-panneau-2); color: var(--aww-texte-2); }
+html[data-skin="redesign"] .aww-tcat--vfr { background: var(--aww-cat-vfr); color: #fff; } html[data-skin="redesign"] .aww-tcat--mvfr { background: var(--aww-cat-mvfr); color: #fff; }
+html[data-skin="redesign"] .aww-tcat--ifr { background: var(--aww-cat-ifr); color: #fff; } html[data-skin="redesign"] .aww-tcat--lifr { background: var(--aww-cat-lifr); color: #fff; }
+html[data-skin="redesign"] #panel:has(.aww-terrains) #favs > button { display: none; }   /* les favoris sont dans « Mes terrains » ; restent l'aide et les alertes */
 /* nuit : les boutons principaux et actifs de l'ancien thème « cockpit » (map.css, ambre) passent au bleu d'action */
 html[data-skin="redesign"]:not([data-theme="light"]) :is(.btn.primary, .prep-actions .primary, .step.on, .quick button.main, .btn.on, .presets button.on, #update-bar button, #remind-bar button) { background: var(--aww-action); color: var(--aww-action-texte) !important; border-color: transparent; }
 html[data-skin="redesign"]:not([data-theme="light"]) :is(.step.on i, input[type=checkbox]:checked::after) { background: var(--aww-action-texte); color: var(--aww-action); }

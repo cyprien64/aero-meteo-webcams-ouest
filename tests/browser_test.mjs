@@ -137,6 +137,33 @@ async function run(name) {
         });
         e.forEach((x) => say(`écran Préparer ${w} px : ${x}`));
       }
+      for (const [w, h] of [[1440, 900], [390, 844]]) {   // écran Météo (redesign/meteo.js) : quatre onglets, rien ne déborde, une donnée absente ou ancienne est écrite et perd sa couleur
+        await prep.setViewportSize({ width: w, height: h }); await prep.waitForTimeout(400);
+        const e = await prep.evaluate(async () => {
+          const A = window.AWW, out = [], q = (s) => document.querySelector(s), wait = (n) => new Promise((r) => setTimeout(r, n)), vu = (x) => x.getClientRects().length > 0, tx = () => q('#m-corps').textContent;
+          const avant = { favs: localStorage.getItem('aww.favs'), m: ['LFBP', 'LFBZ', 'LFBT'].map((i) => [i, A.metars[i]]) }, sec = Date.now() / 1000;
+          const M = (i, min, cat, x = {}) => { A.metars[i] = { rawOb: `${i} 24015KT CAVOK 10/08 Q1020`, obsTime: sec - min * 60, wdir: 240, wspd: 15, visib: '6+', clouds: [], temp: 10, dewp: 8, altim: 1020, fltCat: cat, ...x }; };
+          localStorage.setItem('aww.favs', '["LFBP","LFBZ","LFBT"]'); M('LFBP', 10, 'IFR', { wgst: 28 }); M('LFBZ', 200, 'VFR'); delete A.metars.LFBT;
+          q('#aww-nav [data-rub=meteo]').click(); for (let i = 0; i < 40 && !q('#m-corps > *'); i++) await wait(250);
+          if (!q('#m-corps > *')) return ['écran absent'];
+          for (const o of ['terrains', 'webcams', 'radar', 'comparer']) {
+            q(`#aww-meteo [data-o=${o}]`).click(); await wait(o === 'radar' ? 1500 : 300); const S = q('#aww-meteo');
+            if (S.scrollWidth > S.clientWidth + 1) out.push(`${o} : déborde en largeur, ${S.scrollWidth} px`);
+            [...S.querySelectorAll('*')].filter((x) => vu(x) && !x.children.length && x.textContent.trim()).forEach((x) => { if (parseFloat(getComputedStyle(x).fontSize) < 11) out.push(`${o} : texte sous 11 px « ${x.textContent.slice(0, 20)} »`); });
+            [...S.querySelectorAll('button, summary')].filter((x) => vu(x) && !x.closest('header')).forEach((x) => { if (x.getBoundingClientRect().height < 43.5) out.push(`${o} : cible sous 44 px « ${x.textContent.slice(0, 20)} »`); });
+            if (o === 'terrains' || o === 'comparer') {
+              if (!/ancien/.test(tx())) out.push(`${o} : METAR de 200 min non signalé`); if (!/pas de METAR/.test(tx())) out.push(`${o} : METAR absent non signalé`);
+              if ([...S.querySelectorAll('#m-corps .aww-cat[data-cat]')].some((x) => x.dataset.cat !== 'IFR')) out.push(`${o} : catégorie en couleur pour un METAR ancien ou absent`);
+            }
+            if (o === 'webcams' && !/Heure des images|heures inconnues/.test(tx())) out.push('webcams : âge des images non dit');
+            if (o === 'radar') { for (const t of ['LFBP en IFR', 'Radar indisponible', 'Éclairs : non disponible', 'SIGMET non dessinés ici']) if (!tx().includes(t)) out.push(`radar : « ${t} » absent`); if (!/LFBZ : METAR [^·]*· 3 h 20, ancien/.test(tx()) || !/LFBT : pas de METAR/.test(tx())) out.push('radar : favoris non vérifiés non listés'); if (!/[Vv]igilance (: non disponible|ancienne|orange|rouge)/.test(tx())) out.push('radar : état de la vigilance non dit'); }
+          }
+          q('#aww-nav [data-rub=preparer]').click(); await wait(300); if (!q('#aww-meteo').hidden || !document.body.classList.contains('aww-resultat')) out.push('« Préparer » ne ramène pas au résultat');
+          if (avant.favs == null) localStorage.removeItem('aww.favs'); else localStorage.setItem('aww.favs', avant.favs); avant.m.forEach(([i, m]) => { if (m) A.metars[i] = m; else delete A.metars[i]; });
+          return [...new Set(out)];
+        });
+        e.forEach((x) => say(`écran Météo ${w} px : ${x}`));
+      }
       await prep.setViewportSize({ width: 1440, height: 900 });
     }
     // bouton « Profil » de la barre : montre le profil vertical du résultat ouvert (son onglet)

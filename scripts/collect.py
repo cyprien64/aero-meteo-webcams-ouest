@@ -1355,6 +1355,16 @@ def ppr_contacts(v):
 MANUAL_CONTACTS = os.path.join(ROOT, 'data', 'contacts.json')
 
 
+def ats_of(v):
+    """Rubrique ATS de la VAC (horaires du service), même découpe que atsHours (outils-vol.js) : la fiche d'un terrain la lit sans charger vac.json."""
+    txt = v.get('infos') or ''
+    blk = (txt.split('Location :1 -') + [''])[1].split('ATS :2 -')[0]
+    return f'Location :1 -{blk}ATS :2 -' + (' HOR ETE : -1HR' if 'HOR ETE : -1HR' in txt else '') if blk.strip() else ''
+
+
+assert ats_of({'infos': 'x\nHOR ETE : -1HR\nLocation :1 -\nLUN : 0700-1700.\nATS :2 - y'}) == 'Location :1 -\nLUN : 0700-1700.\nATS :2 - HOR ETE : -1HR' and ats_of({}) == ''
+
+
 def escale_of(icao, v, osm):
     """Fiche escale d'un terrain ; une VAC mal lue ne fait pas échouer toute la collecte (fiche réduite à ce que la VAC donne sûrement)."""
     try:
@@ -1803,7 +1813,7 @@ if __name__ == '__main__':
         if pts:
             save('vfr_points.json', {'source': f"SIA - VAC du cycle {vac.get('cycle')} (+ export XML SIA du {old.get('effDate')} pour {len(kept)} terrains)",
                                      'effDate': vac.get('cycle'), 'data': {**kept, **pts}})
-        esc = {k: {'escale': escale_of(k, v, osm)} for k, v in (vac.get('data') or {}).items()}
+        esc = {k: {'escale': escale_of(k, v, osm), 'infos': ats_of(v)} for k, v in (vac.get('data') or {}).items()}
         save('escale.json', {'generated': vac.get('generated'), 'cycle': vac.get('cycle'), 'data': esc})
         # ouverture de la carte : ce que la carte et les minimums lisent (carburant, QFU) ; le reste à l'ouverture d'une fiche
         save('escale_idx.json', {'generated': vac.get('generated'), 'cycle': vac.get('cycle'), 'lite': True,

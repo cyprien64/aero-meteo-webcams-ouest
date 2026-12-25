@@ -65,6 +65,34 @@ async function run(name) {
   if (st.alert) say('bandeau « erreur au démarrage » affiché');
   st.log.filter((l) => !(process.env.LIVE_PARTIAL && /Error: 404 data\/live\/|\[ERREUR\] (Sources de données|Vigilance) /.test(l))).forEach((l) => say(`journal : ${l}`));   // LIVE_PARTIAL : test de pull request, sans collecte (data/live du dépôt, incomplet)
 
+  // nouvelle carte (redesign/carte.js) : état des zones écrit, prévision terrain par terrain, fermeture et horaires en haut de la fiche. NOTAM, TAF et modèle fabriqués ici
+  if (SKIN === 'redesign') try {
+    const c = await ctx.newPage(), T = Date.now(), iso = (h) => new Date(T + h * 36e5).toISOString(), jj = (h) => iso(h).slice(8, 10) + iso(h).slice(11, 13), json = (o) => (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
+    const n = 30, vars = ['wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m', 'precipitation'], serie = [12, 240, 25, 0].map((v) => Array(n).fill(v));
+    await c.route(/live\/notam(_idx|_ad)?\.json/, json({ generated: iso(0), fir: [], fir_count: 0, partial: true, ok: ['LFBP', 'LFBT'], ad: { LFBP: [{ ref: 'A1234/26', q: 'MRLC', e: 'RWY 13/31 CLSD', from: iso(-2), to: iso(5) }] } }));
+    await c.route(/live\/taf\.json/, json({ generated: iso(0), data: [{ icaoId: 'LFBP', issueTime: iso(-1), validTimeFrom: Math.floor(T / 1000) - 3600, validTimeTo: Math.floor(T / 1000) + 9e4, rawTAF: `TAF LFBP ${jj(-1)}00Z ${jj(-1)}/${jj(23)} 24010KT 9999 -RA BKN020` }] }));
+    await c.route(/adwx\.json/, json({ generated: iso(0), start: `${iso(-2).slice(0, 13)}:00`, vars, data: { LFBP: serie, LFBT: serie } }));
+    await c.goto(mapUrl('p=2')); for (let i = 0; i < 40 && !await c.evaluate(() => !!(window.AWW_marques && window.AWW.AIR && window.AWW.NOTAM.generated)); i++) await c.waitForTimeout(250);
+    const r = await c.evaluate(async () => {
+      const A = window.AWW, w = (n) => new Promise((ok) => setTimeout(ok, n)), q = (s) => document.querySelector(s), out = [], txt = (s) => [...document.querySelectorAll(s)].map((e) => e.textContent).join(' | ');
+      A.map.setView([43.6, -.6], 9, { animate: false }); await w(1200);
+      const z = txt('.z-nom'); if (!/à vérifier/.test(z)) out.push(`aucun état de zone écrit : ${z}`); if (/inactive/i.test(z)) out.push('zone dite « inactive »');
+      if (q('.z-nom') && [...document.querySelectorAll('.z-nom span')].some((e) => parseFloat(getComputedStyle(e).fontSize) < 11)) out.push('état de zone sous 11 px');
+      let nus = 0; A.layers.zones.eachLayer((l) => { const k = l.options.zone; if (k && k.type !== 'P' && !l.options.dashArray) nus++; }); if (nus) out.push(`${nus} zone(s) R / D en trait plein sans créneau`);
+      A.map.setView([43.38, -.42], 10, { animate: false }); q('.aww-reglette [data-h="1"]').click(); await w(2500);
+      const f = [...document.querySelectorAll('.aww-tl')].find((e) => e.dataset.i === 'LFBP' && /prévu/.test(e.textContent)); if (!f || !/240°/.test(f.textContent) || !/25/.test(f.textContent) || !/pluie \(TAF\)/.test(f.textContent)) out.push(`prévision LFBP : ${f ? f.textContent : 'absente'}`);
+      const t = [...document.querySelectorAll('.aww-tl')].find((e) => e.dataset.i === 'LFBT' && /TAF/.test(e.textContent)); if (!t || t.dataset.cat || !/pas de TAF/.test(t.textContent)) out.push(`terrain sans TAF : ${t ? `${t.dataset.cat} ${t.textContent}` : 'absent'}`);
+      if (A.map.hasLayer(A.layers.radar)) out.push('radar affiché dans le futur');
+      const cb = q('input[data-layer="radar"]'); if (cb.checked) cb.click(); q('.aww-reglette [data-h="-1"]').click(); await w(300); if (!cb.checked) out.push('« −1 h » n\'ouvre pas le radar');
+      q('.aww-reglette [data-h="0"]').click(); await w(300); if (cb.checked) out.push('radar resté coché après « −1 h »'); if ([...document.querySelectorAll('.aww-tl')].some((e) => /prévu/.test(e.textContent))) out.push('prévision restée affichée à « Maintenant »');
+      await A.loadEscaleFull().catch(() => {}); const v = A.vacOf('LFBP'); if (v) v.infos = 'Location :1 -\nVoir NOTAM\nATS :2 -'; A.showAerodrome('LFBP', false); await w(800);
+      const e = q('.f-etat'); if (!e || !/Piste fermée \(NOTAM A1234\/26\)/.test(e.textContent) || !e.querySelector('[data-lv="2"]')) out.push(`fiche LFBP : ${e ? e.textContent : 'absente'}`); if (v && e && !/Horaires du service non lus/.test(e.textContent)) out.push('horaires non lus passés sous silence');
+      A.showAerodrome('LFBZ', false); await w(500); if (!/NOTAM de ce terrain non collectés/.test(q('.f-etat').textContent)) out.push('terrain sans NOTAM collectés : non signalé');
+      return out;
+    });
+    r.forEach((x) => say(`nouvelle carte : ${x}`));
+  } catch (e) { say(`nouvelle carte : ${e.message.split('\n')[0]}`); }
+
   // éclairs et radar : jamais d'image sans heure ni trop ancienne ; service en panne : rien de dessiné, et c'est écrit sur la carte
   const img = await ctx.newPage(), wms = []; let cap = null, pluie = null, tuile = true;
   const T5 = Math.floor(Date.now() / 3e5) * 3e5 - 6e5, h5 = new Date(T5).toISOString().slice(11, 16), xml = (ms) => `<Layer><Dimension name="time" default="${new Date(ms).toISOString().replace('.000', '')}" units="ISO8601" nearestValue="1">x</Dimension></Layer>`;
@@ -249,7 +277,10 @@ async function run(name) {
         let l = await liste(); if (!/^f+$/.test(l.v) || l.pts !== l.v.length + 1) say(`« Où voler ? » ${w} px : beau temps partout, verdicts « ${l.v} », ${l.pts} repères`);
         if (w === 1440 && (om.length !== 1 || om[0] > 80)) say(`« Où voler ? » : ${om.length} requête(s) météo de ${om.join()} points, 1 de 80 au plus attendue`);
         (await mesure('#pf-out')).forEach((x) => say(`« Où voler ? » ${w} px : ${x}`));
-        vide = true; await ou.evaluate(() => { document.querySelector('#pf-out .aww-ou').dataset.vieux = '1'; document.querySelector('[data-where-min="45"]').click(); }); await ou.waitForSelector('#pf-out .aww-ou:not([data-vieux])', { timeout: 30000 }).catch(() => say('« Où voler ? » : changer la durée ne relance pas')); l = await liste();
+        // autre durée puis retour : les points déjà reçus ne sont pas redemandés (#83)
+        if (w === 1440) { const change = async (m) => { const n0 = om.reduce((a, b) => a + b, 0); await ou.evaluate((k) => { document.querySelector('#pf-out .aww-ou').dataset.vieux = '1'; document.querySelector(`[data-where-min="${k}"]`).click(); }, m); await ou.waitForSelector('#pf-out .aww-ou:not([data-vieux])', { timeout: 30000 }); return om.reduce((a, b) => a + b, 0) - n0; };
+          const n1 = await change(90), n2 = await change(60); if (n1 >= 80 || n2) say(`« Où voler ? » : ${n1} points redemandés à 90 min, ${n2} au retour à 60 min (moins de 80, puis 0 attendus)`); }
+        vide = true; await ou.evaluate(() => { window.AWW.prepCalc.whereOublie(); document.querySelector('#pf-out .aww-ou').dataset.vieux = '1'; document.querySelector('[data-where-min="45"]').click(); }); await ou.waitForSelector('#pf-out .aww-ou:not([data-vieux])', { timeout: 30000 }).catch(() => say('« Où voler ? » : changer la durée ne relance pas')); l = await liste();
         await ou.waitForTimeout(700); const haut = await ou.evaluate(() => document.querySelector('#detail').scrollTop + document.querySelector('#detail-body').scrollTop); if (haut) say(`« Où voler ? » ${w} px : nouvelle recherche, haut du panneau coupé de ${haut} px`);
         if (!/^u+$/.test(l.v) || !/Aucun terrain évalué/.test(l.t)) say(`« Où voler ? » ${w} px : prévision vide, verdicts « ${l.v} » au lieu de « non évalué »`);
         await ou.evaluate(() => document.querySelector('#aww-nav [data-rub=carte]').click()); await ou.waitForTimeout(300); if ((await liste()).pts) say('« Où voler ? » : repères laissés sur la carte après fermeture');

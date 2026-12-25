@@ -91,6 +91,18 @@
     style(); document.addEventListener('aww-theme', style);
   }
 
+  // tuile (z, x, y) → [sud, ouest, nord, est] ; touche-t-elle la France (à 0,05° près, le contour est simplifié) ?
+  const tuileBords = (z, x, y) => { const n = 2 ** z, la = (k) => Math.atan(Math.sinh(Math.PI * (1 - 2 * k / n))) * 180 / Math.PI, lo = (k) => k / n * 360 - 180; return [la(y + 1), lo(x), la(y), lo(x + 1)]; };
+  const enFrance = (rings, [s, o, n, e]) => rings.some((R) => {
+    let c = false; const y = (s + n) / 2, x = (o + e) / 2;
+    for (let i = 0, j = R.length - 1; i < R.length; j = i++) {
+      if (R[i][0] > s - .05 && R[i][0] < n + .05 && R[i][1] > o - .05 && R[i][1] < e + .05) return true;
+      if ((R[i][0] > y) !== (R[j][0] > y) && x < (R[j][1] - R[i][1]) * (y - R[i][0]) / (R[j][0] - R[i][0]) + R[i][1]) c = !c;
+    }
+    return c;
+  });
+  console.assert(enFrance([[[42, 0], [42, 5], [47, 5], [47, 0]]], [44, 2, 44.1, 2.1]) && !enFrance([[[42, 0], [42, 5], [47, 5], [47, 0]]], [40, 2, 40.1, 2.1]) && enFrance([[[42, 0], [42, 5], [47, 5], [47, 0]]], [41.9, -.1, 42.1, .1]), 'enFrance : dedans, dehors, à cheval');
+
   // noms : largeur estimée (≈ 7 px par lettre en 12 px, 8 px en 14 px), deux noms se touchent s'ils sont à moins de leur demi-largeur cumulée + 8 px
   const labelW = (nm, big) => nm.length * (big ? 8 : 7) + 12;
   const overlap = (q, p) => Math.abs(q.x - p.x) < (q.w + p.w) / 2 + 8 && Math.abs(q.y - p.y) < 22;
@@ -103,7 +115,7 @@
     const Relief = L.GridLayer.extend({
       createTile(c, done) {
         const cv = document.createElement('canvas'); cv.width = cv.height = 256;
-        tile(c.z, c.x, c.y, night()).then((img) => { cv.getContext('2d').drawImage(img, 0, 0, 256, 256); done(null, cv); }, (e) => done(e, cv));
+        tile(c.z, c.x, c.y, this.options.nuit || night()).then((img) => { cv.getContext('2d').drawImage(img, 0, 0, 256, 256); done(null, cv); }, (e) => done(e, cv));
         return cv;
       },
     });
@@ -147,6 +159,10 @@
       onRemove(map) { map.off('moveend zoomend', bouge); document.removeEventListener('aww-marqueurs', draw); map.removeLayer(labels); },
     });
     A.bases.relief = L.layerGroup([tiles, new Names()]);
+    // carte sombre (#130) : le Plan IGN est presque vide hors de France ; ses tuiles étrangères laissent voir le relief de nuit
+    { const ign = A.bases.carto, valide = ign._isValidTile, F = window.FRANCE || [];
+      ign._isValidTile = (c) => valide.call(ign, c) && (!F.length || enFrance(F, tuileBords(c.z, c.x, c.y)));
+      const porte = A.map.hasLayer(ign); A.bases.carto = L.layerGroup([new Relief({ maxNativeZoom: 15, attribution: ATTR, nuit: true }), ign]); if (porte) A.setBase('carto', true); }
     lightOutline(A);
     // jour / nuit : nouvelle palette au changement de thème (images déjà calculées gardées en mémoire)
     document.addEventListener('aww-theme', () => { const t = night() ? 'n' : 'j'; for (const k of [...cache.keys()]) if (k[0] !== t) cache.delete(k); tiles.redraw(); });

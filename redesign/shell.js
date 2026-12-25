@@ -55,7 +55,7 @@
   function zoneNote(notamOk) {
     if (!notamOk) return 'État des zones non disponible : NOTAM non chargés.';
     return 'P : interdite. RTBA : active aujourd\'hui selon les NOTAM, sinon « aucun créneau trouvé, à vérifier (AZBA) ». R et D : activité à vérifier. '
-      + 'TSA et ZIT : non affichées, voir SOFIA et le SIA. SIGMET non dessinés ici, vérifiés au calcul de la route, à confirmer sur aviation.meteo.fr.';
+      + 'ZRT des SUP AIP : en pointillé, activité à vérifier. TSA et ZIT : non affichées, voir SOFIA et le SIA. SIGMET non dessinés ici, vérifiés au calcul de la route, à confirmer sur aviation.meteo.fr.';
   }
   console.assert(/R et D : activité à vérifier/.test(zoneNote(true)) && !/inactive/.test(zoneNote(true)) && /non disponible/.test(zoneNote(false)), 'zoneNote');
 
@@ -122,14 +122,11 @@
       const L0 = A.layers[k], cb = document.querySelector(`input[data-layer="${k}"]`); if (!L0 || !cb) return;
       const loin = map.getZoom() < DES[k]; cb.closest('label').classList.toggle('aww-loin', loin && cb.checked);
       // futur : radar, balises et METAR retirés (on ne doit jamais croire à une carte de pluie prévue), remis au retour à maintenant s'ils sont cochés
-      const on = cb.checked && !loin && !(hOff && /^(radar|wind|metar)$/.test(k));
+      const on = cb.checked && !loin && !(hOff > 0 && /^(radar|wind|metar)$/.test(k));
       if (on !== map.hasLayer(L0)) map[on ? 'addLayer' : 'removeLayer'](L0);
     });
     const zc = () => { const z = map.getZoom(); mapEl.classList.toggle('aww-z-bas', z < 8); mapEl.classList.toggle('aww-z-moyen', z >= 8 && z < 10); };
     document.addEventListener('change', (e) => { if ((e.target.dataset || {}).layer in DES) setTimeout(() => { couches(); planifie(); }); });
-    // zones (#127) : P en trait plein ; R, D et RTBA sans créneau en pointillés, « activité à vérifier » (RTBA active : couche à part, trait plein)
-    map.on('layeradd', (e) => { const l = e.layer; if (l._awwZ || !A.layers.zones.hasLayer(l)) return; l._awwZ = 1;
-      if (l.options.fillOpacity < .3) { l.setStyle({ dashArray: '7 6' }); const t = l.getTooltip(); if (t) t.setContent(t.getContent().replace('<br>', '<br><b>Activité à vérifier</b> : aucun créneau dans les NOTAM du site (AZBA, SOFIA)<br>')); } });
     // vigilance jaune : contour fin, presque pas de remplissage ; orange et rouge restent tels quels
     const jaune = window.AWW_col('--aww-vigilance-jaune', '#ffd60a');
     map.on('layeradd', (e) => { const l = e.layer; if (l.setStyle && l.feature && l.options.color === jaune && l.options.fillOpacity > .1) l.setStyle({ weight: 1, opacity: .55, fillOpacity: .03 }); });
@@ -154,10 +151,11 @@
       const vus = (g, f) => { if (g && map.hasLayer(g)) g.eachLayer((l) => { if (!l._icon || !l._map) return; const p = map.latLngToContainerPoint(l.getLatLng()); if (p.x > 0 && p.y > 0 && p.x < o.width && p.y < o.height) f(l, p); }); };
       const ui = ['#panel', '#detail', '#aww-nav', '#aww-etat', '.aww-ctl', '.leaflet-control-zoom', '.aww-credit-btn', '.leaflet-control-attribution'].map($).filter((e) => e && e.offsetWidth).map((e) => { const r = e.getBoundingClientRect(); return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height }; })
         .concat([[-1e4, -1e4, 1e4, 3e4], [o.width, -1e4, 1e4, 3e4], [-1e4, -1e4, 3e4, 1e4], [-1e4, o.height, 3e4, 1e4]].map(([x, y, w, h]) => ({ x, y, w, h })));   // et les bords de l'écran
-      vus(A.layers.metar, (l, p) => { const t = l._icon.querySelector('.aww-tl'); if (!t) return; murs.push({ x: p.x - 12, y: p.y - 12, w: 24, h: 24 });
+      const T0 = hOff > 0 ? mes : A.layers.metar;   // au futur, mêmes règles d'étiquettes pour les terrains prévus
+      vus(T0, (l, p) => { const t = l._icon.querySelector('.aww-tl'); if (!t) return; murs.push({ x: p.x - 12, y: p.y - 12, w: 24, h: 24 });
         if (!ui.some((r) => touche(r, { x: p.x, y: p.y, w: 1, h: 1 }))) M.push({ l, t, x: p.x, y: p.y, w: t.offsetWidth, h: t.offsetHeight, f: favs.indexOf(t.dataset.i), c: RANG[t.dataset.cat] }); });
       vus(A.layers.apt, (l, p) => { const n = l._icon.querySelector('.apt-label'); murs.push({ x: p.x - 7, y: p.y - 7, w: 14, h: 14 }); if (n) noms.push({ x: p.x + 2, y: p.y - 14, w: n.offsetWidth, h: n.offsetHeight }); });
-      vus(mes, (l, p) => murs.push({ x: p.x - 18, y: p.y - 14, w: 36, h: 44 }));   // favoris au futur : symbole et code
+      if (!hOff) vus(mes, (l, p) => murs.push({ x: p.x - 18, y: p.y - 14, w: 36, h: 44 }));   // favoris sans METAR : symbole et code
       route.forEach((R) => R.forEach((q, k) => { if (!k) return; const [a, b] = [R[k - 1], q].map((x) => map.latLngToContainerPoint(x)), n = Math.ceil(a.distanceTo(b) / 12);
         for (let j = 0; j <= n && n < 2000; j++) { const x = a.x + (b.x - a.x) * j / n, y = a.y + (b.y - a.y) * j / n; if (x > -20 && y > -20 && x < o.width + 20 && y < o.height + 20) murs.push({ x: x - 8, y: y - 8, w: 16, h: 16 }); } }));
       if (route.length) mapEl.querySelectorAll('.leg-box, .wp-lbl').forEach((e) => { const r = e.getBoundingClientRect(); murs.push({ x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height }); });   // et ses propres étiquettes
@@ -166,7 +164,7 @@
       const nus = M.filter((i) => !avec.has(i.l)), bout = nus.filter((i) => i.t.dataset.d).map((i) => ({ x: i.x + 17 * Math.sin(i.t.dataset.d * Math.PI / 180) - 4, y: i.y - 17 * Math.cos(i.t.dataset.d * Math.PI / 180) - 4, w: 8, h: 8 }));   // bout des traits de vent
       const C = z < 8 ? [] : placer(nus.map((i) => ({ ...i, w: 36, h: 14 })), pris.concat(T.map((i) => i.r), bout), 99), code = new Set(C.map((i) => i.l));
       const pose = (e, i) => { e.style.left = `${Math.round(i.r.x - i.x + 22)}px`; e.style.top = `${Math.round(i.r.y - i.y + 22)}px`; };
-      vus(A.layers.metar, (l) => { l._icon.classList.toggle('aww-avec', avec.has(l)); l._icon.classList.toggle('aww-nom', code.has(l)); });
+      vus(T0, (l) => { l._icon.classList.toggle('aww-avec', avec.has(l)); l._icon.classList.toggle('aww-nom', code.has(l)); });
       T.forEach((i) => { pose(i.t, i); i.l.setZIndexOffset(2000); }); C.forEach((i) => pose(i.l._icon.querySelector('.aww-code'), i));
       const plein = T.map((i) => i.r);   // balise, webcam ou observation sous une étiquette : effacée tant qu'elles se touchent
       ['wind', 'cam', 'camAero', 'obs'].forEach((k) => vus(A.layers[k], (l, p) => { l._icon.style.visibility = plein.some((r) => touche(r, { x: p.x - 9, y: p.y - 9, w: 18, h: 18 })) ? 'hidden' : ''; }));
@@ -174,8 +172,8 @@
     }
 
     const box = el('section', 'aww-terrains'); box.id = 'aww-terrains'; box.setAttribute('aria-label', 'Mes terrains');
-    const H = [0, 1, 3, 6];
-    box.innerHTML = `<div class="aww-terrains__tete"><h2>Mes terrains</h2><div class="aww-reglette" role="group" aria-label="Moment affiché">${H.map((h) => `<button type="button" data-h="${h}"${h ? '' : ' aria-pressed="true"'}>${h ? `+${h} h` : 'Maintenant'}</button>`).join('')}</div></div>
+    const H = [-1, 0, 1, 3, 6];   // -1 : radar de la dernière heure, en boucle
+    box.innerHTML = `<div class="aww-terrains__tete"><h2>Mes terrains</h2><div class="aww-reglette" role="group" aria-label="Moment affiché">${H.map((h) => `<button type="button" data-h="${h}"${h ? '' : ' aria-pressed="true"'}>${h < 0 ? '<span class="aww-sr">Radar de la dernière heure</span><span aria-hidden="true">−1 h</span>' : h ? `+${h} h` : 'Maintenant'}</button>`).join('')}</div></div>
       <p class="aww-terrains__src"></p><ul class="aww-terrains__liste"></ul><details class="aww-zones"><summary></summary><p></p></details>`;
     const q = $('#panel .quick'), hi = $('#hello'), fv = $('#favs'); if (!q || !hi) return;
     hi.before(box); q.after(hi); if (fv) box.querySelector('.aww-terrains__liste').after(fv);   // mes terrains et leurs alertes d'abord, puis les boutons, puis le soleil et le rappel SOFIA
@@ -183,27 +181,20 @@
     const range = () => { if (!cherche || !res) return; if (wide.matches) box.before(cherche, res); else hi.after(cherche, res); }; range();
 
     const mes = A.L.layerGroup().addTo(map);   // favoris : au futur (catégorie du TAF), ou sans METAR tant que leur couche est trop loin
-    const marques = () => {
-      mes.clearLayers(); const now = Date.now(), t = now + hOff * 36e5;
-      A.favs().forEach((i) => {
-        const a = A.aptByIcao[i]; if (!a || (!hOff && (A.metars[i] || map.getZoom() >= DES.apt))) return;
-        const raw = (A.tafs[i] || {}).rawTAF || '', f = hOff ? futur(A.tafHours(raw, now), raw, t) : { cat: null, txt: 'pas de METAR' };
-        A.L.marker([a.la, a.lo], { zIndexOffset: 1500, icon: A.L.divIcon({ className: 'mk apt-metar aww-nom', iconSize: [44, 44], iconAnchor: [22, 22], html: `${symbole(f.cat)}<b class="aww-code" style="left:4px;top:36px">${A.esc(i)}</b>` }) })
-          .bindTooltip(`${A.esc(i)} : ${A.esc(f.cat ? `${f.cat} prévu (TAF)` : f.txt)}`, { className: 'tip' }).on('click', () => A.showAerodrome(i)).addTo(mes);
-      });
-    };
+    const marques = () => { if (window.AWW_marques) window.AWW_marques(mes, hOff); };   // redesign/carte.js
     const chiffre = (v) => A.esc(v).replace(/ (ft|km)$/, '<i> $1</i>');
     const draw = () => {
       const now = Date.now(), t = now + hOff * 36e5, list = A.favs().filter((i) => A.aptByIcao[i]).slice(0, wide.matches ? 8 : 3), mins = A.store.get('minima', {});
       const newest = Math.max(0, ...Object.values(A.metars).map((m) => m.obsTime || 0));
-      box.querySelector('.aww-terrains__src').textContent = hOff ? `Prévu ${new Date(t).toISOString().slice(11, 13)}Z, terrain par terrain (TAF). Radar : dernière heure seulement.`
+      box.querySelector('.aww-terrains__src').textContent = hOff > 0 ? `Prévu ${new Date(t).toISOString().slice(11, 13)}Z, terrain par terrain : catégorie du TAF, ${window.AWW_modele ? window.AWW_modele() : 'vent non disponible'}. Pas de pluie écrite ne veut pas dire sec. Radar : dernière heure seulement.`
+        : hOff ? 'Radar de la dernière heure, en boucle : l\'heure de l\'image est écrite sur la carte. Terrains : METAR actuels.'
         : newest ? `Observé ${new Date(newest * 1000).toISOString().slice(11, 16)}Z (METAR) · barres : TAF des 6 h` : 'METAR non disponibles';
       box.querySelector('.aww-terrains__liste').innerHTML = (list.map((i) => {
         const a = A.aptByIcao[i], m = A.metars[i], raw = (A.tafs[i] || {}).rawTAF || '', c = A.cmpCells(m, raw, [], mins, null, now), H0 = A.tafHours(raw, now);
-        const f = hOff ? futur(H0, raw, t) : null, cat = f ? f.cat : m && m.fltCat, P = { VFR: 0, MVFR: 1, IFR: 2, LIFR: 3 };
+        const f = hOff > 0 ? futur(H0, raw, t) : null, cat = f ? f.cat : m && m.fltCat, P = { VFR: 0, MVFR: 1, IFR: 2, LIFR: 3 };
         const taf = raw ? H0.filter((x) => x.h + 36e5 > now).slice(0, 6).map((x) => `<i data-cat="${(P[x.t] > (P[x.c] ?? -1) ? x.t : x.c) || 'inconnu'}"></i>`).join('') : '';
         const age = m ? c.age.replace(/^.*il y a /, '') : 'pas de METAR', o = m ? orage(m.rawOb) : '';
-        return `<li><button type="button" data-apt="${A.esc(i)}">${symbole(cat)}<span class="aww-terrains__nom"><b>${A.esc(i)}</b> ${A.esc(a.name)}</span>${f ? `<span class="aww-terrains__bas">${A.esc(f.txt)}</span>` : `<span class="aww-terrains__bas"><span class="${/ancien/.test(age) ? 'aww-ancien' : ''}">${A.esc(age)}</span>${taf ? `<span class="aww-frise" role="img" aria-label="TAF 6 h : ${A.esc(c.taf)}" title="TAF 6 h : ${A.esc(c.taf)}">${taf}</span>` : `<span>${A.esc(c.taf)}</span>`}</span>${m ? `<span class="aww-nbs">
+        return `<li><button type="button" data-apt="${A.esc(i)}">${symbole(cat)}<span class="aww-terrains__nom"><b>${A.esc(i)}</b> ${A.esc(a.name)}</span>${f ? `<span class="aww-terrains__bas aww-prevu">${A.esc([f.txt, window.AWW_prevuTxt && window.AWW_prevuTxt(i, t)].filter(Boolean).join(' · '))}</span>` : `<span class="aww-terrains__bas"><span class="${/ancien/.test(age) ? 'aww-ancien' : ''}">${A.esc(age)}</span>${taf ? `<span class="aww-frise" role="img" aria-label="TAF 6 h : ${A.esc(c.taf)}" title="TAF 6 h : ${A.esc(c.taf)}">${taf}</span>` : `<span>${A.esc(c.taf)}</span>`}</span>${m ? `<span class="aww-nbs">
           <span><b>${windSvg(m.wdir, m.wspd)}<span>${ventTxt(m)}</span></b><small>vent${raf(m) ? ` · <em>${raf(m)}</em>` : ''}</small></span><span><b>${chiffre(c.ceil)}</b><small>plafond${o ? ` · <em>${A.esc(o)}</em>` : ''}</small></span><span><b>${chiffre(c.vis)}</b><small>visibilité</small></span></span>` : ''}`}</button></li>`;
       }).join('') || '<li class="meta">Aucun favori.</li>') + (list.length < 3 ? '<li class="meta">★ dans la fiche d\'un terrain pour l\'ajouter ici.</li>' : '');
       // NOTAM non chargés : dit sans appui, jamais caché dans le texte replié
@@ -211,25 +202,35 @@
       box.querySelector('.aww-zones p').textContent = zoneNote(true);
       marques();
     };
+    // « −1 h » coche la couche Radar et la met en marche ; en quittant, elle est décochée si c'est ce bouton qui l'avait cochée
+    let parNous = false; const cbR = document.querySelector('input[data-layer="radar"]');
+    const radar = (avant) => {
+      if (!cbR || avant === hOff) return;
+      if (hOff < 0) { parNous = !cbR.checked; if (parNous) cbR.click(); const p = $('#radar-play'); if (p && p.textContent === '▶') p.click(); } else if (avant < 0 && parNous) { parNous = false; if (cbR.checked) cbR.click(); }
+    };
     box.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.apt) { const a = A.aptByIcao[b.dataset.apt]; if (a) { A.highlight(a.la, a.lo, a.icao); A.showAerodrome(a.icao); } return; }
       if (b.dataset.h == null) return;
-      hOff = +b.dataset.h; box.querySelectorAll('[data-h]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-      couches(); draw(); planifie();   // la carte du futur ne montre que les favoris, à la catégorie du TAF
+      const av = hOff; hOff = +b.dataset.h; radar(av); box.querySelectorAll('[data-h]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      couches(); draw(); planifie();   // carte du futur : terrains à TAF, catégorie du TAF
     });
-    map.on('zoomend', () => { zc(); couches(); marques(); }); map.on('moveend zoomend resize', planifie);
+    map.on('zoomend', () => { zc(); couches(); marques(); }); map.on('moveend', () => { if (hOff > 0) marques(); }); map.on('moveend zoomend resize', planifie);
     zc(); couches(); A.drawAerodromes();
+    // zones, prévision des terrains et haut de la fiche : fichier à part, lu juste après l'ouverture de la carte
+    Promise.all([window.AWW_kit.style('redesign/carte.css'), window.AWW_kit.lire('script', 'src', 'redesign/carte.js')]).then(() => { draw(); planifie(); }).catch((e) => console.error('carte', e));
+    document.addEventListener('aww-modele', () => { draw(); planifie(); });
     draw(); setInterval(draw, 60000); wide.addEventListener('change', () => { range(); draw(); planifie(); });
     document.addEventListener('aww-etat', draw);
     let last = ''; setInterval(() => { const k = Object.keys(A.metars).length + '/' + Object.keys(A.tafs).length + '/' + A.favs().join(); if (k !== last) { last = k; draw(); planifie(); } }, 2000);
   }
 
-  window.AWW_kit = { symbole, windSvg, ventTxt, raf, orage, ico, el };   // mêmes dessins pour les autres écrans (meteo.js, moi.js, ou.js, aide.js)
+  window.AWW_kit = { FORME, touche, futur, symbole, windSvg, ventTxt, raf, orage, ico, el };   // mêmes dessins pour les autres écrans (meteo.js, moi.js, ou.js, aide.js)
   // écrans Météo, Moi et Aide : script et styles lus au premier appui ; en panne, la « Météo des terrains », l'historique ou l'aide d'origine s'ouvre
   const lire = (tag, k, src) => new Promise((ok, ko) => { const e = el(tag); if (tag === 'link') e.rel = 'stylesheet'; e.onload = ok; e.onerror = () => ko(new Error(`${src} introuvable`)); e[k] = src; document.head.append(e); });
   const ecran = (nom, repli) => { let P = null; return () => (P = P || Promise.all([window.AWW_kit.style(`redesign/${nom}.css`), lire('script', 'src', `redesign/${nom}.js`)]))
     .then(() => window['AWW_' + nom]()).catch((e) => { console.error(`écran ${nom}`, e); P = null; repli(); }); };
+  window.AWW_kit.lire = lire;
   window.AWW_kit.style = (f) => (window.AWW_loadStyle ? window.AWW_loadStyle(f) : lire('link', 'href', f));
   let ancienMoi = false, ancienneAide = false;   // repli : l'historique d'origine, sans repasser par l'écran Moi
   const meteo = ecran('meteo', () => { const q = $('#q-dash'); if (q) q.click(); }), moi = ecran('moi', () => { ancienMoi = true; $('#btn-hist').click(); }), aide = ecran('aide', () => { ancienneAide = true; $('#btn-tour').click(); });

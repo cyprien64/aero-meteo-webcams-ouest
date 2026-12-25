@@ -1,0 +1,13 @@
+/* Carte du nouveau graphisme (redesign/carte.js) : état des zones, haut de la fiche d'un terrain */
+.z-nom { pointer-events: none; }
+.z-nom span { display: flex; flex-direction: column; justify-content: center; height: 100%; text-align: center; white-space: nowrap; font: 600 11px/1.25 var(--aww-ff); color: var(--aww-texte); text-shadow: 0 0 3px var(--aww-fond), 0 0 2px var(--aww-fond), 0 0 2px var(--aww-fond); }
+.z-nom b { font-size: 12px; font-weight: 800; }
+.z-nom [data-sur="1"] { color: var(--aww-stop); }
+.f-etat:empty { display: none; }
+.f-etat { display: grid; gap: 6px; margin: 10px 0; }
+.f-etat p { display: flex; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 14px; background: var(--aww-panneau-2); font: 500 14px/1.4 var(--aww-ff); color: var(--aww-texte); overflow-wrap: anywhere; }
+.f-etat .aww-ico { flex: none; width: 20px; height: 20px; color: var(--aww-attention); }
+.f-etat [data-lv="2"] :is(.aww-ico, b) { color: var(--aww-stop); }
+html[data-skin="redesign"] .aww-futur .apt-label { display: none; }
+html[data-skin="redesign"] .aww-terrains__liste .aww-prevu { grid-column: 2 / -1; }
+.f-etat p { text-align: left; }

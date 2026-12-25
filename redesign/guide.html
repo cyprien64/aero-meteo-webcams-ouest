@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <!-- guide du nouveau graphisme (refonte #80) : lu aussi, chapitre par chapitre, par redesign/aide.js. Images : tests/guide_captures.mjs. L'ancien graphisme garde guide.html -->
+  <meta http-equiv="Content-Security-Policy" content="script-src 'none'; base-uri 'self'">
+  <title>Guide d'utilisation — Aéro Météo</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="../icons/icon48.png">
+  <style>
+    :root { --fond: #DCEBFA; --carte: #fff; --texte: #12202F; --doux: #43536A; --ligne: #BCCADB; --action: #1A5FC4; --att-fond: #FFF1D6; --att: #7A4300; }
+    @media (prefers-color-scheme: dark) { :root { --fond: #0E1738; --carte: #141C38; --texte: #fff; --doux: #C9D3EA; --ligne: #3A4A78; --action: #9CC2FF; --att-fond: #5A3D00; --att: #FFD98A; } }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 12px; }
+    body { margin: 0; background: var(--fond); color: var(--texte); font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 860px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) 40px calc(16px + env(safe-area-inset-left, 0px)); }
+    h1 { font-size: 30px; line-height: 1.2; margin: 8px 0 4px; }
+    h2 { font-size: 22px; line-height: 1.25; margin: 40px 0 10px; }
+    h2.rub { font-size: 28px; margin: 60px 0 0; padding-top: 18px; border-top: 1px solid var(--ligne); }
+    h3 { font-size: 18px; margin: 26px 0 8px; }
+    p, li { max-width: 68ch; } a { color: var(--action); }
+    .sub, figcaption, footer { color: var(--doux); } figcaption, footer { font-size: 15px; } figcaption { margin-top: 6px; }
+    .btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 22px; background: var(--carte); color: var(--action); font-weight: 600; text-decoration: none; }
+    .warn { background: var(--att-fond); color: var(--att); border-radius: 18px; padding: 12px 16px; margin: 14px 0; } .warn a { color: inherit; }
+    .tip, nav.toc { background: var(--carte); border-radius: 18px; padding: 12px 16px; margin: 14px 0; }
+    nav.toc > ul { columns: 2 260px; column-gap: 28px; list-style: none; padding: 0; margin: 0; } nav.toc > ul > li { break-inside: avoid; margin-bottom: 12px; } nav.toc ul ul { padding-left: 18px; }
+    ol.steps > li { margin: 6px 0; }
+    figure { margin: 16px 0 22px; } figure img { display: block; max-width: 100%; height: auto; border-radius: 16px; }
+    figure.tel img { max-width: min(100%, 320px); } figure.mid img { max-width: min(100%, 460px); }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 16px; } th, td { border-bottom: 1px solid var(--ligne); padding: 8px; text-align: left; vertical-align: top; }
+    .cat { display: inline-block; min-width: 24px; padding: 0 7px; border-radius: 6px; color: #fff; font-weight: 700; font-size: 14px; text-align: center; }
+    .VFR { background: #12803A; } .MVFR { background: #1A5FC4; } .IFR { background: #D3352E; } .LIFR { background: #A62E9E; }
+    kbd { border: 1px solid var(--ligne); border-radius: 5px; padding: 0 5px; font: inherit; font-size: 15px; }
+    footer { margin-top: 48px; border-top: 1px solid var(--ligne); padding-top: 14px; }
+    @media (max-width: 520px) { body { font-size: 16px; } h1 { font-size: 26px; } h2.rub { font-size: 24px; } h2 { font-size: 20px; } }
+  </style>
+</head>
+<body>
+<main>
+  <p><a class="btn" href="../map.html?skin=redesign">← Ouvrir la carte</a></p>
+  <h1>Guide d'utilisation d'Aéro Météo</h1>
+  <p class="sub">Chaque fonction du site, à quoi elle sert et comment t'en servir. Les images viennent du site, avec une météo simulée.</p>
+  <div class="warn"><b>C'est un outil d'aide, pas une source officielle.</b> La préparation réglementaire reste <a href="https://sofia-briefing.aviation-civile.gouv.fr/" target="_blank" rel="noopener">SOFIA-Briefing</a> (NOTAM, plan de vol), le site du <a href="https://www.sia.aviation-civile.gouv.fr/" target="_blank" rel="noopener">SIA</a> (cartes VAC, SUP AIP) et <a href="https://aviation.meteo.fr" target="_blank" rel="noopener">aviation.meteo.fr</a> (TEMSI, WINTEM, METAR, TAF). La décision de partir reste la tienne.</div>
+  <nav class="toc" aria-label="Sommaire"><ul><li><b>Démarrer</b><ul><li><a href="#debut">Avant de commencer</a></li><li><a href="#ecran">L'écran principal</a></li></ul></li><li><b>Carte</b><ul><li><a href="#reglette">Mes terrains et la réglette de temps</a></li><li><a href="#couches">Les couches</a></li><li><a href="#zones">Les zones P, R, D et RTBA</a></li><li><a href="#vues">Les vues Météo, Navigation, Tout</a></li><li><a href="#recherche">Rechercher un terrain</a></li><li><a href="#clicdroit">Les espaces au-dessus d'un point</a></li><li><a href="#mesurer">Mesurer un trajet</a></li></ul></li><li><b>Météo</b><ul><li><a href="#terrains">Mes terrains</a></li><li><a href="#radar">Webcams, radar et alertes</a></li><li><a href="#comparer">Comparer des terrains</a></li><li><a href="#fiche">La fiche d'un terrain</a></li></ul></li><li><b>Préparer</b><ul><li><a href="#prep">Préparer un vol : les 3 étapes</a></li><li><a href="#verdict">Le résultat et le verdict</a></li><li><a href="#onglets">Les onglets du résultat</a></li><li><a href="#pdf">Briefing PDF et log Excel</a></li><li><a href="#envoyer">Envoyer ou partager</a></li><li><a href="#carte-route">La route sur la carte et le départ simulé</a></li><li><a href="#envol">Le mode en vol</a></li><li><a href="#actions">Plus d'actions</a></li><li><a href="#options">Où voler ?, s'entraîner, comparer deux départs</a></li></ul></li><li><b>Moi</b><ul><li><a href="#historique">Mes préparations, mon profil, mes minimums</a></li><li><a href="#carnet">Mon carnet</a></li><li><a href="#donnees">Garder tes données, installer l'appli</a></li></ul></li><li><b>Aide et données</b><ul><li><a href="#etat">L'état des données</a></li><li><a href="#aide">La visite guidée et les nouveautés</a></li><li><a href="#outils">Les liens utiles et l'assistant Info-Pilote</a></li><li><a href="#probleme">Signaler un problème</a></li></ul></li></ul></nav>
+
+  <h2 class="rub">Démarrer</h2>
+  <h2 id="debut">Avant de commencer</h2>
+  <p>Aéro Météo est une carte de la France métropolitaine pour préparer un vol VFR. Elle réunit les METAR, les TAF, les webcams, les NOTAM, les SUP AIP, la vigilance et les espaces aériens. Elle prépare aussi la navigation complète&nbsp;: route, carburant, masse et centrage, briefing PDF et log de nav du club.</p>
+  <ul><li>Le site marche dans Safari (Mac, iPhone, iPad) et dans les autres navigateurs récents.</li><li>Pas besoin de compte. Tes réglages, tes terrains et ton profil restent <b>sur ton appareil</b>.</li><li>Quand une donnée manque ou qu'elle est trop vieille, le site écrit «&nbsp;à vérifier&nbsp;» ou «&nbsp;non disponible&nbsp;». Il ne la remplace jamais par une valeur supposée.</li></ul>
+  <h2 id="ecran">L'écran principal</h2>
+  <p>Tout part de <b>5 rubriques</b>. Sur iPhone, elles sont en bas de l'écran. Sur Mac et iPad, elles sont en haut.</p>
+  <figure class="pc"><img src="guide/mac-carte.webp" width="1100" height="718" alt="Écran principal sur Mac&nbsp;: le panneau Mes terrains à gauche, les 5 rubriques en haut, la carte avec les étiquettes des terrains" loading="lazy" decoding="async"><figcaption>Sur Mac&nbsp;: le panneau à gauche, les rubriques en haut, les outils de la carte à droite.</figcaption></figure>
+  <ul><li><b>Carte</b>&nbsp;: tes terrains, les couches, la recherche.</li><li><b>Météo</b>&nbsp;: tes terrains en détail, les webcams, le radar et les alertes, la comparaison.</li><li><b>Préparer</b>&nbsp;: la préparation d'un vol, puis son résultat.</li><li><b>Moi</b>&nbsp;: tes préparations, ton profil, tes minimums, tes avions, ton carnet, tes sauvegardes, le thème.</li><li><b>Aide</b>&nbsp;: l'état des données, ce guide, les nouveautés, les liens utiles.</li></ul>
+  <figure class="tel"><img src="guide/tel-carte.webp" width="520" height="1155" alt="Écran principal sur iPhone&nbsp;: la carte, le panneau Mes terrains et les 5 rubriques en bas" loading="lazy" decoding="async"><figcaption>Sur iPhone&nbsp;: fais glisser la poignée du panneau pour l'agrandir ou le réduire.</figcaption></figure>
+  <p>À côté des rubriques, une pastille donne l'<b>heure UTC</b> et l'état du site&nbsp;: «&nbsp;À jour&nbsp;», «&nbsp;À vérifier&nbsp;» ou «&nbsp;En panne&nbsp;». Touche-la pour ouvrir le journal des données.</p>
+  <h3>Lire un terrain sur la carte</h3>
+  <p>Chaque terrain qui publie un METAR a un symbole. La <b>forme</b>, la <b>lettre</b> et la <b>couleur</b> disent la même chose&nbsp;: la catégorie de vol.</p>
+  <ul><li><span class="cat VFR">V</span> rond, <b>VFR</b>&nbsp;: plafond au-dessus de 3000 ft et visibilité de plus de 8 km.</li><li><span class="cat MVFR">M</span> carré, <b>MVFR</b>&nbsp;: plafond à 3000 ft ou moins, ou visibilité de 8 km ou moins.</li><li><span class="cat IFR">I</span> triangle, <b>IFR</b>&nbsp;: plafond sous 1000 ft ou visibilité sous 4,8 km.</li><li><span class="cat LIFR">L</span> losange, <b>LIFR</b>&nbsp;: plafond sous 500 ft ou visibilité sous 1,6 km.</li><li><b>?</b> gris&nbsp;: la catégorie n'est pas connue.</li></ul>
+  <p>Quand il y a la place, une étiquette ajoute le vent, le plafond et la visibilité. Un cercle vide est un terrain sans METAR.</p>
+
+  <h2 class="rub">Carte</h2>
+  <h2 id="reglette">Mes terrains et la réglette de temps</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> voir en un coup d'œil la météo de tes terrains, maintenant et dans les heures qui viennent.</p>
+  <p>Le panneau de la carte montre <b>Mes terrains</b>&nbsp;: catégorie, vent, plafond, visibilité et âge du METAR. Les petites barres donnent le TAF des 6 prochaines heures. Pour ajouter un terrain, ouvre sa fiche et touche l'étoile ★.</p>
+  <p>Au-dessus, la <b>réglette</b> change l'heure de toute la carte&nbsp;:</p>
+  <ul><li><b>Maintenant</b>&nbsp;: les METAR observés.</li><li><b>+1 h, +3 h, +6 h</b>&nbsp;: chaque terrain prend la catégorie prévue par son <b>TAF</b>. Le vent et la pluie viennent du modèle météo. Sans TAF, le site écrit «&nbsp;pas de TAF&nbsp;». Si le TAF s'arrête avant, il écrit «&nbsp;TAF hors période&nbsp;».</li><li><b>−1 h</b>&nbsp;: le <b>radar de pluie de la dernière heure</b>, en boucle. «&nbsp;Maintenant&nbsp;» l'éteint.</li></ul>
+  <figure class="pc"><img src="guide/mac-reglette.webp" width="1100" height="718" alt="La carte à +3 h&nbsp;: les étiquettes donnent la catégorie prévue par le TAF et le vent du modèle" loading="lazy" decoding="async"><figcaption>La carte à +3 h&nbsp;: catégorie du TAF, vent du modèle.</figcaption></figure>
+  <div class="tip"><b>Attention&nbsp;:</b> le radar ne montre que le passé. Dans le futur, un terrain sans pluie écrite n'est pas forcément au sec.</div>
+  <h2 id="couches">Les couches</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> choisir ce que la carte affiche.</p>
+  <ol class="steps"><li>Touche le bouton <b>Couches</b> (les feuilles empilées, à droite de la carte), ou fais défiler le panneau vers le bas.</li><li>Ouvre une rubrique&nbsp;: Météo &amp; webcams, NOTAM &amp; SUP AIP, Espaces aériens…</li><li>Allume ou éteins les couches. Le site retient ton choix.</li></ol>
+  <figure class="mid"><img src="guide/mac-couches.webp" width="594" height="1308" alt="Panneau des couches, rubrique Météo et webcams ouverte" loading="lazy" decoding="async"><figcaption>Les couches de la rubrique Météo &amp; webcams.</figcaption></figure>
+  <h3>Météo et webcams</h3>
+  <ul><li><b>METAR / TAF</b> et <b>aérodromes sans METAR</b>&nbsp;: touche un terrain pour ouvrir sa <a href="#fiche">fiche</a>.</li><li><b>Webcams</b>&nbsp;: elles apparaissent en zoomant. Regarde toujours la date et l'heure de l'image&nbsp;: certaines caméras se figent.</li><li><b>Observations Météociel</b> et <b>balises vent</b>&nbsp;: le vent mesuré au sol entre les terrains, en nœuds. Le trait montre d'où vient le vent.</li><li><b>Radar pluie animé</b>&nbsp;: l'heure UTC de l'image est écrite sur la carte.</li><li><b>Vigilance Météo-France</b>&nbsp;: la couleur de chaque département.</li><li><b>Éclairs détectés</b>&nbsp;: vus par satellite. Si «&nbsp;non disponible, à vérifier&nbsp;» s'affiche, cela ne veut pas dire qu'il n'y a pas d'orage.</li></ul>
+  <figure class="pc"><img src="guide/mac-radar.webp" width="1100" height="718" alt="Carte de France avec le radar de pluie et l&#x27;heure de l&#x27;image" loading="lazy" decoding="async"><figcaption>Le radar de pluie, avec l'heure de l'image en bas à droite.</figcaption></figure>
+  <h3>NOTAM et SUP AIP</h3>
+  <ul><li><b>NOTAM en route</b>&nbsp;: les NOTAM des 24 prochaines heures. Tu peux limiter leur plancher et masquer les obstacles.</li><li><b>Mon vol (heure locale)</b>&nbsp;: la carte ne garde que les NOTAM actifs pendant ton créneau. «&nbsp;Toute la journée&nbsp;» enlève ce filtre.</li><li><b>SUP AIP localisés</b>, <b>Liste NOTAM</b> et <b>Liste SUP AIP</b>.</li></ul>
+  <h3>Espaces aériens</h3>
+  <ul><li><b>CTR / TMA / CTA</b>, <b>SIV</b>, <b>zones P / R / D</b>, <b>RTBA</b> et <b>points de report VFR</b>.</li><li><b>Mon altitude de vol</b>&nbsp;: la carte ne garde que ce qui existe à cette altitude. Les limites «&nbsp;ASFC&nbsp;» (au-dessus du sol) sont approximatives en montagne.</li><li><b>Coupe des espaces</b>&nbsp;: touche le bouton, puis deux points de la carte. Tu obtiens la coupe verticale entre les deux.</li></ul>
+  <h3>Jour, nuit et fond de carte</h3>
+  <ul><li><b>Jour / nuit aéronautique</b>&nbsp;: choisis le jour et fais glisser l'heure. La carte montre le crépuscule et la nuit. Le vol de nuit demande une qualification.</li><li><b>Fond de carte</b>&nbsp;: relief, carte OACI-VFR, cartes IGN, schéma (marche sans réseau), carte sombre ou satellite.</li></ul>
+  <h2 id="zones">Les zones P, R, D et RTBA</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> savoir si une zone est interdite, active ou à vérifier, sans ouvrir sa fiche.</p>
+  <p>Allume <b>zones P / R / D</b> ou <b>RTBA</b> dans Espaces aériens. En zoomant, le nom et l'état s'écrivent dans chaque zone&nbsp;:</p>
+  <ul><li><b>interdite</b>&nbsp;: zone P.</li><li><b>active</b>, avec ses heures en UTC&nbsp;: un créneau RTBA a été trouvé dans les NOTAM.</li><li><b>active pour ton vol</b>&nbsp;: après une préparation, l'état est calculé à ton heure de passage.</li><li><b>à vérifier</b>&nbsp;: le site n'a pas de preuve. Pour une RTBA, regarde la carte AZBA.</li><li><b>état inconnu</b>&nbsp;: les NOTAM ne sont pas chargés.</li></ul>
+  <p>Un <b>trait plein</b> veut dire que l'état est certain. Un <b>trait pointillé</b> veut dire «&nbsp;à vérifier&nbsp;». Les zones temporaires (ZRT) des SUP AIP sont aussi en pointillé.</p>
+  <figure class="pc"><img src="guide/mac-zones.webp" width="1100" height="718" alt="Zones réglementées autour de Mont-de-Marsan, avec leur nom et la mention à vérifier" loading="lazy" decoding="async"><figcaption>Les zones autour de Mont-de-Marsan&nbsp;: presque toutes «&nbsp;à vérifier&nbsp;», donc en pointillé.</figcaption></figure>
+  <div class="tip"><b>Le site n'écrit jamais qu'une zone est inactive.</b> Avant le vol, vérifie sur <a href="https://sofia-briefing.aviation-civile.gouv.fr/" target="_blank" rel="noopener">SOFIA-Briefing</a> et sur la carte AZBA.</div>
+  <h2 id="vues">Les vues Météo, Navigation, Tout</h2>
+  <p>Trois boutons, au-dessus des couches, changent tout d'un seul geste&nbsp;:</p>
+  <ul><li><b>Météo</b>&nbsp;: METAR, webcams, observations, vent, vigilance. C'est l'affichage de départ.</li><li><b>Navigation</b>&nbsp;: terrains, NOTAM, SUP AIP, espaces aériens, zones et points VFR.</li><li><b>Tout</b>&nbsp;: toutes les couches. La carte devient chargée.</li></ul>
+  <h2 id="recherche">Rechercher un terrain</h2>
+  <ol class="steps"><li>Touche la barre de recherche en haut du panneau (<kbd>/</kbd> au clavier).</li><li>Tape un code OACI, un nom de terrain, une ville ou une webcam.</li><li>Touche un résultat, ou <kbd>Entrée</kbd> pour le premier. La carte se centre et la fiche s'ouvre.</li></ol>
+  <figure class="mid"><img src="guide/mac-recherche.webp" width="594" height="660" alt="Recherche «&nbsp;pau&nbsp;»&nbsp;: l&#x27;aérodrome de Pau, d&#x27;autres terrains et des webcams" loading="lazy" decoding="async"><figcaption>La recherche «&nbsp;pau&nbsp;».</figcaption></figure>
+  <h2 id="clicdroit">Les espaces au-dessus d'un point</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> savoir quels espaces aériens se trouvent au-dessus d'un endroit, avec leurs limites et leurs fréquences.</p>
+  <ol class="steps"><li>Sur Mac&nbsp;: <b>clic droit</b> sur la carte. Sur iPhone et iPad&nbsp;: <b>appui long</b>.</li><li>Le schéma empile les espaces, du sol au FL195.</li><li>Dessous, chaque espace a sa classe, ses limites, sa fréquence et ses règles d'entrée.</li></ol>
+  <figure class="mid"><img src="guide/mac-clic-droit.webp" width="690" height="1308" alt="Coupe des espaces au-dessus d&#x27;un point près de Pau, puis les règles de pénétration et les fréquences" loading="lazy" decoding="async"><figcaption>Au-dessus d'un point près de Pau.</figcaption></figure>
+  <h2 id="mesurer">Mesurer un trajet</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> connaître vite une distance et un temps de vol, avec le vent prévu.</p>
+  <ol class="steps"><li>Touche la <b>règle</b>, à droite de la carte.</li><li>Touche des points sur la carte. Près d'un aérodrome, le point s'y accroche. Fais-le glisser pour le déplacer.</li><li>Entre ta vitesse propre, ton altitude et ton heure de départ.</li><li><b>Temps de vol selon le vent prévu (4 modèles)</b> compare Météo-France, ECMWF, ICON et GFS. Si les modèles ne sont pas d'accord, le site le dit.</li><li><b>Préparer ce vol</b> envoie le trajet dans la préparation. Le premier et le dernier point doivent être des aérodromes.</li></ol>
+  <figure class="pc"><img src="guide/mac-mesurer.webp" width="1100" height="718" alt="Mesure entre Pau et Biarritz&nbsp;: 48,5 NM, avec les réglages de vitesse, d&#x27;altitude et d&#x27;heure" loading="lazy" decoding="async"><figcaption>De Pau à Biarritz.</figcaption></figure>
+
+  <h2 class="rub">Météo</h2>
+  <h2 id="terrains">Mes terrains</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> lire en détail la météo de tes terrains favoris.</p>
+  <ol class="steps"><li>Touche <b>Météo</b>. L'onglet <b>Mes terrains</b> s'ouvre.</li><li>Choisis un terrain en bas. Au-dessus&nbsp;: le vent, la visibilité, le plafond, la température, le QNH et l'âge du METAR.</li><li>Lis la <b>frise du TAF</b> heure par heure. Un liseré en haut d'une case signale un phénomène temporaire (TEMPO ou PROB).</li><li>Dessous&nbsp;: la piste la plus face au vent, le nombre de NOTAM et la webcam la plus proche.</li></ol>
+  <figure class="pc"><img src="guide/mac-meteo.webp" width="1100" height="718" alt="Rubrique Météo sur Mac&nbsp;: la carte, le détail de Pau avec la frise du TAF, puis les trois terrains favoris" loading="lazy" decoding="async"><figcaption>Mes terrains, sur Mac.</figcaption></figure>
+  <figure class="tel"><img src="guide/tel-meteo.webp" width="520" height="1155" alt="Rubrique Météo sur iPhone&nbsp;: une carte par terrain favori" loading="lazy" decoding="async"><figcaption>Sur iPhone, une carte par terrain.</figcaption></figure>
+  <p><b>Autour d'un terrain, METAR bruts et filtres</b> cherche les terrains dans un rayon de 25 à 150 km et montre les messages d'origine. La lecture du site est simplifiée&nbsp;: le METAR et le TAF officiels font foi.</p>
+  <h2 id="radar">Webcams, radar et alertes</h2>
+  <ul><li><b>Webcams</b>&nbsp;: les images proches de tes terrains, avec leur date complète (jour, mois, année) et leur heure. Une image ancienne ou figée est signalée.</li><li><b>Radar et alertes</b>&nbsp;: le radar autour de tes terrains, les alertes de tes favoris, la vigilance orange ou rouge et les éclairs. <b>Animer le radar sur la carte</b> ouvre la boucle.</li></ul>
+  <figure class="pc"><img src="guide/mac-alertes.webp" width="1100" height="718" alt="Onglet Radar et alertes&nbsp;: la carte, les alertes des favoris, la vigilance et les éclairs" loading="lazy" decoding="async"><figcaption>Radar et alertes. Ici, les éclairs sont trop anciens&nbsp;: le site le dit.</figcaption></figure>
+  <p>Les SIGMET ne sont pas dessinés ici. Ils sont vérifiés au calcul de la route, à confirmer sur aviation.meteo.fr.</p>
+  <h2 id="comparer">Comparer des terrains</h2>
+  <ol class="steps"><li>Ouvre l'onglet <b>Comparer</b>, ou touche <b>Comparer</b> dans une fiche.</li><li>Lis ligne par ligne&nbsp;: catégorie, vent, visibilité, plafond, TAF des 6 h, meilleure piste, tes minimums, tendance.</li><li><b>Changer les terrains</b> permet d'en choisir d'autres.</li></ol>
+  <figure class="pc"><img src="guide/mac-comparer.webp" width="1100" height="718" alt="Tableau de comparaison de Pau, Tarbes et Biarritz" loading="lazy" decoding="async"><figcaption>Trois terrains côte à côte.</figcaption></figure>
+  <h2 id="fiche">La fiche d'un terrain</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> tout savoir d'un aérodrome sur un seul écran.</p>
+  <p>Touche un terrain sur la carte, ou cherche-le.</p>
+  <h3>En haut&nbsp;: ce qui peut empêcher le vol</h3>
+  <ul><li><b>Piste fermée</b> ou <b>terrain fermé</b>, en rouge&nbsp;: une fermeture est en cours. Le texte du NOTAM est recopié, avec son numéro et sa date de fin. Une fermeture des 24 prochaines heures est en orange.</li><li><b>Hors horaires du service</b>&nbsp;: les horaires de la carte VAC disent que le service est fermé à cette heure. Le terrain peut rester utilisable&nbsp;: lis la VAC.</li><li><b>NOTAM non disponibles</b> ou <b>non collectés</b>&nbsp;: le site ne sait pas. Vérifie sur <a href="https://sofia-briefing.aviation-civile.gouv.fr/" target="_blank" rel="noopener">SOFIA-Briefing</a>.</li></ul>
+  <figure class="mid"><img src="guide/mac-fiche-etat.webp" width="690" height="675" alt="Fiche d&#x27;Albert Bray&nbsp;: piste non revêtue fermée, avec le numéro du NOTAM et la date de fin" loading="lazy" decoding="async"><figcaption>À Albert, la piste non revêtue est fermée.</figcaption></figure>
+  <div class="tip"><b>Rien d'écrit en haut</b> veut dire&nbsp;: aucune fermeture reconnue dans les NOTAM collectés. Ce n'est pas une garantie&nbsp;: lis toujours la liste des NOTAM.</div>
+  <h3>Les boutons</h3>
+  <ul><li><b>★</b>&nbsp;: ajoute ou retire le terrain de Mes terrains.</li><li><b>Partir d'ici</b> et <b>Y aller</b>&nbsp;: le terrain devient le départ ou l'arrivée de ta préparation.</li><li><b>Comparer</b>&nbsp;: 2 ou 3 terrains côte à côte.</li><li><b>Carte VAC</b>&nbsp;: la carte d'approche à vue, quand le site l'a. Vérifie sa validité sur le site du SIA.</li><li><b>Expliquer (IA)</b>, quand il est disponible&nbsp;: le METAR, le TAF et les NOTAM en français simple. Relis toujours les messages d'origine.</li></ul>
+  <figure class="mid"><img src="guide/mac-fiche.webp" width="690" height="1308" alt="Fiche de Pau&nbsp;: catégorie VFR, vent, visibilité, plafond, QNH, analyse des pistes et TAF heure par heure" loading="lazy" decoding="async"><figcaption>La fiche de Pau.</figcaption></figure>
+  <h3>L'analyse des pistes</h3>
+  <ul><li>La <b>rose</b> dessine les pistes et le vent.</li><li>Le <b>tableau</b> donne le vent de face et de travers pour chaque sens. La piste la plus face au vent est en premier.</li><li>Le <b>pire cas</b> compte le vent à ±10°, le secteur variable et les rafales.</li><li>La source des pistes est écrite. En orange, la VAC et OurAirports ne sont pas d'accord&nbsp;: vérifie sur la carte VAC.</li><li>Le vent traversier démontré de ton avion est une information du manuel de vol. Seule <b>ta limite personnelle</b> arrête une préparation.</li></ul>
+  <h3>Plus bas</h3>
+  <p>Le TAF heure par heure, les fréquences, les NOTAM, l'escale (carburant, restaurant, taxi), les SUP AIP, les espaces et les webcams. Les boutons ronds y mènent directement.</p>
+  <figure class="tel"><img src="guide/tel-fiche.webp" width="520" height="1155" alt="La fiche de Pau sur iPhone" loading="lazy" decoding="async"><figcaption>Sur iPhone, la fiche monte depuis le bas de l'écran.</figcaption></figure>
+
+  <h2 class="rub">Préparer</h2>
+  <h2 id="prep">Préparer un vol&nbsp;: les 3 étapes</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> obtenir une préparation complète&nbsp;: route qui évite les zones interdites et les RTBA actives, vent, carburant, masse et centrage, météo, NOTAM, fréquences, briefing PDF et log de nav.</p>
+  <h3>1. Trajet</h3>
+  <ol class="steps"><li>Touche <b>Préparer</b>, puis entre le <b>départ</b> et l'<b>arrivée</b>. Le bouton à droite du champ permet de choisir le terrain sur la carte.</li><li>Sous chaque terrain, lis le TAF à l'heure du vol, le METAR et le nombre de NOTAM.</li><li>Choisis le jour et l'heure locale. L'heure UTC (Z) s'affiche à côté.</li><li><b>Aller-retour</b>, <b>Escales et vol local</b> et <b>Réglages avancés</b> (dégagement, points tournants, ce que la route évite) sont facultatifs.</li></ol>
+  <figure class="mid"><img src="guide/mac-prep1.webp" width="690" height="1308" alt="Étape 1&nbsp;: Pau vers Biarritz, le TAF de chaque terrain, le jour et l&#x27;heure" loading="lazy" decoding="async"><figcaption>Étape 1&nbsp;: le trajet.</figcaption></figure>
+  <h3>2. Avion et chargement</h3>
+  <p>Choisis l'avion du club, le régime, l'altitude, le carburant et les masses. Tant que tu n'as pas ouvert cette étape, le site prend un chargement par défaut et écrit «&nbsp;non vérifié&nbsp;».</p>
+  <figure class="mid"><img src="guide/mac-prep2.webp" width="690" height="1308" alt="Étape 2&nbsp;: avion, régime, altitude, carburant, réserves et masses" loading="lazy" decoding="async"><figcaption>Étape 2&nbsp;: l'avion et le chargement.</figcaption></figure>
+  <h3>3. Pilote</h3>
+  <p>Ton nom, la validité de ta licence et de ton certificat médical, et ton carnet récent. Tout reste sur ton appareil.</p>
+  <figure class="mid"><img src="guide/mac-prep3.webp" width="690" height="1308" alt="Étape 3&nbsp;: nom, licence, certificat médical, expérience récente" loading="lazy" decoding="async"><figcaption>Étape 3&nbsp;: le pilote.</figcaption></figure>
+  <p>Touche <b>Calculer la route</b>. Tu peux le faire dès l'étape 1.</p>
+  <h2 id="verdict">Le résultat et le verdict</h2>
+  <figure class="pc"><img src="guide/mac-resultat.webp" width="1100" height="718" alt="Résultat Pau vers Biarritz&nbsp;: le verdict À surveiller, les chiffres du vol, la frise de la route, le log de nav, le carburant et le centrage" loading="lazy" decoding="async"><figcaption>Le résultat, sur Mac.</figcaption></figure>
+  <ul><li><b>Le verdict</b>&nbsp;: vert, rien de grave n'est détecté&nbsp;; orange, «&nbsp;À surveiller&nbsp;», il y a des points à lire&nbsp;; rouge, «&nbsp;Ne pas partir en l'état&nbsp;», au moins une alerte bloquante. Les raisons sont écrites en dessous.</li><li><b>Les 6 cases</b>&nbsp;: départ, arrivée, durée, carburant requis, masse au décollage, nuit aéronautique.</li><li><b>La frise</b>&nbsp;: la route vue de côté, avec le relief, les espaces, le vent et la météo prévue à l'heure de passage.</li><li><b>La chance VFR</b>&nbsp;: la part des scénarios météo qui restent favorables. Elle s'affiche quand les scénarios sont disponibles.</li><li><b>Le log de nav, le carburant et le centrage</b>, sous la frise.</li></ul>
+  <figure class="tel"><img src="guide/tel-resultat.webp" width="520" height="1155" alt="Le résultat sur iPhone&nbsp;: le verdict, les alertes puis la frise" loading="lazy" decoding="async"><figcaption>Sur iPhone, les boutons d'action restent en bas de l'écran.</figcaption></figure>
+  <p><b>Modifier</b> rouvre le formulaire. <b>Carte</b> montre la route&nbsp;; la rubrique Préparer ramène au résultat.</p>
+  <div class="tip"><b>Le verdict est une synthèse automatique.</b> La décision reste la tienne, après lecture de la TEMSI, du TAF et des NOTAM du jour.</div>
+  <h2 id="onglets">Les onglets du résultat</h2>
+  <p>Un chiffre orange sur un onglet compte les alertes à lire. Fais glisser les onglets si l'un d'eux dépasse.</p>
+  <h3>Résumé</h3>
+  <p>L'âge de chaque donnée, puis la synthèse en 5 parties&nbsp;: Dégradations, Vigilance, Incertitudes, À vérifier et Favorable.</p>
+  <figure class="mid"><img src="guide/mac-onglet-res.webp" width="552" height="1170" alt="Onglet Résumé avec l&#x27;âge des données et la synthèse du briefing" loading="lazy" decoding="async"><figcaption>Onglet Résumé.</figcaption></figure>
+  <h3>Météo</h3>
+  <p>La fenêtre météo du jour, le meilleur créneau de départ, les METAR et TAF, la météo le long de la route et les webcams du trajet. <b>Modèles par branche</b> compare quatre modèles. Des liens ouvrent le GRAMET, la TEMSI et le WINTEM.</p>
+  <figure class="mid"><img src="guide/mac-onglet-wx.webp" width="552" height="1170" alt="Onglet Météo&nbsp;: la fenêtre du jour et le meilleur créneau de départ" loading="lazy" decoding="async"><figcaption>Onglet Météo.</figcaption></figure>
+  <h3>Sécurité</h3>
+  <p>Toutes les alertes&nbsp;: TEMPO, minima VFR de chaque espace, parachutage et voltige, nuit, réserve… Puis la panne radio et «&nbsp;Et si…&nbsp;»&nbsp;: un départ retardé, une masse en plus, un vent plus fort.</p>
+  <figure class="mid"><img src="guide/mac-onglet-sec.webp" width="552" height="1170" alt="Onglet Sécurité&nbsp;: la liste des alertes" loading="lazy" decoding="async"><figcaption>Onglet Sécurité.</figcaption></figure>
+  <h3>Route</h3>
+  <p>La coupe verticale complète. <b>−</b> et <b>+</b> essaient une autre altitude. Les interrupteurs montrent ou cachent les espaces, les nuages, le vent et les précipitations. Plus bas&nbsp;: les espaces traversés, le vent traversier, les points de demi-tour et l'export GPX.</p>
+  <figure class="mid"><img src="guide/mac-onglet-route.webp" width="552" height="1170" alt="Onglet Route&nbsp;: la coupe verticale et ses interrupteurs" loading="lazy" decoding="async"><figcaption>Onglet Route.</figcaption></figure>
+  <h3>Terrains</h3>
+  <p>Les distances de décollage et d'atterrissage, les dégagements possibles, l'arrivée, l'escale et les terrains de déroutement.</p>
+  <figure class="mid"><img src="guide/mac-onglet-ad.webp" width="552" height="1170" alt="Onglet Terrains&nbsp;: décollage, dégagements et déroutements" loading="lazy" decoding="async"><figcaption>Onglet Terrains.</figcaption></figure>
+  <h3>Radio</h3>
+  <p>Les fréquences dans l'ordre du vol, les messages types et le plan de vol pré-rempli, à recopier dans SOFIA.</p>
+  <figure class="mid"><img src="guide/mac-onglet-radio.webp" width="552" height="732" alt="Onglet Radio&nbsp;: fréquences par branche" loading="lazy" decoding="async"><figcaption>Onglet Radio.</figcaption></figure>
+  <h2 id="pdf">Briefing PDF et log Excel</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> emporter tout le dossier du vol, et le log de navigation au format du club.</p>
+  <ol class="steps"><li>Dans le résultat, touche <b>Briefing PDF</b>.</li><li>Choisis <b>Briefing court</b> ou <b>Complet</b>. La première page du court dit quelles pages emporter et ce qu'il ne contient pas.</li><li>Deux fichiers sont fabriqués&nbsp;: le briefing PDF et le log de nav Excel.</li></ol>
+  <figure class="pc"><img src="../guide/pdf-1.webp" width="819" height="579" alt="Page de garde du briefing PDF&nbsp;: verdict, distance, temps de vol, carburant, masse et croquis de la route" loading="lazy" decoding="async"><figcaption>La page de garde. Exemple avec une autre météo que celle des captures.</figcaption></figure>
+  <p>La page «&nbsp;Sources et validités&nbsp;» dit d'où vient chaque donnée, quand elle a été émise et jusqu'à quand elle vaut.</p>
+  <h2 id="envoyer">Envoyer ou partager</h2>
+  <h3>Vers mon appli</h3>
+  <ol class="steps"><li>Touche <b>Vers mon appli</b> et choisis ton application. Le site la retient.</li><li>Sur iPhone et iPad, la feuille de partage s'ouvre. Sur Mac, le fichier est téléchargé.</li></ol>
+  <table><tr><th>Appli</th><th>Ce que le site envoie</th></tr><tr><td>SDVFR Next, SkyDemon, autre</td><td>un fichier GPX</td></tr><tr><td>ForeFlight, Garmin Pilot</td><td>un fichier Garmin .fpl</td></tr><tr><td>Mach7</td><td>la route copiée, à coller</td></tr></table>
+  <p>L'import dépend de l'application et de sa version&nbsp;: à vérifier dans son aide. Contrôle toujours la route importée avant le vol.</p>
+  <h3>Partager</h3>
+  <p>Le lien rouvre la même préparation (route, avion, heure, masses), recalculée avec les données du moment. Ton nom n'est pas dans le lien.</p>
+  <h2 id="carte-route">La route sur la carte et le départ simulé</h2>
+  <p>Dans le résultat, touche <b>Carte</b>. La route est en magenta, avec le cap, la distance et le temps de chaque branche.</p>
+  <figure class="pc"><img src="guide/mac-route.webp" width="1100" height="718" alt="La route Pau Biarritz sur la carte, avec les zones proches et le curseur Départ simulé" loading="lazy" decoding="async"><figcaption>La route et le départ simulé.</figcaption></figure>
+  <ul><li>Fais glisser le curseur <b>Départ simulé</b>&nbsp;: la bande dit si la route est favorable à chaque heure. La pluie et le vent prévus apparaissent sur la carte.</li><li><b>Voir le vol</b> fait parcourir la route à un petit avion.</li><li><b>Utiliser</b> recalcule la préparation avec cette heure.</li></ul>
+  <h2 id="envol">Le mode en vol</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> une aide de secours en vol, avec le GPS de ton iPhone ou de ton iPad. Elle ne remplace ni la carte, ni l'estime, ni les instruments.</p>
+  <ol class="steps"><li>Dans le résultat, touche <b>Plus</b>, puis <b>Mode en vol (GPS)</b>. Autorise la position.</li><li>Lis le cap direct, la distance restante, l'heure estimée, la vitesse sol, l'altitude GPS, l'écart à la route et les fréquences.</li><li><b>Suivi</b> garde la carte centrée sur toi. <b>Dérouter</b> aide au déroutement. <b>Cockpit</b> affiche les chiffres en grand sur fond noir.</li></ol>
+  <figure class="tel"><img src="guide/tel-vol.webp" width="520" height="1155" alt="Mode en vol sur iPhone&nbsp;: cap direct, distance restante, prochain point, écart à la route, fréquences et coupe" loading="lazy" decoding="async"><figcaption>Le mode en vol, avec une position simulée.</figcaption></figure>
+  <h2 id="actions">Plus d'actions</h2>
+  <p>Dans le résultat, touche <b>Plus</b>&nbsp;:</p>
+  <ul><li><b>Mettre à jour</b>&nbsp;: relance le calcul avec les dernières données.</li><li><b>Rappels J-1 / J</b>&nbsp;: deux rappels dans ton calendrier.</li><li><b>Fiche de genou A5</b>&nbsp;: une page à imprimer pour la planchette.</li><li><b>Comparer 3 routes</b>&nbsp;: la route préparée, la directe, la «&nbsp;VFR facile&nbsp;» et, quand c'est possible, une route par repères au sol.</li><li><b>Surveiller jusqu'au départ</b> (vol dans les 48 h)&nbsp;: la nav est recalculée toutes les 30 min tant que la page reste ouverte.</li></ul>
+  <figure class="mid"><img src="guide/mac-plus.webp" width="690" height="447" alt="Le menu Plus&nbsp;: envoyer, mode en vol, partager, mettre à jour, rappels, fiche de genou, comparer, surveiller" loading="lazy" decoding="async"><figcaption>Le menu Plus.</figcaption></figure>
+  <p>Plus bas dans le résultat&nbsp;: <b>Préparer le retour</b>, <b>Fiche briefing passagers</b> et la recherche de champs de secours.</p>
+  <h2 id="options">Où voler&nbsp;?, s'entraîner, comparer deux départs</h2>
+  <h3>Où voler&nbsp;?</h3>
+  <p>Tu as un avion et un créneau, mais pas de destination&nbsp;? Le site classe les terrains que tu peux atteindre selon la météo prévue.</p>
+  <ol class="steps"><li>Touche <b>Où voler&nbsp;?</b> sur la carte ou en haut de la préparation.</li><li>Choisis le jour, l'heure et le temps aller maximum&nbsp;: 30, 45, 60, 90 ou 120 min.</li><li>Lis la liste&nbsp;: ✓ favorable,&nbsp;! marginal, ✕ défavorable. Un terrain sans prévision est «&nbsp;non évalué&nbsp;».</li><li>Touche un terrain pour préparer le vol.</li></ol>
+  <figure class="pc"><img src="guide/mac-ou.webp" width="1100" height="718" alt="Où voler autour de Pau&nbsp;: la liste des terrains et leurs symboles sur la carte" loading="lazy" decoding="async"><figcaption>Où voler autour de Pau, une heure au maximum.</figcaption></figure>
+  <p>Si tu changes la durée ou l'heure du même jour, les prévisions déjà reçues servent encore 30 min&nbsp;: la réponse est plus rapide. C'est la prévision d'un modèle, pas un TAF&nbsp;: à vérifier.</p>
+  <h3>À la fin de l'étape 3</h3>
+  <p>Ouvre <b>Briefing PDF, log Excel, enregistrer cette nav, comparer…</b>&nbsp;:</p>
+  <ul><li><b>Enregistrer cette nav</b>&nbsp;: tu la retrouveras en haut du formulaire, sauf l'heure.</li><li><b>Comparer avec un autre départ</b>&nbsp;: deux heures de départ côte à côte.</li><li><b>Nav d'entraînement</b>&nbsp;: le site tire un terrain entre 35 et 80 NM. Tu prépares la nav toi-même, puis tu compares tes valeurs avec le calcul.</li></ul>
+
+  <h2 class="rub">Moi</h2>
+  <h2 id="historique">Mes préparations, mon profil, mes minimums</h2>
+  <figure class="pc"><img src="guide/mac-moi.webp" width="1100" height="718" alt="Rubrique Moi&nbsp;: sauvegarde, préparations, profil, minimums, avions, carnet et réglages" loading="lazy" decoding="async"><figcaption>La rubrique Moi, sur un appareil neuf&nbsp;: rien n'est encore rempli.</figcaption></figure>
+  <ul><li><b>Mes préparations</b>&nbsp;: les 25 dernières, même sans réseau. La liste se remplit à chaque briefing PDF ou log Excel.</li><li><b>Mon profil pilote</b>&nbsp;: licence, certificat médical, vol de nuit, expérience récente. Une valeur absente reste «&nbsp;non indiquée&nbsp;».</li><li><b>Mes minimums</b>&nbsp;: plafond, visibilité, vent et vent traversier. Le site les compare au METAR de tes terrains et te prévient dans les préparations.</li><li><b>Mes avions</b>&nbsp;: masses, réservoir, vitesse et consommation. Le manuel de vol et la dernière pesée font foi.</li><li><b>Réglages</b>&nbsp;: thème clair, sombre ou auto.</li></ul>
+  <h2 id="carnet">Mon carnet</h2>
+  <ul><li><b>Carnet récent</b>&nbsp;: sur ton appareil. Il sert à vérifier ton expérience récente.</li><li><b>Carnet en ligne</b>&nbsp;: réservé aux pilotes invités du club. Il te suit d'un appareil à l'autre.</li></ul>
+  <ol class="steps"><li>Touche <b>Ouvrir le carnet en ligne</b>, entre ton adresse e-mail, puis <b>Recevoir le lien de connexion</b>.</li><li>Ouvre le lien dans le même navigateur. La première fois, relie une application d'authentification (code à 6 chiffres).</li><li>Ajoute tes vols. Tu peux les exporter en CSV ou tout supprimer.</li></ol>
+  <h2 id="donnees">Garder tes données, installer l'appli</h2>
+  <ul><li>Safari efface les données d'un site après <b>7 jours sans visite</b>, sauf si le site est sur l'écran d'accueil.</li><li><b>Sauvegarder</b> crée un fichier avec tout ce qui est à toi. <b>Restaurer</b> le relit.</li><li><b>Installer sur iPhone ou iPad</b>&nbsp;: dans Safari, bouton Partager, puis «&nbsp;Sur l'écran d'accueil&nbsp;».</li><li><b>Voler sans réseau</b>&nbsp;: dans le résultat, <b>Garder la carte OACI du trajet</b> enregistre la carte autour de la route.</li></ul>
+
+  <h2 class="rub">Aide et données</h2>
+  <h2 id="etat">L'état des données</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> savoir si les données sont à jour avant de t'y fier.</p>
+  <figure class="pc"><img src="guide/mac-aide.webp" width="1100" height="718" alt="Rubrique Aide et données&nbsp;: l&#x27;état de chaque donnée, l&#x27;aide, les nouveautés et les liens" loading="lazy" decoding="async"><figcaption>L'état des données, dans la rubrique Aide.</figcaption></figure>
+  <ul><li><b>Fraîcheur</b>&nbsp;: l'âge de la dernière collecte réussie, comparé au seuil du site.</li><li><b>Fiabilité</b>&nbsp;: le résultat du dernier essai et le cycle AIRAC.</li><li>Ces seuils sont ceux du site, pas des règles. Le SIA fait foi pour l'AIRAC et les cartes.</li></ul>
+  <h2 id="aide">La visite guidée et les nouveautés</h2>
+  <p><b>Visite guidée</b> montre les boutons principaux sur la carte. <b>Comment ça marche</b> résume l'essentiel. <b>Nouveautés</b> donne les dernières améliorations.</p>
+  <h2 id="outils">Les liens utiles et l'assistant Info-Pilote</h2>
+  <p><b>Liens utiles</b> ouvre les autres sites du pilote&nbsp;: SOFIA, SIA, Aeroweb, satellite, radar, trafic, webcams…</p>
+  <p><b>Assistant IA Info-Pilote</b> est l'assistant du magazine de la FFA. Il a son propre site et sa propre connexion. Vérifie ses réponses dans les textes officiels.</p>
+  <h2 id="probleme">Signaler un problème</h2>
+  <ol class="steps"><li>Dans <b>Aide</b>, touche <b>Signaler un problème</b>.</li><li><b>Copier le rapport</b>, puis colle-le dans ton message avec deux mots sur ce que tu faisais.</li></ol>
+  <p>Le rapport dit ce qui a chargé ou échoué. Il aide à trouver la panne.</p>
+  <footer>Aéro Météo, conçu et réalisé par Cyprien Agulhon. Captures du nouveau graphisme, décembre 2026. La météo est simulée ; les chiffres changent à chaque visite.</footer>
+</main>
+</body>
+</html>

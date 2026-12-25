@@ -11,3 +11,7 @@
 html[data-skin="redesign"] .aww-futur .apt-label { display: none; }
 html[data-skin="redesign"] .aww-terrains__liste .aww-prevu { grid-column: 2 / -1; }
 .f-etat p { text-align: left; }
+/* mode en vol : ses chiffres sont clairs, le fond reste donc sombre dans les deux thèmes */
+html[data-skin="redesign"] #inflight { background: #0E1738 !important; color: #fff; }
+html[data-skin="redesign"] #inflight.cockpit { background: #000 !important; }
+html[data-skin="redesign"] #inflight .btn { background: #1F2A50; color: #fff; }

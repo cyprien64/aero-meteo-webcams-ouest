@@ -1,14 +1,14 @@
 /* Écran « Aide et données » du nouveau graphisme (refonte #80, arborescence 5). Lu au premier appui sur « Aide » (shell.js), seulement en redesign.
-   Tout vient de l'existant : état de la collecte (sec-dash.js), aide, visite et nouveautés (extras.js), liens (map.js), et les chapitres de guide.html rangés selon docs/refonte/guide-plan.md.
-   Le guide n'est pas recopié : une correction dans guide.html se voit ici aussi. */
+   Tout vient de l'existant : état de la collecte (sec-dash.js), aide, visite et nouveautés (extras.js), liens (map.js), et les chapitres de redesign/guide.html rangés selon docs/refonte/guide-plan.md.
+   Le guide n'est pas recopié : une correction dans redesign/guide.html se voit ici aussi. */
 (function () {
   const A = window.AWW, K = window.AWW_kit, X = window.AWW_aideKit; if (!A || !K || !X) return;
   const { ico, el } = K, { esc } = A, $ = (s) => document.querySelector(s);
   const mac = matchMedia('(min-width: 1001px)');
   const fr = (iso) => String(iso).split('-').reverse().join('/');
 
-  // rubriques du futur guide (plan, partie 4) → chapitres de guide.html, par leur ancre
-  const PLAN = [['Démarrer', ['debut', 'ecran']], ['Carte', ['couches', 'vues', 'recherche', 'clicdroit', 'mesurer']], ['Météo', ['terrains', 'fiche']],
+  // rubriques du futur guide (plan, partie 4) → chapitres de redesign/guide.html, par leur ancre
+  const PLAN = [['Démarrer', ['debut', 'ecran']], ['Carte', ['reglette', 'couches', 'zones', 'vues', 'recherche', 'clicdroit', 'mesurer']], ['Météo', ['terrains', 'radar', 'comparer', 'fiche']],
     ['Préparer', ['prep', 'verdict', 'onglets', 'pdf', 'envoyer', 'carte-route', 'envol', 'actions', 'options']], ['Moi', ['historique', 'carnet', 'donnees']], ['Aide et données', ['etat', 'aide', 'outils', 'probleme']]];
   function chapitres(doc) {
     const C = {}; let c = null;
@@ -34,18 +34,18 @@
       } catch (e) { console.warn('état des données', e); return `<p>${etat('bad', 'état des données non chargé, à vérifier')}</p>${bt('relire', 'Réessayer')}`; }
     },
     async guide() {
-      let C; try { const r = await fetch('guide.html'); if (!r.ok) throw new Error(`guide.html ${r.status}`); C = chapitres(new DOMParser().parseFromString(await r.text(), 'text/html')); if (!Object.keys(C).length) throw new Error('guide.html illisible'); } catch (e) { console.warn('guide', e); C = null; }
-      const lien = `<a class="i-btn" href="${esc(X.guide)}" target="_blank" rel="noopener">Ouvrir le guide en une page</a>`;
+      let C; try { const r = await fetch('redesign/guide.html'); if (!r.ok) throw new Error(`redesign/guide.html ${r.status}`); C = chapitres(new DOMParser().parseFromString(await r.text(), 'text/html')); if (!Object.keys(C).length) throw new Error('redesign/guide.html illisible'); } catch (e) { console.warn('guide', e); C = null; }
+      const lien = `<a class="i-btn" href="${esc(X.guide.replace(/guide\.html$/, 'redesign/guide.html'))}" target="_blank" rel="noopener">Ouvrir le guide en une page</a>`;
       if (!C) return `<p>Guide non chargé (réseau ?).</p><div class="i-actes">${bt('relire', 'Réessayer')}${lien}</div>`;
       const vus = PLAN.flatMap(([, l]) => l), autres = Object.keys(C).filter((k) => !vus.includes(k)), G = autres.length ? [...PLAN, ['Autres', autres]] : PLAN;   // un chapitre ajouté au guide n'est jamais perdu
-      const f = el('div', '', `<p class="i-note">Les captures et la place des boutons sont encore celles de l'ancien graphisme. Les fonctions sont les mêmes.</p>`);
+      const f = el('div', '', '<p class="i-note">Images du site, avec une météo simulée.</p>');
       G.forEach(([t, l]) => {
         f.append(el('h4', '', t));
         l.filter((k) => C[k]).forEach((k) => {
           const d = el('details', 'a-ch', `<summary>${esc(C[k].titre)}</summary><div class="a-txt"></div>`), z = d.lastChild; d.dataset.ch = k; z.append(...C[k].corps);
           z.querySelectorAll('.steps').forEach((x) => x.classList.remove('steps'));   // sur la carte, .steps est la barre des 3 étapes
+          z.querySelectorAll('img').forEach((x) => { x.src = new URL(x.getAttribute('src'), new URL('redesign/guide.html', location.href)).href; });   // adresses écrites pour redesign/guide.html
           z.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'));
-          z.querySelectorAll('a[href^="#"]').forEach((x) => { const c = C[x.getAttribute('href').slice(1)]; if (c && /^section/i.test(x.textContent)) x.textContent = `« ${c.titre} »`; });   // les numéros de section n'existent plus ici
           f.append(d);
         });
       });

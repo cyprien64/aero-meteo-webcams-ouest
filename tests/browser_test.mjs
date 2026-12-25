@@ -88,6 +88,7 @@ async function run(name) {
       await A.loadEscaleFull().catch(() => {}); const v = A.vacOf('LFBP'); if (v) v.infos = 'Location :1 -\nVoir NOTAM\nATS :2 -'; A.showAerodrome('LFBP', false); await w(800);
       const e = q('.f-etat'); if (!e || !/Piste fermée \(NOTAM A1234\/26\)/.test(e.textContent) || !e.querySelector('[data-lv="2"]')) out.push(`fiche LFBP : ${e ? e.textContent : 'absente'}`); if (v && e && !/Horaires du service non lus/.test(e.textContent)) out.push('horaires non lus passés sous silence');
       A.showAerodrome('LFBZ', false); await w(500); if (!/NOTAM de ce terrain non collectés/.test(q('.f-etat').textContent)) out.push('terrain sans NOTAM collectés : non signalé');
+      const vol = document.createElement('div'); vol.id = 'inflight'; vol.className = 'glass'; document.body.append(vol); const cs = getComputedStyle(vol); if (cs.color !== 'rgb(255, 255, 255)' || cs.backgroundColor !== 'rgb(14, 23, 56)') out.push(`mode en vol illisible : ${cs.color} sur ${cs.backgroundColor}`); vol.remove();
       return out;
     });
     r.forEach((x) => say(`nouvelle carte : ${x}`));
@@ -286,7 +287,7 @@ async function run(name) {
         await ou.evaluate(() => document.querySelector('#aww-nav [data-rub=carte]').click()); await ou.waitForTimeout(300); if ((await liste()).pts) say('« Où voler ? » : repères laissés sur la carte après fermeture');
         await ou.evaluate(() => document.querySelector('#aww-nav [data-rub=preparer]').click()); await ou.waitForTimeout(300); if (!(await ou.evaluate(() => document.body.classList.contains('aww-ou')))) say('« Où voler ? » : « Préparer » ne ramène pas à la liste');
         await ou.evaluate(() => document.querySelector('#aww-nav [data-rub=aide]').click()); await ou.waitForSelector('#aww-aide .a-ch', { timeout: 15000 }).catch(() => say(`Aide ${w} px : guide absent`)); await ou.waitForTimeout(800);
-        const a = await ou.evaluate(async () => { const doc = new DOMParser().parseFromString(await (await fetch('guide.html')).text(), 'text/html'), ids = [...doc.querySelectorAll('main > h2[id]')].map((x) => x.id), lus = [...document.querySelectorAll('.a-ch')].map((x) => x.dataset.ch), z = (k) => document.querySelector(`#aww-aide [data-c=${k}]`).textContent;
+        const a = await ou.evaluate(async () => { const doc = new DOMParser().parseFromString(await (await fetch('redesign/guide.html')).text(), 'text/html'), ids = [...doc.querySelectorAll('main > h2[id]')].map((x) => x.id), lus = [...document.querySelectorAll('.a-ch')].map((x) => x.dataset.ch), z = (k) => document.querySelector(`#aww-aide [data-c=${k}]`).textContent;
           document.querySelectorAll('#aww-aide details').forEach((x) => { x.open = true; });
           return { manque: ids.filter((i) => lus.filter((k) => k === i).length !== 1), autres: [...document.querySelectorAll('#aww-aide h4')].some((x) => x.textContent === 'Autres'), etat: z('etat'), airac: /Cycle AIRAC en vigueurdu \d\d\/\d\d\/\d{4}/.test(z('etat')), liens: document.querySelectorAll('#aww-aide [data-c=liens] .a-rang').length, tous: document.querySelectorAll('#tools button').length }; });
         if (a.manque.length || a.autres) say(`Aide : chapitres du guide absents, en double ou non rangés : ${a.manque.join() || 'rubrique « Autres »'}`);

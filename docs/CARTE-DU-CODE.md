@@ -15,6 +15,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `prep-coupes.js` | ~320 | Coupe verticale (relief, espaces, nuages) et GRAMET. Utilise `AWW.prep`. |
 | `outils-vol.js` | ~160 | Outils partagés, chargés avant `prepavol.js` et par `redesign/carte.js` : fermeture par NOTAM (`isClosure`, `fermetures`), horaires du service (`outsideHours`, `horairesFiche`), prévision des terrains (`adwxHourly`). |
 | `redesign/carte.js` | ~190 | Nouveau graphisme : état des zones écrit sur la carte (`etatZone`), prévision terrain par terrain (`AWW_marques`), haut de la fiche d'un terrain (`AWW_fiche`). |
+| `redesign/guide.html` | ~190 | Guide du nouveau graphisme, lu chapitre par chapitre par `redesign/aide.js`. Images dans `redesign/guide/`, refaites par `node tests/guide_captures.mjs <site> <dossier>` (météo simulée). `guide.html` reste celui de l'ancien graphisme. |
 | `prep-envol.js` | ~130 | Mode en vol : position GPS sur la route, écart, prochain point. |
 | `prep-docs.js` | ~1000 | Documents : log Excel (modèle ACB), briefing PDF, carte de navigation, GPX, plan de vol FPL. |
 | `carnet.js`, `supabase-config.js` | ~150 | Carnet de vol **en ligne** (Supabase, pilotes invités) : bouton « Mon carnet » visible seulement si `supabase-config.js` est rempli ; `carnet.js` et `lib/supabase/` chargés au clic (`loadCarnet`, extras.js). Base : `supabase/migrations/`, tests `tests/test_supabase_rls.sh` et `tests/carnet_browser_test.mjs`, mise en place `docs/SUPABASE.md`. |

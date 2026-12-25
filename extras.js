@@ -633,5 +633,5 @@
   if (firstVisit) A.store.set('newsSeen', NEWS.v);   // un nouveau venu a la visite guidée, pas les nouveautés
   if (location.hash.startsWith('#vol=')) { /* lien partagé : on ouvre la préparation, rien d'autre */ }
   else if (firstVisit) setTimeout(startTour, 1200);
-  else if (A.store.get('newsSeen', 0) < NEWS.v) setTimeout(showNews, 1500);
+  else if (A.store.get('newsSeen', 0) < NEWS.v) setTimeout(() => { if (!document.querySelector('#aww-nav [aria-current]:not([data-rub="carte"])')) showNews(); }, 1500);   // nouveau graphisme : ne ferme pas une rubrique déjà ouverte, montré à la visite suivante
 })();

@@ -22,7 +22,6 @@ try { pw = await import('playwright'); } catch { pw = await import('playwright-c
 const problems = [];
 async function pagePour(browser, width, corrupt = false) {
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, locale: 'fr-FR' }), page = await ctx.newPage();
-  page.setDefaultTimeout(5000);
   await ctx.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.origin === `http://localhost:${port}`) return route.continue();

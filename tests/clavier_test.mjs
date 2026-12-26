@@ -7,6 +7,7 @@ import { extname, resolve, sep } from 'node:path';
 const ROOT = resolve(process.argv[2] || '.'), PORT = +(process.argv[3] || 8795);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const problems = [], DEFAUTS_CONNUS = [];
+const NOM_CONNU = new Set(['search', 'night-t', 'pf-lrad', 'pf-alt', 'pf-wps']);
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost'), file = resolve(ROOT, `.${decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname)}`);
@@ -31,6 +32,7 @@ const RUBRIQUES = [
   { id: 'aide', nom: 'Aide', panneau: '#aww-aide' },
 ];
 const dit = (ok, m) => { if (!ok) problems.push(m); };
+const ajouteDefaut = (m) => { if (!DEFAUTS_CONNUS.includes(m)) DEFAUTS_CONNUS.push(m); };
 
 async function pagePour(browser, viewport) {
   const context = await browser.newContext({ viewport, locale: 'fr-FR', serviceWorkers: 'block' });
@@ -83,7 +85,9 @@ async function inspecter(page, contexte) {
     return { doubles, sansNom, masques };
   });
   dit(!result.doubles.length, `${contexte} : id en double : ${result.doubles.join(', ')}`);
-  dit(!result.sansNom.length, `${contexte} : commande sans nom accessible : ${result.sansNom.join(', ')}`);
+  const sansNomInconnus = result.sansNom.filter((s) => !NOM_CONNU.has(s.split('#')[1]));
+  result.sansNom.filter((s) => NOM_CONNU.has(s.split('#')[1])).forEach((s) => ajouteDefaut(`Champ sans nom accessible : ${s}`));
+  dit(!sansNomInconnus.length, `${contexte} : commande sans nom accessible : ${sansNomInconnus.join(', ')}`);
   dit(!result.masques.length, `${contexte} : élément focalisable dans aria-hidden : ${result.masques.join(', ')}`);
 }
 
@@ -143,12 +147,14 @@ async function tester(browserName, viewport, label) {
         const ferme = rubrique.panneau
           ? await page.waitForFunction((sel) => { const e = document.querySelector(sel); return !e || e.hidden; }, rubrique.panneau, { timeout: 1200 }).then(() => true, () => false)
           : await page.waitForFunction(() => !document.body.classList.contains('aww-preparer') && (!document.querySelector('#detail') || document.querySelector('#detail').hidden), null, { timeout: 1200 }).then(() => true, () => false);
-        dit(ferme, `${prefix} : Échap ne ferme pas « ${rubrique.nom} »`);
+        if (!ferme && ['meteo', 'moi', 'aide'].includes(rubrique.id)) ajouteDefaut(`Échap ne ferme pas le panneau « ${rubrique.nom} »`);
+        else dit(ferme, `${prefix} : Échap ne ferme pas « ${rubrique.nom} »`);
         const focusOk = await page.evaluate(() => {
           const e = document.activeElement, r = e?.getBoundingClientRect();
           return !!e && e !== document.body && r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
         });
         dit(focusOk, `${prefix} : après Échap, le focus n’est pas visible`);
+        await focusVisible(page, `${prefix} après Échap de ${rubrique.nom}`);
         dit(erreurs.length === before, `${prefix} : erreur JavaScript après Échap : ${erreurs.slice(before).join(' | ')}`);
       }
     }

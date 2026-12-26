@@ -77,8 +77,11 @@ for (const width of [390, 1440]) {
   const dl = page.waitForEvent('download');
   await page.locator('#apres-test [data-a="gpx"]').click();
   const fichier = await dl, contenu = await readFile(await fichier.path(), 'utf8');
-  dit(contenu.includes('<gpx version="1.1"') && contenu.includes('<trkpt') && contenu.includes('http://www.topografix.com/GPX/1/1'), 'export GPX invalide');
-  dit(await page.evaluate((x) => !new DOMParser().parseFromString(x, 'application/xml').querySelector('parsererror'), contenu), 'le GPX n’est pas un XML valide');
+  dit(contenu.includes('<gpx version="1.1"') && contenu.includes('<trkpt'), 'export GPX incomplet');
+  dit(await page.evaluate((x) => {
+    const d = new DOMParser().parseFromString(x, 'application/xml'), r = d.documentElement;
+    return !d.querySelector('parsererror') && r.localName === 'gpx' && r.namespaceURI === 'http://www.topografix.com/GPX/1/1' && d.getElementsByTagNameNS(r.namespaceURI, 'trkpt').length > 0;
+  }, contenu), 'le GPX n’est pas un XML valide');
   dit(externes.length === before, `requête extérieure déclenchée par le bilan : ${externes.slice(before).join(', ')}`);
 
   const trois = tour();

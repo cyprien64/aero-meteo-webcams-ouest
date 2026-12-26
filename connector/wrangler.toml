@@ -6,3 +6,10 @@ compatibility_date = "2026-11-01"
 # Workers AI (assistant /explain, offre gratuite)
 [ai]
 binding = "AI"
+
+# Surveillance des vols (veille.js, offre gratuite) : un passage toutes les 30 min, et un petit stockage créé au premier « deploy »
+[triggers]
+crons = ["11,41 * * * *"]
+
+[[kv_namespaces]]
+binding = "VEILLE"

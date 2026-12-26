@@ -73,3 +73,13 @@ Limite : 20 questions par jour et par IP (compteur en mémoire, à rendre durabl
 
 Sur le site, le bouton reste caché tant que `IA_URL` (en haut de la partie « fiche » de `map.js`) est vide :
 y mettre l'adresse du Worker déployé.
+
+## Surveillance d'un vol, même site fermé (route `/veille`, gratuit)
+
+`veille.js` compare toutes les 30 min les TAF et les NOTAM publiés par le site avec ceux du passage précédent, et envoie une notification au téléphone.
+Seul le vol suivant est gardé, jusqu'à 1 h après le départ : adresse de notification, heure de départ, codes des terrains, dernier TAF, numéros des NOTAM.
+
+- Mise en ligne : `npx wrangler@4.165.0 deploy` suffit. Wrangler crée le stockage `VEILLE` ; les clés de notification se créent toutes seules au premier passage (30 min au plus). Aucune clé à recopier.
+- Si wrangler demande un identifiant de stockage : `npx wrangler@4.165.0 kv namespace create VEILLE`, puis ajouter la ligne `id = "…"` affichée sous `binding = "VEILLE"`.
+- Offre gratuite : 48 passages par jour, 40 vols au plus par passage. Au-delà des quotas du jour, la surveillance s'arrête jusqu'au lendemain ; rien n'est facturé.
+- iPhone : iOS 16.4 au minimum, site installé sur l'écran d'accueil.

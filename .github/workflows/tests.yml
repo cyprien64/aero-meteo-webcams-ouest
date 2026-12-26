@@ -89,7 +89,7 @@ jobs:
 
       - name: Mode en vol (vol simulé, Chrome et Safari / WebKit)
         if: matrix.skin == 'redesign'
-        run: docker run --rm --init --ipc=host -v "$PWD:/w" -w /w "mcr.microsoft.com/playwright:v$PW-noble" node tests/envol_test.mjs _site
+        run: docker run --rm --init --ipc=host -v "$PWD:/w" -w /w -e BROWSERS=chromium,webkit "mcr.microsoft.com/playwright:v$PW-noble" node tests/envol_test.mjs _site
 
   # Refonte (#80) : l'ancien graphisme doit rester identique, image par image. Référence = dernier commit de main contenu dans la branche testée.
   # Séries comparées : la branche sans paramètre, avec ?skin=legacy, et le retour depuis le nouveau graphisme enregistré (retour…?skin=legacy).

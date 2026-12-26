@@ -19,6 +19,8 @@
   const bt = (a, t, x = '') => `<button type="button" class="i-btn" data-a="${a}" ${x}>${t}</button>`;
   const rang = (a, t, s) => `<button type="button" class="a-rang" data-a="${a}"><b>${t}</b><span>${s}</span><i aria-hidden="true">›</i></button>`;
   const ETAT = { ok: 'ok', mid: 'verifier', bad: 'panne' }, etat = (k, t) => `<span class="aww-etat" data-etat="${ETAT[k]}">${ico(ETAT[k])}${t}</span>`;
+  // PDF fabriqués par tests/guide_pdf.mjs : pages et poids contrôlés par tests/test_site.js
+  const PDF = [['aero-meteo-demarrage', 'Livret de démarrage', 19, '2,5'], ['aero-meteo-guide', 'Guide complet', 59, '11,0']];
   const CARTES = {
     async etat() {
       try {
@@ -51,7 +53,8 @@
       });
       f.append(el('div', 'i-actes', lien)); return f;
     },
-    tutos: () => rang('tutos', 'Montre-moi comment faire', 'une bulle te montre les vrais boutons, un par un'),
+    tutos: () => `${rang('tutos', 'Montre-moi comment faire', 'une bulle te montre les vrais boutons, un par un')}<details class="a-films"><summary>Regarder en vidéo, sans le son</summary><div class="a-films__l"><p class="i-note">Chargement…</p></div></details>`,
+    pdf: () => PDF.map(([f, t, n, mo]) => `<a class="a-rang" href="redesign/guide/${f}.pdf" download="${f}.pdf"><b>${t}</b><span>PDF, ${n} pages, ${mo} Mo</span><i aria-hidden="true">↓</i></a>`).join('') + '<p class="i-note">À lire sans réseau ou à imprimer. Images avec une météo simulée.</p>',
     aide: () => rang('points', 'Comment ça marche', 'l\'essentiel en quelques points') + rang('visite', 'Visite guidée', `${X.etapes} étapes sur la carte`),
     entrainement: () => rang('metar', 'S\'entraîner au METAR', 'des questions sur les vrais messages du moment') + rang('fiabilite', 'La prévision disait vrai ?', 'les TAF des 60 derniers jours, comparés aux METAR'),
     neuf: () => X.nouveautes(),
@@ -63,8 +66,21 @@
     probleme: () => `<p>Copie le rapport et envoie-le avec deux mots sur ce que tu faisais.</p>${bt('signaler', 'Signaler un problème')}`,
     propos: () => `<p><b>Outil d'aide</b> : la préparation réglementaire reste SOFIA-Briefing, le SIA et aviation.meteo.fr.</p><p class="i-note">Conçu et réalisé par Cyprien Agulhon.</p>${$('#btn-zip') ? bt('zip', 'Télécharger le site') : ''}`,
   };
-  const TITRES = { tutos: 'Petits tutos', etat: 'État des données', guide: 'Guide d\'utilisation', aide: 'Aide', entrainement: 'Pour progresser', neuf: 'Nouveautés', liens: 'Liens utiles', probleme: 'Un problème ?', propos: 'À propos' };
-  const COLS = () => (mac.matches ? [['tutos', 'etat', 'guide'], ['aide', 'entrainement', 'neuf', 'liens', 'probleme', 'propos']] : [['tutos', 'etat', 'aide', 'entrainement', 'guide', 'neuf', 'liens', 'probleme', 'propos']]);
+  // vidéos des tutos : la liste vient de redesign/tutos.js, une vidéo n'est lue qu'au moment où on la choisit
+  async function films(d) {
+    const z = d.querySelector('.a-films__l');
+    try { if (!window.AWW_tutos) await K.lire('script', 'src', 'redesign/tutos.js'); } catch (e) { console.warn('vidéos', e); z.innerHTML = '<p>Liste non chargée (réseau ?). Ferme cette ligne et ouvre-la de nouveau.</p>'; return; }
+    const { TUTOS: T, RANGS: R } = window.AWW_tutos;
+    z.innerHTML = R.map(([t, l]) => `<h4>${t}</h4>${l.map((k) => `<button type="button" class="a-rang" data-a="film" data-id="${k}" aria-expanded="false"><b>${T[k].t}</b><i aria-hidden="true">▸</i></button>`).join('')}`).join('');
+  }
+  function film(b) {
+    const la = b.nextElementSibling, ouvert = la && la.matches('.a-film'); corps.querySelectorAll('.a-film').forEach((x) => { x.previousElementSibling.setAttribute('aria-expanded', 'false'); x.remove(); }); if (ouvert) return;   // une seule à la fois
+    const t = `Vidéo sans le son : ${window.AWW_tutos.TUTOS[b.dataset.id].t}`, f = el('div', 'a-film', '<video controls muted playsinline preload="none" width="540" height="1202"></video><p class="i-note" role="status"></p>'), v = f.firstChild;
+    v.title = t; v.setAttribute('aria-label', t); v.muted = true; v.addEventListener('error', () => { f.lastChild.textContent = 'Vidéo non chargée : vérifie le réseau. Le tuto lui-même marche toujours.'; });
+    v.src = `redesign/guide/videos/${b.dataset.id}.mp4`; b.after(f); b.setAttribute('aria-expanded', 'true'); const p = v.play(); if (p) p.catch(() => {});   // lecture automatique refusée : le bouton Lire du lecteur reste là
+  }
+  const TITRES = { tutos: 'Petits tutos', pdf: 'Guides à emporter', etat: 'État des données', guide: 'Guide d\'utilisation', aide: 'Aide', entrainement: 'Pour progresser', neuf: 'Nouveautés', liens: 'Liens utiles', probleme: 'Un problème ?', propos: 'À propos' };
+  const COLS = () => (mac.matches ? [['tutos', 'pdf', 'etat', 'guide'], ['aide', 'entrainement', 'neuf', 'liens', 'probleme', 'propos']] : [['tutos', 'pdf', 'etat', 'aide', 'entrainement', 'guide', 'neuf', 'liens', 'probleme', 'propos']]);
 
   const S = el('section', 'aww-ciel'); S.id = 'aww-aide'; S.dataset.ciel = 'neutre'; S.hidden = true; S.setAttribute('aria-label', 'Aide et données');
   S.innerHTML = '<h2>Aide et données</h2><div id="a-corps"></div>'; const corps = S.querySelector('#a-corps'), Z = {};
@@ -78,12 +94,13 @@
   const quitte = (f) => () => { montre(false); marque('carte'); f(); };
   const ACTES = {
     journal: () => X.donnees().then(() => window.AWW_DASH.state()), points: () => X.points(), visite: quitte(() => X.visite()), signaler: () => $('#btn-log').click(), zip: () => $('#btn-zip').click(), metar: () => window.AWW_kit.ouvre('metar'), tutos: () => window.AWW_kit.ouvre('tutos'), fiabilite: () => window.AWW_kit.ouvre('fiabilite'),
-    lien: (b) => document.querySelectorAll('#tools button')[+b.dataset.n].click(), relire: (b) => remplit(b.closest('[data-c]').dataset.c),
+    lien: (b) => document.querySelectorAll('#tools button')[+b.dataset.n].click(), relire: (b) => remplit(b.closest('[data-c]').dataset.c), film,
   };
   S.addEventListener('click', (e) => {
     const b = e.target.closest('[data-a]'); if (b) { ACTES[b.dataset.a](b); return; }
     const l = e.target.closest('.a-txt a[href^="#"]'); if (l) { e.preventDefault(); ouvre(l.getAttribute('href').slice(1)); }
   });
+  S.addEventListener('toggle', (e) => { if (e.target.matches('.a-films') && e.target.open && !e.target.querySelector('[data-a]')) films(e.target); }, true);
   mac.addEventListener('change', range);
   $('#aww-nav').addEventListener('click', (e) => { const b = e.target.closest('[data-rub]'); if (b && b.dataset.rub !== 'aide' && !S.hidden) montre(false); }, true);
   if (typeof MutationObserver !== 'undefined') new MutationObserver(() => { if (!$('#detail').hidden && !S.hidden) { montre(false); if ($('#aww-nav [aria-current]')?.dataset.rub === 'aide') marque('carte'); } }).observe($('#detail'), { attributes: true, attributeFilter: ['hidden'] });

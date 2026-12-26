@@ -1,0 +1,9 @@
+{
+  "VFR": "vol à vue", "METAR": "message météo : le temps observé sur un terrain", "TAF": "message météo : le temps prévu sur un terrain", "NOTAM": "avis officiel temporaire pour les pilotes",
+  "SUP AIP": "supplément à la documentation officielle, pour un changement temporaire", "SIA": "Service de l'information aéronautique", "VAC": "carte officielle d'arrivée à vue sur un terrain", "QNH": "réglage de l'altimètre pour lire une altitude au-dessus de la mer",
+  "TEMSI": "carte du temps significatif prévu", "WINTEM": "carte des vents et des températures en altitude", "SIGMET": "alerte météo dangereuse pour l'aviation", "OACI": "Organisation de l'aviation civile internationale", "UTC": "l'heure universelle",
+  "RTBA": "réseau militaire à très basse altitude", "AZBA": "carte d'activité de ce réseau", "ZRT": "zone réglementée temporaire", "SIV": "secteur d'information de vol", "RMZ": "zone à radio obligatoire", "TMZ": "zone à transpondeur obligatoire",
+  "CTR": "zone de contrôle autour d'un aérodrome", "TMA": "région de contrôle au-dessus d'un ou plusieurs aérodromes", "CTA": "région de contrôle en altitude", "FL195": "niveau de vol 195, environ 19 500 ft", "GPX": "format de fichier de route", "GPS": "position par satellite", "GRAMET": "coupe météo le long d'une route",
+  "TEMPO": "changement temporaire", "PROB": "probabilité", "AIRAC": "calendrier des mises à jour aéronautiques, tous les 28 jours", "NM": "mille nautique, 1,852 km", "ft": "pied, environ 30 cm", "kt": "nœud, 1,852 km/h", "ATIS": "message enregistré d'un aérodrome",
+  "CSV": "fichier de tableau", "FFA": "Fédération française aéronautique", "ECMWF": "centre météo européen", "ICON": "modèle allemand", "GFS": "modèle américain", "IGN": "Institut national de l'information géographique et forestière"
+}

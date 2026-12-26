@@ -1,0 +1,31 @@
+#aww-souvenir { box-sizing: border-box; padding: 18px 14px 32px; color: var(--aww-texte); font: 400 15px/1.45 var(--aww-ff); }
+#aww-souvenir *, #aww-souvenir *::before, #aww-souvenir *::after { box-sizing: border-box; }
+#aww-souvenir :is(h2, p) { margin: 0; }
+#aww-souvenir .s-entete { margin: 4px 4px 16px; }
+#aww-souvenir .s-entete h2 { font-size: 26px; line-height: 1.2; letter-spacing: -.02em; }
+#aww-souvenir .s-entete p { margin-top: 5px; color: var(--aww-texte-2); }
+#aww-souvenir .s-carte { display: grid; gap: 16px; padding: 12px; border-radius: 24px; background: var(--aww-panneau); }
+#aww-souvenir .i-btn { min-height: 44px; margin: 0; padding: 0 16px; border: 0; border-radius: 22px; background: var(--aww-panneau-2); color: var(--aww-action-barre, var(--aww-texte)); font: 600 14px/1.2 var(--aww-ff); cursor: pointer; }
+#aww-souvenir .i-btn.i-pri { background: var(--aww-action); color: var(--aww-action-texte); }
+#aww-souvenir .i-btn:disabled { opacity: .5; cursor: default; }
+#aww-souvenir .s-apercu { display: grid; min-width: 0; min-height: 120px; place-items: center; overflow: hidden; border-radius: 18px; background: var(--aww-panneau-2); }
+#aww-souvenir .s-canvas { display: block; width: 100%; height: auto; }
+#aww-souvenir .s-vide { padding: 28px 12px; text-align: center; color: var(--aww-texte-2); }
+#aww-souvenir fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+#aww-souvenir legend { margin-bottom: 7px; color: var(--aww-texte-2); font-size: 13px; font-weight: 650; }
+#aww-souvenir .s-formats, #aww-souvenir .s-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#aww-souvenir .s-formats .i-btn { flex: 1 1 90px; min-width: 0; margin: 0; padding: 0 10px; }
+#aww-souvenir .s-format[aria-pressed="true"] { background: var(--aww-action); color: var(--aww-action-texte); }
+#aww-souvenir .s-choix { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 12px; }
+#aww-souvenir .s-choix label { display: flex; min-height: 44px; align-items: center; gap: 8px; min-width: 0; color: var(--aww-texte); cursor: pointer; }
+#aww-souvenir .s-choix input { width: 20px; height: 20px; flex: none; accent-color: var(--aww-action); }
+#aww-souvenir .s-actions .i-btn { flex: 1 1 150px; margin: 0; }
+#aww-souvenir .s-message { min-height: 18px; overflow-wrap: anywhere; }
+#aww-souvenir :is(button, input):focus-visible { outline: 3px solid var(--aww-action); outline-offset: 3px; }
+@media (min-width: 701px) {
+  #aww-souvenir { max-width: 1120px; margin: 0 auto; padding: 24px 28px; }
+  #aww-souvenir .s-carte { padding: 22px; gap: 20px; }
+  #aww-souvenir .s-apercu { max-height: 48vh; }
+  #aww-souvenir .s-canvas { width: auto; max-width: 100%; max-height: 48vh; object-fit: contain; }
+  #aww-souvenir .s-choix { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

@@ -92,7 +92,7 @@ async function examen(name, br, o, fmt) {
 }
 
 async function survol(name, br, o, fmt) {
-  const dit = (ok, m) => { if (!ok) problems.push(`[${name} ${fmt}] survol : ${m}`); }, { ctx, p, errs, dehors } = await prepare(br, o); dehors.length = 0;
+  const dit = (ok, m) => { if (!ok) problems.push(`[${name} ${fmt}] survol : ${m}`); }, { ctx, p, errs, dehors } = await prepare(br, o); dehors.length = 0; ctx.setDefaultTimeout(60000);   // rendu logiciel lent sur le serveur de tests
   await p.evaluate(() => window.AWW_kit.ouvre('survol', window.AWW_LASTTRIP)); if (await p.evaluate(() => !document.createElement('canvas').getContext('webgl'))) { dit(name !== 'chromium', 'Chromium sans WebGL : le survol n\'a pas été vérifié'); dit(await attend(p, () => /ne permet pas/.test((document.querySelector('.p-vide') || {}).innerText || ''), 9000, 100), 'sans WebGL : message absent'); await ctx.close(); return; }
   if (!await attend(p, () => !!document.querySelector('.s-vue[data-pret]'), 25000, 100)) { problems.push(`[${name} ${fmt}] survol : vue jamais prête, « ${await T(p, '.s-etat')} » ${errs.join(' | ')}`); await ctx.close(); return; }
   dit(dehors.length > 4 && dehors.length <= 42 && new Set(dehors).size === dehors.length, `${dehors.length} tuiles d'altitude demandées`); dit(await attend(p, () => +document.querySelector('.s-vue').dataset.x > .5, 20000, 200), 'la lecture n\'avance pas'); await p.click('[data-s="lire"]');

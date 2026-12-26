@@ -174,7 +174,7 @@
     const a = b.dataset.a;
     if (a === 'route' || a === 'libre') partir(a === 'route' ? A.store.get('envolRoute', []) : null);
     else if (a === 'annuler') ferme();
-    else if (a === 'proche') K.ouvre('suivi');
+    else if (a === 'proche') K.ouvre('suivi', A.store.get('envolRoute', []));
     else if (a === 'listes') K.ouvre('listes');
     else if (a === 'vu') { if (b.dataset.k === 'essence') { if (S.essence) S.essence.ok = true; } else if (S.vu[b.dataset.k]) S.vu[b.dataset.k].ok = true; sauve(true); affiche(); }
     else if (a === 'son') { if (etait || S.muet) S.muet = !S.muet; sauve(true); sonTxt(); if (!S.muet) debloque().then(() => { sonTxt(); bip([880]); }); }

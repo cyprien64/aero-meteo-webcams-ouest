@@ -15,7 +15,7 @@
     blanc: { t: 'Vol à blanc', css: 1, va: (z, trip, ferme) => window.AWW_blanc(z, trip, ferme) },
     examen: { t: 'L\'examinateur', css: 1, va: (z, trip) => window.AWW_examen(z, trip) },
     sejour: { t: 'Rentrer un autre jour', css: 1, va: (z, trip) => window.AWW_sejour(z, trip) },
-    suivi: { t: 'Prévenir un proche', css: 1, va: (z) => window.AWW_suivi(z) },
+    suivi: { t: 'Prévenir un proche', css: 1, va: (z, route) => { window.AWW_suivi(z, route); } },
   };
   const charge = (nom) => {
     const e = E[nom], f = e.fichier ?? nom; if (!f) return Promise.resolve();

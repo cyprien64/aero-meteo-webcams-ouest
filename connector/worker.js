@@ -5,6 +5,7 @@
 // Outil d'aide : ne remplace pas SOFIA, le SIA, aviation.meteo.fr ni les VAC officielles.
 
 import { veille, passage } from './veille.js';
+import { suivi } from './suivi.js';
 
 const SITE = 'https://cyprien64.github.io/aero-meteo-webcams-ouest';
 const TTL = 5 * 60 * 1000;   // données gardées 5 min en mémoire (la collecte tourne toutes les 15 min)
@@ -291,6 +292,7 @@ export default {
     if (new URL(req.url).pathname === '/explain') return explain(req, env, CORS);
     if (new URL(req.url).pathname === '/metar' && req.method === 'GET') return metarRelay(req, CORS);
     if (/^\/veille(\/|$)/.test(new URL(req.url).pathname)) return veille(req, env, CORS, SITE);
+    if (/^\/suivi(\/|$)/.test(new URL(req.url).pathname)) return suivi(req, env, CORS);
     if (req.method === 'GET') return new Response('Connecteur MCP Aéro Météo : à ajouter dans Claude (Réglages > Connecteurs) avec cette adresse.', { status: 405, headers: { ...CORS, Allow: 'POST', 'Content-Type': 'text/plain; charset=utf-8' } });
     if (req.method !== 'POST') return new Response(null, { status: 405, headers: CORS });
     let body;

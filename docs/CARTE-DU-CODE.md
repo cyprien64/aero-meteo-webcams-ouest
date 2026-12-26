@@ -7,11 +7,17 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 
 | Fichier | Lignes | Rôle |
 |---|---|---|
-| `map.html` | — | Page unique. Charge les scripts dans cet ordre : `theme.js`, `log.js`, `config.js`, Leaflet + cluster, `data/basemap.js`, `data/sources.js`, `data/france.js`, `map.js`, `extras.js`, puis `extras.js`. La préparation de vol (`data/aircraft.js`, `prepavol.js`, `prep-coupes.js`, `prep-envol.js`, `prep-docs.js`, ~500 ko) n'est **pas** lue à l'ouverture : `loadPrep` / `AWW_loadPrep` (`extras.js` ~l. 30) la charge au premier clic, puis `prep-docs.js` pose `window.AWW_PREP = true`. `node tests/test_site.js` charge toute la liste dans l'ordre. |
+| `map.html` | — | Page unique. Charge les scripts dans cet ordre : `theme.js`, `log.js`, `config.js`, Leaflet + cluster, `data/basemap.js`, `data/sources.js`, `data/france.js`, `map.js`, `extras.js`, puis `extras.js`. La préparation de vol (liste `PREP` d'`extras.js` : `prepavol.js`, puis les `prep-*.js`, ~650 ko) n'est **pas** lue à l'ouverture : `loadPrep` / `AWW_loadPrep` (`extras.js` ~l. 30) la charge au premier clic, puis `prep-docs.js` pose `window.AWW_PREP = true`. `node tests/test_site.js` charge toute la liste dans l'ordre. |
 | `index.html` | — | Page d'accueil (redirige vers la carte). |
 | `map.js` | ~1800 | **La carte** : couches (METAR, webcams, balises, radar, vigilance, foudre, NOTAM, SUP AIP, espaces, SIV, RTBA, points VFR), fiche d'un terrain, décodage METAR/TAF. Expose `window.AWW` (ligne ~1680). |
 | `extras.js` | ~510 | Outils annexes : mesure d'un trajet avec vent, carte jour/nuit (`sunTimes`), `distNm`, `bearing`, écran d'accueil, aide, installation, nouveautés. |
-| `prepavol.js` | ~4400 | **La préparation de vol** (une grosse IIFE) : formulaire, route, météo le long de la route, performances, masse et centrage, carburant, alertes, verdict, « Où voler ? », altitudes optimales, aide-mémoire. |
+| `prepavol.js` | ~2000 | **La préparation de vol, le cœur** : géométrie, performances, données lues, contournement des zones, formulaire, `run`, calcul des étapes (`compute`). Crée `AWW.prep` (`PV`) et `ETAT` (données lues et dernier calcul, partagés). |
+| `prep-meteo.js` | ~330 | Météo le long de la route, confiance des modèles, météo de la journée, TAF en clair. |
+| `prep-resultat.js` | ~800 | Route sur la carte, alertes (`alertsOf`), verdict, fiches du résultat, onglets, synthèse, sources. |
+| `prep-securite.js` | ~510 | Minima VFR, frontière, givrage, eau, agglomérations, obstacles, zones particulières, SIGMET. |
+| `prep-ou.js` | ~140 | « Où voler ? » et mode entraînement. |
+| `prep-complements.js` | ~590 | Altitude optimale, vent traversier, repères, déroutement, centrage, règles, coût, radio, créneaux, plan B. |
+| `prep-suivi.js` | ~310 | Comparaison avec le briefing précédent, rappels, surveillance, historique, partage par lien. |
 | `prep-coupes.js` | ~320 | Coupe verticale (relief, espaces, nuages) et GRAMET. Utilise `AWW.prep`. |
 | `outils-vol.js` | ~160 | Outils partagés, chargés avant `prepavol.js` et par `redesign/carte.js` : fermeture par NOTAM (`isClosure`, `fermetures`), horaires du service (`outsideHours`, `horairesFiche`), prévision des terrains (`adwxHourly`). |
 | `redesign/carte.js` | ~190 | Nouveau graphisme : état des zones écrit sur la carte (`etatZone`), prévision terrain par terrain (`AWW_marques`), haut de la fiche d'un terrain (`AWW_fiche`). |
@@ -81,7 +87,8 @@ GitHub Actions (pages.yml, cron :04 :19 :34 :49 ; collecte complète à 3 h 07 U
 | Temps réel | `loadRadar` 471, `loadVig` 506, `setFoudre` 530, `loadPiouPiou` 446 |
 | API pour les autres scripts | `window.AWW = {…}` ~1680 |
 
-### prepavol.js (IIFE)
+### Préparation de vol (`prepavol.js` et `prep-*.js`)
+Découpée le 26/12/2026 : les numéros de ligne ci-dessous datent d'avant, cherche avec `grep -n "function nom" prep*.js`. Règle : une fonction d'un autre fichier `prep-*.js` s'appelle par `PV.nom(…)`, au moment de l'appel ; les outils du cœur sont repris en tête de fichier ; une donnée modifiable partagée vit dans `ETAT`.
 | Sujet | Fonctions (ligne ~) |
 |---|---|
 | Géométrie | `destPt` 34, `segDist` 52, `routeDist` 53, `properX` 63, `inPolyXY` 67 (réutilise `distNm`, `bearing` d'`extras.js`) |

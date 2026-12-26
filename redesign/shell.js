@@ -235,6 +235,8 @@
   let ancienMoi = false, ancienneAide = false;   // repli : l'historique d'origine, sans repasser par l'écran Moi
   const meteo = ecran('meteo', () => { const q = $('#q-dash'); if (q) q.click(); }), moi = ecran('moi', () => { ancienMoi = true; $('#btn-hist').click(); }), aide = ecran('aide', () => { ancienneAide = true; $('#btn-tour').click(); });
 
+  const envol = window.AWW_kit.envol = ecran('envol', () => alert('Le mode en vol n\'a pas pu se charger (réseau ?).'));
+
   const start = () => {
     if (!document.getElementById('map') || typeof MutationObserver === 'undefined') return;   // carte seulement (guide.html charge aussi theme.js) ; pas dans le faux navigateur de tests/test_site.js
     const body = document.body;
@@ -281,7 +283,9 @@
     menu.addEventListener('click', (e) => { if (e.target.closest('button')) showMenu(false); });
     document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target)) showMenu(false); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { showMenu(false); tb.focus(); } });
-    ctl.append(tb, menu); mapEl.before(ctl);
+    const vb = el('button', 'aww-rond', '<b>En vol</b>'); vb.type = 'button'; vb.id = 'aww-envol-btn'; vb.style.cssText = 'position:absolute;top:0;right:calc(100% + 8px);width:auto;padding:0 18px;border-radius:22px;font-size:15px;white-space:nowrap'; vb.addEventListener('click', envol);
+    ctl.append(tb, menu, vb); mapEl.before(ctl);
+    try { const v = JSON.parse(localStorage.getItem('aww.envol')); if ((v && v.on && Date.now() - v.t < 216e5) || localStorage.getItem('aww.envolOuvre') === '1') setTimeout(envol); } catch (e) { /* stockage bloqué */ }   // page rechargée en vol : le mode reprend seul
 
     // vues Météo / Navigation / Tout : en tête des couches, dans le panneau (arborescence 6.1)
     const pre = $('#presets'), firstLayers = $('#panel input[data-layer]');

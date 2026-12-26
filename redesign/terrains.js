@@ -47,16 +47,24 @@
     return d.vols.length === 2 && d.terrains.length === 2 && d.atterrissages === 3 && d.sansTrajet === 1 && d.oublies === 2 && d.terrains[1].code === 'BRAV' && d.loin.nm > 0;
   })(), 'calcul terrains : trajets, vols sans trajet, dates, distance');
 
-  let ecran = null, carte = null, couches = null, parent = null, donnees = [], periode = 'tout';
+  let ecran = null, carte = null, couches = null, parent = null, donnees = [], periode = 'tout', focusRetour = null;
   const afficherDate = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
   const codeAero = (code) => (A.APTS || []).find((a) => a.icao === code);
   const coordonnees = (a) => a && Number.isFinite(+a.la) && Number.isFinite(+a.lo) && Math.abs(+a.la) <= 90 && Math.abs(+a.lo) <= 180;
   const nomAero = (t) => coordonnees(t.aero) ? (t.aero.name || t.code) : 'position inconnue';
   const montrer = (on) => {
+    if (on && ecran.hidden) focusRetour = document.activeElement;
     ecran.hidden = !on;
-    document.body.classList.toggle('aww-terrains', on);
-    ['#map', '#panel'].forEach((s) => { const x = document.querySelector(s); if (x) x.inert = on; });
-    if (on && carte) setTimeout(() => carte.invalidateSize({ pan: false }), 0);
+    document.body.classList.toggle('aww-ecran-terrains', on);
+    ['#map', '#panel'].forEach((s) => { const x = document.querySelector(s); if (x && !x.contains(ecran)) x.inert = on; });
+    if (on) ecran.querySelector('[data-action="fermer"]').focus({ preventScroll: true });
+    else if (focusRetour && focusRetour.isConnected) focusRetour.focus({ preventScroll: true });
+    if (!on) focusRetour = null;
+    if (on && carte) setTimeout(() => {
+      if (ecran.hidden) return;
+      carte.invalidateSize({ pan: false });
+      dessinerCarte(calcul(donnees, A.APTS, Date.now(), periode));
+    }, 0);
   };
   const tuile = (titre, valeur, detail) => `<section class="t-stat"><span>${titre}</span><strong>${valeur}</strong>${detail ? `<small>${detail}</small>` : ''}</section>`;
   function dessiner() {
@@ -69,7 +77,7 @@
         ? `<button type="button" class="t-ligne" data-code="${esc(t.code)}"><span><b>${esc(t.code)} · ${esc(nomAero(t))}</b><small>${t.passages} passage${t.passages > 1 ? 's' : ''} · dernier : ${afficherDate(t.dernier)}</small></span><span class="t-chevron" aria-hidden="true">›</span></button>`
         : `<div class="t-ligne t-inconnu"><span><b>${esc(t.code)} · position inconnue</b><small>${t.passages} passage${t.passages > 1 ? 's' : ''} · dernier : ${afficherDate(t.dernier)}</small></span></div>`).join('')
       : '<p class="i-note">Aucun terrain dans les vols notés pour cette période.</p>';
-    ecran.querySelector('.t-chiffres').innerHTML = `${tuile('Terrains différents', d.terrains.length, '')}${tuile('Vols notés', vols, '')}${tuile('Atterrissages', d.atterrissages, '')}${tuile('Le plus loin', distTxt, detailDist || baseTxt)}`;
+    ecran.querySelector('.t-chiffres').innerHTML = `${tuile('Terrains différents', d.terrains.length, '')}${tuile('Vols notés', vols, '')}${tuile('Atterrissages', d.atterrissages, '')}${tuile('Plus loin du terrain le plus fréquent', distTxt, detailDist || baseTxt)}`;
     ecran.querySelector('.t-terrains').innerHTML = liste;
     ecran.querySelector('.t-messages').innerHTML = `${d.erreur ? '<p class="t-alerte" role="alert">Carnet illisible : les données reçues ne sont pas une liste de vols.</p>' : ''}
       ${d.sansTrajet ? `<p class="i-note" role="status">${d.sansTrajet} vol${d.sansTrajet > 1 ? 's' : ''} sans trajet : ${d.sansTrajet > 1 ? 'ils comptent' : 'il compte'} dans les vols et les atterrissages, pas dans les terrains.</p>` : ''}
@@ -94,20 +102,27 @@
     const points = [];
     visites.forEach((t, code) => {
       const a = t.aero, p = [+a.la, +a.lo]; if (!coordonnees(a)) return; points.push(p);
-      L.circleMarker(p, { radius: 8, color: col, weight: 2, fillColor: col, fillOpacity: .8, title: `${code} · ${t.passages} passage${t.passages > 1 ? 's' : ''}`, alt: code, keyboard: true }).bindTooltip(esc(`${code} · ${t.passages} passage${t.passages > 1 ? 's' : ''}`)).addTo(couches);
+      L.marker(p, { title: `${code} · ${t.passages} passage${t.passages > 1 ? 's' : ''}`, alt: code, keyboard: true, icon: L.divIcon({ className: 't-repere', html: `<span>${esc(code)} · ${t.passages}</span>`, iconSize: [44, 44], iconAnchor: [22, 22] }) }).addTo(couches);
     });
-    if (points.length) carte.fitBounds(L.latLngBounds(points), { padding: [24, 24], maxZoom: 8, animate: false });
+    if (points.length) carte.fitBounds(L.latLngBounds(points), { padding: [40, 40], maxZoom: 8, animate: false });
     else carte.setView([46.6, 2.4], 5, { animate: false });
   }
   function creer(boite) {
     parent = boite && typeof boite.append === 'function' ? boite : document.body;
-    ecran = document.createElement('section'); ecran.id = 'aww-terrains'; ecran.className = 't-ecran aww-ciel'; ecran.dataset.ciel = 'neutre'; ecran.hidden = true; ecran.setAttribute('aria-label', 'Mes terrains');
-    ecran.innerHTML = `<header class="t-entete"><h2>Mes terrains</h2><button class="i-btn" type="button" data-action="fermer">Fermer</button></header>
+    ecran = document.createElement('section'); ecran.id = 'aww-ecran-terrains'; ecran.className = 't-ecran aww-ciel'; ecran.dataset.ciel = 'neutre'; ecran.hidden = true; ecran.setAttribute('role', 'dialog'); ecran.setAttribute('aria-modal', 'true'); ecran.setAttribute('aria-labelledby', 't-titre');
+    ecran.innerHTML = `<header class="t-entete"><h2 id="t-titre">Mes terrains</h2><button class="i-btn" type="button" data-action="fermer">Fermer</button></header>
       <div class="t-intro"><p>D'après les vols notés sur cet appareil.</p><label for="t-periode">Période</label><select id="t-periode" class="t-periode"><option value="tout">Tout</option><option value="12m">12 derniers mois</option><option value="annee">Année en cours</option></select></div>
       <div class="t-contenu"><div class="t-chiffres"></div><div class="t-grille"><section class="t-carte"><h3>Carte des trajets</h3><div class="t-map" role="region" aria-label="Carte des terrains visités"></div></section><section class="t-carte t-liste"><h3>Terrains visités</h3><div class="t-terrains"></div></section></div><div class="t-messages"></div></div>`;
     parent.append(ecran);
     const cible = ecran.querySelector('.t-map');
     carte = A.L.map(cible, { zoomControl: true, scrollWheelZoom: false, attributionControl: false, zoomSnap: .5 }).setView([46.6, 2.4], 5);
+    if (window.BASEMAP) {
+      const css = getComputedStyle(document.documentElement), couleur = (k, repl) => css.getPropertyValue(k).trim() || repl;
+      const mer = couleur('--aww-carte-mer', '#BAD2EA'), terre = couleur('--aww-carte-plaine', '#EDEDE8'), bord = couleur('--aww-ligne', '#BCCADB');
+      L.geoJSON(window.BASEMAP, { interactive: false, smoothFactor: 2, style: (f) => f.properties.k === 'reg'
+        ? { color: bord, weight: .8, opacity: .7, fill: false }
+        : { color: bord, weight: .4, opacity: .6, fillColor: f.properties.k === 'nb' ? mer : terre, fillOpacity: 1 } }).addTo(carte);
+    }
     couches = A.L.layerGroup().addTo(carte);
     ecran.addEventListener('change', (e) => { if (e.target.id === 't-periode') { periode = e.target.value; dessiner(); } });
     ecran.addEventListener('click', (e) => {
@@ -117,7 +132,14 @@
       const a = codeAero(b.dataset.code);
       if (coordonnees(a)) { carte.setView([+a.la, +a.lo], Math.max(8, carte.getZoom()), { animate: false }); carte.invalidateSize({ pan: false }); }
     });
-    ecran.addEventListener('keydown', (e) => { if (e.key === 'Escape') montrer(false); });
+    ecran.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { montrer(false); return; }
+      if (e.key !== 'Tab') return;
+      const f = [...ecran.querySelectorAll('button:not(:disabled), select:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])')].filter((x) => x.getClientRects().length);
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    });
   }
   window.AWW_terrains = (boite, carnet) => {
     try {

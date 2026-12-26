@@ -38,10 +38,12 @@ async function ecran(name, br, width, height) {
     ];
   });
   const dit = (ok, m) => { if (!ok) problems.push(`[${name}] ${m}`); };
-  await p.evaluate(() => window.AWW_terrains(document.body, []));
-  dit(await p.locator('#aww-terrains .t-stat strong').allTextContents().then((a) => a.slice(0, 3).join('|') === '0|0|0'), 'carnet vide : chiffres incorrects');
-  dit(await p.locator('#aww-terrains').innerText().then((s) => /D'après les vols notés sur cet appareil/.test(s)), 'mention de source du carnet absente');
   const jour = jourLocal(Date.now()), vieux = decale(-400), futur = decale(1);
+  await p.evaluate(() => window.AWW_terrains(document.body, []));
+  dit(await p.locator('#aww-ecran-terrains .t-stat strong').allTextContents().then((a) => a.slice(0, 3).join('|') === '0|0|0'), 'carnet vide : chiffres incorrects');
+  dit(await p.locator('#aww-ecran-terrains').innerText().then((s) => /D'après les vols notés sur cet appareil/.test(s)), 'mention de source du carnet absente');
+  await p.evaluate((d) => window.AWW_terrains(document.body, [{ d, n: 1, r: 'ALFA-BRAV' }]), jour);
+  dit(await p.locator('#aww-ecran-terrains .t-stat strong').allTextContents().then((a) => a.slice(0, 3).join('|') === '2|1|1'), 'vol unique : terrains, vol ou atterrissage manquant');
   const carnet = [
     { d: jour, n: 3, r: 'ALFA-BRAV-CHAR' },
     { d: decale(-2), n: 2, r: 'ALFA-ALFA', reg: 'F-TEST' },
@@ -53,19 +55,22 @@ async function ecran(name, br, width, height) {
     { d: jour, n: 1, r: '<img src=x onerror=alert(1)>' },
   ];
   await p.evaluate((log) => window.AWW_terrains(document.body, log), carnet);
-  let vals = await p.locator('#aww-terrains .t-stat strong').allTextContents();
-  dit(vals.slice(0, 3).join('|') === '5|6|18' && /\d+ NM/.test(vals[3]), `résumé complet inattendu : ${vals.join('|')}`);
-  const texte = await p.locator('#aww-terrains').innerText();
+  if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${width}.png` });
+  let vals = await p.locator('#aww-ecran-terrains .t-stat strong').allTextContents();
+  dit(vals.slice(0, 3).join('|') === '5|6|18' && vals[3] === '221 NM', `résumé complet inattendu : ${vals.join('|')}`);
+  const texte = await p.locator('#aww-ecran-terrains').innerText();
   dit(/vol sans trajet/.test(texte) && /dans les vols et les atterrissages, pas dans les terrains/.test(texte), 'vol sans trajet non expliqué');
   dit(/ZZZZ · position inconnue/.test(texte), 'terrain inconnu non signalé');
   dit(/date future ou illisible/.test(texte), 'date future ou illisible non signalée');
-  dit(!await p.locator('#aww-terrains img').count(), 'texte du carnet interprété comme du HTML');
-  dit(await p.locator('#aww-terrains .t-ligne').count() === 5, 'liste des terrains incomplète');
+  dit(!await p.locator('#aww-ecran-terrains img').count(), 'texte du carnet interprété comme du HTML');
+  const libelles = await p.locator('#aww-ecran-terrains .t-repere span').allTextContents();
+  dit(libelles.length === 3, `nombre de terrains affichés sur la carte : ${libelles.join(' | ')}`);
+  dit(await p.locator('#aww-ecran-terrains .t-ligne').count() === 5, 'liste des terrains incomplète');
   await p.selectOption('#t-periode', '12m');
-  vals = await p.locator('#aww-terrains .t-stat strong').allTextContents();
+  vals = await p.locator('#aww-ecran-terrains .t-stat strong').allTextContents();
   dit(vals.slice(0, 3).join('|') === '5|5|11', `filtre 12 mois incorrect : ${vals.join('|')}`);
   await p.selectOption('#t-periode', 'annee');
-  vals = await p.locator('#aww-terrains .t-stat strong').allTextContents();
+  vals = await p.locator('#aww-ecran-terrains .t-stat strong').allTextContents();
   dit(vals.slice(0, 3).join('|') === '5|5|11', `filtre année en cours incorrect : ${vals.join('|')}`);
   await p.selectOption('#t-periode', 'tout');
   await p.evaluate(() => {
@@ -73,19 +78,19 @@ async function ecran(name, br, width, height) {
     window.__terrainViews = [];
     window.AWW.L.Map.prototype.setView = function (centre, zoom, options) { window.__terrainViews.push(centre); return old.call(this, centre, zoom, options); };
   });
-  await p.locator('#aww-terrains [data-code="ALFA"]').click();
+  await p.locator('#aww-ecran-terrains [data-code="ALFA"]').click();
   dit(await p.evaluate(() => window.__terrainViews.some((p) => Array.isArray(p) && p[0] === 43 && p[1] === -1)), 'appui sur terrain : recentrage impossible');
-  dit(await p.evaluate(() => { const m = window.AWW.map; return !!m && !!document.querySelector('#aww-terrains .leaflet-container'); }), 'carte Leaflet non affichée');
+  dit(await p.evaluate(() => { const m = window.AWW.map; return !!m && !!document.querySelector('#aww-ecran-terrains .leaflet-container'); }), 'carte Leaflet non affichée');
   dit(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `débordement horizontal à ${width}px`);
-  dit(await p.evaluate(() => [...document.querySelectorAll('#aww-terrains button, #aww-terrains select')].every((x) => x.getBoundingClientRect().height >= 44)), 'commande trop petite');
-  if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${width}.png`, fullPage: true });
-
+  dit(await p.evaluate(() => [...document.querySelectorAll('#aww-ecran-terrains button, #aww-ecran-terrains select')].every((x) => x.getBoundingClientRect().height >= 44)), 'commande trop petite');
   const start = await p.evaluate(() => performance.now());
   await p.evaluate((date) => window.AWW_terrains(document.body, Array.from({ length: 300 }, (_, i) => ({ d: date, n: 1, r: 'ALFA-BRAV' }))), jour);
   const duree = await p.evaluate((t) => performance.now() - t, start);
-  vals = await p.locator('#aww-terrains .t-stat strong').allTextContents();
+  vals = await p.locator('#aww-ecran-terrains .t-stat strong').allTextContents();
   dit(vals.slice(0, 3).join('|') === '2|300|300', `300 vols mal comptés : ${vals.join('|')}`);
   dit(duree < 1000, `300 vols affichés en ${duree.toFixed(0)} ms (limite 1 s)`);
+  await p.keyboard.press('Escape');
+  dit(await p.locator('#aww-ecran-terrains').isHidden(), 'Échap ne ferme pas l’écran');
   errs.forEach((e) => problems.push(`[${name}] ${e}`));
   await ctx.close();
 }

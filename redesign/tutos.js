@@ -93,7 +93,8 @@
   let fin = null;
 
   function joue(id) {
-    if (fin) fin(); const T = TUTOS[id], rond = el('div', 't-rond'), bulle = el('section', 't-bulle'); let i = -1, cible = null, vu = null, debut = 0, perdu = false, attend = false;
+    if (fin) fin(); const pl = document.querySelector('.r-actions [data-a="plus"][aria-expanded="true"]'); if (pl) pl.click();   // menu Plus resté ouvert : sur téléphone, il couvre les boutons suivants
+    const T = TUTOS[id], rond = el('div', 't-rond'), bulle = el('section', 't-bulle'); let i = -1, cible = null, vu = null, debut = 0, perdu = false, attend = false;
     bulle.setAttribute('role', 'dialog'); bulle.setAttribute('aria-label', `Tuto : ${T.t}`); rond.hidden = true; document.body.append(rond, bulle);
     const arret = () => { clearInterval(h); document.removeEventListener('click', appui, true); window.removeEventListener('keydown', touche, true); rond.remove(); bulle.remove(); fin = null; };
     const ecrit = (html, boutons) => { bulle.innerHTML = `<p class="t-n">${A.esc(T.t)}${i < T.e.length ? ` · ${i + 1} sur ${T.e.length}` : ''}</p><p class="t-t" aria-live="polite">${html}</p><div class="t-bts">${boutons}</div>`; };

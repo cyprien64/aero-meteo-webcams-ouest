@@ -18,14 +18,17 @@ const bloc = (t, d) => { const h = Buffer.concat([Buffer.from(t), d]), o = Buffe
 const TUILE = (() => { const raw = Buffer.alloc(256 * 769); for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const m = 200 + Math.round(1000 * Math.max(0, 1 - Math.hypot(x - 128, y - 128) / 40)), v = m + 32768, o = y * 769 + 1 + x * 3; raw[o] = v >> 8; raw[o + 1] = v & 255; }
   const i = Buffer.alloc(13); i.writeUInt32BE(256, 0); i.writeUInt32BE(256, 4); i[8] = 8; i[9] = 2; return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), bloc('IHDR', i), bloc('IDAT', deflateSync(raw)), bloc('IEND', Buffer.alloc(0))]); })();
 
+const PREV = { temperature_2m: 12, dew_point_2m: 4, cloud_cover_low: 10, visibility_hm: 240, precipitation: 0, weather_code: 1, wind_speed_10m: 7, wind_direction_10m: 260, wind_gusts_10m: 12, wind_speed_180m: 11, wind_direction_180m: 265, cape: 0, wind_speed_925hPa: 12, wind_direction_925hPa: 270, wind_speed_850hPa: 16, wind_direction_850hPa: 275, wind_speed_700hPa: 24, wind_direction_700hPa: 280 };
+const ADWX = { generated: CLOCK, source: 'Prévision fabriquée pour le test', start: `${VOL.time.slice(0, 10)}T00:00`, vars: Object.keys(PREV), data: Object.fromEntries(['LFBP', 'LFBT', 'LFBZ'].map((k) => [k, Object.values(PREV).map((v) => Array(72).fill(v))])) };
 async function prepare(br, o, tuiles = true, vent = true) {
   const ctx = await br.newContext({ serviceWorkers: 'block', locale: 'fr-FR', timezoneId: 'UTC', ...o }); ctx.setDefaultTimeout(20000); const dehors = [];
   await ctx.route((u) => !u.href.startsWith(`http://localhost:${PORT}/`), (r) => { const u = r.request().url();
     if (/open-meteo\.com/.test(u)) return r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true}' });
     if (/elevation-tiles-prod/.test(u)) { dehors.push(u); if (process.env.RELIEF === 'vrai') return r.continue(); return tuiles ? r.fulfill({ contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: TUILE }) : r.abort(); }
     return r.abort(); });
-  // prévision publiée des terrains : l'exemple du dépôt est vieux, ses heures commencent ici le jour du vol
-  if (vent) await ctx.route('**/data/live/adwx.json*', async (r) => { const j = JSON.parse(await readFile(join(ROOT, 'data/live/adwx.json'), 'utf8')); r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...j, generated: CLOCK, start: `${VOL.time.slice(0, 10)}T00:00` }) }); });
+  // prévision publiée des terrains (absente du dépôt) : fabriquée, beau temps et vent d'ouest, trois jours à partir du jour du vol
+  await ctx.route('**/data/live/runways.json*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: { LFBZ: [{ id: '09/27', h: [89, 269], l: 2250, w: 45, s: 'ASP', closed: false }] } }) }));   // absent du dépôt aussi
+  if (vent) await ctx.route('**/data/live/adwx.json*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(ADWX) }));
   await ctx.addInitScript(() => { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.newsSeen', '999'); });
   await ctx.clock.install({ time: new Date(CLOCK) });
   const p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && /écran|Assertion|à blanc|survol|séjour/.test(m.text())) errs.push(m.text()); });

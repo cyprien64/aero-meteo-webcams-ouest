@@ -72,6 +72,7 @@ async function run(name) {
     await c.route(/live\/notam(_idx|_ad)?\.json/, json({ generated: iso(0), fir: [], fir_count: 0, partial: true, ok: ['LFBP', 'LFBT'], ad: { LFBP: [{ ref: 'A1234/26', q: 'MRLC', e: 'RWY 13/31 CLSD', from: iso(-2), to: iso(5) }] } }));
     await c.route(/live\/taf\.json/, json({ generated: iso(0), data: [{ icaoId: 'LFBP', issueTime: iso(-1), validTimeFrom: Math.floor(T / 1000) - 3600, validTimeTo: Math.floor(T / 1000) + 9e4, rawTAF: `TAF LFBP ${jj(-1)}00Z ${jj(-1)}/${jj(23)} 24010KT 9999 -RA BKN020` }] }));
     await c.route(/adwx\.json/, json({ generated: iso(0), start: `${iso(-2).slice(0, 13)}:00`, vars, data: { LFBP: serie, LFBT: serie } }));
+    await c.route(/live\/sigmet\.json/, json({ generated: iso(0), data: [{ fir: 'LFBB', hz: 'TURB', q: 'SEV', base: 0, top: 6000, from: Math.floor(T / 1000) - 3600, to: Math.floor(T / 1000) + 7200, polys: [[[43, -1], [44, -1], [44, 0], [43, 0]]], raw: '' }] }));
     await c.goto(mapUrl('p=2')); for (let i = 0; i < 40 && !await c.evaluate(() => !!(window.AWW_marques && window.AWW.AIR && window.AWW.NOTAM.generated)); i++) await c.waitForTimeout(250);
     const r = await c.evaluate(async () => {
       const A = window.AWW, w = (n) => new Promise((ok) => setTimeout(ok, n)), q = (s) => document.querySelector(s), out = [], txt = (s) => [...document.querySelectorAll(s)].map((e) => e.textContent).join(' | ');
@@ -83,6 +84,8 @@ async function run(name) {
       const f = [...document.querySelectorAll('.aww-tl')].find((e) => e.dataset.i === 'LFBP' && /prévu/.test(e.textContent)); if (!f || !/240°/.test(f.textContent) || !/25/.test(f.textContent) || !/pluie \(TAF\)/.test(f.textContent)) out.push(`prévision LFBP : ${f ? f.textContent : 'absente'}`);
       const t = [...document.querySelectorAll('.aww-tl')].find((e) => e.dataset.i === 'LFBT' && /TAF/.test(e.textContent)); if (!t || t.dataset.cat || !/pas de TAF/.test(t.textContent)) out.push(`terrain sans TAF : ${t ? `${t.dataset.cat} ${t.textContent}` : 'absent'}`);
       if (A.map.hasLayer(A.layers.radar)) out.push('radar affiché dans le futur');
+      const sg = () => { let n = 0; A.map.eachLayer((l) => { if (l.options && l.options.className === 's-sigmet') n++; }); return n; }; if (sg() !== 1) out.push(`${sg()} SIGMET dessiné(s) à +1 h, 1 attendu`); q('.aww-reglette [data-h="3"]').click(); await w(400); if (sg()) out.push('SIGMET périmé encore dessiné à +3 h');
+      const vg = q('input[data-layer="vig"]'); q('.aww-reglette [data-h="0"]').click(); await w(400); if (sg() !== 1) out.push('SIGMET absent à « Maintenant »'); vg.click(); await w(300); if (sg()) out.push('SIGMET resté sans la couche Vigilance'); vg.click();
       const cb = q('input[data-layer="radar"]'); if (cb.checked) cb.click(); q('.aww-reglette [data-h="-1"]').click(); await w(300); if (!cb.checked) out.push('« −1 h » n\'ouvre pas le radar');
       q('.aww-reglette [data-h="0"]').click(); await w(300); if (cb.checked) out.push('radar resté coché après « −1 h »'); if ([...document.querySelectorAll('.aww-tl')].some((e) => /prévu/.test(e.textContent))) out.push('prévision restée affichée à « Maintenant »');
       await A.loadEscaleFull().catch(() => {}); const v = A.vacOf('LFBP'); if (v) v.infos = 'Location :1 -\nVoir NOTAM\nATS :2 -'; A.showAerodrome('LFBP', false); await w(800);
@@ -158,7 +161,7 @@ async function run(name) {
           const tout = [...v.querySelectorAll('li')].map((x) => x.textContent); V.all.forEach((x) => { if (!tout.includes(x)) out.push(`raison absente : ${x}`); });
           if ([...document.querySelectorAll('.r-case')].filter(vu).length !== 6) out.push('6 cases attendues');
           if (!vu(q('.r-dessin svg'))) out.push('frise absente'); else if ([...document.querySelectorAll('.r-dessin text')].some((t) => parseFloat(getComputedStyle(t).fontSize) < 11)) out.push('frise : texte sous 11 px');
-          document.querySelectorAll('.r-actions button, #detail-close, #pf-edit, .r-alertes').forEach((x) => { const r = x.getBoundingClientRect(); if (r.height < 44 || r.left < 0 || r.right > innerWidth) out.push(`bouton « ${x.textContent} » trop petit ou hors de l'écran`); });
+          [...document.querySelectorAll('.r-actions button, #detail-close, #pf-edit, .r-alertes')].filter(vu).forEach((x) => { const r = x.getBoundingClientRect(); if (r.height < 44 || r.left < 0 || r.right > innerWidth) out.push(`bouton « ${x.textContent} » trop petit ou hors de l'écran`); });
           if (b.scrollWidth > b.clientWidth + 1) out.push(`déborde en largeur : ${b.scrollWidth} px pour ${b.clientWidth}`);
           const T = window.AWW_LASTTRIP[0], bl = T.optAlt ? T.optAlt.plan.filter((c) => c.hard.length).length : 0;   // frise : branche sans altitude possible = tronçon rouge avec ✕, jamais « marginal »
           if (bl && !/bloquant/.test(q('.r-dessin svg').getAttribute('aria-label'))) out.push('frise : tronçon bloquant non marqué');
@@ -166,6 +169,24 @@ async function run(name) {
           return out;
         });
         e.forEach((x) => say(`écran Résultat ${w} px : ${x}`));
+      }
+      // écran « Je pars » (redesign/depart.js) : la préparation d'il y a 2 h avait un NOTAM de moins et un autre TAF ; copies de l'appareil contrôlées une par une
+      for (const [w, h] of [[1440, 900], [390, 844]]) {
+        await prep.setViewportSize({ width: w, height: h });
+        const e = await prep.evaluate(async () => {
+          const out = [], q = (s) => document.querySelector(s), wait = (n) => new Promise((r) => setTimeout(r, n)), S = window.AWW.prep.store, all = S.get('snaps', {}), k = Object.keys(all)[0], now = all[k][all[k].length - 1];
+          all[k] = [{ ...now, at: Date.now() - 2 * 36e5, alerts: now.alerts.slice(1), tafs: { ...now.tafs, LFBZ: 'TAF LFBZ ancien' } }]; S.set('snaps', all);
+          (window.AWW_LASTTRIP[0].dataAt || {}).calc = 1; const avant = window.AWW_LASTTRIP; q('.r-actions [data-a="depart"]').click();
+          for (let i = 0; i < 240 && !q('#aww-depart .d-avis'); i++) await wait(250); const D = q('#aww-depart'); if (!D || !q('.d-avis')) return ['écran « Je pars » absent'];
+          if (window.AWW_LASTTRIP === avant) out.push('pas de recalcul au départ'); if (q('.d-avis').dataset.lv === '0' || /Rien de bloquant/.test(q('.d-avis').textContent)) out.push('« Rien de bloquant » alors que la météo simulée est en panne');
+          if (!/Depuis ta préparation du/.test(D.textContent) || !D.textContent.includes('Nouvelle alerte')) out.push('nouvelle alerte non dite'); if (window.AWW.tafs.LFBZ && !/TAF LFBZ modifié/.test(D.textContent)) out.push('TAF modifié non dit');
+          await wait(600); const L = [...D.querySelectorAll('.d-copies li')]; if (L.length !== 5) out.push(`${L.length} lignes « sans réseau », 5 attendues`);
+          const ok = (t) => { const x = [...D.querySelectorAll('.d-copies li')].find((y) => y.textContent.includes(t)); return x && x.dataset.ok === '1'; }; if (ok('Carte OACI') || ok('Briefing PDF') || ok('Le site')) out.push('copie absente dite « gardée »');
+          if (window.caches && window.isSecureContext) { const c = await caches.open('aww-tiles'); for (const u of window.AWW.prep.offlineTiles(window.AWW_LASTTRIP)) await c.put(u, new Response('x')); await wait(5000); if (!ok('Carte OACI')) out.push('carte gardée non reconnue'); await caches.delete('aww-tiles'); }
+          if (D.scrollWidth > D.clientWidth + 1) out.push(`déborde en largeur, ${D.scrollWidth} px`); D.querySelectorAll('button').forEach((x) => { const r = x.getBoundingClientRect(); if (r.height < 44 || r.left < 0 || r.right > innerWidth) out.push(`bouton « ${x.textContent} » trop petit ou hors de l'écran`); });
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); if (q('#aww-depart') || q('#detail').hidden) out.push('Échap doit fermer « Je pars » et garder le résultat'); return out;
+        });
+        e.forEach((x) => say(`écran « Je pars » ${w} px : ${x}`));
       }
       await prep.setViewportSize({ width: 1440, height: 900 }); await prep.click('#detail-close'); await prep.waitForTimeout(1500);
       const c = await prep.evaluate(() => {   // retour à la carte : étiquettes de terrain hors de la route, vigilance jaune discrète, puis retour au résultat par Préparer

@@ -170,7 +170,7 @@
   console.assert(tafAt({ rawTAF: 'TAF LFBO 121455Z 1214/1318 27010KT 9999 BKN020 BECMG 1300/1302 0800 FG', validTimeFrom: Date.UTC(2026, 10, 12, 14) / 1000, validTimeTo: Date.UTC(2026, 10, 13, 18) / 1000 }, new Date(Date.UTC(2026, 10, 13, 10))).bad.length === 1, 'tafAt BECMG persistant');
 
   // ---------- NOTAM de fermeture (terrain QFALC, piste QMRLC, ou texte « AD/RWY … CLSD / FERME »)
-  const { isClosure, notamAt, isSummer, atsHours, hoursCheck, outsideHours, adwxHourly } = window.AWW_outils;   // outils-vol.js, chargé juste avant : partagé avec la carte du nouveau graphisme
+  const { isClosure, notamAt, isSummer, atsHours, hoursCheck, outsideHours, adwxHourly, sigmetWhat: what, sigmetLvl: lvl } = window.AWW_outils;   // outils-vol.js, chargé juste avant : partagé avec la carte du nouveau graphisme
 
   // ---------- horaires ATS publiés (VAC, rubrique ATS) : fenêtre la plus large de la saison, ignorée si H24 ou introuvable
   // fuseau de l'appareil différent de Paris (tablette en UTC, téléphone à l'étranger) : toutes les « heures locales » saisies seraient décalées
@@ -1264,8 +1264,7 @@
       if ((trip[0].depT - Date.now()) / 864e5 > 15) trip[0].clim = await climatology(trip).catch((e) => { console.warn('climatologie', e); return null; });
       if (my !== runSeq) return;   // un calcul plus récent a été lancé entre-temps : on n'affiche pas l'ancien
       // VAC des terrains de la route : mises en cache pour être consultables hors ligne
-      if (window.caches) caches.open('aww-offline-vac').then((c) => Promise.all([...new Set(trip.flatMap((b) => [b.f.dep, b.f.arr, b.f.alt]).filter(Boolean))]
-        .map((id) => fetch(`data/vac/${id}.pdf`).then((r) => r.ok && c.put(`data/vac/${id}.pdf`, r)).catch(() => {})))).catch(() => {});
+      saveVac(trip).catch(() => {});
       drawTrip(trip);
       timeSlider(trip);
       try {
@@ -1321,17 +1320,21 @@
     return [...out];
   }
   console.assert((() => { const t = routeTiles([[43.38, -0.42], [43.47, -1.52]], 10, [11]); return t.length > 10 && t.length < 80 && t.every((s) => /^11\/\d+\/\d+$/.test(s)) && routeTiles([[43.38, -0.42]], 10, [11]).length > 0; })(), 'routeTiles');
-  async function saveOfflineMap(b, sfx) {
-    const st = $('#pf-offline-st' + sfx), say = (t) => { if (st) st.textContent = t; };
+  // adresses des morceaux de carte OACI du trajet (dégagements compris) : ce que « Garder la carte » enregistre et ce que « Prêt sans réseau » contrôle (redesign/depart.js)
+  function offlineTiles(trip) {
+    const f = trip[0].f, pts = trip.flatMap((x) => x.pts.concat(x.f.alt && A.aptByIcao[x.f.alt] ? [[A.aptByIcao[x.f.alt].la, A.aptByIcao[x.f.alt].lo]] : []));
+    return routeTiles(pts, f.local ? Math.max(10, f.lrad || 15) : 10).slice(0, 1500).map((t) => { const [z, x, y] = t.split('/'); return window.AWW_GEOPF.oaci.replace('{z}', z).replace('{x}', x).replace('{y}', y); });
+  }
+  const saveVac = async (trip) => { if (!window.caches) return; const c = await caches.open('aww-offline-vac'); await Promise.all([...new Set(trip.flatMap((b) => [b.f.dep, b.f.arr, b.f.alt]).filter(Boolean))].map((id) => fetch(`data/vac/${id}.pdf`).then((r) => r.ok && c.put(`data/vac/${id}.pdf`, r)).catch(() => {}))); };
+  async function saveOfflineMap(b, sfx, say = (t) => { const st = $('#pf-offline-st' + sfx); if (st) st.textContent = t; }) {
     if (!window.caches) { say('Ce navigateur ne permet pas de garder la carte.'); return; }
-    const pts = (window.AWW_LASTTRIP || [b]).flatMap((x) => x.pts.concat(x.f.alt && A.aptByIcao[x.f.alt] ? [[A.aptByIcao[x.f.alt].la, A.aptByIcao[x.f.alt].lo]] : []));
-    const tiles = routeTiles(pts, b.f.local ? Math.max(10, b.f.lrad || 15) : 10).slice(0, 1500);
+    const tiles = offlineTiles(window.AWW_LASTTRIP || [b]);
     await caches.delete(TILE_CACHE);   // shortcut: une seule route gardée à la fois (quelques Mo) ; garder plusieurs routes si le club le demande
-    const c = await caches.open(TILE_CACHE), tpl = window.AWW_GEOPF.oaci;
+    const c = await caches.open(TILE_CACHE);
     let ok = 0, bad = 0, i = 0;
     const worker = async () => {
       while (i < tiles.length) {
-        const [z, x, y] = tiles[i++].split('/'), u = tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+        const u = tiles[i++];
         try { const r = await fetch(u, { mode: 'cors' }); if (r.ok) { await c.put(u, r); ok++; } else bad++; } catch { bad++; }
         say(`Carte OACI : ${ok + bad} / ${tiles.length} morceaux…`);
       }
@@ -1663,6 +1666,13 @@
       store.set('snaps', all);
     } catch (e) { console.warn('snap', e); }
   }
+  // TAF modifiés depuis la photo s ; quand(id) : heure de passage au terrain. « add » si le nouveau TAF y est défavorable
+  function tafChanges(s, quand) {
+    return (s.ids || []).filter((id) => s.tafs && (A.tafs[id] || {}).rawTAF && A.tafs[id].rawTAF !== s.tafs[id]).map((id) => {
+      const bad = (tafAt(A.tafs[id], new Date(quand(id))) || {}).bad || [];
+      return { k: bad.length ? 'add' : 'info', t: `TAF ${id} ${s.tafs[id] ? 'modifié' : 'publié'}${bad.length ? ` — défavorable : ${bad.slice(0, 2).join(', ')}` : ''}` };
+    });
+  }
   // rappel : à l'ouverture du site puis toutes les 30 min, compare les navs des 36 prochaines heures (briefing PDF généré) aux données du moment
   function savedChanges() {
     const N = A.NOTAM || {}, out = [];
@@ -1671,10 +1681,7 @@
       const s = list[list.length - 1], dep = Date.parse(s.dep);
       if (!s.tafs || !s.form || !(dep > Date.now() && dep - Date.now() < 36 * 3600e3)) continue;
       const ch = [];
-      for (const id of s.ids) if ((A.tafs[id] || {}).rawTAF && (A.tafs[id] || {}).rawTAF !== s.tafs[id]) {
-        const bad = (tafAt(A.tafs[id], new Date(dep)) || {}).bad || [];   // heure de départ : approximation pour l'arrivée (même demi-journée)
-        ch.push(`TAF ${id} ${s.tafs[id] ? 'modifié' : 'publié'}${bad.length ? ` — défavorable : ${bad.slice(0, 2).join(', ')}` : ''}`);
-      }
+      ch.push(...tafChanges(s, () => dep).map((x) => x.t));   // heure de départ : approximation pour l'arrivée (même demi-journée)
       const adn = new Set(s.adn), nAd = s.ids.flatMap((id) => (N.ad[id] || []).map((n) => n.ref)).filter((r) => !adn.has(r));
       if (nAd.length) ch.push(`${nAd.length} nouveau(x) NOTAM aux terrains (${nAd.slice(0, 3).join(', ')})`);
       const rt = new Set(s.rtban), nRt = (N.fir || []).filter((n) => /RTBA/.test(n.e || '') && !rt.has(n.ref));
@@ -1762,7 +1769,8 @@
       if (cur.sum.gust !== old.sum.gust && Math.abs(cur.sum.gust - old.sum.gust) >= 5) ch.push({ k: cur.sum.gust > old.sum.gust ? 'add' : 'info', t: `Rafales max sur la route : ${old.sum.gust} → ${cur.sum.gust} kt` });
       if (cur.sum.imp !== old.sum.imp) ch.push({ k: cur.sum.imp > old.sum.imp ? 'add' : 'info', t: `Branches sans altitude possible : ${old.sum.imp} → ${cur.sum.imp}` });
     }
-    return { since: new Date(old.at), list: ch, trend };
+    const at = Object.fromEntries([b.depInfo, b.arrInfo, b.altInfo].filter(Boolean).map((t) => [t.id, t.when]));
+    return { since: new Date(old.at), list: ch, trend, tafs: tafChanges(old, (id) => at[id] || b.depT) };   // tafs : écran « Je pars » seulement
   }
   function changesHtml(b) {
     if (!b.changes) return '';
@@ -3430,7 +3438,6 @@
   }
 
   // ---------- SIGMET (orages, givrage fort, turbulence forte…) touchant la route à l'heure de passage, entre leurs niveaux (marge 1000 ft, 30 min)
-  const HZ = { TS: 'orages', ICE: 'givrage fort', TURB: 'turbulence forte', MTW: 'ondes orographiques fortes', VA: 'cendres volcaniques', TC: 'cyclone', DS: 'tempête de poussière', SS: 'tempête de sable', RDOACT: 'nuage radioactif' };
   // smp : [{ p, along, ft, t (s) }] ; renvoie la première rencontre de chaque SIGMET
   function sigmetHits(list, smp) {
     const out = [];
@@ -3447,7 +3454,6 @@
   function sigmetAlerts(b) {
     if (!SIGMET || !SIGMET.data) return ['SIGMET non disponibles sur le site : les lire sur aviation.meteo.fr avant le vol.'];
     const smp = routeSamples(b, 2).map((x) => ({ ...x, ft: x.lg.ft || b.f.ft, t: routePosAt(b, x.along).at / 1e3 })), t0 = b.depT / 1e3, t1 = b.eta / 1e3;
-    const lvl = (s) => `${s.base ? `de ${s.base} ft` : 'du sol'} à ${s.top ? `${s.top} ft` : 'un niveau non précisé'}`, what = (s) => `${HZ[s.hz] || s.hz}${s.q ? ` (${s.q})` : ''}`;
     const al = sigmetHits(SIGMET.data.filter((s) => s.polys.length), smp).map((h) => `⛔ SIGMET ${h.s.fir} : ${what(h.s)} ${lvl(h.s)}, sur la route vers ${h.along.toFixed(0)} NM (passage ${utc(new Date(h.t * 1e3))}, valable jusqu'à ${utc(new Date(h.s.to * 1e3))}) — reporter ou changer de route. ${h.s.raw.replace(/\s+/g, ' ').slice(0, 220)}`);
     SIGMET.data.filter((s) => !s.polys.length && /^LF/.test(s.fir || '') && s.from <= t1 && s.to >= t0).forEach((s) => al.push(`SIGMET ${s.fir} sans zone lisible : ${what(s)} — lire le texte. ${s.raw.replace(/\s+/g, ' ').slice(0, 220)}`));
     return al;
@@ -4718,6 +4724,6 @@
   Object.assign(PV, {
     adCheck, avecAvion, cgSvg, finalRes, massBalance, nightAt, recentAlerts, redo, rwyLength, localInput, shiftDay,   // redesign/preparer.js, redesign/ou.js
     $, airfieldPhoto, alertsOf, pdfAlerts, pdfVerdictAlerts, bearing, sourcesOf, callPoints, CHECK_ITEMS, checkKey, deadReckoning, destPt, distNm, diversions, download, esc, fuelLines, glideGaps, hhmm, histSave, icaoRoute, inPoly, isGrass, landmarksOf, latin, loadMargins, MODELS, MOUNTAIN_RULES, omFetch, parseAlt, pnrEtp, polyRouteDist, r3, rad, radioCard, resolvePt, routeDist, routeMarks, routePosAt, semiCircular, store, sunTimes, tafGroups, TAXI_L, tripCost, turnBacks, utc, vacAt, verdict, vfrOf, WXCOL, WXTXT, zoneCross,
-    vac: () => VAC,
+    vac: () => VAC, offlineTiles, saveOfflineMap, saveVac,   // offlineTiles… : redesign/depart.js
   });
 })();

@@ -9,7 +9,7 @@
 
   // rubriques du futur guide (plan, partie 4) → chapitres de redesign/guide.html, par leur ancre
   const PLAN = [['Démarrer', ['debut', 'ecran']], ['Carte', ['reglette', 'couches', 'zones', 'vues', 'recherche', 'clicdroit', 'mesurer']], ['Météo', ['terrains', 'radar', 'comparer', 'fiche']],
-    ['Préparer', ['prep', 'verdict', 'onglets', 'pdf', 'envoyer', 'carte-route', 'envol', 'actions', 'options']], ['Moi', ['historique', 'carnet', 'donnees']], ['Aide et données', ['etat', 'aide', 'outils', 'probleme']]];
+    ['Préparer', ['prep', 'verdict', 'onglets', 'pdf', 'envoyer', 'carte-route', 'depart', 'envol', 'actions', 'options']], ['Moi', ['historique', 'carnet', 'donnees']], ['Aide et données', ['etat', 'aide', 'outils', 'probleme']]];
   function chapitres(doc) {
     const C = {}; let c = null;
     [...doc.querySelectorAll('main > *')].forEach((x) => { if (x.matches('h2[id]')) c = C[x.id] = { titre: x.textContent.replace(/^\d+\.\s*/, '').trim(), corps: [] }; else if (x.matches('footer, h2')) c = null; else if (c) c.corps.push(x); });

@@ -110,7 +110,22 @@
   window.AWW_prevuTxt = (i, t) => { lireModele(); const { x, m } = prevu(i, t), v = m && document.createElement('i'); if (v) v.innerHTML = ventTxt(m);
     return [m ? `vent ${v.textContent}${raf(m) ? ` ${raf(m)}` : ''} (modèle)` : etatM === 'charge' ? '' : 'vent non disponible', pluieTxt(x, m)].filter(Boolean).join(' · '); };
 
+  // SIGMET : contour des zones valables à l'heure affichée, avec la couche Vigilance. Relu toutes les 10 min ; collecte de plus de 2 h : dit « à vérifier »
+  const sig = L.layerGroup(), vig = A.layers.vig; let SIG = null, sigLu = 0, sigH = 0;
+  const sigVus = (list, t) => list.filter((s) => s.polys.length && s.from <= t && s.to > t);
+  console.assert(sigVus([{ polys: [[1]], from: 10, to: 20 }, { polys: [], from: 10, to: 20 }], 10).length === 1 && !sigVus([{ polys: [[1]], from: 10, to: 20 }], 20).length && !sigVus([{ polys: [[1]], from: 10, to: 20 }], 5).length, 'sigVus : valables à cette heure, avec une zone');
+  function drawSig() {
+    sig.clearLayers(); if (!map.hasLayer(vig)) { sig.remove(); return; }
+    if (Date.now() - sigLu > 6e5) { sigLu = Date.now(); Promise.all([A.getLive('sigmet.json'), lireOutils()]).then(([d]) => { SIG = d; }, (e) => { console.warn('sigmet', e); SIG = null; }).then(() => { window.AWW_sigmetKo = !(SIG && SIG.data); }).then(drawSig); }
+    if (!SIG || !SIG.data) return;
+    const O = window.AWW_outils, vieux = !(Date.now() - Date.parse(SIG.generated) < 72e5), col = window.AWW_col('--aww-stop', '#ff3b30'); sig.addTo(map);
+    sigVus(SIG.data, (Date.now() + Math.max(0, sigH) * 36e5) / 1e3).forEach((s) => s.polys.forEach((p) => L.polygon(p, { className: 's-sigmet', color: col, weight: 3, dashArray: '2 7', fillColor: col, fillOpacity: .06 }).addTo(sig)
+      .bindTooltip(`<b>SIGMET ${esc(s.fir)} : ${esc(O.sigmetWhat(s))}</b><br>${esc(O.sigmetLvl(s))}<br>jusqu'au ${dateUtc(s.to * 1e3)}${vieux ? '<br><b>Collecte de plus de 2 h : à vérifier</b>' : ''}<br>À confirmer sur aviation.meteo.fr`, { className: 'tip', sticky: true })));
+  }
+  map.on('layeradd layerremove', (e) => { if (e.layer === vig) drawSig(); });
+
   window.AWW_marques = (mes, hOff) => {
+    sigH = hOff; drawSig();
     $('#map').classList.toggle('aww-futur', hOff > 0);   // les codes des terrains prévus remplacent ceux de la couche des terrains
     mes.clearLayers(); const t = Date.now() + hOff * 36e5, z = map.getZoom(), favs = A.favs(); if (hOff > 0) lireModele(); if (hOff < 0) return;
     const liste = new Set(favs); if (hOff > 0) Object.keys(A.tafs).forEach((i) => liste.add(i));

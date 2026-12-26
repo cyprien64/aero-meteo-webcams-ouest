@@ -55,7 +55,7 @@
   function zoneNote(notamOk) {
     if (!notamOk) return 'État des zones non disponible : NOTAM non chargés.';
     return 'P : interdite. RTBA : active aujourd\'hui selon les NOTAM, sinon « aucun créneau trouvé, à vérifier (AZBA) ». R et D : activité à vérifier. '
-      + 'ZRT des SUP AIP : en pointillé, activité à vérifier. TSA et ZIT : non affichées, voir SOFIA et le SIA. SIGMET non dessinés ici, vérifiés au calcul de la route, à confirmer sur aviation.meteo.fr.';
+      + 'ZRT des SUP AIP : en pointillé, activité à vérifier. TSA et ZIT : non affichées, voir SOFIA et le SIA. SIGMET : contour en points rouges avec la couche Vigilance, à confirmer sur aviation.meteo.fr.';
   }
   console.assert(/R et D : activité à vérifier/.test(zoneNote(true)) && !/inactive/.test(zoneNote(true)) && /non disponible/.test(zoneNote(false)), 'zoneNote');
 
@@ -199,7 +199,7 @@
       }).join('') || '<li class="meta">Aucun favori.</li>') + (list.length < 3 ? '<li class="meta">★ dans la fiche d\'un terrain pour l\'ajouter ici.</li>' : '');
       // NOTAM non chargés : dit sans appui, jamais caché dans le texte replié
       box.querySelector('.aww-zones summary').textContent = notamOk ? 'Zones : activité à vérifier' : zoneNote(false);
-      box.querySelector('.aww-zones p').textContent = zoneNote(true);
+      box.querySelector('.aww-zones p').textContent = zoneNote(true) + (window.AWW_sigmetKo ? ' SIGMET non disponibles pour l\'instant.' : '');
       marques();
     };
     // « −1 h » coche la couche Radar et la met en marche ; en quittant, elle est décochée si c'est ce bouton qui l'avait cochée

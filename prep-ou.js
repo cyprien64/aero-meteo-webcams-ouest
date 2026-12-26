@@ -63,7 +63,7 @@
     const W = new Array(pts.length), rest = [];
     const lvl = (h, k, elevFt) => PV.wxLevel({ T: h.temperature_2m[k], Td: h.dew_point_2m[k], low: h.cloud_cover_low[k], vis: h.visibility[k], rr: h.precipitation[k], wc: h.weather_code[k], gust: h.wind_gusts_10m[k], wspd: (h.wind_speed_10m || [])[k], wdir: (h.wind_direction_10m || [])[k], elevFt }, f.ft);
     pts.forEach((x, i) => { const h = x.ad && adH(x.ad.icao, x.at); if (h) W[i] = lvl(h, h.time.indexOf(roundHour(x.at)), +x.ad.elev || 0); else rest.push(i); });
-    const days = [...new Set(pts.map((x) => x.at.toISOString().slice(0, 10)))].sort();
+    const days = [...new Set(pts.map((x) => roundHour(x.at).slice(0, 10)))].sort();   // jour de l'heure ronde lue : 23:40Z se lit à 00:00 le lendemain
     const cle = (k) => whereKey(pts[k].p, days), pose = (k, c) => { W[k] = lvl(c.h, c.h.time.indexOf(roundHour(pts[k].at)), c.elevFt); }, [vus, neufs] = whereSort(rest, cle, Date.now());
     vus.forEach((k) => { const c = wherePts.get(cle(k)); omSeen('', null, c.t, false); pose(k, c); });   // l'âge de la prévision reste celui de sa réception
     for (let i = 0; i < neufs.length; i += 100) {

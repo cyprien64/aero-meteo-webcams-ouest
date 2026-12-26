@@ -282,7 +282,7 @@ async function run(name) {
       }
       await prep.setViewportSize({ width: 1440, height: 900 });
       // écrans « Où voler ? » (redesign/ou.js) et « Aide » (redesign/aide.js), dans une page à part : météo simulée, puis prévision vide, puis état de la collecte illisible
-      const ou = await ctx.newPage(), om = []; let vide = false; if (new Date().getUTCHours() >= 20) await ou.clock.setFixedTime(new Date().setUTCHours(12, 0, 0, 0));   // tard le soir, les arrivées de 23:30 à 24:00Z sont « non évaluées » (l'heure ronde est le lendemain) : même résultat à toute heure
+      const ou = await ctx.newPage(), om = []; let vide = false; await ou.clock.setFixedTime(new Date().setUTCHours(22, 5, 0, 0));   // toujours tard le soir : les arrivées de 23:30 à 24:00Z se lisent à 00:00 le lendemain et doivent être évaluées aussi
       ou.on('pageerror', (e) => say(`écrans « Où voler ? » et « Aide » : ${e.message}`));
       await ou.route(/adwx\.json|status\.json/, (r) => r.abort());   // aucune prévision publiée : tout vient de la météo simulée
       await ou.route(/open-meteo\.com/, (r) => { const u = new URL(r.request().url()), q = u.searchParams, la = (q.get('latitude') || '').split(','); if (!/\/forecast/.test(u.pathname)) return r.abort(); om.push(la.length);

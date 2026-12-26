@@ -4,9 +4,9 @@
   const { esc } = A, { el } = K, NM = 3440.065, CLE = 'apres.vols';
   const fini = Number.isFinite, $ = (s, r) => r.querySelector(s);
 
-  const coord = (p) => Array.isArray(p) && fini(+p[0]) && fini(+p[1]) && Math.abs(+p[0]) <= 90 && Math.abs(+p[1]) <= 180;
-  const points = (t) => (Array.isArray(t) ? t : []).filter((p) => Array.isArray(p) && fini(+p[0]) && coord([p[1], p[2]]) && fini(+p[4]) && +p[4] >= 0)
-    .map((p) => ({ t: +p[0], la: +p[1], lo: +p[2], alt: p[3] != null && fini(+p[3]) ? +p[3] : null, gs: +p[4] }));
+  const coord = (p) => Array.isArray(p) && p[0] != null && p[0] !== '' && p[1] != null && p[1] !== '' && fini(+p[0]) && fini(+p[1]) && Math.abs(+p[0]) <= 90 && Math.abs(+p[1]) <= 180;
+  const points = (t) => (Array.isArray(t) ? t : []).filter((p) => Array.isArray(p) && p[0] != null && p[1] != null && p[2] != null && p[4] != null && fini(+p[0]) && coord([p[1], p[2]]) && fini(+p[4]) && +p[4] >= 0)
+    .map((p) => ({ t: +p[0], la: +p[1], lo: +p[2], alt: p[3] != null && p[3] !== '' && fini(+p[3]) ? +p[3] : null, gs: +p[4] }));
   const distance = (a, b) => {
     const r = Math.PI / 180, x = (b.la - a.la) * r, y = (b.lo - a.lo) * r, q = Math.sin(x / 2) ** 2 + Math.cos(a.la * r) * Math.cos(b.la * r) * Math.sin(y / 2) ** 2;
     return 2 * NM * Math.asin(Math.sqrt(Math.max(0, Math.min(1, q))));
@@ -86,11 +86,11 @@
     return j > i && db <= 3 ? { i, j } : null;
   }
   function planned(leg) {
-    if (leg.min != null && fini(+leg.min) && +leg.min >= 0) return +leg.min;
-    return leg.dist != null && leg.gs != null && fini(+leg.dist) && +leg.dist >= 0 && fini(+leg.gs) && +leg.gs > 0 ? +leg.dist / +leg.gs * 60 : null;
+    if (leg.min != null && leg.min !== '' && fini(+leg.min) && +leg.min >= 0) return +leg.min;
+    return leg.dist != null && leg.dist !== '' && leg.gs != null && leg.gs !== '' && fini(+leg.dist) && +leg.dist >= 0 && fini(+leg.gs) && +leg.gs > 0 ? +leg.dist / +leg.gs * 60 : null;
   }
-  const ligne = (leg, info) => {
-    const t = planned(leg), vrai = info && (info.pts[info.j].t - info.pts[info.i].t) / 60000;
+  const ligne = (leg, info, pts) => {
+    const t = planned(leg), vrai = info && (pts[info.j].t - pts[info.i].t) / 60000;
     const ecart = fini(t) && fini(vrai) ? ` · écart ${vrai - t >= 0 ? '+' : '−'}${Math.round(Math.abs(vrai - t))} min` : '';
     return `<div class="ap-leg"><b>${esc(leg.from || 'non indiqué')} → ${esc(leg.to || 'non indiqué')}</b><span>Prévu ${t == null ? 'non indiqué' : `${hhmm(t * 60000)}`} · réel ${info ? `${hhmm(vrai * 60000)}${ecart}` : 'non suivie'}</span></div>`;
   };
@@ -116,12 +116,12 @@
       const heureVol = calc.dep == null ? 'non indiqué' : calc.duree ? hhmm(calc.duree) : 'aucun vol complet mesuré';
       const km = calc.pts.length < 2 ? 'non indiqué' : `${calc.distanceNm.toFixed(1)} NM`;
       const alt = calc.maxAlt == null ? 'non indiqué' : `${Math.round(calc.maxAlt).toLocaleString('fr-FR')} ft`;
-      const j = vol && vol.jauges && fini(+vol.jauges.L) && +vol.jauges.L >= 0
-        ? `${esc(vol.jauges.L)} L${fini(+vol.jauges.t) ? ` · lu ${heure(+vol.jauges.t)}` : ''}` : 'non indiqué';
+      const j = vol && vol.jauges && vol.jauges.L != null && vol.jauges.L !== '' && fini(+vol.jauges.L) && +vol.jauges.L >= 0
+        ? `${esc(vol.jauges.L)} L${vol.jauges.t != null && fini(+vol.jauges.t) ? ` · lu ${heure(+vol.jauges.t)}` : ''}` : 'non indiqué';
       const routeHtml = legs(route).map((l) => {
         const info = branche(l, calc.pts, tableau.curseur ?? -1);
         if (info) tableau.curseur = info.j;
-        return ligne(l || {}, info);
+        return ligne(l || {}, info, calc.pts);
       }).join('');
       const reminder = 'Si tu as déposé un plan de vol, pense à le clôturer.';
       const msg = calc.dep == null ? '<p class="ap-note">Trace trop courte ou aucun décollage détecté.</p>' : '';

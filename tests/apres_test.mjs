@@ -46,12 +46,12 @@ for (const width of [390, 1440]) {
   try { await attend(page, () => !!(window.AWW && window.AWW_kit && window.AWW.L)); } catch {}
   const dit = (ok, m) => { if (!ok) failures.push(`[${width}px] ${m}`); };
   dit(await page.evaluate(() => !!(window.AWW && window.AWW_kit)), 'le site redesign ne s’est pas chargé');
-  await page.addStyleTag({ path: join(ROOT, 'redesign/apres.css') });
-  await page.addScriptTag({ path: join(ROOT, 'redesign/apres.js') });
+  await page.addStyleTag({ url: `http://localhost:${PORT}/redesign/apres.css` });
+  await page.addScriptTag({ url: `http://localhost:${PORT}/redesign/apres.js` });
   await page.evaluate(() => {
     window.AWW_PILOTE = { addLog(n, e) { const p = window.AWW.store.get('pilots', {}); p[n] = { ...(p[n] || {}), log: [...((p[n] || {}).log || []), e] }; window.AWW.store.set('pilots', p); } };
     window.__confirmations = 0; window.AWW_confirm = async () => { window.__confirmations++; return true; };
-    window.__dessine = (v) => { let b = document.querySelector('#apres-test'); if (!b) { b = document.createElement('div'); b.id = 'apres-test'; document.body.append(b); } window.AWW_apres(b, v); };
+    window.__dessine = (v) => { let b = document.querySelector('#apres-test'); if (!b) { b = document.createElement('div'); b.id = 'apres-test'; b.style.cssText = 'position:fixed;inset:0;z-index:2000;overflow:auto;background:var(--aww-fond)'; document.body.append(b); } window.AWW_apres(b, v); };
     window.__share = []; Object.defineProperty(navigator, 'share', { configurable: true, value: async (v) => window.__share.push(v) });
   });
   const before = externes.length;
@@ -61,7 +61,7 @@ for (const width of [390, 1440]) {
   dit((await page.locator('#apres-test').innerText()).includes('Prévu 0 h 06 min'), 'temps prévu de branche absent');
   dit((await page.locator('#apres-test').innerText()).includes('réel 0 h 01 min'), 'temps réel de branche absent');
   dit((await page.locator('#apres-test .ap-map .leaflet-overlay-pane path').count()) >= 2, 'trajet réel ou route pointillée absente de la carte Leaflet');
-  dit(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#apres-test button')].every((b) => b.getBoundingClientRect().height >= 44)), 'débordement horizontal ou bouton trop petit');
+  dit(await page.evaluate(() => { const r = document.querySelector('#apres-test'); return r.scrollWidth <= r.clientWidth + 1 && [...r.querySelectorAll('button')].filter((b) => b.getClientRects().length).every((b) => { const x = b.getBoundingClientRect(); return x.height >= 44 && x.left >= 0 && x.right <= innerWidth; }); }), 'débordement horizontal ou bouton trop petit');
   dit(await page.locator('#apres-test').innerText().then((x) => x.includes('Si tu as déposé un plan de vol, pense à le clôturer.')), 'rappel de clôture absent');
 
   await page.locator('#apres-test [data-a="carnet"]').click();

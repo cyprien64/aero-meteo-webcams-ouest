@@ -199,7 +199,7 @@
     // voyage : tableau des étapes, avitaillement, coût… sous l'étape affichée
     const repris = [...out.children].filter((x) => x === vieux || x.matches('details.stage') || x.querySelector('[data-brief-go]') || /^Synthèse automatique/.test(x.textContent)), suite = [...out.children].filter((x) => !repris.includes(x)); if (suite.length) { const s = el('section', 'r-suite'); s.append(...suite); r.append(s); }
     const src = el('p', 'r-ciel', esc(ciel.from ? `Ciel : ${ciel.from}` : 'Ciel neutre : il manque une donnée récente')); r.append(src);
-    const barre = el('div', 'r-actions', '<button type="button" data-a="pdf">Briefing PDF</button><button type="button" data-a="send">Vers mon appli</button><button type="button" data-a="share">Partager</button><button type="button" data-a="plus" aria-expanded="false" aria-controls="aww-r-plus">Plus</button>');
+    const barre = el('div', 'r-actions', '<button type="button" data-a="depart">Je pars</button><button type="button" data-a="pdf">Briefing PDF</button><button type="button" data-a="send">Vers mon appli</button><button type="button" data-a="share">Partager</button><button type="button" data-a="plus" aria-expanded="false" aria-controls="aww-r-plus">Plus</button>');
     r.append(plus, barre);
     let n = 0;
     const dessine = () => { const x = blocs[n], z = x.dr.querySelector('.r-dessin'), W = Math.round(z.clientWidth); if (W > 0 && z.dataset.w !== `${W}`) { z.dataset.w = W; z.innerHTML = frise(x.b, W); } };
@@ -210,6 +210,7 @@
       if (b.matches('.r-alertes')) { blocs[n].sec.click(); blocs[n].ga.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
       const a = b.closest('.r-actions') && b.dataset.a; if (!a) return;
       if (a === 'plus') { plus.hidden = !plus.hidden; b.setAttribute('aria-expanded', String(!plus.hidden)); return; }
+      if (a === 'depart') { const K = window.AWW_kit; (window.AWW_depart ? Promise.resolve() : Promise.all([K.style('redesign/depart.css'), K.lire('script', 'src', 'redesign/depart.js')])).then(() => window.AWW_depart()).catch((x) => { console.error('écran Je pars', x); $('#pf-prog').textContent = 'Écran « Je pars » non chargé : vérifie le réseau.'; }); return; }
       const c = a === 'pdf' ? $('#pf-pdf') : r.querySelector(`#pf-${a}-${n}`); if (c) c.click();
       if (a === 'share') { plus.hidden = false; barre.lastChild.setAttribute('aria-expanded', 'true'); }   // le lien s'affiche dans ce panneau
     });

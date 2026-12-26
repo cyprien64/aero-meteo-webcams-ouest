@@ -150,5 +150,10 @@
   console.assert((() => { const V = (blk) => ({ infos: `Location :1 -\n${blk}\nATS :2 -` }), d = (h) => new Date(`2026-11-25T${h}:00Z`), J = V('LUN-VEN : 0700-1700.');
     return horairesFiche(J, d('10')) === null && horairesFiche(J, d('20')).mot === 'Hors horaires du service' && horairesFiche(V('H24'), d('20')) === null && horairesFiche(V('NIL'), d('20')) === null && horairesFiche(V('Voir NOTAM'), d('10')).mot === 'Horaires du service non lus' && horairesFiche(null, d('10')) === null; })(), 'horairesFiche');
 
-  window.AWW_outils = { isClosure, notamAt, isSummer, atsHours, hoursCheck, outsideHours, adwxHourly, fermetures, horairesFiche };
+  // SIGMET (sigmet.json) : phénomène et niveaux en français, pour l'alerte de route et pour la carte
+  const HZ = { TS: 'orages', ICE: 'givrage fort', TURB: 'turbulence forte', MTW: 'ondes orographiques fortes', VA: 'cendres volcaniques', TC: 'cyclone', DS: 'tempête de poussière', SS: 'tempête de sable', RDOACT: 'nuage radioactif' };
+  const sigmetWhat = (s) => `${HZ[s.hz] || s.hz}${s.q ? ` (${s.q})` : ''}`, sigmetLvl = (s) => `${s.base ? `de ${s.base} ft` : 'du sol'} à ${s.top ? `${s.top} ft` : 'un niveau non précisé'}`;
+  console.assert(sigmetWhat({ hz: 'TURB', q: 'SEV' }) === 'turbulence forte (SEV)' && sigmetWhat({ hz: 'XX' }) === 'XX' && sigmetLvl({ base: 0, top: 6000 }) === 'du sol à 6000 ft' && sigmetLvl({ base: 2000 }) === 'de 2000 ft à un niveau non précisé', 'sigmetWhat, sigmetLvl');
+
+  window.AWW_outils = { sigmetWhat, sigmetLvl, isClosure, notamAt, isSummer, atsHours, hoursCheck, outsideHours, adwxHourly, fermetures, horairesFiche };
 })();

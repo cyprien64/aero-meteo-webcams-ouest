@@ -1,7 +1,7 @@
 (function () {
   const A = window.AWW, K = window.AWW_kit;
   if (!A || !K || !A.L) return;
-  const { esc } = A, { el } = K, NM = 3440.065, CLE = 'apres.vols';
+  const { esc } = A, { el } = K, NM = 3440.065, CLE = 'apres.vols', GPX_NS = 'http://www.topografix.com/GPX/1/1';
   const fini = Number.isFinite, $ = (s, r) => r.querySelector(s);
 
   const coord = (p) => Array.isArray(p) && p[0] != null && p[0] !== '' && p[1] != null && p[1] !== '' && fini(+p[0]) && fini(+p[1]) && Math.abs(+p[0]) <= 90 && Math.abs(+p[1]) <= 180;
@@ -52,7 +52,6 @@
   };
   const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
   const idVol = (v, a) => `v-${a.dep ?? a.pts[0]?.t ?? 0}-${a.pts[a.pts.length - 1]?.t ?? 0}-${hash(JSON.stringify([v.route || [], v.trace || []]))}`;
-  const xml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
   function lireVols() {
     let raw;
     try { raw = window.localStorage.getItem('aww.' + CLE); } catch { throw new Error('Lecture impossible : vérifie le stockage de cet appareil.'); }
@@ -193,7 +192,7 @@
       if (s.length) segs.push(s);
       if (!calc.pts.length) { statut('Aucune position GPS à exporter.'); return; }
       const trk = segs.map((g) => `<trkseg>${g.map((p) => `<trkpt lat="${p.la}" lon="${p.lo}">${p.alt == null ? '' : `<ele>${(p.alt * .3048).toFixed(2)}</ele>`}<time>${new Date(p.t).toISOString()}</time></trkpt>`).join('')}</trkseg>`).join('');
-      const gpx = `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Aéro Météo" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>Trace du vol</name></metadata><trk><name>Vol enregistré</name>${trk}</trk></gpx>`;
+      const gpx = `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Aéro Météo" xmlns="${GPX_NS}"><metadata><name>Trace du vol</name></metadata><trk><name>Vol enregistré</name>${trk}</trk></gpx>`;
       const url = URL.createObjectURL(new Blob([gpx], { type: 'application/gpx+xml;charset=utf-8' })), a = el('a');
       a.href = url; a.download = 'trace-vol.gpx'; a.hidden = true; racine.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); statut('Trace exportée au format GPX.');
     }

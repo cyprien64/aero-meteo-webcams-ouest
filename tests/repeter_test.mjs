@@ -29,6 +29,7 @@ async function prepare(br, o, tuiles = true, vent = true) {
   // prévision publiée des terrains (absente du dépôt) : fabriquée, beau temps et vent d'ouest, trois jours à partir du jour du vol
   await ctx.route('**/data/live/runways.json*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: { LFBZ: [{ id: '09/27', h: [89, 269], l: 2250, w: 45, s: 'ASP', closed: false }] } }) }));   // absent du dépôt aussi
   if (vent) await ctx.route('**/data/live/adwx.json*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(ADWX) }));
+  await ctx.addInitScript(() => { if (navigator.serviceWorker) navigator.serviceWorker.register = () => new Promise(() => {}); });   // hors ligne coupé : sinon la mise à jour des 30 min simulées appelle un objet vide
   await ctx.addInitScript(() => { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.newsSeen', '999'); });
   await ctx.clock.install({ time: new Date(CLOCK) });
   const p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && /écran|Assertion|à blanc|survol|séjour/.test(m.text())) errs.push(m.text()); });

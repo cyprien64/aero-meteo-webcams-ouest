@@ -223,7 +223,7 @@
     repris.forEach((x) => { x.hidden = true; });   // leurs mots sont dans le nouveau verdict ; ce que le site ajoute ensuite (comparaison des routes, VAC absentes) reste visible au-dessus
     const rv = el('button', 'btn r-revoir', 'Revenir au résultat'); rv.type = 'button';   // pendant « Modifier » : le dernier résultat, sans recalcul
     rv.addEventListener('click', () => { $('#pf-formwrap').hidden = true; $('#pf-sumbar').hidden = false; });
-    out.append(rv, r); montre(0); new ResizeObserver(dessine).observe(r);
+    out.append(rv, r); montre(0); new ResizeObserver(() => requestAnimationFrame(dessine)).observe(r);
     const d = $('#detail'); d.classList.add('aww-ciel'); d.dataset.ciel = ciel.sky === 'nuages' ? 'peu-nuageux' : ciel.sky;
     vivant = true;
     document.dispatchEvent(new CustomEvent('aww-route', { detail: trip.map((b) => b.pts) }));   // étiquettes de terrain hors de la route (shell.js)

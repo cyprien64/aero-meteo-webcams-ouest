@@ -187,7 +187,7 @@
   const glisse = () => { suivi = false; $('[data-a="centre"]').hidden = false; };
   const reveil = () => { if (document.hidden) { sauve(true); return; } allume(); ecoute(); affiche(); };   // Safari coupe la position et la veille quand la page passe derrière
   const allume = () => { if (navigator.wakeLock) navigator.wakeLock.request('screen').then((w) => { if (S.on) veille = w; else w.release(); }).catch(() => {}); };
-  const taille = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { if (!box || !S.on) return; const b = $('.v-bas').getBoundingClientRect(), cote = b.width < innerWidth * .9; document.body.style.setProperty('--v-bas', cote ? '0px' : `${Math.round(b.height)}px`); document.body.style.setProperty('--v-cote', cote ? `${Math.round(b.width)}px` : '0px'); map.invalidateSize({ animate: false }); });
+  const taille = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => requestAnimationFrame(() => { if (!box || !S.on) return; const b = $('.v-bas').getBoundingClientRect(), cote = b.width < innerWidth * .9; document.body.style.setProperty('--v-bas', cote ? '0px' : `${Math.round(b.height)}px`); document.body.style.setProperty('--v-cote', cote ? `${Math.round(b.width)}px` : '0px'); map.invalidateSize({ animate: false }); }));
 
   function partir(route, reprise) {
     if (!sim && !navigator.geolocation) { alert('Position non disponible sur cet appareil.'); return; }

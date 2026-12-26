@@ -79,7 +79,7 @@ jobs:
 
       - name: Préparation du site
         run: |
-          mkdir _site && cp -r index.html map.html guide.html guide *.js *.css *.json app.webmanifest icons lib data redesign _site/
+          mkdir _site && cp -r index.html map.html guide.html suivi.html guide *.js *.css *.json app.webmanifest icons lib data redesign _site/
           python3 claude-app/build.py
           (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock "playwright@$PW")
 
@@ -113,7 +113,7 @@ jobs:
 
       - name: Préparation du site
         run: |
-          mkdir _site && cp -r index.html map.html guide.html guide *.js *.css *.json app.webmanifest icons lib data redesign _site/
+          mkdir _site && cp -r index.html map.html guide.html suivi.html guide *.js *.css *.json app.webmanifest icons lib data redesign _site/
           python3 claude-app/build.py
           (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock "playwright@$PW")
 

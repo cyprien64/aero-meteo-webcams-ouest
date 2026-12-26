@@ -5,7 +5,7 @@
   const A = window.AWW, PV = A && A.prep;
   if (!PV) return;
   const { map } = A;
-  const { $, callPoints, esc, glideGaps, hhmm, inPoly, omFetch, parseAlt, pnrEtp, polyRouteDist, rad, routePosAt, store, sunTimes, turnBacks, utc, WXCOL, WXTXT } = PV;
+  const { $, callPoints, esc, glideGaps, hhmm, inPoly, omFetch, parseAlt, pnrEtp, polyRouteDist, rad, routePosAt, store, sunTimes, turnBacks, utc, WXCOL, WXTXT, wxDays } = PV;
 
   // ================================================================== coupe verticale
   // couleurs des espaces par classe, proches des cartes OACI / applications de navigation
@@ -241,7 +241,7 @@
     const total = b.totDist, n = Math.min(24, Math.max(8, Math.round(total / 8)));
     const cols = [];
     for (let k = 0; k <= n; k++) cols.push({ along: total * k / n, ...routePosAt(b, total * k / n) });
-    const days = [...new Set(cols.map((c) => c.at.toISOString().slice(0, 10)))].sort();
+    const days = wxDays(cols.map((c) => c.at));
     const vars = GLV.flatMap((l) => ['temperature', 'relative_humidity', 'cloud_cover', 'wind_speed', 'wind_direction', 'geopotential_height'].map((v) => `${v}_${l}hPa`));
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${cols.map((c) => c.p[0].toFixed(3)).join(',')}&longitude=${cols.map((c) => c.p[1].toFixed(3)).join(',')}`
       + `&hourly=${vars.join(',')},freezing_level_height,precipitation,cape,weather_code`

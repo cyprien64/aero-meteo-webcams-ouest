@@ -5,7 +5,7 @@
   const A = window.AWW, PV = A && A.prep;
   if (!PV) return;
   const {
-    adH, adNear, destPt, esc, hhmm, legMinutes, metnoAt, omFetch, rad, roundHour, tafGroups, TAXI_L, utc,
+    adH, adNear, destPt, esc, hhmm, legMinutes, metnoAt, omFetch, rad, roundHour, tafGroups, TAXI_L, utc, wxDays,
   } = PV;
 
   // ================================================================== météo le long de la route
@@ -83,7 +83,7 @@
   async function modelConfidence(wpts, ft = 2500) {
     const n = Math.min(8, wpts.length), S = Array.from({ length: n }, (_, i) => wpts[Math.round(i * (wpts.length - 1) / Math.max(1, n - 1))]);
     // niveau de pression commun aux 4 modèles (ECMWF n'a pas 975, 950, 900 ni 800 hPa : à vérifier sur Open-Meteo)
-    const days = [...new Set(S.map((x) => x.at.toISOString().slice(0, 10)))].sort(), M = Object.keys(MODELS), lv = A.PLEVELS.filter(([p]) => [1000, 925, 850, 700].includes(p)).reduce((a, l) => (Math.abs(l[1] - ft) < Math.abs(a[1] - ft) ? l : a))[0];
+    const days = wxDays(S.map((x) => x.at)), M = Object.keys(MODELS), lv = A.PLEVELS.filter(([p]) => [1000, 925, 850, 700].includes(p)).reduce((a, l) => (Math.abs(l[1] - ft) < Math.abs(a[1] - ft) ? l : a))[0];
     let d = await omFetch(`https://api.open-meteo.com/v1/forecast?latitude=${S.map((x) => x.p[0].toFixed(3)).join(',')}&longitude=${S.map((x) => x.p[1].toFixed(3)).join(',')}`
       + `&hourly=temperature_2m,dew_point_2m,cloud_cover_low,wind_speed_10m,visibility,precipitation,wind_speed_${lv}hPa,wind_direction_${lv}hPa&models=${M.join(',')}&wind_speed_unit=kn&timezone=UTC&start_date=${days[0]}&end_date=${days[days.length - 1]}`);
     if (!Array.isArray(d)) d = [d];
@@ -110,7 +110,7 @@
     const r = ensStats([[ok, ok], [ok, bas], [vent, ok], [ok, ok]]); return r.n === 4 && r.ceil === 75 && r.gust === 75 && r.both === 50 && r.pts.join() === '100,75'; })(), 'ensStats');
   async function ensembleProb(wpts) {
     const n = Math.min(6, wpts.length), S = Array.from({ length: n }, (_, i) => wpts[Math.round(i * (wpts.length - 1) / Math.max(1, n - 1))]);
-    const days = [...new Set(S.map((x) => x.at.toISOString().slice(0, 10)))].sort();
+    const days = wxDays(S.map((x) => x.at));
     let d = await omFetch(`https://ensemble-api.open-meteo.com/v1/ensemble?latitude=${S.map((x) => x.p[0].toFixed(2)).join(',')}&longitude=${S.map((x) => x.p[1].toFixed(2)).join(',')}`
       + `&hourly=temperature_2m,dew_point_2m,cloud_cover_low,wind_gusts_10m&models=ecmwf_ifs025&wind_speed_unit=kn&timezone=UTC&start_date=${days[0]}&end_date=${days[days.length - 1]}`);
     if (!Array.isArray(d)) d = [d];
@@ -220,7 +220,7 @@
     add(b0.f.dep, b0.f.dep, ap(b0.f.dep), 'dep');
     trip.forEach((b) => { [1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6].forEach((k) => add(`R${b.stage}-${k}`, `route ${b.f.dep}→${b.f.arr}`, routePosAt(b, b.totDist * k).p, 'route')); add(b.f.arr, b.f.arr, ap(b.f.arr), 'arr'); if (b.f.alt) add(b.f.alt, b.f.alt, ap(b.f.alt), 'alt'); });
     trip.forEach((b) => PV.diversions(b).forEach((x) => x.list.slice(0, 4).forEach((t) => add(t.a.icao, t.a.icao, [+t.a.la, +t.a.lo], 'div'))));
-    const P = pts.slice(0, 40), days = [...new Set([b0.depT, trip[trip.length - 1].eta].map((d) => d.toISOString().slice(0, 10)))].sort();
+    const P = pts.slice(0, 40), days = [...new Set([b0.depT.toISOString().slice(0, 10), ...wxDays([trip[trip.length - 1].eta])])].sort();
     // terrains : prévision publiée (adwx.json) si elle couvre la journée ; seuls les points de route (et terrains non couverts) vont à Open-Meteo
     const dayEnd = Date.parse(days[days.length - 1] + 'T23:00Z'), dayStart = Date.parse(days[0] + 'T00:00Z');
     P.forEach((x) => { if (x.kind !== 'route') { const h = adH(x.id, Math.max(dayStart, Date.now() - 36e5), Math.min(dayEnd, Date.now() + 60 * 36e5)); if (h) { x.h = h; x.elev = +((A.aptByIcao[x.id] || {}).elev) || 0; } } });

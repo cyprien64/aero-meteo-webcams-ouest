@@ -6,7 +6,7 @@
   if (!PV) return;
   const {
     bearing, deg, destPt, distNm, esc, ETAT, hhmm, inPoly, inPolyXY, isClosure, lvl, omFetch, parseAlt, rad, resolvePt, roundHour, routeDist, runwayFor,
-    utc, vacAt, what,
+    utc, vacAt, what, wxDays,
   } = PV;
 
   // ================================================================== sécurité : minima VFR, frontière, zones particulières, givrage
@@ -188,7 +188,7 @@
   }
   // ---------- poussières / brume sèche : épaisseur optique des aérosols (AOD 550 nm) et poussières au sol, Open-Meteo qualité de l'air (prévision 5 jours)
   async function airQuality(P) {
-    const days = [...new Set(P.map((x) => x.at.toISOString().slice(0, 10)))].sort();
+    const days = wxDays(P.map((x) => x.at));
     let d = await omFetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${P.map((x) => x.p[0].toFixed(2)).join(',')}&longitude=${P.map((x) => x.p[1].toFixed(2)).join(',')}`
       + `&hourly=dust,aerosol_optical_depth&timezone=UTC&start_date=${days[0]}&end_date=${days[days.length - 1]}`);
     if (!Array.isArray(d)) d = [d];

@@ -462,10 +462,13 @@
   }
   const WLV = [1000, 975, 950, 925, 900, 850, 800, 700, 600];
   const roundHour = (d) => new Date(Math.round(d.getTime() / 36e5) * 36e5).toISOString().slice(0, 13) + ':00';
+  // jours à demander au service météo pour lire ces heures rondes : 23:40Z se lit à 00:00 le lendemain
+  const wxDays = (ts) => [...new Set(ts.map((t) => roundHour(t).slice(0, 10)))].sort();
+  console.assert(wxDays([new Date('2026-12-31T23:40Z'), new Date('2026-12-31T23:20Z')]).join() === '2026-12-31,2027-01-01', 'wxDays');
   // Vent à l'altitude exacte (interpolé entre les niveaux de pression encadrants, via leur géopotentiel)
   // et à l'heure de passage de chaque point.
   async function windsAloft(points, ft, times) {
-    const days = [...new Set(times.map((t) => t.toISOString().slice(0, 10)))].sort();
+    const days = wxDays(times);
     const vars = WLV.flatMap((l) => [`wind_speed_${l}hPa`, `wind_direction_${l}hPa`, `temperature_${l}hPa`, `geopotential_height_${l}hPa`]);
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${points.map((p) => p[0].toFixed(3)).join(',')}`
       + `&longitude=${points.map((p) => p[1].toFixed(3)).join(',')}`
@@ -493,7 +496,7 @@
   async function surfaceForecast(list) {
     const H = list.map(([id, t]) => adH(id, t));
     if (H.every(Boolean)) return list.map(([, t], i) => { const h = H[i], k = h.time.indexOf(roundHour(t)); return { temp: h.temperature_2m[k], wdir: h.wind_direction_10m[k], wspd: h.wind_speed_10m[k], gust: h.wind_gusts_10m[k] }; });
-    const ap = list.map(([id]) => A.aptByIcao[id]), days = list.map(([, t]) => t.toISOString().slice(0, 10)).sort();
+    const ap = list.map(([id]) => A.aptByIcao[id]), days = wxDays(list.map(([, t]) => t));
     let d = await omFetch(`https://api.open-meteo.com/v1/forecast?latitude=${ap.map((a) => (+a.la).toFixed(3)).join(',')}&longitude=${ap.map((a) => (+a.lo).toFixed(3)).join(',')}`
       + `&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn&timezone=UTC&start_date=${days[0]}&end_date=${days[days.length - 1]}`);
     if (!Array.isArray(d)) d = [d];
@@ -2129,6 +2132,6 @@
     massBalance, metnoAt, mountainHtml, mountainOf, needLibs, nightAlerts, nightAt, nightInfo, notamAt, OM_TTL, omCache, omFetch, omSeen, openForm,
     outsideHours, pad, parseAlt, perfDist, pobOf, polyRouteDist, r3, rad, readForm, recentAlerts, regFt, regimeFor, resolvePt, roundHour, routeDist,
     routeText, run, runwayFor, rwyLength, semiCircular, semiOk, showForm, slotOverlap, store, sunTimes, tafAt, tafGroups, TAXI_L, tokenOf, tripSummary,
-    TYPES, tzMismatch, tzWarn, utc, vacAt, waveRisk, what, windsAloft, zoneStatus,
+    TYPES, tzMismatch, tzWarn, utc, vacAt, waveRisk, what, windsAloft, wxDays, zoneStatus,
   });
 })();

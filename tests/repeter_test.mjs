@@ -1,11 +1,11 @@
 // « Répéter ce vol » (vol à blanc, examinateur, survol 3D, retour un autre jour) et les autres écrans branchés, sur une vraie préparation LFBP → LFBZ, sans réseau extérieur (Open-Meteo répond 429, tuiles d'altitude fabriquées).
-// Usage : node tests/repeter_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=blanc,examen,survol,sejour,ecrans,tutos ; TUTOS=vol,meteo… ; SHOT=<préfixe> pour garder des captures ; RELIEF=vrai : vraies tuiles d'altitude, pour regarder l'image.
+// Usage : node tests/repeter_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=blanc,examen,survol,sejour,ecrans,tutos,minuit ; TUTOS=vol,meteo… ; SHOT=<préfixe> pour garder des captures ; RELIEF=vrai : vraies tuiles d'altitude, pour regarder l'image.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { deflateSync } from 'node:zlib';
 import { extname, join, normalize } from 'node:path';
 process.env.TZ = 'UTC';
-const ROOT = process.argv[2] || '.', PORT = +(process.argv[3] || 8797), SHOT = process.env.SHOT, SEUL = (process.env.SEUL || 'blanc,examen,survol,sejour,ecrans,tutos').split(',');
+const ROOT = process.argv[2] || '.', PORT = +(process.argv[3] || 8797), SHOT = process.env.SHOT, SEUL = (process.env.SEUL || 'blanc,examen,survol,sejour,ecrans,tutos,minuit').split(',');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const server = createServer(async (q, r) => { const p = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
   try { const b = await readFile(join(ROOT, p.endsWith('/') ? p + 'index.html' : p)); r.writeHead(200, { 'Content-Type': TYPES[extname(p)] || 'application/octet-stream' }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(PORT);
@@ -20,9 +20,10 @@ const TUILE = (() => { const raw = Buffer.alloc(256 * 769); for (let y = 0; y < 
 
 const PREV = { temperature_2m: 12, dew_point_2m: 4, cloud_cover_low: 10, visibility_hm: 240, precipitation: 0, weather_code: 1, wind_speed_10m: 7, wind_direction_10m: 260, wind_gusts_10m: 12, wind_speed_180m: 11, wind_direction_180m: 265, cape: 0, wind_speed_925hPa: 12, wind_direction_925hPa: 270, wind_speed_850hPa: 16, wind_direction_850hPa: 275, wind_speed_700hPa: 24, wind_direction_700hPa: 280 };
 const ADWX = { generated: CLOCK, source: 'Prévision fabriquée pour le test', start: `${VOL.time.slice(0, 10)}T00:00`, vars: Object.keys(PREV), data: Object.fromEntries(['LFBP', 'LFBT', 'LFBZ'].map((k) => [k, Object.values(PREV).map((v) => Array(72).fill(v))])) };
-async function prepare(br, o, tuiles = true, vent = true) {
+async function prepare(br, o, tuiles = true, vent = true, vol = VOL, om = null) {
   const ctx = await br.newContext({ serviceWorkers: 'block', locale: 'fr-FR', timezoneId: 'UTC', ...o }); ctx.setDefaultTimeout(20000); const dehors = [];
   await ctx.route((u) => !u.href.startsWith(`http://localhost:${PORT}/`), (r) => { const u = r.request().url();
+    if (om && /open-meteo\.com/.test(u)) return r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(om(new URL(u))) });
     if (/open-meteo\.com/.test(u)) return r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true}' });
     if (/elevation-tiles-prod/.test(u)) { dehors.push(u); if (process.env.RELIEF === 'vrai') return r.continue(); return tuiles ? r.fulfill({ contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: TUILE }) : r.abort(); }
     return r.abort(); });
@@ -33,7 +34,7 @@ async function prepare(br, o, tuiles = true, vent = true) {
   await ctx.addInitScript(() => { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.newsSeen', '999'); });
   await ctx.clock.install({ time: new Date(CLOCK) });
   const p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && /écran|Assertion|à blanc|survol|séjour/.test(m.text())) errs.push(m.text()); });
-  await p.goto(`http://localhost:${PORT}/map.html?skin=redesign#vol=${Buffer.from(JSON.stringify(VOL)).toString('base64url')}`);
+  await p.goto(`http://localhost:${PORT}/map.html?skin=redesign#vol=${Buffer.from(JSON.stringify(vol)).toString('base64url')}`);
   if (!await attend(p, () => !!document.querySelector('.r-haut [data-a="repeter"]'), 45000, 20000)) throw new Error('pas de résultat pour LFBP → LFBZ');
   return { ctx, p, errs, dehors };
 }
@@ -119,6 +120,22 @@ async function sejour(name, br, o, fmt) {
   if (errs.length) problems.push(`[${name} ${fmt}] séjour, erreurs JS : ${[...new Set(errs)].join(' | ')}`); await ctx.close();
 }
 
+// vol qui passe entre 23:30 et 24:00Z : l'heure ronde lue est 00:00 le lendemain, ce jour doit être demandé partout ; vent simulé 10 kt avant minuit, 20 kt après
+async function minuit(name, br, o, fmt) {
+  const dit = (ok, m) => { if (!ok) problems.push(`[${name} ${fmt}] minuit : ${m}`); }, J = VOL.time.slice(0, 10), J1 = new Date(Date.parse(J) + 864e5).toISOString().slice(0, 10), U = [];
+  const om = (u) => { const q = u.searchParams, n = (q.get('latitude') || '').split(',').length, a = q.get('start_date'), b = q.get('end_date'), time = []; if (a) U.push({ quoi: `${u.hostname.split('.')[0]} ${(q.get('hourly') || '').slice(0, 60)}`, mid: /cloud_cover_mid/.test(u.search), a, b });
+    for (let x = Date.parse(a); x < Date.parse(b) + 864e5; x += 36e5) time.push(new Date(x).toISOString().slice(0, 16));
+    const val = (v, t) => { const l = +(/_(\d+)hPa/.exec(v) || [])[1]; return /^geopotential/.test(v) ? Math.round(44331 * (1 - (l / 1013.25) ** .19)) : /^wind_speed|^wind_gusts/.test(v) ? (t < J1 ? 10 : 20) : /^wind_dir/.test(v) ? 270 : /^temperature/.test(v) ? 10 : /^dew/.test(v) ? 2 : /visibility/.test(v) ? 24000 : /humidity/.test(v) ? 40 : /freezing/.test(v) ? 2500 : 0; };
+    const suf = ['', ...(q.get('models') || '').split(',').filter(Boolean).map((m) => `_${m}`), ...(/^ensemble/.test(u.hostname) ? Array.from({ length: 20 }, (_, i) => `_member${String(i + 1).padStart(2, '0')}`) : [])];
+    const hourly = { time }; for (const v of (q.get('hourly') || '').split(',')) for (const x of suf) hourly[v + x] = time.map((t) => val(v, t)); return Array.from({ length: n }, () => ({ elevation: 100, hourly })); };
+  const { ctx, p, errs } = await prepare(br, o, true, false, { ...VOL, time: `${J}T23:15:00.000Z` }, om); await attend(p, () => false, 1500, 1000);
+  const eta = await p.evaluate(() => window.AWW_LASTTRIP[0].eta.toISOString()); dit(eta > `${J}T23:30` && eta < J1, `arrivée à ${eta} : le test ne prouve rien`);
+  const vols = U.filter((x) => x.a >= J && !x.mid), courts = vols.filter((x) => x.b < J1); dit(vols.length >= 6, `${vols.length} demandes seulement : ${vols.map((x) => x.quoi).join(' | ')}`); dit(!courts.length, `lendemain non demandé : ${courts.map((x) => x.quoi).join(' | ')}`);
+  const v = await p.evaluate(async (t) => (await window.AWW.prep.windsAloft([[43.4, -1]], 2500, [new Date(t)]))[0].spd, `${J}T23:40:00Z`); dit(Math.round(v) === 20, `vent à 23:40Z : ${v} kt au lieu de 20`);
+  if (process.env.SHOT) console.log('arrivée', eta, vols.map((x) => `${x.a} ${x.b} ${x.quoi}`).join('\n'));
+  if (errs.length) problems.push(`[${name} ${fmt}] minuit, erreurs JS : ${[...new Set(errs)].join(' | ')}`); await ctx.close();
+}
+
 // chaque écran branché s'ouvre depuis son bouton, se lit, et se ferme : pas de bouton mort
 async function ecrans(name, br, o, fmt) {
   const dit = (ok, m) => { if (!ok) problems.push(`[${name} ${fmt}] écrans : ${m}`); }, { ctx, p, errs } = await prepare(br, o), D = '.p-cadre:last-of-type';
@@ -161,7 +178,7 @@ async function tutos(name, br, o, fmt) {
   if (errs.length) problems.push(`[${name} ${fmt}] tutos, erreurs JS : ${[...new Set(errs)].join(' | ')}`); await ctx.close();
 }
 
-const JEUX = { blanc, examen, survol, sejour, ecrans, tutos }, FORMATS = [['iphone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'light' }], ['mac', { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' }]];
+const JEUX = { blanc, examen, survol, sejour, ecrans, tutos, minuit }, FORMATS = [['iphone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'light' }], ['mac', { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' }]];
 for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
   // 3D : le survol doit vraiment être dessiné. Carte graphique sur Mac, rendu logiciel sur le serveur de tests (très lent : une page à la fois, et jamais pour les autres écrans)
   const lance = (args) => pw[name].launch(name === 'chromium' ? { args, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) } : {});

@@ -1,0 +1,107 @@
+html[data-skin="redesign"] .aww-fiabilite {
+  box-sizing: border-box;
+  color: var(--aww-texte);
+  font: 15px/1.45 var(--aww-ff);
+  max-width: 720px;
+  padding: 12px;
+  width: 100%;
+}
+
+html[data-skin="redesign"] .fiab-carte {
+  background: var(--aww-panneau);
+  border-radius: var(--aww-r-panneau);
+  padding: clamp(18px, 5vw, 30px);
+}
+
+html[data-skin="redesign"] .fiab-terrain,
+html[data-skin="redesign"] .fiab-mode,
+html[data-skin="redesign"] .fiab-echeance p {
+  color: var(--aww-texte-2);
+}
+
+html[data-skin="redesign"] .fiab-terrain {
+  font-size: var(--aww-fs-2);
+  font-weight: 700;
+  letter-spacing: .07em;
+  margin: 0 0 8px;
+}
+
+html[data-skin="redesign"] .fiab-carte h2 {
+  font-size: clamp(22px, 5vw, 30px);
+  line-height: 1.15;
+  margin: 0 0 14px;
+}
+
+html[data-skin="redesign"] .fiab-resume {
+  font-size: var(--aww-fs-4);
+  margin: 0;
+}
+
+html[data-skin="redesign"] .fiab-recul {
+  background: var(--aww-panneau-2);
+  border-radius: var(--aww-r-1);
+  font-weight: 700;
+  margin: 14px 0;
+  padding: 10px 12px;
+}
+
+html[data-skin="redesign"] .fiab-echeances {
+  display: grid;
+  gap: 18px;
+  margin: 22px 0;
+}
+
+html[data-skin="redesign"] .fiab-ligne {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: space-between;
+}
+
+html[data-skin="redesign"] .fiab-ligne span,
+html[data-skin="redesign"] .fiab-echeance p {
+  font-size: var(--aww-fs-2);
+}
+
+html[data-skin="redesign"] .fiab-barre {
+  background: var(--aww-panneau-2);
+  border-radius: var(--aww-r-pilule);
+  display: flex;
+  height: 12px;
+  margin-top: 8px;
+  overflow: hidden;
+}
+
+html[data-skin="redesign"] .fiab-barre span {
+  height: 100%;
+}
+
+html[data-skin="redesign"] .fiab-juste {
+  background: var(--aww-ok-texte);
+}
+
+html[data-skin="redesign"] .fiab-optimiste {
+  background: var(--aww-attention);
+}
+
+html[data-skin="redesign"] .fiab-pessimiste {
+  background: var(--aww-stop);
+}
+
+html[data-skin="redesign"] .fiab-echeance p {
+  margin: 5px 0 0;
+}
+
+html[data-skin="redesign"] .fiab-mode {
+  font-size: var(--aww-fs-2);
+  margin: 20px 0 0;
+}
+
+html[data-skin="redesign"] .fiab-erreur {
+  background: var(--aww-panne-fond);
+  border-radius: var(--aww-r-1);
+  color: var(--aww-panne-texte);
+  margin: 14px 0 0;
+  padding: 12px;
+}

@@ -87,6 +87,10 @@ jobs:
         # LIVE_PARTIAL : data/live du dépôt, sans status.json ni vigilance.json (pas de collecte)
         run: docker run --rm --init --ipc=host -v "$PWD:/w" -w /w -e LIVE_PARTIAL=1 -e "SKIN=${{ matrix.skin }}" "mcr.microsoft.com/playwright:v$PW-noble" node tests/browser_test.mjs _site
 
+      - name: Mode en vol (vol simulé, Chrome et Safari / WebKit)
+        if: matrix.skin == 'redesign'
+        run: docker run --rm --init --ipc=host -v "$PWD:/w" -w /w "mcr.microsoft.com/playwright:v$PW-noble" node tests/envol_test.mjs _site
+
   # Refonte (#80) : l'ancien graphisme doit rester identique, image par image. Référence = dernier commit de main contenu dans la branche testée.
   # Séries comparées : la branche sans paramètre, avec ?skin=legacy, et le retour depuis le nouveau graphisme enregistré (retour…?skin=legacy).
   legacy-captures:

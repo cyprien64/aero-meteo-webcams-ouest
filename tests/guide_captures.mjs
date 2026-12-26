@@ -82,7 +82,8 @@ const VUES = {
   async ou() { const p = await ouvre(false); await clic(p, '#q-where'); await p.waitForSelector('#pf-out .aww-ou'); await p.att(3000); await p.prend('mac-ou'); await p.fin(); },
   async resultat() { const p = await resultat(false); await p.prend('mac-resultat'); await clic(p, '[data-a=plus]'); await p.att(700); await p.prend('mac-plus', '#aww-r-plus'); await clic(p, '[data-a=plus]'); await clic(p, '#detail-close'); await p.att(3500); await p.prend('mac-route'); await p.fin(); },
   async onglets() { const p = await resultat(false, 1300); for (const t of ['res', 'wx', 'sec', 'route', 'ad', 'radio']) { await clic(p, `[role=tab][data-tab=${t}]`); await p.att(1200); await p.prend(`mac-onglet-${t}`, '.tabwrap', 760); } await p.fin(); },
-  async resultattel() { const p = await resultat(true); await p.prend('tel-resultat'); await p.js(() => document.querySelector('#pf-gps-0').click()); await p.att(3500); await p.prend('tel-vol'); await p.fin(); },
+  async resultattel() { const p = await resultat(true); await p.prend('tel-resultat'); await p.js(() => { let i = 0; Object.defineProperty(navigator, 'geolocation', { value: { clearWatch() {}, watchPosition: (ok) => setInterval(() => { i++; ok({ timestamp: Date.now(), coords: { latitude: 43.41 + i * 7e-5, longitude: -.8 - i * 65e-5, heading: 277, speed: 52.5, altitude: 774, accuracy: 8, altitudeAccuracy: 10 } }); }, 1000) } }); });
+    await clic(p, '.r-haut [data-a=vol]'); await p.waitForSelector('#envol [data-a=route]'); await clic(p, '#envol [data-a=route]'); await p.att(6000); await p.prend('tel-vol'); await p.fin(); },
 };
 const noms = SEUL ? SEUL.split(',') : Object.keys(VUES);
 while (noms.length) await Promise.all(noms.splice(0, 3).map((n) => VUES[n]().catch((e) => { console.log(`${n} : ÉCHEC ${e.message.split('\n')[0]}`); process.exitCode = 1; })));   // trois pages à la fois

@@ -171,6 +171,7 @@
         <p class="r-note">Synthèse automatique : la décision reste celle du pilote (TEMSI, TAF, NOTAM du jour).</p></section>
       ${forts.length ? `<ul class="r-forts">${forts.map(li('r-att')).join('')}</ul>` : ''}
       ${nAl ? `<button type="button" class="r-alertes">${stop ? `<b class="r-rouge">⛔ ${stop}</b>` : ''}<b class="r-orange">⚠${stop ? ` ${nAl - stop}` : ''}</b><span>${nAl} alerte${nAl > 1 ? 's' : ''}${stop ? ` dont ${stop} bloquante${stop > 1 ? 's' : ''}` : ''}</span><i aria-hidden="true">›</i></button>` : ''}
+      <button type="button" class="r-alertes" data-a="vol"><b>En vol</b><span>GPS, alertes d'espace, carburant</span><i aria-hidden="true">›</i></button>
       ${trip.length > 1 ? `<div class="r-etapes" role="group" aria-label="Étapes">${trip.map((b, i) => { const s = al[i].filter((x) => /^⛔/.test(x)).length; return `<button type="button" data-et="${i}">${esc(b.f.dep)} → ${esc(b.f.arr)}<small>${s ? `⛔ ${s} · ` : ''}⚠ ${al[i].length - s}</small></button>`; }).join('')}</div>` : ''}`;
     r.append(haut);
     const blocs = trip.map((b, i) => {
@@ -209,6 +210,7 @@
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.a === 'veille') { const dit = (t) => { b.nextElementSibling.textContent = t; }, Ki = window.AWW_kit; (window.AWW_veille ? Promise.resolve() : Ki.lire('script', 'src', 'redesign/veille.js')).then(() => window.AWW_veille(b, dit)).catch((x) => { console.error('veille', x); dit('Non chargé : vérifie le réseau.'); }); return; }
       const p = b.closest('.r-etapes') && b.dataset.et; if (p) { montre(+p); return; }
+      if (b.dataset.a === 'vol') { window.AWW_kit.envol(); return; }   // redesign/envol.js, lu au premier appui
       if (b.matches('.r-alertes')) { blocs[n].sec.click(); blocs[n].ga.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
       const a = b.closest('.r-actions') && b.dataset.a; if (!a) return;
       if (a === 'plus') { plus.hidden = !plus.hidden; b.setAttribute('aria-expanded', String(!plus.hidden)); return; }
@@ -226,5 +228,5 @@
     mode();
   }
   // une panne de présentation ne doit jamais masquer un résultat calculé : il reste affiché comme dans l'ancien graphisme
-  window.AWW_resultat = (trip, out) => { try { range(trip, out); } catch (e) { console.error('écran Résultat', e); } };
+  window.AWW_resultat = (trip, out) => { try { A.store.set('envolRoute', PV.envol.volRoute(trip)); } catch (e) { console.error('mode en vol', e); } try { range(trip, out); } catch (e) { console.error('écran Résultat', e); } };
 })();

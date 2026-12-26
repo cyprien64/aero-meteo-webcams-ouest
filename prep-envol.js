@@ -5,11 +5,12 @@
   const A = window.AWW, PV = A && A.prep;
   if (!PV) return;
   const { map } = A;
-  const { bearing, cutSvg, distNm, esc, hhmm, isGrass, r3, routeDist, TAXI_L, utc, vacAt } = PV;
+  const { bearing, cutSvg, destPt, distNm, esc, hhmm, isGrass, parseAlt, r3, routeDist, TAXI_L, utc, vacAt } = PV;
 
   // ================================================================== mode en vol (10) : position GPS de la tablette sur la route
   let fm = null;
   function flightMode(trip) {
+    if (document.documentElement.dataset.skin === 'redesign' && window.AWW_kit && window.AWW_kit.envol) { window.AWW_kit.envol(); return; }   // nouveau graphisme : redesign/envol.js
     if (fm) { stopFlight(); return; }
     if (!navigator.geolocation) { alert('Géolocalisation non disponible sur cet appareil.'); return; }
     const box = document.createElement('div'); box.id = 'inflight'; box.innerHTML = '<div class="if-wait">📡 Recherche du GPS…</div>';
@@ -82,13 +83,7 @@
     if (!fm.prev || distNm(fm.prev.p, p) > 0.02) fm.prev = { p, t: pos.timestamp };
     fm.trail.addLatLng(p);
     // branche active : la plus proche (écart latéral), en privilégiant la suite logique
-    let best = null;
-    fm.legs.forEach((lg, k) => {
-      const r = routeDist(p, [lg.a, lg.b]);
-      const off = trk != null && !isNaN(trk) && gs > 30 ? Math.abs(((trk - lg.tc + 540) % 360) - 180) : 0;
-      const score = r.d + (off > 100 ? 8 : 0) + (fm.k != null && k < fm.k ? 3 : 0);
-      if (!best || score < best.score) best = { lg, k, d: r.d, along: Math.min(lg.dist, Math.max(0, r.along)), score };
-    });
+    const best = branche(fm.legs, p, trk, gs, fm.k);
     fm.k = best.k;
     if (gs != null && gs > 40 && !fm.t0[best.lg.brief.stage || 1]) fm.t0[best.lg.brief.stage || 1] = pos.timestamp;   // décollage détecté
     const lg = best.lg, rem = lg.dist - best.along;
@@ -128,5 +123,108 @@
     fm.box.classList.toggle('cockpit', !!fm.cockpit);
   }
 
-  Object.assign(PV, { flightMode });
+  // ================================================================== calculs du mode en vol du nouveau graphisme (redesign/envol.js) : fonctions pures
+  // branche active : la plus proche (écart latéral), en privilégiant la suite logique
+  function branche(legs, p, trk, gs, k0) {
+    let best = null;
+    legs.forEach((lg, k) => {
+      const r = routeDist(p, [lg.a, lg.b]);
+      const off = trk != null && !isNaN(trk) && gs > 30 ? Math.abs(((trk - lg.tc + 540) % 360) - 180) : 0;
+      const score = r.d + (off > 100 ? 8 : 0) + (k0 != null && k < k0 ? 3 : 0);
+      if (!best || score < best.score) best = { lg, k, d: r.d, along: Math.min(lg.dist, Math.max(0, r.along)), score };
+    });
+    return best;
+  }
+
+  // ce que le mode en vol garde d'une préparation (localStorage) : assez pour voler après un rechargement, sans réseau ni nouveau calcul
+  const volRoute = (trip) => trip.map((b, et) => ({ et, dep: b.f.dep, arr: b.f.arr, t: +b.depT, ff: b.f.ff, bord: b.loaded, montee: b.climb ? b.climb.fuel : TAXI_L, res: b.resFuel, resMin: b.resMin || +b.f.res,
+    deg: b.altLeg ? b.altLeg.fuel : 0, degA: b.altLeg ? b.altLeg.to : '', wx: b.wxRes ? b.wxRes.L : 0, vari: b.varKnown === false ? null : b.varDeg, sol: b.vprofile ? b.vprofile.profile.map((q) => [Math.round(q.along * 10) / 10, Math.round(q.ft)]) : [],
+    legs: b.legs.map((l) => ({ et, from: l.from, to: l.to, a: l.a, b: l.b, dist: l.dist, tc: l.tc, gs: l.gs })) }));
+
+  // position estimée sans GPS : dernière vitesse sol gardée, le long de la route si l'avion la suivait (moins de 2 NM et de 40°), sinon tout droit
+  function estime(legs, f, min) {
+    const d = f.gs * min / 60, lg = f.k != null && legs[f.k], r = lg && routeDist(f.p, [lg.a, lg.b]);
+    if (!r || r.d >= 2 || Math.abs(((f.trk - lg.tc + 540) % 360) - 180) >= 40) return { p: destPt(f.p, f.trk, d), trk: f.trk, k: f.k };
+    let k = f.k, x = r.along + d;
+    while (x > legs[k].dist && legs[k + 1] && legs[k + 1].et === legs[k].et) { x -= legs[k].dist; k++; }
+    return { p: destPt(legs[k].a, legs[k].tc, Math.min(x, legs[k].dist)), trk: legs[k].tc, k };   // jamais au-delà de l'arrivée
+  }
+  // reste jusqu'au prochain point et à l'arrivée de l'étape : vitesse sol réelle sur la branche en cours, vitesse prévue ensuite (le vent change avec le cap)
+  function reste(legs, k, p, gs) {
+    const l = legs[k], nm = distNm(p, l.b), min = nm / (gs > 30 ? gs : l.gs) * 60, R = legs.slice(k + 1).filter((x) => x.et === l.et);
+    return { nm, min, nmA: R.reduce((s, x) => s + x.dist, nm), minA: R.reduce((s, x) => s + x.dist / x.gs * 60, min) };
+  }
+  // carburant : L litres lus (ou prévus) il y a `min` minutes, trajet restant en minutes, plus : montée pas encore faite. Réserve et dégagement viennent de la préparation, jamais recalculés
+  function essence({ L, min, ff, trajet, res, autres = 0, plus = 0 }) {
+    const la = Math.max(0, L - ff * min / 60), arr = la - plus - ff * trajet / 60;
+    return { la, arr, auto: la / ff * 60, avantRes: Math.max(0, (la - res) / ff * 60), etat: arr < res ? 'stop' : arr < res + autres ? 'att' : 'ok' };
+  }
+  console.assert((() => {
+    const L = (from, to, a, b, et = 0) => ({ et, from, to, a, b, dist: distNm(a, b), tc: bearing(a, b), gs: 100 }), legs = [L('A', 'B', [44, 0], [44.5, 0]), L('B', 'C', [44.5, 0], [44.5, 1]), L('C', 'D', [44.5, 1], [44, 1], 1)];   // 30 NM au nord, 43 NM à l'est, puis une autre étape
+    const e1 = estime(legs, { p: [44.25, 0], trk: 2, gs: 120, k: 0 }, 5), e2 = estime(legs, { p: [44.25, 0], trk: 2, gs: 120, k: 0 }, 15), e3 = estime(legs, { p: [44.25, 0], trk: 90, gs: 60, k: 0 }, 10), e4 = estime(legs, { p: [44.25, 0], trk: 2, gs: 120, k: 0 }, 90);
+    const near = (x, y, m = .3) => Math.abs(x - y) < m, r = reste(legs, 0, [44.25, 0], 120);
+    return near(distNm([44.25, 0], e1.p), 10) && e1.k === 0 && e2.k === 1 && near(distNm([44.5, 0], e2.p), 15) && near(distNm([44.25, 0], e3.p), 10) && e3.p[1] > .2 && near(distNm(e4.p, [44.5, 1]), 0) && e4.k === 1
+      && near(r.min, 7.5) && near(r.nmA, 57.8, .5) && near(r.minA, 33.2, .5) && branche(legs, [44.5, .5], 91, 100, 0).k === 1 && estime([], { p: [44, 0], trk: 0, gs: 60, k: null }, 60).p[0] > 44.9; })(), 'estime / reste / branche');
+  console.assert((() => { const e = (o) => essence({ L: 60, min: 0, ff: 30, trajet: 60, res: 15, autres: 10, ...o }), a = e(), b = e({ min: 20 }), c = e({ min: 32 });
+    return a.arr === 30 && a.auto === 120 && a.avantRes === 90 && a.etat === 'ok' && b.la === 50 && b.arr === 20 && b.etat === 'att' && c.etat === 'stop' && e({ plus: 20 }).etat === 'stop' && e({ L: 0 }).auto === 0; })(), 'essence : réserve de la préparation');
+
+  // espaces surveillés : classes A à D, RMZ, TMZ, zones P / R / D, ZRT des SUP AIP en vigueur. rtba : créneaux du jour ; jour : AAAA-MM-JJ
+  const sousSol = (s) => /ASFC|AGL/i.test(s || ''), estFL = (s) => /FL ?\d/i.test(s || '');
+  function espaces(asp, zones, sup, rtba, jour) {
+    const L = [], add = (o, x) => { const lo = parseAlt(x.lower), up = parseAlt(x.upper); if (!x.poly || x.poly.length < 3 || lo > 12500) return;
+      const la = x.poly.map((q) => q[0]), ln = x.poly.map((q) => q[1]);   // limite illisible : comptée large, jamais ignorée
+      L.push({ ...o, poly: x.poly, lo: lo ?? 0, up: up ?? 99999, loS: x.lower || 'plancher à vérifier', upS: x.upper || 'plafond à vérifier', loSol: sousSol(x.lower), upSol: sousSol(x.upper), fl: [estFL(x.lower), estFL(x.upper)], bb: [Math.min(...la), Math.min(...ln), Math.max(...la), Math.max(...ln)] }); };
+    asp.forEach((x) => { const siv = x.kind === 'SIV'; if (siv || /^[A-D]$/.test(x.cls) || /^[RT]MZ$/.test(x.kind)) add({ nom: x.name, info: siv, freq: x.freq || '', call: x.call || '', etat: siv ? '' : /MZ$/.test(x.kind) ? (x.kind === 'RMZ' ? 'radio obligatoire' : 'transpondeur obligatoire') : `classe ${x.cls}`, fam: x.freq || x.name }, x); });
+    zones.forEach((z) => { const c = z.rtba && rtba[z.id.replace(/\s/g, '')], actif = z.type === 'P' || !!c;
+      add({ nom: z.id, long: z.name, freq: '', stop: actif, etat: z.type === 'P' ? 'interdite' : c ? `active ${c.join(', ')}Z (NOTAM)` : 'activité à vérifier', fam: (z.id.match(/^[PRD] ?\d+/) || [z.id])[0] }, z); });
+    sup.filter((s) => (!s.from || s.from <= jour) && (!s.to || s.to >= jour)).forEach((s) => (s.zones || []).forEach((z) => add({ nom: z.name, long: `SUP AIP ${s.num}`, freq: '', etat: 'ZRT, activité à vérifier', fam: z.name }, z)));
+    return L;
+  }
+  // l'altitude GPS n'est pas l'altitude au QNH : 500 ft de marge, 1000 ft pour une limite en niveau de vol, plus si le GPS se dit moins précis
+  const MARGE = 500, COTE = .5;   // COTE : NM de part et d'autre de la trajectoire
+  const dansPoly = (p, q) => { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][0] > p[0]) !== (q[j][0] > p[0]) && p[1] < (q[j][1] - q[i][1]) * (p[0] - q[i][0]) / (q[j][0] - q[i][0]) + q[i][1]) c = !c; return c; };
+  // espaces touchés par la trajectoire GPS prolongée tout droit pendant `mn` minutes. q : { p, trk, gs, alt (ft, null = inconnue), vs (ft/min), prec (ft) } ; sol(p) → { ft, sur }. Rend les espaces avec min (0 = dedans ou au bord)
+  function devant(E, q, sol, mn = 10) {
+    const pas = .2, n = Math.ceil(q.gs / 60 * mn / pas), pts = [], S = new Map();
+    for (let i = 0; i <= n; i++) { const c = destPt(q.p, q.trk, i * pas); pts.push([c, destPt(c, q.trk + 90, COTE), destPt(c, q.trk - 90, COTE)]); }
+    const la = pts.flat().map((x) => x[0]), ln = pts.flat().map((x) => x[1]), bb = [Math.min(...la), Math.min(...ln), Math.max(...la), Math.max(...ln)];
+    const solDe = (i) => { if (!S.has(i)) S.set(i, sol(pts[i][0]) || { ft: 0, sur: false }); return S.get(i); };
+    const haut = (e, i) => {
+      if (q.alt == null) return true;   // altitude inconnue : tous les espaces comptent
+      const futur = q.alt + (q.vs || 0) * Math.min(5, i * pas / q.gs * 60), m = (fl) => Math.max(MARGE, q.prec || 0) + (fl ? 500 : 0);
+      const lo = e.lo + (e.loSol && solDe(i).sur ? solDe(i).ft : 0), up = e.up + (e.upSol ? solDe(i).ft + (solDe(i).sur ? 0 : 2000) : 0);   // relief mal connu : 2000 ft de plus
+      return Math.max(q.alt, futur) + m(e.fl[0]) >= lo && Math.min(q.alt, futur) - m(e.fl[1]) <= up;
+    };
+    const out = [];
+    for (const e of E) {
+      if (e.bb[0] > bb[2] || e.bb[2] < bb[0] || e.bb[1] > bb[3] || e.bb[3] < bb[1]) continue;
+      const i = pts.findIndex((P, k) => P.some((x) => dansPoly(x, e.poly)) && haut(e, k));
+      if (i >= 0) out.push({ e, min: i * pas / q.gs * 60, dedans: i === 0 && dansPoly(pts[0][0], e.poly) });
+    }
+    return out.sort((x, y) => x.min - y.min || !!y.e.stop - !!x.e.stop);
+  }
+  // une alerte par espace : vu (nom → { t : dernière fois devant ou dedans, ok : lu par le pilote }) ; oublié après 15 min loin de l'espace.
+  // Rend l'espace à montrer en grand et s'il faut sonner. Pas de son pour un espace de même fréquence (ou même zone) que celui où l'avion est déjà
+  function alerte(D, vu, now, debut) {
+    for (const k of Object.keys(vu)) if (now - vu[k].t > 15 * 6e4) delete vu[k];
+    const ici = new Set(D.filter((x) => x.dedans && !x.e.info).map((x) => x.e.fam)); let son = false;
+    const A = D.filter((x) => !x.e.info && x.min <= 3);
+    A.forEach((x) => { const v = vu[x.e.nom]; if (!v) { vu[x.e.nom] = { t: now, ok: debut && x.dedans }; if (!(debut && x.dedans) && (x.dedans || !ici.has(x.e.fam))) son = true; } else v.t = now; });
+    const L = A.filter((x) => !vu[x.e.nom].ok);
+    return { une: L[0] || null, autres: L.length - 1, son };
+  }
+  console.assert((() => {
+    const carre = (la, lo, d = .1) => [[la - d, lo - d], [la - d, lo + d], [la + d, lo + d], [la + d, lo - d]], sol = () => ({ ft: 1000, sur: true });
+    const E = espaces([{ cls: 'D', name: 'TMA X', kind: 'TMA', lower: '3500FT AMSL', upper: 'FL065', freq: '120.000', poly: carre(44.3, 0) }, { cls: 'E', name: 'TMA E', kind: 'TMA', lower: 'GND', upper: 'FL 65', poly: carre(44.3, 0) }, { cls: 'G/E', name: 'SIV Y', kind: 'SIV', lower: 'GND', upper: 'FL 115', freq: '121.000', poly: carre(44, 0) }],
+      [{ id: 'R 31 A1', name: 'Z', type: 'R', lower: 'SFC', upper: '800ft ASFC', poly: carre(44.3, 0) }, { id: 'P 5', name: 'Z', type: 'P', lower: 'SFC', upper: '9000ft AMSL', poly: carre(44.3, 1) }, { id: 'R 9', name: 'Z', type: 'R', rtba: true, lower: 'SFC', upper: 'UNL', poly: carre(47, 0) }],
+      [{ num: '1/26', from: '2026-01-01', to: '2026-01-31', zones: [{ name: 'ZRT W', lower: 'SFC', upper: 'FL 50', poly: carre(44.3, 0) }] }], { R9: ['0900-1000'] }, '2026-06-01');
+    const v = (o) => devant(E, { p: [44, 0], trk: 0, gs: 120, alt: 4500, vs: 0, prec: 0, ...o }, sol).filter((x) => !x.e.info).map((x) => x.e.nom).join();
+    const d = devant(E, { p: [44, 0], trk: 0, gs: 120, alt: 4500 }, sol).find((x) => x.e.nom === 'TMA X');
+    return E.length === 5 && !E.some((x) => /inactive/.test(x.etat)) && /active 0900-1000Z/.test(E[4].etat) && E[3].stop && Math.abs(d.min - 6) < .2 && v() === 'TMA X' && v({ alt: 3100 }).includes('TMA X')
+      && !v({ alt: 2900 }).includes('TMA X') && v({ alt: 2900, vs: 500 }).includes('TMA X') && v({ alt: 2200 }) === 'R 31 A1' && v({ trk: 180 }) === '' && v({ alt: null }) === 'TMA X,R 31 A1' && v({ alt: 7400 }) === 'TMA X' && v({ alt: 7600 }) === ''; })(), 'devant : trajectoire, marge d\'altitude, classe E et SUP périmé ignorés');
+  console.assert((() => { const e = (nom, fam) => ({ nom, fam }), vu = {}, a = alerte([{ e: e('R 31 A1', 'R 31'), min: 2.8 }], vu, 0), b = alerte([{ e: e('R 31 A1', 'R 31'), min: 1 }], vu, 6e4); vu['R 31 A1'].ok = true;
+    const c = alerte([{ e: e('R 31 A1', 'R 31'), min: 0, dedans: true }, { e: e('R 31 A2', 'R 31'), min: 2 }], vu, 12e4), d = alerte([{ e: e('R 31 A1', 'R 31'), min: 2 }], vu, 20 * 6e4), z = {}, f = alerte([{ e: e('CTR', '1'), min: 0, dedans: true }], z, 0, true);
+    return a.son && a.une && !b.son && b.une && !c.son && c.une.e.nom === 'R 31 A2' && d.son && !f.son && !f.une && !alerte([{ e: e('X', 'x'), min: 4 }], {}, 0).une; })(), 'alerte : une seule sonnerie par espace, de nouveau après 15 min loin de lui');
+
+  Object.assign(PV, { flightMode, envol: { branche, volRoute, estime, reste, essence, espaces, devant, alerte } });
 })();

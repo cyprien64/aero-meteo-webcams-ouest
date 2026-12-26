@@ -16,7 +16,8 @@ const jourLocal = (t) => new Date(t - new Date(t).getTimezoneOffset() * 60000).t
 const decale = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return jourLocal(d.getTime()); };
 
 async function ecran(name, br, width, height) {
-  const ctx = await br.newContext({ viewport: { width, height }, locale: 'fr-FR' });
+  // waitForFunction de Playwright passe par eval, interdit sur le site ; la vraie sécurité est vérifiée dans repeter_test (« ecrans »)
+  const ctx = await br.newContext({ bypassCSP: true, viewport: { width, height }, locale: 'fr-FR' });
   await ctx.route('**/*', (route) => {
     const url = route.request().url();
     if (url.startsWith(`http://localhost:${PORT}/`)) return route.continue();

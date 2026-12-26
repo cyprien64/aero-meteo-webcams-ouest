@@ -1,11 +1,11 @@
-// « Répéter ce vol » (vol à blanc, examinateur, survol 3D) sur une vraie préparation LFBP → LFBZ, sans réseau extérieur (Open-Meteo répond 429, tuiles d'altitude fabriquées).
-// Usage : node tests/repeter_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=blanc,examen,survol ; SHOT=<préfixe> pour garder des captures ; RELIEF=vrai : vraies tuiles d'altitude, pour regarder l'image.
+// « Répéter ce vol » (vol à blanc, examinateur, survol 3D, retour un autre jour) et les autres écrans branchés, sur une vraie préparation LFBP → LFBZ, sans réseau extérieur (Open-Meteo répond 429, tuiles d'altitude fabriquées).
+// Usage : node tests/repeter_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=blanc,examen,survol,sejour,ecrans,tutos ; TUTOS=vol,meteo… ; SHOT=<préfixe> pour garder des captures ; RELIEF=vrai : vraies tuiles d'altitude, pour regarder l'image.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { deflateSync } from 'node:zlib';
 import { extname, join, normalize } from 'node:path';
 process.env.TZ = 'UTC';
-const ROOT = process.argv[2] || '.', PORT = +(process.argv[3] || 8797), SHOT = process.env.SHOT, SEUL = (process.env.SEUL || 'blanc,examen,survol').split(',');
+const ROOT = process.argv[2] || '.', PORT = +(process.argv[3] || 8797), SHOT = process.env.SHOT, SEUL = (process.env.SEUL || 'blanc,examen,survol,sejour,ecrans,tutos').split(',');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const server = createServer(async (q, r) => { const p = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
   try { const b = await readFile(join(ROOT, p.endsWith('/') ? p + 'index.html' : p)); r.writeHead(200, { 'Content-Type': TYPES[extname(p)] || 'application/octet-stream' }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(PORT);
@@ -24,9 +24,11 @@ async function prepare(br, o, tuiles = true) {
     if (/open-meteo\.com/.test(u)) return r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true}' });
     if (/elevation-tiles-prod/.test(u)) { dehors.push(u); if (process.env.RELIEF === 'vrai') return r.continue(); return tuiles ? r.fulfill({ contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: TUILE }) : r.abort(); }
     return r.abort(); });
+  // prévision publiée des terrains : l'exemple du dépôt est vieux, ses heures commencent ici le jour du vol
+  await ctx.route('**/data/live/adwx.json*', async (r) => { const j = JSON.parse(await readFile(join(ROOT, 'data/live/adwx.json'), 'utf8')); r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...j, generated: CLOCK, start: `${VOL.time.slice(0, 10)}T00:00` }) }); });
   await ctx.addInitScript(() => { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.newsSeen', '999'); });
   await ctx.clock.install({ time: new Date(CLOCK) });
-  const p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && /écran|Assertion|à blanc|survol/.test(m.text())) errs.push(m.text()); });
+  const p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && /écran|Assertion|à blanc|survol|séjour/.test(m.text())) errs.push(m.text()); });
   await p.goto(`http://localhost:${PORT}/map.html?skin=redesign#vol=${Buffer.from(JSON.stringify(VOL)).toString('base64url')}`);
   if (!await attend(p, () => !!document.querySelector('.r-haut [data-a="repeter"]'), 45000, 20000)) throw new Error('pas de résultat pour LFBP → LFBZ');
   return { ctx, p, errs, dehors };
@@ -102,10 +104,63 @@ async function survol(name, br, o, fmt) {
   }
 }
 
-const JEUX = { blanc, examen, survol }, FORMATS = [['iphone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'light' }], ['mac', { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' }]];
+async function sejour(name, br, o, fmt) {
+  const dit = (ok, m) => { if (!ok) problems.push(`[${name} ${fmt}] séjour : ${m}`); }, { ctx, p, errs } = await prepare(br, o);
+  await p.click('.r-haut [data-a="repeter"]'); await attend(p, () => !!document.querySelector('[data-va="sejour"]')); await p.click('[data-va="sejour"]');
+  dit(await attend(p, () => !!document.querySelector('.j-jours button'), 40000, 5000), `écran absent : ${await T(p, '.p-cadre:last-of-type')}`); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-sejour.png`, fullPage: false });
+  const n = await p.$$eval('.j-jours button', (B) => B.length), t = await T(p, '.p-cadre:last-of-type'); dit(n >= 1 && !/undefined|NaN|null/.test(t), `${n} jours : ${t.slice(0, 300)}`); dit(/prévisions du site \(3 jours\)/.test(t), 'secours non dit');
+  dit(/Biarritz.* → Pau/.test(t), 'sens du retour'); dit(!(await tailles(p, '.p-cadre:last-of-type')).length, `boutons : ${await tailles(p, '.p-cadre:last-of-type')}`);
+  for (let i = 0; i < n; i++) { await p.click(`.j-jours [data-k="${i}"]`); dit(await p.$eval(`.j-jours [data-k="${i}"]`, (b) => b.getAttribute('aria-pressed')) === 'true', 'jour non choisi'); if (await p.$('[data-j="prep"]')) break; }
+  if (await p.$('[data-j="prep"]')) { await p.click('[data-j="prep"]'); dit(await attend(p, () => !document.querySelector('.p-cadre') && (document.querySelector('#pf-dep') || {}).value === 'LFBZ' && document.querySelector('#pf-arr').value === 'LFBP'), 'le retour ne s\'ouvre pas dans Préparer'); }
+  if (errs.length) problems.push(`[${name} ${fmt}] séjour, erreurs JS : ${[...new Set(errs)].join(' | ')}`); await ctx.close();
+}
+
+// chaque écran branché s'ouvre depuis son bouton, se lit, et se ferme : pas de bouton mort
+async function ecrans(name, br, o, fmt) {
+  const dit = (ok, m) => { if (!ok) problems.push(`[${name} ${fmt}] écrans : ${m}`); }, { ctx, p, errs } = await prepare(br, o), D = '.p-cadre:last-of-type';
+  const vu = async (nom, sel, re) => { const ok = await attend(p, (s) => !!document.querySelector(s), 15000, 300, sel); await new Promise((r) => setTimeout(r, 300)); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-e-${nom}.png` }); const t = await T(p, await p.$(D) ? D : 'body'); dit(ok && re.test(t) && !/undefined|NaN/.test(t), `${nom} : ${t.slice(0, 250)}`); if (await p.$(D)) { const x = await tailles(p, D); dit(!x.length, `${nom}, boutons : ${x}`); } };
+  await p.click('.r-haut [data-a="repeter"]'); await attend(p, () => !!document.querySelector('[data-va="reco"]'));
+  const l = await p.getAttribute('.p-cadre a.p-choix', 'href'), m = JSON.parse(Buffer.from(l.split('#vol=')[1], 'base64url').toString()); dit(m.v === 1 && m.messages.length > 2 && m.messages.every((x) => x.phase && x.freq && x.texte && !/<|undefined/.test(x.texte)), `lien radio : ${JSON.stringify(m).slice(0, 300)}`);
+  await p.click('[data-va="reco"]'); await vu('reco', '.reco canvas', /09|27/); await p.keyboard.press('Escape');
+  await p.click('[data-va="ecoute"]'); await vu('ecoute', '.p-cadre:last-of-type .p-corps button', /Vol de/); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.evaluate(() => document.querySelectorAll('.p-cadre .p-fermer').forEach((b) => b.click()));
+  const ouvre = (n, x) => p.evaluate(([a, b]) => window.AWW_kit.ouvre(a, b), [n, x]);
+  await ouvre('modeles'); await vu('modeles', '.aww-modeles', /Pau.*Biarritz/); await p.keyboard.press('Escape');
+  await ouvre('fiabilite'); await vu('fiabilite', '.p-corps > *', /résultats|vérifi/); await p.keyboard.press('Escape');
+  const t0 = Date.parse(CLOCK) - 5 * 36e5, trace = Array.from({ length: 60 }, (_, i) => [t0 + i * 60000, 43.38 + i * .001, -.42 - i * .018, i < 3 || i > 57 ? 600 : 2500, i < 3 || i > 57 ? 5 : 100]);
+  await ouvre('apres', { trace, route: [{ dep: 'LFBP', arr: 'LFBZ', legs: [] }] }); await vu('apres', '.ap-stats', /Images du vol/);
+  await p.click('[data-i="photos"]'); await vu('photos', '.aww-photos', /Ajouter une photo/); await p.click('[data-i="souvenir"]'); await vu('souvenir', '.s-canvas', /Enregistrer/); await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
+  dit(!await p.$('.p-cadre'), 'un écran reste ouvert'); await ouvre('club'); await vu('club', '.aww-club, .club, [class*="club"]', /LFBP/); await p.keyboard.press('Escape');
+  if (errs.length) problems.push(`[${name} ${fmt}] écrans, erreurs JS : ${[...new Set(errs)].join(' | ')}`); await ctx.close();
+}
+
+// chaque tuto est suivi jusqu'au bout en touchant les vrais boutons : un bouton renommé, caché ou couvert par la bulle fait échouer le test
+async function tutos(name, br, o, fmt) {
+  const dit = (ok, m) => { if (!ok) problems.push(`[${name} ${fmt}] tutos : ${m}`); }, { ctx, p, errs } = await prepare(br, o); ctx.setDefaultTimeout(20000);
+  if (fmt === 'iphone') await p.click('#detail-close');   // sur téléphone, le résultat prend tout l'écran
+  await p.click('#aww-nav [data-rub="aide"]'); if (!await attend(p, () => !!document.querySelector('#aww-aide [data-a="tutos"]'), 15000, 500) && SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-aide-bloque.png` }); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-aide.png` }); await p.click('#aww-aide [data-a="tutos"]'); await attend(p, () => !!document.querySelector('[data-tuto]')); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-tutos.png` });
+  const ids = await p.$$eval('[data-tuto]', (B) => B.map((b) => b.dataset.tuto)), part = (process.env.TUTOS || ids.join()).split(',');
+  for (const id of ids.filter((x) => part.includes(x))) {
+    if (!await p.$(`[data-tuto="${id}"]`)) { await p.evaluate(() => window.AWW_kit.ouvre('tutos')); await attend(p, () => !!document.querySelector('[data-tuto]')); }
+    await p.click(`[data-tuto="${id}"]`); const vus = [];
+    for (let k = 0; k < 16; k++) {
+      const pret = await attend(p, () => { const r = document.querySelector('.t-rond'), b = document.querySelector('.t-bulle'); return !b || /C'est fait|Je ne vois pas/.test(b.innerText) || (r && !r.hidden); }, 45000, /Calculer|Chercher les/.test(vus[vus.length - 1]) ? 15000 : 1000), t = await T(p, '.t-bulle');
+      if (!pret || !t || /Je ne vois pas/.test(t)) { dit(false, `${id} bloqué après « ${vus.join(' › ').slice(-200)} » : ${t}`); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-tuto-${id}-bloque.png` }); break; }
+      if (/C'est fait/.test(t)) break; vus.push(t.slice(0, 70)); const ou = () => p.evaluate(() => document.querySelector('.t-rond').style.cssText); for (let a = '', b = await ou(), n = 0; a !== b && n < 12; n++) { a = b; await p.clock.runFor(600); b = await ou(); }   // l'écran finit de bouger if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-tuto-${id}${k}.png` });
+      const e = await p.evaluate(() => { const r = document.querySelector('.t-rond').getBoundingClientRect(), b = document.querySelector('.t-bulle').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + Math.min(r.height / 2, 60), couvre: r.height < innerHeight / 2 && Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 8 && Math.min(r.right, b.right) - Math.max(r.left, b.left) > 8, dehors: b.left < 0 || b.right > innerWidth + 1 || b.top < 0 || b.bottom > innerHeight + 1, moi: !!document.querySelector('[data-t="moi"]') }; });
+      dit(!e.couvre && !e.dehors, `${id}, bulle mal placée : ${t.slice(0, 80)}`);
+      if (e.moi) { await p.mouse.click(e.x, e.y); await p.clock.runFor(300);  if ((await T(p, '.t-bulle')) === t) { dit(false, `${id}, le bouton montré ne répond pas : ${t.slice(0, 90)}`); await p.click('[data-t="moi"]'); } }
+      else { const v = /départ : son/.test(t) ? ['#pf-dep', 'LFBP'] : /arrivée\./.test(t) && /Pareil/.test(t) ? ['#pf-arr', 'LFBZ'] : /par exemple Biarritz/.test(t) ? ['#search', 'Biarritz'] : null; if (v) await p.fill(v[0], v[1]); await p.click('[data-t="suite"]'); }
+    }
+    dit(await p.evaluate((x) => (JSON.parse(localStorage.getItem('aww.tutos')) || []).includes(x), id), `${id} pas fini`); if (await p.$('[data-t="stop"]')) await p.click('[data-t="stop"]'); dit(!await p.$('.t-bulle, .t-rond'), `${id} : la bulle reste`);
+    await p.evaluate(() => { document.querySelectorAll('.p-cadre .p-fermer').forEach((b) => b.click()); const f = document.querySelector('#envol [data-a="annuler"]'); if (f) f.click(); });
+  }
+  if (errs.length) problems.push(`[${name} ${fmt}] tutos, erreurs JS : ${[...new Set(errs)].join(' | ')}`); await ctx.close();
+}
+
+const JEUX = { blanc, examen, survol, sejour, ecrans, tutos }, FORMATS = [['iphone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'light' }], ['mac', { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' }]];
 for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
   const br = await pw[name].launch(name === 'chromium' ? { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) } : {});   // 3D logicielle : le survol doit vraiment être dessiné
-  await Promise.all(SEUL.filter((k) => JEUX[k]).flatMap((k) => FORMATS.map(async ([f, o]) => { try { await JEUX[k](name, br, o, f); } catch (e) { problems.push(`[${name} ${f}] ${k} interrompu : ${e.message.split('\n').slice(0, 3).join(' ')}`); } })));
+  await Promise.all(SEUL.filter((k) => JEUX[k]).flatMap((k) => FORMATS.map(async ([f, o]) => { try { await JEUX[k](name, br, o, f); } catch (e) { problems.push(`[${name} ${f}] ${k} interrompu : ${e.message.split('\n').slice(0, 9).join(' ')}`); } })));
   await br.close();
 }
 server.close();

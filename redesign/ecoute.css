@@ -1,0 +1,28 @@
+.aww-ecoute { position: fixed; inset: 0; z-index: 3100; box-sizing: border-box; overflow: auto; overscroll-behavior: contain; padding: 28px; color: var(--aww-texte); background: var(--aww-fond); font: 400 16px/1.45 var(--aww-ff); }
+.aww-ecoute *, .aww-ecoute *::before, .aww-ecoute *::after { box-sizing: border-box; }
+.ecoute-carte { width: min(100%, 900px); min-height: min(680px, calc(100vh - 56px)); margin: 0 auto; padding: clamp(20px, 5vw, 56px); display: flex; flex-direction: column; border-radius: var(--aww-r-panneau); background: var(--aww-panneau); }
+.ecoute-entete { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.ecoute-entete h2 { margin: 0; font-size: clamp(24px, 4vw, 36px); letter-spacing: -.03em; }
+.ecoute-surtitre { margin: 0 0 4px; color: var(--aww-texte-2); font-size: 13px; }
+.aww-ecoute .i-btn { min-height: var(--aww-cible); border: 0; border-radius: var(--aww-r-pilule); padding: 0 18px; color: var(--aww-action-barre); background: var(--aww-panneau-2); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.aww-ecoute .i-btn.i-pri { color: var(--aww-action-texte); background: var(--aww-action); }
+.aww-ecoute .i-btn:disabled { opacity: .48; cursor: default; }
+.aww-ecoute button:focus-visible, .aww-ecoute select:focus-visible { outline: 3px solid var(--aww-action); outline-offset: 3px; }
+.ecoute-compteur { margin: auto 0 12px; color: var(--aww-texte-2); font-size: 14px; }
+.ecoute-phrase { margin: 0; min-height: 3.2em; font-size: clamp(28px, 5vw, 48px); line-height: 1.2; font-weight: 600; overflow-wrap: anywhere; }
+.ecoute-statut { min-height: 1.5em; margin: 16px 0; color: var(--aww-texte-2); font-size: 14px; }
+.ecoute-commandes { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; }
+.ecoute-vitesse { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 22px 0 0; color: var(--aww-texte-2); }
+.ecoute-vitesse select { min-height: var(--aww-cible); padding: 0 36px 0 14px; border: 1px solid var(--aww-ligne); border-radius: var(--aww-r-pilule); color: var(--aww-texte); background: var(--aww-panneau-2); font: inherit; }
+.aww-ecoute .ecoute-note { margin: 22px 0 0; text-align: center; color: var(--aww-texte-2); }
+@media (max-width: 600px) {
+  .aww-ecoute { padding: 12px; }
+  .ecoute-carte { min-height: calc(100vh - 24px); padding: 22px 18px; border-radius: 22px; }
+  .ecoute-entete { align-items: flex-start; }
+  .ecoute-entete h2 { font-size: 26px; }
+  .ecoute-commandes { display: grid; grid-template-columns: 1fr 1fr; }
+  .ecoute-commandes [data-ecoute="lire"] { grid-column: 1 / -1; grid-row: 1; }
+  .ecoute-commandes .i-btn { padding: 0 10px; }
+  .ecoute-compteur { margin-top: auto; }
+}
+.ecoute-vitesse { white-space: nowrap; }

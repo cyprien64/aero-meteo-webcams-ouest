@@ -2091,7 +2091,7 @@
     get camStatus() { return camSt; },
     get vigilance() { return VIG; }, depOf: (la, lo) => (depAt(la, lo) || { properties: {} }).properties.n,
     showStack: (la, lo, t) => showStack(la, lo, t),
-    get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, loadNotamAd, rtbaToday, vacOf: (icao) => VACD[icao] || null, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,
+    get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, loadNotamAd, rtbaToday, vacOf: (icao) => VACD[icao] || null, loadMetarTaf, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,
     showPanel(title, html) { showList(title, html); },
     detailBody, detail, store, highlight,
     setPickOff(v) { pickOff = v; },

@@ -56,7 +56,8 @@ const attendreSauvegarde = (page) => page.waitForFunction(() => typeof window.AW
 
 async function run(browserName) {
   const browser = await pw[browserName].launch(browserName === 'chromium' && process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
-  const context = await browser.newContext({ acceptDownloads: true, serviceWorkers: 'block', locale: 'fr-FR' });
+  // waitForFunction de Playwright passe par eval, interdit sur le site ; la vraie sécurité est vérifiée dans repeter_test (« ecrans »)
+  const context = await browser.newContext({ bypassCSP: true, acceptDownloads: true, serviceWorkers: 'block', locale: 'fr-FR' });
   await context.route('**/*', (route) => {
     const url = new URL(route.request().url());
     if (/open-meteo/i.test(url.hostname)) return route.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true}' });

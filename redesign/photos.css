@@ -1,0 +1,38 @@
+.aww-photos { box-sizing: border-box; padding: 18px; color: var(--aww-texte); font: 400 15px/1.45 var(--aww-ff, system-ui, sans-serif); }
+.aww-photos *, .aww-photo-lightbox * { box-sizing: border-box; }
+.aww-photos h2 { margin: 0; font-size: 24px; }
+.aww-photos h3 { margin: 0 0 12px; font-size: 17px; }
+.aww-photos-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.aww-photos-warning { margin: 10px 0 16px; color: var(--aww-texte-2); }
+.aww-photos-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.aww-photos-card { min-width: 0; padding: 18px; border-radius: 24px; background: var(--aww-panneau); }
+.aww-photos-map { min-height: 260px; overflow: hidden; border-radius: 18px; background: var(--aww-panneau-2); color: var(--aww-texte-2); }
+.aww-photos-map .leaflet-control-zoom a { box-sizing: content-box; width: 44px !important; height: 44px !important; min-width: 44px; min-height: 44px; line-height: 44px; font-size: 24px; }
+.aww-photos .i-note { margin: 10px 0 0; color: var(--aww-texte-2); font-size: 13px; }
+.aww-photos-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+.aww-photo-thumb { min-width: 0; min-height: 44px; padding: 0; overflow: hidden; position: relative; border: 0; border-radius: 16px; background: var(--aww-panneau-2); color: var(--aww-texte); text-align: left; cursor: pointer; }
+.aww-photo-thumb img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.aww-photo-thumb span { position: absolute; top: 7px; left: 7px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--aww-panneau); color: var(--aww-texte); font-weight: 700; }
+.aww-photo-thumb small { display: block; min-height: 38px; padding: 7px; font-size: 12px; line-height: 1.25; }
+.aww-photos-delete-all { margin-top: 12px; }
+.aww-photos-status { min-height: 1.5em; margin: 10px 0 0; color: var(--aww-texte-2); }
+.aww-photo-marker { border: 2px solid var(--aww-panneau, #fff); border-radius: 50%; overflow: hidden; box-shadow: 0 1px 5px #0008; }
+.aww-photo-marker img { width: 100%; height: 100%; object-fit: cover; }
+.aww-photo-marker span { position: absolute; right: -2px; bottom: -2px; min-width: 20px; height: 20px; padding: 1px 4px; border-radius: 10px; background: var(--aww-action); color: var(--aww-action-texte); font-size: 12px; text-align: center; }
+.aww-photos :is(button, input):focus-visible, .aww-photo-lightbox :focus-visible { outline: 3px solid var(--aww-action); outline-offset: 3px; }
+.aww-photo-lightbox { position: fixed; z-index: 2000; inset: 0; display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; grid-template-rows: 1fr auto; align-items: center; gap: 12px; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); background: #080b12f2; color: #fff; }
+.aww-photo-lightbox figure { min-width: 0; min-height: 0; height: 100%; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.aww-photo-lightbox figure img { max-width: 100%; max-height: calc(100% - 34px); object-fit: contain; }
+.aww-photo-lightbox figcaption { text-align: center; }
+.aww-photo-lightbox .i-btn { width: 52px; min-height: 52px; padding: 0; border-radius: 50%; background: #242a36; color: #fff; font-size: 28px; }
+.aww-photo-lightbox .aww-photo-close { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 16px; }
+.aww-photo-lightbox .aww-photo-tools { grid-column: 1 / -1; display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
+.aww-photo-lightbox .aww-photo-tools .i-btn { width: auto; min-width: 120px; padding: 0 20px; font-size: 15px; }
+@media (max-width: 700px) {
+  .aww-photos { padding: 12px; }
+  .aww-photos-layout { grid-template-columns: minmax(0, 1fr); }
+  .aww-photos-card { padding: 14px; border-radius: 22px; }
+  .aww-photos-map { min-height: 220px; }
+  .aww-photo-lightbox { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 6px; padding-inline: 8px; }
+  .aww-photo-lightbox .i-btn { width: 44px; min-height: 44px; }
+}

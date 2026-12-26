@@ -43,7 +43,7 @@
       return `<div class="i-al">${ico('verifier')}<h3>Aucune sauvegarde sur cet appareil</h3></div><p>Gardé seulement sur cet appareil. Safari l'efface après 7 jours sans visite, sauf si le site est ajouté à l'écran d'accueil.</p>${bt('sauver', 'Sauvegarder mes données').replace('i-btn', 'i-btn i-pri')}`;
     },
     outils() {
-      return `<h3>Mes outils</h3><div class="i-actes">${bt('ouvre', 'Mes check-lists', 'data-id="listes"')}${bt('ouvre', 'Mes vols enregistrés', 'data-id="vols"')}${bt('ouvre', 'Mes terrains', 'data-id="terrains"')}</div>`;
+      return `<h3>Mes outils</h3><div class="i-actes">${bt('ouvre', 'Vols modèles', 'data-id="modeles"')}${bt('ouvre', 'Mes check-lists', 'data-id="listes"')}${bt('ouvre', 'Mes vols enregistrés', 'data-id="vols"')}${bt('ouvre', 'Mes terrains', 'data-id="terrains"')}${bt('ouvre', 'Écran du club', 'data-id="club"')}</div>`;
     },
     vols() {
       const H = histoire(), n = 3;

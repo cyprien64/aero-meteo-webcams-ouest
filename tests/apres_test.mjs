@@ -32,7 +32,8 @@ function tour() {
 const attend = async (p, fn) => p.waitForFunction(fn, null, { timeout: 20000 });
 for (const width of [390, 1440]) {
   const browser = await pw.chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
-  const ctx = await browser.newContext({ viewport: { width, height: 900 }, locale: 'fr-FR', acceptDownloads: true });
+  // waitForFunction de Playwright passe par eval, interdit sur le site ; la vraie sécurité est vérifiée dans repeter_test (« ecrans »)
+  const ctx = await browser.newContext({ bypassCSP: true, viewport: { width, height: 900 }, locale: 'fr-FR', acceptDownloads: true });
   const page = await ctx.newPage(), errors = [], externes = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('request', (r) => { if (!r.url().startsWith(`http://localhost:${PORT}/`)) externes.push(r.url()); });

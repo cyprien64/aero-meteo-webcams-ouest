@@ -19,7 +19,8 @@ try { pw = await import('playwright'); } catch { pw = await import('playwright-c
 const navigateur = await pw.chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
 const erreurs = [];
 const verifier = (ok, texte) => { if (!ok) erreurs.push(texte); };
-const contexte = await navigateur.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR', serviceWorkers: 'block' });
+// waitForFunction de Playwright passe par eval, interdit sur le site ; la vraie sécurité est vérifiée dans repeter_test (« ecrans »)
+const contexte = await navigateur.newContext({ bypassCSP: true, viewport: { width: 390, height: 844 }, locale: 'fr-FR', serviceWorkers: 'block' });
 contexte.setDefaultTimeout(20000);
 await contexte.route((url) => !url.href.startsWith(`http://localhost:${PORT}/`), (r) =>
   (/open-meteo\.com/.test(r.request().url()) ? r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true}' }) : r.abort()));

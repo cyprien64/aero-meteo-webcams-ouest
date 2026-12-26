@@ -1,0 +1,25 @@
+.aww-modeles { box-sizing: border-box; width: 100%; padding: 18px; color: var(--aww-texte); font: 400 14px/1.45 var(--aww-ff); }
+.aww-modeles *, .aww-modeles *::before, .aww-modeles *::after { box-sizing: border-box; }
+.aww-modeles h2 { margin: 0 0 8px; font: 700 28px/1.2 var(--aww-ff); letter-spacing: -.02em; }
+.aww-modeles h3 { margin: 0 0 8px; font: 700 18px/1.3 var(--aww-ff); }
+.aww-modeles p { margin: 6px 0; }
+.vm-liste { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 16px 0; }
+.vm-carte, .vm-garder { min-width: 0; padding: 18px; border-radius: 24px; background: var(--aww-panneau); overflow-wrap: anywhere; }
+.vm-carte > p { color: var(--aww-texte-2); }
+.vm-actions, .aww-modeles .i-actes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.aww-modeles .i-btn { min-height: 44px; margin: 0; padding: 8px 15px; border: 0; border-radius: 22px; background: var(--aww-panneau-2); color: var(--aww-action-barre); font: 600 14px/1.25 var(--aww-ff); cursor: pointer; }
+.aww-modeles .i-btn.i-pri { background: var(--aww-action); color: var(--aww-action-texte); }
+.aww-modeles .i-btn:disabled { opacity: .48; cursor: default; }
+.aww-modeles button:focus-visible, .aww-modeles input:focus-visible { outline: 3px solid var(--aww-action); outline-offset: 2px; }
+.aww-modeles .i-note { color: var(--aww-texte-2); font-size: 13px; }
+.vm-message { padding: 12px 14px; border-radius: 16px; background: var(--aww-verifier-fond); color: var(--aww-verifier-texte); }
+.vm-garder { margin-top: 16px; background: var(--aww-panneau-2); }
+.aww-modeles form { display: grid; gap: 10px; margin-top: 12px; }
+.aww-modeles form label { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; color: var(--aww-texte-2); }
+.aww-modeles form input { flex: 0 1 190px; width: min(52%, 190px); min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--aww-ligne-forte); border-radius: 12px; background: var(--aww-fond); color: var(--aww-texte); font: 400 16px/1.2 var(--aww-ff); }
+
+@media (min-width: 760px) {
+  .aww-modeles { padding: 28px; }
+  .vm-liste { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .vm-garder { max-width: 720px; }
+}

@@ -216,6 +216,7 @@
         const list = lireVols().filter((x) => x && x.id !== id);
         ecrireVols(list);
         if (carte) { carte.remove(); carte = null; }
+        if (window.AWW_kit.effacePhotos) await window.AWW_kit.effacePhotos(vol);
         racine.innerHTML = '<p role="status">Vol supprimé de cet appareil.</p>';
       } catch (e) { statut(e.message); }
     }

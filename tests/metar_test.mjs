@@ -50,7 +50,8 @@ assert.ok(fixtures.length >= 25, 'Le test contient au moins 25 METAR écrits à 
 for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
   const browser = await pw[name].launch(process.env.CHROMIUM_PATH && name === 'chromium' ? { executablePath: process.env.CHROMIUM_PATH } : {});
   for (const width of [390, 1440]) {
-    const context = await browser.newContext({ viewport: { width, height: 900 }, locale: 'fr-FR' });
+    // waitForFunction de Playwright passe par eval, interdit sur le site ; la vraie sécurité est vérifiée dans repeter_test (« ecrans »)
+    const context = await browser.newContext({ bypassCSP: true, viewport: { width, height: 900 }, locale: 'fr-FR' });
     await context.route('**/*', (route) => {
       const url = route.request().url();
       if (url.startsWith(`http://localhost:${PORT}/`)) return route.continue();

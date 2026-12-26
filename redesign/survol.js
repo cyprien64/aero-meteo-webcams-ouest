@@ -82,7 +82,7 @@
 
     const { z: zm, T } = tuiles(S.filter((_, i) => i % 6 === 0 || i === S.length - 1).map((q) => [q.la, q.lo])), G = new Map(); let manque = 0, lus = 0;
     const file = T.slice(), ouvrier = async () => { while (file.length && !fini) { const [x, y] = file.shift(); try { G.set(`${x}/${y}`, await lisTuile(zm, x, y)); } catch (e) { manque++; } lus++; if (!fini) etat.textContent = `Chargement du relief… ${Math.round(lus / T.length * 100)} %`; } };
-    let P, PL, sols = [], ruban, mur, ombre, esp = [], M = null, X = 0, lit = false, vit = 1, vue = 'suite', az = 0, inc = 0, zoom = 1, avecEsp = true, ex = 1.5, dernier = 0;
+    let P, PL, sols = [], ruban, esp = [], M = null, X = 0, lit = false, vit = 1, vue = 'suite', az = 0, inc = 0, zoom = 1, avecEsp = true, ex = 1.5, dernier = 0;
     const nuit = document.documentElement.dataset.theme !== 'light', ciel = nuit ? [.09, .13, .25] : [.74, .85, .95];
 
     const solA = (la, lo) => { const X0 = tx(lo, zm), Y0 = ty(la, zm), H = G.get(`${Math.floor(X0)}/${Math.floor(Y0)}`); return H ? Math.max(0, H[Math.floor((Y0 % 1) * N) * N + Math.floor((X0 % 1) * N)]) * M_FT : null; };

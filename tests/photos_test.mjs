@@ -105,6 +105,8 @@ async function lance(browser, width) {
     });
     const modal = page.locator('.aww-photo-lightbox');
     dit(await modal.count() === 1, 'la galerie plein écran ne s’ouvre pas');
+    const zoom = await page.locator('#photos-box .leaflet-control-zoom a').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return [r.width, r.height, c.minWidth, c.minHeight]; }));
+    dit(zoom.length === 2 && zoom.every(([w, h, mw, mh]) => parseFloat(mw) >= 44 && parseFloat(mh) >= 44 && (!w || (w >= 44 && h >= 44))), `touches de zoom trop petites : ${JSON.stringify(zoom)}`);
     await page.keyboard.press('ArrowRight');
     dit(await page.locator('.aww-photo-lightbox figure img').getAttribute('alt') === 'Photo 2', 'la photo suivante ne s’affiche pas');
     await page.keyboard.press('ArrowLeft');

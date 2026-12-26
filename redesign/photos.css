@@ -7,6 +7,7 @@
 .aww-photos-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .aww-photos-card { min-width: 0; padding: 18px; border-radius: 24px; background: var(--aww-panneau); }
 .aww-photos-map { min-height: 260px; overflow: hidden; border-radius: 18px; background: var(--aww-panneau-2); color: var(--aww-texte-2); }
+.aww-photos-map .leaflet-control-zoom a { box-sizing: content-box; width: 44px !important; height: 44px !important; min-width: 44px; min-height: 44px; line-height: 44px; font-size: 24px; }
 .aww-photos .i-note { margin: 10px 0 0; color: var(--aww-texte-2); font-size: 13px; }
 .aww-photos-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
 .aww-photo-thumb { min-width: 0; min-height: 44px; padding: 0; overflow: hidden; position: relative; border: 0; border-radius: 16px; background: var(--aww-panneau-2); color: var(--aww-texte); text-align: left; cursor: pointer; }

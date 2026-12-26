@@ -2,7 +2,7 @@
 (function () {
   const A = window.AWW, K = window.AWW_kit;
   if (!A || !K) return;
-  const { esc, store, APTS } = A, { el, style } = K, KEY = 'modeles.vols', $ = (s, r = document) => r.querySelector(s), JOUR = 864e5;
+  const { esc, store, APTS } = A, { el, style } = K, KEY = 'modeles.vols', $ = (s, r = document) => r.querySelector(s);
 
   function prochaineHeure(now) {
     const d = new Date(now);
@@ -26,13 +26,16 @@
   const valideModele = (m) => !!m && typeof m === 'object' && typeof m.name === 'string'
     && m.name.trim().length > 0 && m.form && typeof m.form === 'object' && !Array.isArray(m.form)
     && typeof m.form.dep === 'string' && typeof m.form.arr === 'string'
-    && (m.hour === '' || m.hour == null || /^\d{2}:\d{2}$/.test(m.hour));
+    && !Object.hasOwn(m.form, 'time')
+    && (m.hour === '' || m.hour == null || (/^\d{2}:\d{2}$/.test(m.hour) && +m.hour.slice(0, 2) < 24 && +m.hour.slice(3) < 60));
   function charge() {
     try {
       const raw = localStorage.getItem('aww.' + KEY);
       if (raw === null) return { ok: true, data: [] };
-      const data = store.get(KEY, null);
-      if (!Array.isArray(data) || data.length > 30 || data.some((m) => !valideModele(m))) return { ok: false, data: [] };
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return { ok: false, data: [] };
+      const data = store.get(KEY, []);
+      if (!Array.isArray(data) || JSON.stringify(data) !== JSON.stringify(parsed) || data.length > 30 || data.some((m) => !valideModele(m))) return { ok: false, data: [] };
       return { ok: true, data };
     } catch { return { ok: false, data: [] }; }
   }
@@ -48,7 +51,7 @@
     if (!boite || typeof boite.replaceChildren !== 'function') return;
     const actuel = options.actuel && typeof options.actuel === 'object' ? options.actuel : null;
     const ouvrir = typeof options.ouvrir === 'function' ? options.ouvrir : null;
-    let data = [], notice = '', erreurStockage = false, edite = null, ouverture = null;
+    let data = [], notice = '', erreurStockage = false, stockageMessage = '', edite = null;
     const root = el('section', 'aww-modeles');
     root.setAttribute('aria-labelledby', 'modeles-titre');
     boite.replaceChildren(root);
@@ -60,10 +63,11 @@
         if (!verif.ok || JSON.stringify(verif.data) !== JSON.stringify(next)) throw new Error('écriture impossible');
         data = next;
         erreurStockage = false;
+        stockageMessage = '';
         return true;
       } catch {
         erreurStockage = true;
-        notice = 'Enregistrement impossible sur cet appareil. Tes changements ne sont pas gardés.';
+        stockageMessage = 'Enregistrement impossible sur cet appareil. Tes changements ne sont pas gardés.';
         return false;
       }
     }
@@ -116,7 +120,7 @@
       root.innerHTML = `<h2 id="modeles-titre">Vols modèles</h2>
         <p class="i-note">Jusqu’à 30 trajets gardés sur cet appareil.</p>
         ${notice ? `<p class="vm-message" role="status">${esc(notice)}</p>` : ''}
-        ${erreurStockage ? '<p class="vm-message" role="alert">Les trajets enregistrés sont illisibles. Ils ne sont pas remplacés.</p>' : ''}
+        ${erreurStockage ? `<p class="vm-message" role="alert">${esc(stockageMessage)}</p>` : ''}
         ${data.length ? `<div class="vm-liste">${data.map(carte).join('')}</div>` : '<p>Aucun trajet modèle pour l’instant.</p>'}
         ${canAdd ? `<section class="vm-garder"><h3>Garder ce trajet</h3><p>${esc(nomPropose(actuel))}</p>
           ${edite && edite.type === 'nouveau' ? formHtml() : `<button type="button" class="i-btn i-pri" data-act="nouveau" ${data.length >= 30 || erreurStockage ? 'disabled' : ''}>Garder ce trajet</button>`}
@@ -178,16 +182,17 @@
         const masses = ['m1', 'm2', 'm3', 'fuel'];
         if (masses.some((k) => v[k] === '' || !Number.isFinite(Number(v[k])) || Number(v[k]) < 0)) { notice = 'Vérifie les masses et le carburant indiqués.'; dessine('form[data-form="ouvrir"] input'); return; }
         const formulaire = { ...m.form, time: `${v.date}T${v.time}`, m1: Number(v.m1), m2: Number(v.m2), m3: Number(v.m3), fuel: Number(v.fuel) };
-        ouverture = i;
         edite = null;
         dessine();
-        try { ouvrir(formulaire); } catch { notice = 'La préparation n’a pas pu être ouverte.'; dessine(); }
+        try {
+          Promise.resolve(ouvrir(formulaire)).catch(() => { notice = 'La préparation n’a pas pu être ouverte.'; dessine(); });
+        } catch { notice = 'La préparation n’a pas pu être ouverte.'; dessine(); }
       }
     });
 
     const debut = charge();
     if (debut.ok) data = debut.data;
-    else { erreurStockage = true; notice = 'Les trajets enregistrés sont illisibles. Ils ne sont pas remplacés.'; }
+    else { erreurStockage = true; stockageMessage = 'Les trajets enregistrés sont illisibles. Ils ne sont pas remplacés.'; }
     dessine();
     Promise.resolve(style('redesign/modeles.css')).catch((e) => console.error('style vols modèles', e));
   };

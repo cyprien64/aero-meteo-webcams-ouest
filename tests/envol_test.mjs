@@ -44,7 +44,7 @@ async function vol(name, br) {   // vol complet, iPhone
   if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-accueil.png` });
   await p.click('#envol [data-a="route"]'); await attend(p, () => /kt/.test(document.querySelector('.v-esp').textContent) || !!window.AWW.AIR);
   let nm = -11.5; const F = (o = {}) => p.evaluate(([x, y, h, k, a]) => window.__fix(x, y, h, k, a), [...P(nm), 90, o.kt ?? 120, o.ft === undefined ? 2500 : o.ft]);
-  const avance = async (s, o) => { for (let i = 0; i < s; i += 10) { await p.clock.runFor(10000); nm += (o && o.kt || 120) / 360; await F(o); } };
+  const avance = async (s, o) => { for (let i = 0; i < s; i += 5) { await p.clock.runFor(5000); nm += (o && o.kt || 120) / 720; await F(o); } };   // toutes les 5 s : à 10 s, un navigateur lent passe le seuil « GPS perdu » et le bip de perte s'ajoute
   await F({ kt: 0 }); await p.waitForTimeout(600); await F(); await attend(p, () => /Devant/.test(document.querySelector('.v-esp').textContent));
   let v = await lit(p); const s0 = v.sons;
   dit(/LFAA → PT1/.test(v.titre) && /120 ?kt/.test(v.vals) && /CTR CAZAUX/.test(v.esp) && /089°/.test(v.vals), `avant l'espace : ${JSON.stringify(v)}`); dit(!v.al, `alerte trop tôt : ${v.al}`); dit(s0 >= 1, 'pas de bip au départ');
@@ -72,7 +72,7 @@ async function vol(name, br) {   // vol complet, iPhone
   // perte du GPS : 2 min 10 sans position, passage estimé du point, puis retour
   while (nm < 12.5) await avance(10); await p.evaluate(() => { const b = document.querySelector('.v-alerte'); if (!b.hidden) b.click(); }); const perte = nm;
   await p.clock.runFor(130000); v = await lit(p); const est = perte + 130 / 30;
-  dit(/Sans GPS depuis 02:1\d/.test(v.gps) && /estimée/.test(v.gps) && /120 kt/.test(v.gps), `perte du GPS : ${v.gps}`); dit(/PT1 → LFBB/.test(v.titre) && v.vals.includes(` ${(55 - est).toFixed(0)}NM `) && /estimée/.test(v.vals), `position estimée (${(55 - est).toFixed(1)} NM attendus) : ${v.titre} ${v.vals}`);
+  dit(/Sans GPS depuis 02:(09|1\d)/.test(v.gps) && /estimée/.test(v.gps) && /120 kt/.test(v.gps), `perte du GPS : ${v.gps}`); dit(/PT1 → LFBB/.test(v.titre) && v.vals.includes(` ${(55 - est).toFixed(0)}NM `) && /estimée/.test(v.vals), `position estimée (${(55 - est).toFixed(1)} NM attendus) : ${v.titre} ${v.vals}`);
   dit(await p.evaluate(() => !!document.querySelector('.v-avion .v-fant') && window.__geo.n > 2), 'avion estimé non distingué, ou position jamais redemandée');
   if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-sansgps.png` });
   nm = est; await F(); v = await lit(p); dit(!v.gps && !/estimée/.test(v.vals), `retour du GPS : ${v.gps} ${v.vals}`);

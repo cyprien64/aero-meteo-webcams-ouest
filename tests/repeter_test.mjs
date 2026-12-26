@@ -18,14 +18,14 @@ const bloc = (t, d) => { const h = Buffer.concat([Buffer.from(t), d]), o = Buffe
 const TUILE = (() => { const raw = Buffer.alloc(256 * 769); for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const m = 200 + Math.round(1000 * Math.max(0, 1 - Math.hypot(x - 128, y - 128) / 40)), v = m + 32768, o = y * 769 + 1 + x * 3; raw[o] = v >> 8; raw[o + 1] = v & 255; }
   const i = Buffer.alloc(13); i.writeUInt32BE(256, 0); i.writeUInt32BE(256, 4); i[8] = 8; i[9] = 2; return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), bloc('IHDR', i), bloc('IDAT', deflateSync(raw)), bloc('IEND', Buffer.alloc(0))]); })();
 
-async function prepare(br, o, tuiles = true) {
+async function prepare(br, o, tuiles = true, vent = true) {
   const ctx = await br.newContext({ serviceWorkers: 'block', locale: 'fr-FR', timezoneId: 'UTC', ...o }); ctx.setDefaultTimeout(20000); const dehors = [];
   await ctx.route((u) => !u.href.startsWith(`http://localhost:${PORT}/`), (r) => { const u = r.request().url();
     if (/open-meteo\.com/.test(u)) return r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true}' });
     if (/elevation-tiles-prod/.test(u)) { dehors.push(u); if (process.env.RELIEF === 'vrai') return r.continue(); return tuiles ? r.fulfill({ contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: TUILE }) : r.abort(); }
     return r.abort(); });
   // prévision publiée des terrains : l'exemple du dépôt est vieux, ses heures commencent ici le jour du vol
-  await ctx.route('**/data/live/adwx.json*', async (r) => { const j = JSON.parse(await readFile(join(ROOT, 'data/live/adwx.json'), 'utf8')); r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...j, generated: CLOCK, start: `${VOL.time.slice(0, 10)}T00:00` }) }); });
+  if (vent) await ctx.route('**/data/live/adwx.json*', async (r) => { const j = JSON.parse(await readFile(join(ROOT, 'data/live/adwx.json'), 'utf8')); r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...j, generated: CLOCK, start: `${VOL.time.slice(0, 10)}T00:00` }) }); });
   await ctx.addInitScript(() => { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.newsSeen', '999'); });
   await ctx.clock.install({ time: new Date(CLOCK) });
   const p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && /écran|Assertion|à blanc|survol|séjour/.test(m.text())) errs.push(m.text()); });
@@ -65,12 +65,12 @@ async function blanc(name, br, o, fmt) {
 }
 
 async function examen(name, br, o, fmt) {
-  const dit = (ok, m) => { if (!ok) problems.push(`[${name} ${fmt}] examinateur : ${m}`); }, { ctx, p, errs } = await prepare(br, o);
+  const dit = (ok, m) => { if (!ok) problems.push(`[${name} ${fmt}] examinateur : ${m}`); }, { ctx, p, errs } = await prepare(br, o, true, fmt === 'mac');   // téléphone : sans vent, aucune question de cap ne doit être posée
   await p.click('.r-haut [data-a="repeter"]'); await attend(p, () => !!document.querySelector('[data-va="examen"]')); await p.click('[data-va="examen"]'); await attend(p, () => !!document.querySelector('[data-e="go"]'));
   // chaque réponse vient de la préparation : comparée ici à ce que le site affiche
   const x = await p.evaluate(() => { const b = window.AWW_LASTTRIP[0], r = window.AWW_examen.questions(b); return { r, tot: b.totMin, req: b.reqFuel, reste: b.loaded - b.totFuel, masse: b.mb.mass }; }), q = (re) => x.r.Q.find((y) => re.test(y.q)) || {};
   dit(q(/Combien de temps/).v === Math.round(x.tot) && q(/au minimum/).v === Math.round(x.req) && q(/te reste-t-il/).v === Math.round(x.reste) && q(/masse/).v === Math.round(x.masse), 'réponses différentes de la préparation');
-  dit(q(/arrivant à LFBZ \(TWR/).v === '118.705', `fréquence : ${JSON.stringify(q(/arrivant/))}`); dit(x.r.manque.includes('vent en altitude') && x.r.manque.includes('terrain de dégagement') && !x.r.Q.some((y) => /cap magnétique/.test(y.q)), `données absentes : ${x.r.manque}`);
+  dit(q(/arrivant à LFBZ \(TWR/).v === '118.705', `fréquence : ${JSON.stringify(q(/arrivant/))}`); dit(x.r.manque.includes('vent en altitude') === (fmt !== 'mac') && x.r.manque.includes('terrain de dégagement') && (fmt === 'mac' || !x.r.Q.some((y) => /cap magnétique/.test(y.q))), `données absentes : ${x.r.manque}`);
   dit(x.r.Q.every((y) => y.t !== 'choix' || (y.L.includes(y.v) && new Set(y.L).size === y.L.length && y.L.length > 1)) && x.r.Q.every((y) => !/undefined|NaN|null/.test([y.q, y.dit || '', ...(y.L || [])].join(' '))), 'question mal formée');
   await p.click('[data-e="go"]'); let vues = 0, justes = 0, ill = false;
   for (let i = 0; i < 12 && await p.$('.e-q'); i++) {
@@ -83,7 +83,7 @@ async function examen(name, br, o, fmt) {
     await p.click('[data-e="suite"]');
   }
   const f = await T(p, '.p-cadre:last-of-type'); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-examen-fin.png` });
-  dit(vues === 10 && f.includes(`${justes} sur 10`) && /Pas demandé.*vent en altitude/.test(f), `bilan (${vues} questions, ${justes} justes) : ${f.slice(0, 300)}`);
+  dit(vues === 10 && f.includes(`${justes} sur 10`) && /Pas demandé/.test(f) && /vent en altitude/.test(f) === (fmt !== 'mac'), `bilan (${vues} questions, ${justes} justes) : ${f.slice(0, 300)}`);
   if (errs.length) problems.push(`[${name} ${fmt}] examinateur, erreurs JS : ${[...new Set(errs)].join(' | ')}`); await ctx.close();
 }
 
@@ -159,9 +159,12 @@ async function tutos(name, br, o, fmt) {
 
 const JEUX = { blanc, examen, survol, sejour, ecrans, tutos }, FORMATS = [['iphone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'light' }], ['mac', { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' }]];
 for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
-  const br = await pw[name].launch(name === 'chromium' ? { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) } : {});   // 3D logicielle : le survol doit vraiment être dessiné
-  await Promise.all(SEUL.filter((k) => JEUX[k]).flatMap((k) => FORMATS.map(async ([f, o]) => { try { await JEUX[k](name, br, o, f); } catch (e) { problems.push(`[${name} ${f}] ${k} interrompu : ${e.message.split('\n').slice(0, 9).join(' ')}`); } })));
-  await br.close();
+  // 3D : le survol doit vraiment être dessiné. Carte graphique sur Mac, rendu logiciel sur le serveur de tests (très lent : une page à la fois, et jamais pour les autres écrans)
+  const lance = (args) => pw[name].launch(name === 'chromium' ? { args, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) } : {});
+  const joue = async (k, br, [f, o]) => { try { await JEUX[k](name, br, o, f); } catch (e) { problems.push(`[${name} ${f}] ${k} interrompu : ${e.message.split('\n').slice(0, 9).join(' ')}`); } };
+  const plats = SEUL.filter((k) => JEUX[k] && k !== 'survol');
+  if (plats.length) { const br = await lance([]); await Promise.all(plats.flatMap((k) => FORMATS.map((F) => joue(k, br, F)))); await br.close(); }
+  if (SEUL.includes('survol')) { const br = await lance([...(process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--ignore-gpu-blocklist']); for (const F of FORMATS) await joue('survol', br, F); await br.close(); }
 }
 server.close();
 if (problems.length) { console.log(`${problems.length} problème(s) :\n - ${problems.join('\n - ')}\nÉCHEC.`); process.exit(1); }

@@ -83,3 +83,10 @@ Seul le vol suivant est gardé, jusqu'à 1 h après le départ : adresse de noti
 - Si wrangler demande un identifiant de stockage : `npx wrangler@4.165.0 kv namespace create VEILLE`, puis ajouter la ligne `id = "…"` affichée sous `binding = "VEILLE"`.
 - Offre gratuite : 48 passages par jour, 40 vols au plus par passage. Au-delà des quotas du jour, la surveillance s'arrête jusqu'au lendemain ; rien n'est facturé.
 - iPhone : iOS 16.4 au minimum, site installé sur l'écran d'accueil.
+
+## Prévenir un proche (route `/suivi`, gratuit)
+
+Le pilote partage un lien ; la page `suivi.html` montre sa position. Les positions arrivent chiffrées : la clé est dans le lien, après `#`, et n'est jamais envoyée au serveur. Tout s'efface 2 h après la fin du vol.
+
+- Mise en ligne : le même `npx wrangler@4.165.0 deploy` suffit. Tant qu'il n'est pas fait, le site écrit « Le service de suivi n'est pas encore en ligne ».
+- Ce n'est pas une alerte de secours.

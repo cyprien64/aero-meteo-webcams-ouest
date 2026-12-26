@@ -10,6 +10,7 @@
     vol: { t: 'Préparer mon premier vol', d: 'Du départ jusqu\'au résultat', e: [
       rub('preparer', 'Tout commence ici. Appuie sur <b>Préparer</b>.'),
       { s: '#pf-edit', t: 'Un vol est déjà à l\'écran. Appuie sur <b>Modifier</b>.', f: 'appui', saute: '#pf-dep' },
+      { s: '#pf-formwrap [data-step="1"]', t: 'Appuie sur <b>Trajet</b>.', f: 'appui', saute: '#pf-dep' },
       { s: '#pf-dep', t: 'Écris ton terrain de <b>départ</b> : son code (LFBP) ou son nom (Pau).', f: 'ecrit' },
       { s: '#pf-arr', t: 'Pareil pour ton <b>arrivée</b>.', f: 'ecrit' },
       { s: '#pf-time', t: 'Choisis le jour et l\'<b>heure de départ</b>, en heure de ta montre. La météo sera celle de cette heure-là.' },
@@ -49,6 +50,7 @@
     ou: { t: 'Trouver où voler', d: 'Le site cherche les terrains où la météo est bonne', e: [
       rub('preparer', 'Appuie sur <b>Préparer</b>.'),
       { s: '#pf-edit', t: 'Un vol est déjà à l\'écran. Appuie sur <b>Modifier</b>.', f: 'appui', saute: '.p-pil|Où voler' },
+      { s: '#pf-formwrap [data-step="1"]', t: 'Appuie sur <b>Trajet</b>.', f: 'appui', saute: '.p-pil|Où voler' },
       { s: '.p-pil|Où voler', t: 'Appuie sur <b>Où voler ?</b>', f: 'appui' },
       { s: '#pf-where', t: 'Choisis le temps de vol maximum, puis appuie sur <b>Chercher les destinations</b>.', f: 'appui' },
       { s: '.o-dep', long: 1, t: 'Choisis le <b>jour</b>, l\'<b>heure</b> et le <b>temps de vol</b> maximum.' },

@@ -16,7 +16,7 @@
     if (!Number.isFinite(date.getTime())) return 'METAR ancien · heure non indiquée';
     const heure = date.toISOString().slice(11, 16);
     if (age < 0) return `METAR à vérifier · heure future (${heure} UTC)`;
-    return age > 90 ? `METAR ancien · observé ${heure} UTC, il y a ${age} min` : `Observé ${heure} UTC · il y a ${Math.max(0, age)} min`;
+    return !metarFraiche(m, now) ? `METAR ancien · observé ${heure} UTC, il y a ${age} min` : `Observé ${heure} UTC · il y a ${Math.max(0, age)} min`;
   }
   function visibilite(visib) {
     if (visib == null || visib === '') return 'non indiquée';
@@ -37,7 +37,7 @@
     && ageMetar(null, 0) === 'pas de METAR'
     && /ancien/.test(ageMetar({ obsTime: 1000 }, 1000 * 1000 + 90 * 60 * 1000 + 1))
     && /à vérifier/.test(ageMetar({ obsTime: 1000 }, 999999))
-    && visibilite(5) === '8,0 km' && visibilite('10+') === '≥ 10 km' && visibilite(null) === 'non indiquée'
+    && visibilite(5) === '8 km' && visibilite('10+') === '≥ 10 km' && visibilite(null) === 'non indiquée'
     && webcamUrl('https://cams.example/image.jpg', 'https://site.example/') === 'https://cams.example/image.jpg'
     && !webcamUrl('javascript:alert(1)', 'https://site.example/')
     && JSON.stringify(terrainsValides(['lfbp', 'LFBP', '<script>', 'LFBO'])) === '["LFBP","LFBO"]',

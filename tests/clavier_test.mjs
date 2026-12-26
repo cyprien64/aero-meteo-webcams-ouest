@@ -34,6 +34,12 @@ const RUBRIQUES = [
 const dit = (ok, m) => { if (!ok) problems.push(m); };
 const ajouteDefaut = (m) => { if (!DEFAUTS_CONNUS.includes(m)) DEFAUTS_CONNUS.push(m); };
 
+// page.waitForFunction passe par eval, bloqué par la sécurité du site (CSP) : on interroge la page à intervalle court
+async function attend(page, f, a, { timeout = 12000 } = {}) {
+  for (const t = Date.now(); Date.now() - t < timeout;) { if (await page.evaluate(f, a).catch(() => false)) return true; await new Promise((r) => setTimeout(r, 60)); }
+  throw new Error('attente trop longue');
+}
+
 async function pagePour(browser, viewport) {
   const context = await browser.newContext({ viewport, locale: 'fr-FR', serviceWorkers: 'block' });
   context.setDefaultTimeout(12000);
@@ -110,7 +116,7 @@ async function tester(browserName, viewport, label) {
   const prefix = `[${browserName}, ${label}]`;
   try {
     await page.goto(`http://localhost:${PORT}/map.html?skin=redesign`);
-    await page.waitForFunction(() => document.querySelectorAll('#aww-nav [data-rub]').length === 5, null, { timeout: 20000 });
+    await attend(page, () => document.querySelectorAll('#aww-nav [data-rub]').length === 5, null, { timeout: 20000 });
     const atteintes = new Set();
     for (let i = 0; i < 160 && atteintes.size < RUBRIQUES.length; i++) {
       await page.keyboard.press('Tab');
@@ -129,13 +135,13 @@ async function tester(browserName, viewport, label) {
       const actif = await bouton.getAttribute('aria-current') || await bouton.getAttribute('aria-pressed') || await bouton.getAttribute('aria-selected');
       dit(!!actif, `${prefix} : « ${rubrique.nom} » n’est pas annoncé comme actif`);
       if (rubrique.panneau) {
-        await page.waitForFunction((sel) => {
+        await attend(page, (sel) => {
           const e = document.querySelector(sel);
           return !!e && !e.hidden && e.getClientRects().length > 0;
         }, rubrique.panneau).catch(() => {});
         dit(await page.locator(rubrique.panneau).isVisible().catch(() => false), `${prefix} : le panneau « ${rubrique.nom} » ne s’ouvre pas`);
       } else if (rubrique.id === 'preparer') {
-        await page.waitForFunction(() => document.body.classList.contains('aww-preparer') || (document.querySelector('#detail') && !document.querySelector('#detail').hidden), null, { timeout: 12000 }).catch(() => {});
+        await attend(page, () => document.body.classList.contains('aww-preparer') || (document.querySelector('#detail') && !document.querySelector('#detail').hidden), null, { timeout: 12000 }).catch(() => {});
         dit(await page.evaluate(() => document.body.classList.contains('aww-preparer') || (document.querySelector('#detail') && !document.querySelector('#detail').hidden)), `${prefix} : le panneau « Préparer » ne s’ouvre pas`);
       } else {
         dit(await page.locator('#map').isVisible().catch(() => false), `${prefix} : la carte n’est pas visible`);
@@ -145,8 +151,8 @@ async function tester(browserName, viewport, label) {
         const before = erreurs.length;
         await page.keyboard.press('Escape');
         const ferme = rubrique.panneau
-          ? await page.waitForFunction((sel) => { const e = document.querySelector(sel); return !e || e.hidden; }, rubrique.panneau, { timeout: 1200 }).then(() => true, () => false)
-          : await page.waitForFunction(() => !document.body.classList.contains('aww-preparer') && (!document.querySelector('#detail') || document.querySelector('#detail').hidden), null, { timeout: 1200 }).then(() => true, () => false);
+          ? await attend(page, (sel) => { const e = document.querySelector(sel); return !e || e.hidden; }, rubrique.panneau, { timeout: 1200 }).then(() => true, () => false)
+          : await attend(page, () => !document.body.classList.contains('aww-preparer') && (!document.querySelector('#detail') || document.querySelector('#detail').hidden), null, { timeout: 1200 }).then(() => true, () => false);
         if (!ferme && ['meteo', 'moi', 'aide'].includes(rubrique.id)) ajouteDefaut(`Échap ne ferme pas le panneau « ${rubrique.nom} »`);
         else dit(ferme, `${prefix} : Échap ne ferme pas « ${rubrique.nom} »`);
         const focusOk = await page.evaluate(() => {

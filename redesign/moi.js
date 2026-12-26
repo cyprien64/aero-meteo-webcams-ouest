@@ -42,6 +42,9 @@
       const t = +store.get('lastBackup', 0) || 0; if (t) return '';
       return `<div class="i-al">${ico('verifier')}<h3>Aucune sauvegarde sur cet appareil</h3></div><p>Gardé seulement sur cet appareil. Safari l'efface après 7 jours sans visite, sauf si le site est ajouté à l'écran d'accueil.</p>${bt('sauver', 'Sauvegarder mes données').replace('i-btn', 'i-btn i-pri')}`;
     },
+    outils() {
+      return `<h3>Mes outils</h3><div class="i-actes">${bt('ouvre', 'Mes check-lists', 'data-id="listes"')}${bt('ouvre', 'Mes vols enregistrés', 'data-id="vols"')}${bt('ouvre', 'Mes terrains', 'data-id="terrains"')}</div>`;
+    },
     vols() {
       const H = histoire(), n = 3;
       return `<h3>Mes préparations</h3>${H.length ? H.slice(0, n).map(vol).join('') : '<p>Aucune préparation enregistrée : la liste se remplit à chaque briefing PDF ou log Excel.</p>'}${H.length > n ? `<details><summary>Les ${H.length - n} autres</summary>${H.slice(n).map(vol).join('')}</details>` : ''}<p class="i-note">Le site garde les 25 dernières préparations, sur cet appareil.</p>`;
@@ -77,7 +80,7 @@
       return `<h3>Réglages</h3><div class="i-seg" role="group" aria-label="Thème">${[['light', 'Clair'], ['dark', 'Sombre'], ['', 'Auto']].map(([k, l]) => `<button type="button" data-a="theme" data-id="${k}" aria-pressed="${t === k}">${l}</button>`).join('')}</div><p class="i-note">« Auto » suit le réglage de l'appareil.</p>${bt('ancien', 'Revenir à l\'ancien graphisme')}`;
     },
   };
-  const COLS = () => (mac.matches ? [['alerte', 'vols', 'carnet'], ['profil', 'mins', 'donnees'], ['avions', 'reglages']] : tab.matches ? [['alerte', 'vols', 'carnet', 'donnees'], ['profil', 'mins', 'avions', 'reglages']] : [['alerte', 'vols', 'profil', 'mins', 'avions', 'carnet', 'donnees', 'reglages']]);
+  const COLS = () => (mac.matches ? [['alerte', 'vols', 'outils', 'carnet'], ['profil', 'mins', 'donnees'], ['avions', 'reglages']] : tab.matches ? [['alerte', 'vols', 'outils', 'carnet', 'donnees'], ['profil', 'mins', 'avions', 'reglages']] : [['alerte', 'vols', 'outils', 'profil', 'mins', 'avions', 'carnet', 'donnees', 'reglages']]);
 
   const S = el('section', 'aww-ciel'); S.id = 'aww-moi'; S.dataset.ciel = 'neutre'; S.hidden = true; S.setAttribute('aria-label', 'Moi');
   S.innerHTML = '<h2>Moi</h2><div id="i-corps"></div>'; const corps = S.querySelector('#i-corps');
@@ -107,7 +110,7 @@
   };
   const vol1 = (d) => histoire().find((e) => String(e.id) === d.id);
   const ACTES = {
-    sauver() { window.AWW_backup(); dessine(); }, restaurer() { window.AWW_restore(); }, recharger() { location.reload(); },
+    sauver() { window.AWW_backup(); dessine(); }, restaurer() { window.AWW_restore(); }, recharger() { location.reload(); }, ouvre(d) { K.ouvre(d.id, d.id === 'terrains' ? carnet() : undefined); },
     refaire(d) { const e = vol1(d); if (e) { window.AWW_PILOTE.redo(e); marque('preparer'); } },
     fichier(d) { const e = vol1(d); if (e) window.AWW_PILOTE.histFile(e.id, e.files[+d.n]); },
     async oter(d) { const e = vol1(d); if (!e || !(await window.AWW_confirm(`Supprimer « ${e.title} » du ${quand(e.dep)} et ses fichiers ?`))) return; await window.AWW_PILOTE.histDel(e); dessine(); },

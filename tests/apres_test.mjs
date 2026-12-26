@@ -49,7 +49,7 @@ for (const width of [390, 1440]) {
   await page.addStyleTag({ url: `http://localhost:${PORT}/redesign/apres.css` });
   await page.addScriptTag({ url: `http://localhost:${PORT}/redesign/apres.js` });
   await page.evaluate(() => {
-    window.AWW_PILOTE = { addLog(n, e) { const p = window.AWW.store.get('pilots', {}); p[n] = { ...(p[n] || {}), log: [...((p[n] || {}).log || []), e] }; window.AWW.store.set('pilots', p); } };
+    window.AWW_PILOTE = { addLog(n, e) { const p = window.AWW.store.get('prep2.pilots', {}); p[n] = { ...(p[n] || {}), log: [...((p[n] || {}).log || []), e] }; window.AWW.store.set('prep2.pilots', p); } };
     window.__confirmations = 0; window.AWW_confirm = async () => { window.__confirmations++; return true; };
     window.__dessine = (v) => { let b = document.querySelector('#apres-test'); if (!b) { b = document.createElement('div'); b.id = 'apres-test'; b.style.cssText = 'position:fixed;inset:0;z-index:2000;overflow:auto;background:var(--aww-fond)'; document.body.append(b); } window.AWW_apres(b, v); };
     window.__share = []; Object.defineProperty(navigator, 'share', { configurable: true, value: async (v) => window.__share.push(v) });
@@ -69,9 +69,9 @@ for (const width of [390, 1440]) {
   await page.locator('#apres-test input[name="n"]').fill('4');
   await page.locator('#apres-test .ap-form [type="submit"]').click();
   dit(await page.locator('#apres-test .ap-status').innerText().then((x) => x.includes('ajouté')), 'ajout au carnet non confirmé');
-  dit(await page.evaluate(() => window.AWW.store.get('pilots', {})['Pilote inventé'].log[0].n === 4), 'nombre d’atterrissages modifié non enregistré');
+  dit(await page.evaluate(() => window.AWW.store.get('prep2.pilots', {})['Pilote inventé'].log[0].n === 4), 'nombre d’atterrissages modifié non enregistré');
   await page.locator('#apres-test [data-a="carnet"]').click();
-  dit(await page.evaluate(() => window.AWW.store.get('pilots', {})['Pilote inventé'].log.length === 1), 'un même vol a été ajouté plus d’une fois');
+  dit(await page.evaluate(() => window.AWW.store.get('prep2.pilots', {})['Pilote inventé'].log.length === 1), 'un même vol a été ajouté plus d’une fois');
   await page.locator('#apres-test [data-a="partager"]').click();
   dit(await page.evaluate(() => window.__share.length === 1 && window.__share[0].text.includes('bien arrivé')), 'le partage n’a pas été déclenché par le bouton');
   const dl = page.waitForEvent('download');

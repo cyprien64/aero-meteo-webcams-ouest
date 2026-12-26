@@ -1,7 +1,8 @@
 (function () {
   const A = window.AWW, K = window.AWW_kit;
   if (!A || !K || !A.L) return;
-  const { esc } = A, { el } = K, NM = 3440.065, CLE = 'apres.vols', GPX_NS = 'http://www.topografix.com/GPX/1/1';
+  const { esc } = A, { el } = K, NM = 3440.065, CLE = 'apres.vols', GARDE = 15,   // 15 traces au plus : environ 1 Mo, le navigateur en accepte 5 pour tout le site
+    GPX_NS = 'http://www.topografix.com/GPX/1/1';
   const fini = Number.isFinite, $ = (s, r) => r.querySelector(s);
 
   const coord = (p) => Array.isArray(p) && p[0] != null && p[0] !== '' && p[1] != null && p[1] !== '' && fini(+p[0]) && fini(+p[1]) && Math.abs(+p[0]) <= 90 && Math.abs(+p[1]) <= 180;
@@ -101,7 +102,7 @@
     let enregistre = null, vols = [], erreurSauvegarde = '';
     try {
       vols = lireVols(); enregistre = vols.find((x) => x && x.id === id) || { id, vol: vol || {}, log: false };
-      if (!vols.some((x) => x && x.id === id)) vols = [...vols, enregistre];
+      if (!vols.some((x) => x && x.id === id)) vols = [...vols, enregistre].slice(-GARDE);
       else vols = vols.map((x) => x && x.id === id ? { ...x, vol: vol || {} } : x);
       enregistre = vols.find((x) => x && x.id === id);
       ecrireVols(vols);
@@ -241,9 +242,9 @@
       const f = e.target, nom = f.elements.nom.value.trim(), d = f.elements.d.value, n = Number(f.elements.n.value);
       if (!nom || !/^\d{4}-\d\d-\d\d$/.test(d) || !Number.isInteger(n) || n < 0 || n > 99) { statut('Vérifie le nom, la date et le nombre d’atterrissages.'); return; }
       try {
-        const avant = A.store.get('pilots', {}), nb = (avant[nom] && Array.isArray(avant[nom].log) ? avant[nom].log.length : 0);
-        window.AWW_PILOTE.addLog(nom, { d, n, i: f.elements.i.checked, reg: String((route[0] && (route[0].reg || route[0].f && route[0].f.ac && route[0].f.ac.reg)) || A.store.get('prep2.form', {}).reg || ''), r: legs(route).map((x) => `${x.from || ''}-${x.to || ''}`).filter((x) => x !== '-').join(' ') });
-        const apres = A.store.get('pilots', {}), ajoute = apres[nom] && Array.isArray(apres[nom].log) && apres[nom].log.length > nb;
+        const avant = A.store.get('prep2.pilots', {}), nb = (avant[nom] && Array.isArray(avant[nom].log) ? avant[nom].log.length : 0);
+        window.AWW_PILOTE.addLog(nom, { d, n, i: f.elements.i.checked, reg: String((route[0] && (route[0].reg || route[0].f && route[0].f.ac && route[0].f.ac.reg)) || A.store.get('prep2.form', {}).reg || ''), r: route.length ? [route[0].dep, ...route.map((x) => x.arr)].filter(Boolean).join('-') : '' });
+        const apres = A.store.get('prep2.pilots', {}), ajoute = apres[nom] && Array.isArray(apres[nom].log) && (apres[nom].log.length > nb || nb >= 300);   // le carnet garde 300 lignes : plein, sa longueur ne change plus
         if (!ajoute) throw new Error('Le carnet n’a pas pu être enregistré. Vérifie l’espace libre sur cet appareil.');
         vols = lireVols().map((x) => x && x.id === id ? { ...x, log: true } : x);
         ecrireVols(vols); enregistre = vols.find((x) => x && x.id === id); f.hidden = true; statut('Vol ajouté au carnet sur cet appareil.');
@@ -255,5 +256,6 @@
     if (enregistre.log) { const b = $('[data-a="carnet"]', racine); if (b) b.textContent = 'Déjà dans mon carnet'; }
     return racine;
   }
+  AWW_apres.vols = lireVols; AWW_apres.analyse = analyse;
   window.AWW_apres = AWW_apres;
 })();

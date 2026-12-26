@@ -52,6 +52,7 @@
       f.append(el('div', 'i-actes', lien)); return f;
     },
     aide: () => rang('points', 'Comment ça marche', 'l\'essentiel en quelques points') + rang('visite', 'Visite guidée', `${X.etapes} étapes sur la carte`),
+    entrainement: () => rang('metar', 'S\'entraîner au METAR', 'des questions sur les vrais messages du moment'),
     neuf: () => X.nouveautes(),
     liens() {
       const B = [...document.querySelectorAll('#tools button')], tete = ['NOTAM SOFIA', 'SIA (VAC)', 'Aeroweb', 'Assistant IA Info-Pilote'], l = (b) => `<button type="button" class="a-rang" data-a="lien" data-n="${B.indexOf(b)}"><b>${esc(b.textContent)}</b><i aria-hidden="true">›</i></button>`;
@@ -61,8 +62,8 @@
     probleme: () => `<p>Copie le rapport et envoie-le avec deux mots sur ce que tu faisais.</p>${bt('signaler', 'Signaler un problème')}`,
     propos: () => `<p><b>Outil d'aide</b> : la préparation réglementaire reste SOFIA-Briefing, le SIA et aviation.meteo.fr.</p><p class="i-note">Conçu et réalisé par Cyprien Agulhon.</p>${$('#btn-zip') ? bt('zip', 'Télécharger le site') : ''}`,
   };
-  const TITRES = { etat: 'État des données', guide: 'Guide d\'utilisation', aide: 'Aide', neuf: 'Nouveautés', liens: 'Liens utiles', probleme: 'Un problème ?', propos: 'À propos' };
-  const COLS = () => (mac.matches ? [['etat', 'guide'], ['aide', 'neuf', 'liens', 'probleme', 'propos']] : [['etat', 'aide', 'guide', 'neuf', 'liens', 'probleme', 'propos']]);
+  const TITRES = { etat: 'État des données', guide: 'Guide d\'utilisation', aide: 'Aide', entrainement: 'Entraînement', neuf: 'Nouveautés', liens: 'Liens utiles', probleme: 'Un problème ?', propos: 'À propos' };
+  const COLS = () => (mac.matches ? [['etat', 'guide'], ['aide', 'entrainement', 'neuf', 'liens', 'probleme', 'propos']] : [['etat', 'aide', 'entrainement', 'guide', 'neuf', 'liens', 'probleme', 'propos']]);
 
   const S = el('section', 'aww-ciel'); S.id = 'aww-aide'; S.dataset.ciel = 'neutre'; S.hidden = true; S.setAttribute('aria-label', 'Aide et données');
   S.innerHTML = '<h2>Aide et données</h2><div id="a-corps"></div>'; const corps = S.querySelector('#a-corps'), Z = {};
@@ -75,7 +76,7 @@
   const ouvre = (k) => { const d = corps.querySelector(`[data-ch="${k}"]`); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); d.firstChild.focus({ preventScroll: true }); } };
   const quitte = (f) => () => { montre(false); marque('carte'); f(); };
   const ACTES = {
-    journal: () => X.donnees().then(() => window.AWW_DASH.state()), points: () => X.points(), visite: quitte(() => X.visite()), signaler: () => $('#btn-log').click(), zip: () => $('#btn-zip').click(),
+    journal: () => X.donnees().then(() => window.AWW_DASH.state()), points: () => X.points(), visite: quitte(() => X.visite()), signaler: () => $('#btn-log').click(), zip: () => $('#btn-zip').click(), metar: () => window.AWW_kit.ouvre('metar'),
     lien: (b) => document.querySelectorAll('#tools button')[+b.dataset.n].click(), relire: (b) => remplit(b.closest('[data-c]').dataset.c),
   };
   S.addEventListener('click', (e) => {

@@ -1,0 +1,14 @@
+/* Survoler la route (redesign/survol.js) : la vue prend toute la place, les commandes dessous. */
+.p-large .p-corps { display: flex; flex-direction: column; }
+.s-vue { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; cursor: grab; background: var(--aww-panneau); } .s-vue:active { cursor: grabbing; } .s-vue:focus-visible { outline: 3px solid var(--aww-action); outline-offset: -3px; }
+.s-vue canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.s-noms { position: absolute; inset: 0; pointer-events: none; overflow: hidden; } .s-noms > * { position: absolute; left: 0; top: 0; }
+.s-noms span { padding: 3px 9px; border-radius: 12px; background: rgba(255, 255, 255, .92); color: #12202F; font-size: 13px; font-weight: 600; white-space: nowrap; } .s-noms .s-ad { background: #12202F; color: #fff; font-size: 15px; }
+.s-noms i { width: 16px; height: 16px; box-sizing: border-box; border: 3px solid #fff; border-radius: 50%; background: #1F6FEB; box-shadow: 0 0 0 1px rgba(8, 14, 34, .5); }
+.s-etat { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); max-width: calc(100% - 32px); box-sizing: border-box; padding: 10px 18px; border-radius: 20px; background: var(--aww-panneau); font-size: 15px; font-weight: 600; text-align: center; pointer-events: none; } .s-etat.s-non { background: var(--aww-verifier-fond); color: var(--aww-verifier-texte); }
+.s-info { position: absolute; left: 12px; top: 12px; display: grid; gap: 1px; max-width: calc(100% - 24px); box-sizing: border-box; padding: 10px 16px; border-radius: 20px; background: var(--aww-panneau); font-size: 14px; font-variant-numeric: tabular-nums; pointer-events: none; } .s-info:empty { display: none; } .s-info b { font-size: 17px; } .s-info span { color: var(--aww-texte-2); }
+.s-bas { flex: none; display: grid; gap: 10px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--aww-panneau); }
+.s-ligne { display: flex; align-items: center; gap: 12px; } .s-ligne input { flex: 1; min-width: 0; height: 44px; accent-color: var(--aww-action); } .s-ligne .p-bt { min-width: 92px; padding: 0 14px; } .s-ligne [data-s="vitesse"] { min-width: 68px; }
+.s-opt { gap: 8px; } .s-opt button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 6px; border: 0; border-radius: 22px; background: var(--aww-panneau-2); color: var(--aww-texte); font-size: 14px; font-weight: 600; cursor: pointer; } .s-opt [aria-pressed="true"] { background: var(--aww-action); color: var(--aww-action-texte); }
+.s-mot { font-size: 12.5px; color: var(--aww-texte-2); }
+@media (min-width: 1001px) { .s-bas { grid-template-columns: 1fr auto; align-items: center; column-gap: 24px; } .s-opt button { flex: none; padding: 0 18px; } .s-mot { grid-column: 1 / -1; } }

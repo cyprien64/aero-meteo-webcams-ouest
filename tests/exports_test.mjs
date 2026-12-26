@@ -14,6 +14,7 @@ const server = createServer(async (q, r) => {
 let pw;
 try { pw = await import('playwright'); } catch { pw = await import('playwright-core'); }
 
+process.env.TZ = 'UTC';   // même fuseau que le navigateur du test : « la veille à 18 h » se calcule en heure locale
 const problems = [], DEFAUTS_CONNUS = [];
 const CLOCK = '2026-12-26T19:47:00Z';
 const departure = new Date(Date.parse(CLOCK) + 48 * 3600e3);

@@ -34,7 +34,7 @@
 
     const cavok = current.find((x) => x.t === 'CAVOK');
     const visAt = current.findIndex((x) => /^\d{4}$/.test(x.t));
-    if (cavok) add('visibilite', 'Quelle visibilité est indiquée ?', '10 km ou plus (CAVOK)', [cavok], ['5 km', '8 km', '9999 m']);
+    if (cavok) add('visibilite', 'Quelle visibilité est indiquée ?', '10 km ou plus (CAVOK)', [cavok], ['3 km', '5 km', '8 km']);
     else if (visAt >= 0) {
       const v = current[visAt], sector = current[visAt + 1] && /^\d{4}(?:N|NE|E|SE|S|SW|W|NW)$/.test(current[visAt + 1].t) ? current[visAt + 1] : null;
       const value = +v.t, base = value === 9999 ? '10 km ou plus' : `${nfmt(value)} m`;
@@ -44,11 +44,13 @@
     }
 
     const clouds = current.map((x) => {
-      const m = x.t.match(/^(FEW|SCT|BKN|OVC|VV)(\d{3}|\/\/\/)(CB|TCU)?$/);
-      return m ? { x, cover: m[1], base: /^\d{3}$/.test(m[2]) ? +m[2] * 100 : null, suffix: m[3] || '' } : null;
+      const m = x.t.match(/^(FEW|SCT|BKN|OVC|VV)(\d{3}|\/\/\/)(CB|TCU|\/\/\/)?$/);
+      return m ? { x, cover: m[1], base: /^\d{3}$/.test(m[2]) ? +m[2] * 100 : null, suffix: m[3] && m[3] !== '///' ? m[3] : '' } : null;
     }).filter(Boolean);
     const cloudName = (c) => `${c.cover}${c.base == null ? '' : ` ${nfmt(c.base)} ft`}${c.suffix ? `, ${c.suffix}` : ''}`;
-    if (clouds.length && clouds.every((c) => c.base != null)) {
+    const flou = current.some((x) => /^\/{6}/.test(x.t));   // station automatique : couche vue mais non mesurée, aucune question sur les nuages
+    if (flou) clouds.length = 0;
+    else if (clouds.length && clouds.every((c) => c.base != null)) {
       const lowest = clouds.reduce((a, b) => a.base <= b.base ? a : b);
       const wrong = ['FEW', 'SCT', 'BKN', 'OVC'].filter((c) => c !== lowest.cover).map((c) => `${c} ${nfmt(lowest.base)} ft`);
       add('couche', 'Quelle est la couche nuageuse la plus basse ?', cloudName(lowest), [lowest.x], wrong);
@@ -97,7 +99,7 @@
       && a.couche === 'SCT 1 200 ft, CB' && a.plafond === 'BKN 2 000 ft' && a.temperature === '10 °C / -5 °C'
       && a.tendance === 'NOSIG' && a.phenomenes === '-SHRA' && b.force === 'calme (0 kt)' && b.visibilite === '10 km ou plus (CAVOK)'
       && b.temperature === '-5 °C / -7 °C' && b.couche === 'Aucune couche nuageuse significative indiquée' && !b.qnh && !b.direction && !b.phenomenes
-      && !Object.hasOwn(q('METAR LFBP 121200Z 240////KT 9999 SCT/// //// Q////'), 'force');
+      && !Object.hasOwn(q('METAR LFBP 121200Z 240////KT 9999 SCT/// //// Q////'), 'force') && q('METAR LFBP 121200Z AUTO 24005KT 9999 BKN012/// OVC030/// 10/05 Q1013').plafond === 'BKN 1 200 ft' && !q('METAR LFBP 121200Z AUTO 24005KT 9999 BKN012 //////CB 10/05 Q1013').plafond;
   })(), 'analyse METAR : groupes lus, CAVOK, calme, négatifs et groupes inconnus');
   window.AWW_metarJeu = (boite) => {
     if (!boite || typeof boite.addEventListener !== 'function') return;

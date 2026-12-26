@@ -185,9 +185,9 @@
   }
   let root = null;
   function installe(boiteCible) {
-    if (root) return root;
     const boite = typeof boiteCible === 'string' ? document.querySelector(boiteCible) : boiteCible;
     if (!boite || typeof boite.append !== 'function') return null;
+    if (root) { boite.append(root); return root; }
     root = document.createElement('section');
     root.className = 'aww-listes';
     root.setAttribute('aria-label', 'Mes check-lists');

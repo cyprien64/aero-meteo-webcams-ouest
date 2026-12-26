@@ -4,6 +4,8 @@
 // Transport : HTTP « streamable » sans session (une requête POST JSON-RPC -> une réponse JSON). Lecture seule.
 // Outil d'aide : ne remplace pas SOFIA, le SIA, aviation.meteo.fr ni les VAC officielles.
 
+import { veille, passage } from './veille.js';
+
 const SITE = 'https://cyprien64.github.io/aero-meteo-webcams-ouest';
 const TTL = 5 * 60 * 1000;   // données gardées 5 min en mémoire (la collecte tourne toutes les 15 min)
 const NOTE = 'Outil d\'aide : vérifier sur SOFIA-Briefing, le SIA, aviation.meteo.fr et les VAC officielles avant le vol.';
@@ -288,6 +290,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (new URL(req.url).pathname === '/explain') return explain(req, env, CORS);
     if (new URL(req.url).pathname === '/metar' && req.method === 'GET') return metarRelay(req, CORS);
+    if (/^\/veille(\/|$)/.test(new URL(req.url).pathname)) return veille(req, env, CORS, SITE);
     if (req.method === 'GET') return new Response('Connecteur MCP Aéro Météo : à ajouter dans Claude (Réglages > Connecteurs) avec cette adresse.', { status: 405, headers: { ...CORS, Allow: 'POST', 'Content-Type': 'text/plain; charset=utf-8' } });
     if (req.method !== 'POST') return new Response(null, { status: 405, headers: CORS });
     let body;
@@ -297,4 +300,6 @@ export default {
     if (!out || (Array.isArray(out) && !out.length)) return new Response(null, { status: 202, headers: CORS });
     return Response.json(out, { headers: CORS });
   },
+  // surveillance des vols (veille.js) : toutes les 30 min
+  async scheduled(ev, env) { if (env.VEILLE) await passage(env, SITE); },
 };

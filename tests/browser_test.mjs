@@ -170,6 +170,7 @@ async function run(name) {
         });
         e.forEach((x) => say(`écran Résultat ${w} px : ${x}`));
       }
+      { const v = await prep.evaluate(async () => { const b = document.querySelector('.r-plus [data-a="veille"]'); if (!b) return 'bouton absent'; b.click(); for (let i = 0; i < 40 && !b.nextElementSibling.textContent; i++) await new Promise((r) => setTimeout(r, 100)); return b.nextElementSibling.textContent && !window.AWW.prep.store.get('veille', null) ? '' : `« ${b.nextElementSibling.textContent} »`; }); if (v) say(`« Me prévenir, même site fermé » sans autorisation : ${v}`); }
       // écran « Je pars » (redesign/depart.js) : la préparation d'il y a 2 h avait un NOTAM de moins et un autre TAF ; copies de l'appareil contrôlées une par une
       for (const [w, h] of [[1440, 900], [390, 844]]) {
         await prep.setViewportSize({ width: w, height: h });

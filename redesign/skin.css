@@ -555,6 +555,7 @@ html[data-skin="redesign"] .r-actions [data-a="depart"] { background: var(--aww-
 html[data-skin="redesign"] .r-plus { position: fixed; z-index: 3; right: 130px; top: 142px; width: min(460px, calc(100% - 20px)); max-height: 60vh; overflow: auto; box-sizing: border-box; padding: 14px 18px; border-radius: var(--aww-r-panneau); background: var(--aww-panneau); box-shadow: 0 0 0 1px color-mix(in srgb, var(--aww-texte) 16%, transparent); }
 html[data-skin="redesign"] .r-plus .btn { min-height: 44px; } html[data-skin="redesign"] .r-plus summary { display: none; } html[data-skin="redesign"] .r-plus details { border: 0; padding: 0; margin: 0; background: none; }
 html[data-skin="redesign"] .aww-r button:focus-visible { outline: 3px solid var(--aww-action); outline-offset: 2px; }
+@media (max-width: 1200px) { html[data-skin="redesign"] .r-actions [data-a="send"] { display: none; } }   /* aussi dans « Plus » */
 @media (max-width: 700px) {
   html[data-skin="redesign"] body.aww-resultat #aww-nav, html[data-skin="redesign"] body.aww-resultat #aww-etat { display: none; }
   html[data-skin="redesign"] body.aww-resultat #detail-body { margin-top: calc(64px + env(safe-area-inset-top, 0px)); height: calc(100% - 64px - env(safe-area-inset-top, 0px)); padding: 0 10px calc(84px + env(safe-area-inset-bottom, 0px)); }
@@ -565,7 +566,6 @@ html[data-skin="redesign"] .aww-r button:focus-visible { outline: 3px solid var(
   html[data-skin="redesign"] .r-frise { padding: 14px 8px 12px; } html[data-skin="redesign"] .r-frise p { padding: 0 8px; }
   html[data-skin="redesign"] .r-onglets .tab { min-height: 44px; }
   html[data-skin="redesign"] .r-actions { left: 10px; right: 10px; top: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); padding: 5px; border-radius: 28px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--aww-texte) 12%, transparent); }
-  html[data-skin="redesign"] .r-actions [data-a="send"] { display: none; }   /* aussi dans « Plus » */
   html[data-skin="redesign"] .r-plus { left: 10px; right: 10px; top: auto; width: auto; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); } html[data-skin="redesign"] .r-actions button { flex: 1 1 auto; padding: 0 8px; font-size: 13px; }
 }
 

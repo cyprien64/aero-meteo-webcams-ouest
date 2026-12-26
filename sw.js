@@ -6,7 +6,7 @@ const SHELL = [
   'lib/pdf/pdf-lib.min.js', 'lib/pdf/jszip.min.js', 'data/basemap.js', 'data/sources.js', 'data/france.js', 'data/aircraft.js',
   'data/vfr_points.json', 'data/quality.json', 'data/fees.json', 'data/landmarks.json', 'data/template/log_nav_acb.xlsx', 'data/template/log_meta.json',
   'icons/icon48.png', 'icons/icon192.png', 'icons/signature.jpg',
-  'redesign/skin.css', 'redesign/shell.js', 'redesign/carte.js', 'redesign/carte.css', 'redesign/sky.js', 'redesign/resultat.js', 'redesign/preparer.js', 'redesign/meteo.js', 'redesign/meteo.css', 'redesign/moi.js', 'redesign/moi.css', 'redesign/ou.js', 'redesign/depart.js', 'redesign/depart.css', 'redesign/ou.css', 'redesign/aide.js', 'redesign/aide.css', 'redesign/relief.js', 'redesign/relief-worker.js',   // nouveau graphisme (refonte #80) : hors ligne aussi
+  'redesign/skin.css', 'redesign/shell.js', 'redesign/carte.js', 'redesign/carte.css', 'redesign/sky.js', 'redesign/resultat.js', 'redesign/preparer.js', 'redesign/meteo.js', 'redesign/meteo.css', 'redesign/moi.js', 'redesign/moi.css', 'redesign/ou.js', 'redesign/depart.js', 'redesign/depart.css', 'redesign/veille.js', 'redesign/ou.css', 'redesign/aide.js', 'redesign/aide.css', 'redesign/relief.js', 'redesign/relief-worker.js',   // nouveau graphisme (refonte #80) : hors ligne aussi
 ];
 // vac.json (2 Mo) n'est pas préchargé : mis en cache à la première préparation de vol
 const LIVE = ['metar.json', 'taf.json', 'notam.json', 'notam_ad.json', 'notam_idx.json', 'supaip.json', 'zones.json', 'escale.json', 'escale_idx.json', 'vfr_points.json', 'airspaces.json', 'fees_club.json', 'pratique_club.json', 'osm_near.json', 'vigilance.json', 'special.json', 'sigmet.json', 'runways.json'].map((f) => `data/live/${f}`);
@@ -18,6 +18,17 @@ self.addEventListener('install', (e) => {
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('aww-v') && k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+// surveillance d'un vol (redesign/veille.js, connector/veille.js) : le push est vide, le message se lit au serveur ; illisible, on le dit quand même (iOS exige une notification à chaque push)
+const VEILLE = 'https://aero-meteo-mcp.aero-meteo-ouest.workers.dev/veille';
+self.addEventListener('push', (e) => {
+  const lire = async () => { const s = await self.registration.pushManager.getSubscription(), r = await fetch(`${VEILLE}/lire`, { method: 'POST', body: JSON.stringify({ endpoint: s.endpoint }) }), d = await r.json();
+    if (!r.ok || !d.msg) throw new Error('sans message'); return `Vol ${d.ids[0]} de ${new Date(d.dep).toISOString().slice(11, 16)}Z : ${d.msg}`; };
+  e.waitUntil(lire().catch(() => 'Quelque chose a changé pour ton vol.').then((t) => self.registration.showNotification('Aéro Météo', { body: `${t} Ouvre « Je pars » pour revoir le vol.`, icon: 'icons/icon192.png', tag: 'aww-veille', renotify: true })));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((l) => (l[0] ? l[0].focus() : self.clients.openWindow('map.html'))));
 });
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);

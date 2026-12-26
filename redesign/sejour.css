@@ -1,0 +1,8 @@
+/* Rentrer un autre jour (redesign/sejour.js). */
+.j-tete .j-lv { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 10px; padding: 6px 14px 6px 10px; border-radius: 18px; background: var(--aww-ok-fond); color: var(--aww-ok-texte); font-weight: 650; } .j-lv svg { width: 20px; height: 20px; }
+.j-tete[data-lv="1"] .j-lv { background: var(--aww-verifier-fond); color: var(--aww-verifier-texte); } .j-tete[data-lv="2"] .j-lv { background: var(--aww-stop-fond, var(--aww-verifier-fond)); color: var(--aww-stop); }
+.p-carte.j-tete h3 { font-size: 26px; } .j-tete h3::first-letter, .j-jours b::first-letter { text-transform: uppercase; } .j-tete .p-bt { margin-top: 14px; width: 100%; }
+.j-plan { margin-top: 10px !important; padding-left: 20px; display: grid; gap: 6px; }
+.j-jours { display: grid; gap: 8px; margin: 12px 0; } .j-jours button { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; min-height: 64px; padding: 12px 18px; border: 0; border-radius: 20px; background: var(--aww-panneau); color: var(--aww-texte); text-align: left; cursor: pointer; }
+.j-jours b { display: inline-block; font-size: 17px; } .j-jours span:last-child { grid-column: 1 / -1; font-size: 14px; color: var(--aww-texte-2); } .j-e { font-size: 15px; font-weight: 650; } [data-n="2"] .j-e { color: var(--aww-ok-texte); } [data-n="1"] .j-e { color: var(--aww-verifier-texte); } [data-n="0"] .j-e { color: var(--aww-stop); }
+.j-jours [aria-pressed="true"] { background: var(--aww-action); color: var(--aww-action-texte); } .j-jours [aria-pressed="true"] span { color: inherit; }

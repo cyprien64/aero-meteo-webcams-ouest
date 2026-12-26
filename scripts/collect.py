@@ -10,6 +10,7 @@ Bibliothèque standard uniquement. Utilisé par la GitHub Action (.github/workfl
 Si une source échoue et que FALLBACK_URL est défini, la dernière version publiée est reprise.
 """
 import csv
+import fiabilite
 import html
 import io
 import math
@@ -172,6 +173,24 @@ def collect_metar_taf():
     except Exception as e:  # noqa: BLE001
         print('  sigmet : échec', e)
         fallback('sigmet.json')
+    try:   # TAF comparés aux METAR (écran « La prévision disait vrai ? ») : la suite part toujours de la version publiée
+        lu = {k: json.load(open(os.path.join(OUT, f'{k}.json'), encoding='utf-8'))['data'] for k in ('taf', 'metar')}
+        save('fiabilite.json', fiabilite.met_a_jour(fiabilite_publiee(), lu['taf'], lu['metar'], NOW))
+    except Exception as e:  # noqa: BLE001
+        print('  fiabilité des TAF : échec', e)
+        fallback('fiabilite.json')
+
+
+def fiabilite_publiee():
+    """État publié ; vide seulement si le fichier n'a jamais existé (404). Autre erreur : on n'écrase pas 60 jours de comptes."""
+    if not FALLBACK_URL:
+        return {}
+    try:
+        return json.loads(get(f'{FALLBACK_URL}/data/live/fiabilite.json', timeout=30))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return {}
+        raise
 
 
 def sigmet_pack(raw):

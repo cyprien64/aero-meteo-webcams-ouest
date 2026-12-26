@@ -1,0 +1,7 @@
+/* Prévenir un proche (redesign/suivi.js). */
+.u-form { display: grid; gap: 14px; margin-top: 14px; } .u-form label { display: grid; gap: 6px; font-weight: 600; }
+.u-form input { width: 100%; box-sizing: border-box; min-height: 52px; padding: 0 16px; border: 0; border-radius: 18px; background: var(--aww-panneau-2); color: var(--aww-texte); font-size: 17px; }
+.u-etat { font-weight: 600; } .u-etat:empty { display: none; } .u-non { color: var(--aww-stop); }
+.u-l { margin-top: 8px !important; padding-left: 20px; display: grid; gap: 8px; }
+.u-lien { margin-top: 12px; padding: 12px 16px; border-radius: 18px; background: var(--aww-panneau-2); font-size: 14px; user-select: all; overflow-wrap: anywhere; }
+.u-a { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; box-sizing: border-box; } .u-stop { margin-top: 12px; width: 100%; color: var(--aww-stop); }

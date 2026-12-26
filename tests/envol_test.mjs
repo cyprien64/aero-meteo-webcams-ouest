@@ -27,7 +27,8 @@ async function page0(br, o, clock) {
     window.__fix = (latitude, longitude, heading, kt, ft, accuracy = 8) => g.ok({ timestamp: Date.now(), coords: { latitude, longitude, heading, speed: kt == null ? null : kt / 1.94384, altitude: ft == null ? null : ft / 3.28084, accuracy, altitudeAccuracy: 10 } });
   });
   if (clock) await ctx.clock.install({ time: clock });
-  const p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && /écran|mode en vol|Assertion/.test(m.text())) errs.push(m.text()); });
+  const p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => { if (!/^ResizeObserver loop/.test(e.message)) errs.push(e.message); });   // avis de Safari sans effet, ignoré aussi par log.js
+  p.on('console', (m) => { if (m.type() === 'error' && /écran|mode en vol|Assertion/.test(m.text())) errs.push(m.text()); });
   return { ctx, p, errs };
 }
 const attend = async (p, f, ms = 15000, a) => { for (const t = Date.now(); Date.now() - t < ms;) { if (await p.evaluate(f, a).catch(() => false)) return true; await new Promise((r) => setTimeout(r, 150)); } return false; };

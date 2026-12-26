@@ -2,12 +2,14 @@
    Ici : le GPS, l'écran, le son et ce qui est gardé sur l'appareil (aww.envol). Les calculs sont dans prep-envol.js (AWW.prep.envol).
    Aide de secours : une valeur inconnue ou ancienne est écrite comme telle, jamais complétée. */
 (function () {
-  const A = window.AWW, { el } = window.AWW_kit, map = A.map, esc = A.esc, H6 = 6 * 36e5;
+  const A = window.AWW, K = window.AWW_kit, { el } = K, map = A.map, esc = A.esc, H6 = 6 * 36e5;
   const VIDE = { on: false, t: 0, route: null, k: null, t0: {}, jauge: null, muet: false, vu: {}, fix: null, essence: null };
-  let S = { ...VIDE }, PV = null, C = null, R = [], legs = [], E = null, manque = '', box = null, veille = null, gps = null, minuteur = 0, ref = null, hist = [], suivi = true, feuille = '', litres = 0, garde = 0, relance = 0, refus = false, flou = 0, ctx = null;
+  let S = { ...VIDE }, PV = null, C = null, R = [], legs = [], E = null, manque = '', box = null, veille = null, gps = null, minuteur = 0, ref = null, hist = [], suivi = true, feuille = '', litres = 0, garde = 0, gardeT = 0, relance = 0, refus = false, flou = 0, ctx = null;
   let avion = null, trace = null, ligne = null, contour = null, vue = null;
+  let sim = null, TR = [], suiv = null;   // sim : vol à blanc (redesign/blanc.js), ses positions et son heure remplacent celles de l'appareil, rien n'est gardé ; TR : trace du vol ; suiv : suivi par un proche
+  const H = () => (sim ? sim.now() : Date.now());
   const $ = (s) => box.querySelector(s), fini = Number.isFinite, mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
-  const sauve = (fort) => { const n = Date.now(); if (!fort && n - garde < 5000) return; garde = n; S.t = n; A.store.set('envol', S); };
+  const sauve = (fort) => { if (sim) return; const n = H(); if (!fort && n - garde < 5000) return; garde = n; S.t = n; A.store.set('envol', S); if (fort || n - gardeT > 3e4) { gardeT = n; A.store.set('envolTrace', TR); } };
   const IC = { terrains: 'M3 20h18M12 3v11m-5-4 5 5 5-5', essence: 'M5 21V4h9v17M3 21h13M14 9h3l2 2v7a1.5 1.5 0 0 0 3 0v-8l-3-3M8 8h3', son: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11', muet: 'M4 9v6h4l5 4V5L8 9zM17 9.5l5 5m0-5-5 5', quitter: 'M6 6l12 12M18 6 6 18' };
   const svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg>`;
 
@@ -23,13 +25,14 @@
 
   // ---------- GPS
   function ecoute() {
+    if (sim) { relance = H(); if (gps == null) { gps = 0; sim.ecoute(recu); } return; }
     if (gps != null) navigator.geolocation.clearWatch(gps);
-    relance = Date.now();
+    relance = H();
     gps = navigator.geolocation.watchPosition(recu, (e) => { refus = e.code === 1; affiche(); }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 30000 });
   }
   function recu(pos) {
     if (!S.on) return;
-    const c = pos.coords, t = Date.now(), p = [c.latitude, c.longitude]; refus = false;
+    const c = pos.coords, t = H(), p = [c.latitude, c.longitude]; refus = false;
     if (c.accuracy > 1000) { flou = c.accuracy; return; }   // position du réseau mobile, pas du GPS : jamais prise pour la position de l'avion
     flou = 0;
     let trk = fini(c.heading) && c.heading >= 0 ? c.heading : null, gs = fini(c.speed) && c.speed >= 0 ? c.speed * 1.94384 : null;
@@ -43,7 +46,13 @@
       const b = C.branche(legs, p, f.trk, f.gs, S.k), et = b.lg.et; f.k = S.k = b.k;
       if (f.gs > 40 && !S.t0[et]) { S.t0[et] = t; if (et && S.jauge && t - S.jauge.t > 12e5) S.jauge = null; }   // décollage ; nouvelle étape : les jauges sont à relire
     } else if (f.gs > 40 && !S.t0[0]) S.t0[0] = t;
-    trace.addLatLng(p); affiche(); sauve();
+    trace.addLatLng(p); note(t, p, alt, f.gs); if (suiv) suiv.position({ t, p, alt, gs: f.gs, trk: f.trk }, legs.length ? C.reste(legs, S.k ?? 0, p, f.gs).minA : null, legs.length ? R[legs[S.k ?? 0].et].arr : ''); affiche(); sauve();
+  }
+
+  // trace gardée pour « Après le vol » : un point toutes les 5 s, 5 h de vol au plus ; au-delà, un point sur deux est retiré
+  function note(t, p, alt, gs) {
+    const d = TR[TR.length - 1]; if (d && t - d[0] < 5000) return;
+    TR.push([t, +p[0].toFixed(5), +p[1].toFixed(5), alt == null ? null : Math.round(alt), Math.round(gs)]); if (TR.length > 3600) TR = TR.filter((x, i) => i % 2 === 0);
   }
 
   // ---------- situation : position reçue, ou estimée après 10 s sans signal en vol
@@ -77,7 +86,7 @@
   const val = (t, v, u, s, c = '') => `<div class="v-val${c}"><small>${t}</small><b>${v}${u ? `<i>${u}</i>` : ''}</b><span>${s}</span></div>`;
   function affiche() {
     if (!S.on || !box) return;
-    const now = Date.now(), q = vue = situation(now), G = $('.v-gps'), g = (cl, h) => { G.hidden = !h; G.dataset.lv = cl; if (h && G.innerHTML !== h) G.innerHTML = h; };
+    const now = H(), q = vue = situation(now), G = $('.v-gps'), g = (cl, h) => { G.hidden = !h; G.dataset.lv = cl; if (h && G.innerHTML !== h) G.innerHTML = h; };
     if ((!q || q.perdu) && now - relance > 30000 && !refus) ecoute();   // Safari n'envoie parfois plus rien : on redemande la position
     if (refus) g('2', '<b>Position refusée</b> Autorise la position pour ce site dans les réglages, puis recharge la page.');
     else if (!q) g('1', flou ? `<b>Position trop imprécise</b> ± ${(flou / 1000).toFixed(0)} km : attente du GPS…` : '<b>Recherche du GPS…</b> Place l\'appareil près d\'une vitre.');
@@ -113,6 +122,7 @@
     if (es && vol && es.etat === 'stop') { S.essence = S.essence || { t: now }; } else if (es && es.etat !== 'stop') S.essence = null;
     const ess = es && S.essence && !S.essence.ok && (now - S.essence.t > 6e4 || (es.j && now - es.j.t < 6e4));
     if (ess && !S.essence.son) { S.essence.son = true; al.son = true; }
+    if (al.une && S.derAl !== al.une.e.nom) { S.derAl = al.une.e.nom; S.nAl = (S.nAl || 0) + 1; }
     if (al.son) { bip([880, 1175, 880]); sauve(true); }
     const e = al.une && !(ess && al.une.dedans) ? al.une.e : null;   // la réserve passe devant un espace où l'avion est déjà
     Z.hidden = !e && !ess; Z.dataset.lv = e ? (e.stop ? 2 : 1) : 2; Z.dataset.k = e ? e.nom : ess ? 'essence' : '';
@@ -132,7 +142,7 @@
   }
 
   function terrains(q, v, es) {
-    const now = Date.now();
+    const now = H();
     $('.v-liste').innerHTML = proches(q.p, 4).map(({ a, d }) => {
       const m = A.metars[a.icao], x = vac(a.icao), min = q.gs > 30 ? d / q.gs * 60 : null, vieux = m && now - m.obsTime * 1000 > 54e5;
       return `<li><b>${esc(a.icao)}</b><strong>${cap(PV.bearing(q.p, [a.la, a.lo]), v)} · ${d.toFixed(d < 10 ? 1 : 0)} NM${min == null ? '' : ` · ${Math.round(min)} min`}${min == null || !es ? '' : ` · ${Math.ceil(min * es.b.ff / 60)} L`}</strong>
@@ -143,7 +153,7 @@
     box.querySelectorAll('.v-barre [data-a]').forEach((b) => b.setAttribute('aria-expanded', String(b.dataset.a === feuille)));
     if (feuille === 'terrains') { F.innerHTML = `<h2>Terrains les plus proches</h2><p>Ouverture, piste et NOTAM à vérifier.</p><ul class="v-liste"></ul><button type="button" data-a="fermer">Fermer</button>`; affiche(); }
     if (feuille === 'essence') {
-      const q = vue, es = q && legs.length && carburant(q, Date.now(), C.reste(legs, q.k ?? 0, q.p, q.gs).minA); litres = Math.floor(es ? es.la : S.jauge ? S.jauge.L : R[0].bord);
+      const q = vue, es = q && legs.length && carburant(q, H(), C.reste(legs, q.k ?? 0, q.p, q.gs).minA); litres = Math.floor(es ? es.la : S.jauge ? S.jauge.L : R[0].bord);
       F.innerHTML = `<h2>Lis tes jauges : total à bord</h2><output class="v-litres" aria-live="polite">${litres} L</output><div class="v-pas">${[-10, -1, 1, 10].map((n) => `<button type="button" data-pas="${n}" aria-label="${n > 0 ? 'Ajouter' : 'Enlever'} ${Math.abs(n)} litre${Math.abs(n) > 1 ? 's' : ''}">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}</div>
         <p class="v-bilan"></p><button type="button" class="v-fort" data-a="lu">Enregistrer</button><button type="button" data-a="fermer">Annuler</button>`; bilan();
     }
@@ -164,9 +174,11 @@
     const a = b.dataset.a;
     if (a === 'route' || a === 'libre') partir(a === 'route' ? A.store.get('envolRoute', []) : null);
     else if (a === 'annuler') ferme();
+    else if (a === 'proche') K.ouvre('suivi', A.store.get('envolRoute', []));
+    else if (a === 'listes') K.ouvre('listes');
     else if (a === 'vu') { if (b.dataset.k === 'essence') { if (S.essence) S.essence.ok = true; } else if (S.vu[b.dataset.k]) S.vu[b.dataset.k].ok = true; sauve(true); affiche(); }
     else if (a === 'son') { if (etait || S.muet) S.muet = !S.muet; sauve(true); sonTxt(); if (!S.muet) debloque().then(() => { sonTxt(); bip([880]); }); }
-    else if (a === 'lu') { S.jauge = { L: litres, t: Date.now() }; S.essence = null; ouvre('essence'); sauve(true); affiche(); }
+    else if (a === 'lu') { S.jauge = { L: litres, t: H() }; S.essence = null; ouvre('essence'); sauve(true); affiche(); }
     else if (a === 'fermer') ouvre(feuille);
     else if (a === 'sortir') ferme();
     else if (a === 'centre') { suivi = true; b.hidden = true; if (vue) { map.setView(vue.p, Math.max(map.getZoom(), 10), { animate: false }); } }
@@ -175,11 +187,11 @@
   const glisse = () => { suivi = false; $('[data-a="centre"]').hidden = false; };
   const reveil = () => { if (document.hidden) { sauve(true); return; } allume(); ecoute(); affiche(); };   // Safari coupe la position et la veille quand la page passe derrière
   const allume = () => { if (navigator.wakeLock) navigator.wakeLock.request('screen').then((w) => { if (S.on) veille = w; else w.release(); }).catch(() => {}); };
-  const taille = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { if (!box || !S.on) return; const b = $('.v-bas').getBoundingClientRect(), cote = b.width < innerWidth * .9; document.body.style.setProperty('--v-bas', cote ? '0px' : `${Math.round(b.height)}px`); document.body.style.setProperty('--v-cote', cote ? `${Math.round(b.width)}px` : '0px'); map.invalidateSize({ animate: false }); });
+  const taille = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => requestAnimationFrame(() => { if (!box || !S.on) return; const b = $('.v-bas').getBoundingClientRect(), cote = b.width < innerWidth * .9; document.body.style.setProperty('--v-bas', cote ? '0px' : `${Math.round(b.height)}px`); document.body.style.setProperty('--v-cote', cote ? `${Math.round(b.width)}px` : '0px'); map.invalidateSize({ animate: false }); }));
 
   function partir(route, reprise) {
-    if (!navigator.geolocation) { alert('Position non disponible sur cet appareil.'); return; }
-    if (!reprise) { S = { ...VIDE, t0: {}, vu: {}, on: true, route }; ref = null; hist = []; debloque().then(() => { sonTxt(); bip([880]); }); }
+    if (!sim && !navigator.geolocation) { alert('Position non disponible sur cet appareil.'); return; }
+    if (!reprise) { S = { ...VIDE, t0: {}, vu: {}, on: true, route }; TR = []; ref = null; hist = []; debloque().then(() => { sonTxt(); bip([880]); }); }
     R = S.route || []; legs = R.flatMap((b) => b.legs); suivi = true; feuille = '';
     box.className = legs.length ? '' : 'v-libre';
     box.innerHTML = `<button type="button" class="v-alerte" data-a="vu" role="alert" hidden></button><button type="button" class="v-centre" data-a="centre" hidden>Recentrer</button>
@@ -187,21 +199,24 @@
       <div class="v-barre"><button type="button" data-a="terrains">${svg('terrains')}<span>Terrains</span></button>${legs.length ? `<button type="button" data-a="essence">${svg('essence')}<span>Jauges</span></button>` : ''}<button type="button" data-a="son"></button><button type="button" data-a="quitter">${svg('quitter')}<span>Quitter</span></button></div>
       <p class="v-note">Aide de secours : ne remplace ni la carte, ni l'estime, ni les instruments, ni la radio.</p></section>`;
     document.body.classList.add('aww-envol'); sonTxt(); if (taille) taille.observe($('.v-bas'));
-    trace = A.L.polyline(S.fix ? [S.fix.p] : [], { color: '#1F6FEB', weight: 4, opacity: .8, interactive: false }).addTo(map);
+    trace = A.L.polyline(TR.length ? TR.map((x) => [x[1], x[2]]) : S.fix ? [S.fix.p] : [], { color: '#1F6FEB', weight: 4, opacity: .8, interactive: false }).addTo(map);
     if (legs.length) ligne = A.L.polyline(R.map((b) => [b.legs[0].a, ...b.legs.map((l) => l.b)]), { color: '#C2188B', weight: 4, interactive: false }).addTo(map);
     map.on('dragstart', glisse); document.addEventListener('visibilitychange', reveil); window.addEventListener('pagehide', reveil0);
     allume(); ecoute(); chargeEspaces().then(affiche); affiche(); sauve(true); minuteur = setInterval(affiche, 1000);
+    if (!sim) K.ouvre('suivi', { discret: true }).then((x) => { suiv = x || null; }).catch(() => {});
   }
   const reveil0 = () => sauve(true);
   function ferme() {
+    const vol = !sim && S.on && Object.keys(S.t0).length ? { route: R, trace: TR, jauges: S.jauge } : null, fini0 = sim, etat0 = { jauge: S.jauge, alertes: S.nAl || 0 };
     if (S.on) {
-      navigator.geolocation.clearWatch(gps); gps = null; clearInterval(minuteur); if (veille) veille.release().catch(() => {}); veille = null;
+      if (!sim) navigator.geolocation.clearWatch(gps); gps = null; if (suiv) suiv.fin(); suiv = null; clearInterval(minuteur); if (veille) veille.release().catch(() => {}); veille = null;
       [avion, trace, ligne, contour].forEach((x) => x && map.removeLayer(x)); avion = trace = ligne = contour = null;
       map.off('dragstart', glisse); document.removeEventListener('visibilitychange', reveil); window.removeEventListener('pagehide', reveil0); if (taille) taille.disconnect();
       if (ctx) ctx.suspend().catch(() => {});
-      S = { ...VIDE }; sauve(true);
+      S = { ...VIDE }; TR = []; sauve(true);
     }
     document.body.classList.remove('aww-envol'); if (box) box.remove(); box = null; vue = null; map.invalidateSize({ animate: false });
+    sim = null; if (fini0) fini0.fin(etat0); else if (vol) K.ouvre('apres', vol);   // décollage vu par le GPS : le bilan s'ouvre
   }
 
   function accueil() {
@@ -210,15 +225,22 @@
     box.innerHTML = `<section class="v-bas" role="dialog" aria-modal="true" aria-label="En vol"><h2>En vol</h2>
       ${T.length ? `<button type="button" class="v-fort" data-a="route">Suivre ${esc(T[0].dep)} → ${esc(z.arr)}<span>${T.length > 1 ? `${T.length} étapes, p` : 'P'}réparation du ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}, départ ${PV.utc(d)}</span></button>` : '<p>Aucune préparation enregistrée sur cet appareil.</p>'}
       <button type="button" class="${T.length ? '' : 'v-fort'}" data-a="libre">Sans route<span>Position, vitesse, altitude, espaces, terrains proches</span></button>
+      <div class="v-duo"><button type="button" data-a="proche">Prévenir un proche</button><button type="button" data-a="listes">Mes check-lists</button></div>
       <ul><li>Garde cette page affichée : la position et les alertes s'arrêtent si l'écran se verrouille ou si tu changes d'application.</li><li>Tu dois entendre un bip au départ. Sinon, monte le volume et coupe le mode silencieux.</li><li>Alertes : classes A à D, RMZ, TMZ, zones P, R, D et ZRT des SUP AIP. Les zones créées par NOTAM ne sont pas surveillées.</li><li>L'altitude GPS n'est pas l'altitude au QNH : une marge de 500 ft est gardée.</li></ul>
       <p class="v-note">Aide de secours : ne remplace ni la carte, ni l'estime, ni les instruments, ni la radio.</p><button type="button" data-a="annuler">Fermer</button></section>`;
   }
+  // vol à blanc : même écran, positions et heure fournies par redesign/blanc.js. Refusé pendant un vrai vol
+  window.AWW_envolBlanc = async (route, source) => {
+    const g = A.store.get('envol', {}); if (box || (g.on && Date.now() - g.t < H6)) return null;
+    await window.AWW_loadPrep(); PV = A.prep; C = PV.envol; sim = source; box = el('div'); box.id = 'envol'; box.addEventListener('click', clic); document.body.append(box); partir(route);
+    return { etat: () => ({ vue, jauge: S.jauge }), ferme };
+  };
   window.AWW_envol = async () => {
     if (box) return;
     try { await window.AWW_loadPrep(); } catch (e) { if (/nouvelle version/.test(e.message)) { A.store.set('envolOuvre', 1); location.reload(); return; } throw e; }   // site mis à jour pendant que la page était ouverte : on recharge, puis on rouvre
     if (box) return;
     PV = A.prep; C = PV.envol; box = el('div'); box.id = 'envol'; box.addEventListener('click', clic); document.body.append(box); A.store.set('envolOuvre', 0);
     const g = A.store.get('envol', {});
-    if (g.on && Date.now() - g.t < H6) { S = { ...VIDE, ...g }; partir(S.route, true); } else accueil();
+    if (g.on && H() - g.t < H6) { S = { ...VIDE, ...g }; TR = A.store.get('envolTrace', []); partir(S.route, true); } else accueil();
   };
 })();

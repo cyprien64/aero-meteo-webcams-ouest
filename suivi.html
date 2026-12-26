@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <!-- page ouverte par un proche : rien d'autre que la position chiffrée n'est demandé au réseau -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://aero-meteo-mcp.aero-meteo-ouest.workers.dev; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="light dark">
+  <title>Suivi d'un vol</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="lib/leaflet/leaflet.css">
+  <link rel="stylesheet" href="suivi.css">
+</head>
+<body>
+  <div id="carte" aria-label="Carte du vol"></div>
+  <main>
+    <h1 id="titre" role="status">Chargement…</h1>
+    <p id="arrivee"></p>
+    <p id="age"></p>
+    <p id="avis" role="status" hidden></p>
+    <p id="detail"></p>
+    <p id="note">Position envoyée par le téléphone du pilote quand il a du réseau. Ce n'est pas un service de secours.</p>
+  </main>
+  <script src="lib/leaflet/leaflet.js"></script>
+  <script src="data/basemap.js"></script>
+  <script src="suivi.js"></script>
+</body>
+</html>

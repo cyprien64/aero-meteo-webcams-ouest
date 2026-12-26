@@ -1,0 +1,13 @@
+/* L'examinateur (redesign/examen.js) : une question à la fois, en grand. */
+.e-q { display: grid; gap: 14px; } .p-carte.e-q h3 { font-size: 23px; line-height: 1.3; } .p-carte.e-q > * { margin-top: 0; }
+.e-ou { display: flex; justify-content: space-between; font-size: 14px; color: var(--aww-texte-2); }
+.e-q progress { width: 100%; height: 6px; border: 0; border-radius: 3px; overflow: hidden; background: var(--aww-panneau-2); accent-color: var(--aww-action); }
+.e-q progress::-webkit-progress-bar { background: var(--aww-panneau-2); } .e-q progress::-webkit-progress-value { background: var(--aww-action); }
+.e-q form { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; } .e-q label { flex: 1 1 140px; min-width: 0; }
+.e-q input { width: 100%; box-sizing: border-box; height: 64px; padding: 0 18px; border: 0; border-radius: 20px; background: var(--aww-panneau-2); color: var(--aww-texte); font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.e-u { font-size: 17px; color: var(--aww-texte-2); } .e-err { color: var(--aww-stop); font-weight: 600; } .e-err:empty { display: none; }
+.e-choix { display: grid; gap: 10px; } .e-choix button { min-height: 56px; padding: 12px 18px; border: 0; border-radius: 20px; background: var(--aww-panneau-2); color: var(--aww-texte); font-size: 18px; font-weight: 600; text-align: left; cursor: pointer; }
+.e-passe { justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--aww-action-barre); font-size: 15px; font-weight: 600; cursor: pointer; }
+.e-rep { display: grid; gap: 4px; padding: 16px 18px; border-radius: 20px; background: var(--aww-verifier-fond); color: var(--aww-verifier-texte); font-size: 17px; } .e-rep b { font-size: 21px; } .e-rep[data-ok="1"] { background: var(--aww-ok-fond); color: var(--aww-ok-texte); }
+.e-pts { margin-top: 10px !important; padding-left: 20px; display: grid; gap: 10px; } .e-pts span { display: block; color: var(--aww-texte-2); }
+.e-puces { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .e-puces button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--aww-panneau-2); color: var(--aww-texte); font-weight: 600; cursor: pointer; } .e-puces [aria-pressed="true"] { background: var(--aww-action); color: var(--aww-action-texte); }

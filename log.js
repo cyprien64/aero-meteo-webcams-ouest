@@ -19,7 +19,8 @@
     const orig = console[lvl].bind(console);
     console[lvl] = (...a) => { push(lvl, a); orig(...a); };
   }
-  addEventListener('error', (e) => { push('ERREUR', [e.message, `${(e.filename || '').split('/').pop()}:${e.lineno}:${e.colno}`]); crashBanner(); });
+  addEventListener('error', (e) => { if (/^ResizeObserver loop/.test(e.message)) return;   // simple avis du navigateur (Safari surtout), pas une panne
+    push('ERREUR', [e.message, `${(e.filename || '').split('/').pop()}:${e.lineno}:${e.colno}`]); crashBanner(); });
   addEventListener('unhandledrejection', (e) => push('ERREUR', ['promesse rejetée :', e.reason]));
 
   // ---------- Boîtes de dialogue dans la page (prompt() et confirm() du navigateur ne s'affichent pas dans une app, ex. l'app Claude)

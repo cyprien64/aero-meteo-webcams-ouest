@@ -156,4 +156,14 @@ assert.equal(big.status, 400, 'lot de plus de 10 requêtes refusé');
   await q('', vol); assert.equal((await q('/stop', vol)).status, 200); assert.equal([...M.keys()].filter((x) => x.startsWith('v:')).length, 0, 'arrêt : rien gardé');
   globalThis.fetch = realFetch;
 }
+// suivi d'un vol par un proche (/suivi) : le serveur garde un message chiffré qu'il ne lit pas ; seul le jeton du pilote peut écrire ou effacer
+{
+  const { adresse } = await import('./suivi.js'), M = new Map(), env = { VEILLE: { get: async (k) => (M.has(k) ? JSON.parse(M.get(k)[0]) : null), put: async (k, x, o) => { M.set(k, [x, o.expirationTtl]); }, delete: async (k) => { M.delete(k); } } };
+  const jeton = 'J'.repeat(43), d = 'x'.repeat(60), q = async (quoi, o, e = env, ip = '1') => { const r = await worker.fetch(new Request(`https://x/suivi${quoi}`, o ? { method: 'POST', body: JSON.stringify(o), headers: { 'CF-Connecting-IP': ip } } : {}), e); return [r.status, await r.json()]; };
+  assert.equal((await q('', { jeton, d }, {}))[0], 503, 'sans stockage : 503'); const [s, r] = await q('', { jeton, d }); assert.equal(s, 200); assert.equal(r.id, await adresse(jeton)); assert.ok(!r.id.includes('J'.repeat(5)) && r.id.length === 22);
+  assert.deepEqual(await q(`/${r.id}`), [200, { d }]); assert.equal(M.get(`s:${r.id}`)[1], 6 * 3600); await q('', { jeton, d, fin: true }); assert.equal(M.get(`s:${r.id}`)[1], 2 * 3600, 'effacé 2 h après la fin');
+  for (const x of [{ jeton: 'court', d }, { jeton, d: 'trop court' }, { jeton, d: 'x'.repeat(6001) }, { jeton, d: '<script>'.repeat(9) }, { d }, null].map((o) => q('', o || { a: 1 }))) assert.equal((await x)[0], 400);
+  assert.equal((await q('/vapid'))[0], 404); assert.equal((await q('/v:abcdefghijklmnopqrst'))[0], 404, 'pas d\'accès aux autres données'); assert.equal((await q('/stop', { jeton: 'K'.repeat(43) }))[0], 200); assert.equal(M.size, 1, 'un autre jeton n\'efface rien');
+  assert.equal((await q('/stop', { jeton }))[0], 200); assert.equal(M.size, 0); let refus = 0; for (let i = 0; i < 70; i++) if ((await q('', { jeton, d }, env, '2'))[0] === 429) refus++; assert.equal(refus, 10, '60 envois par heure au plus');
+}
 console.log('OK : connecteur (protocole MCP, 6 outils, /explain et relais /metar) vérifié sur les données d\'exemple.');

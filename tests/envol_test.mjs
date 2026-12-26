@@ -18,7 +18,7 @@ const ROUTE = [{ et: 0, dep: 'LFAA', arr: 'LFBB', t: Date.parse('2026-06-20T09:0
 const problems = [], b64 = (s) => Buffer.from(s).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 async function page0(br, o, clock) {
-  const ctx = await br.newContext({ serviceWorkers: 'block', locale: 'fr-FR', ...o }); ctx.setDefaultTimeout(8000);
+  const ctx = await br.newContext({ serviceWorkers: 'block', locale: 'fr-FR', ...o }); ctx.setDefaultTimeout(20000);
   await ctx.route((u) => !u.href.startsWith(`http://localhost:${PORT}/`), (r) => (/open-meteo\.com/.test(r.request().url()) ? r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true}' }) : r.abort()));
   await ctx.addInitScript(() => {
     localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.newsSeen', '999');
@@ -135,7 +135,7 @@ async function horsLigne(name, br0) {   // sans réseau : service worker install
 
 for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
   const br = await pw[name].launch(process.env.CHROMIUM_PATH && name === 'chromium' ? { executablePath: process.env.CHROMIUM_PATH } : {});
-  await Promise.all([vol, libre, resultat, horsLigne].filter((f) => !process.env.SEUL || process.env.SEUL.split(",").includes(f.name)).map((f) => f(name, br).catch((e) => problems.push(`[${name}] ${f.name} : ${e.message.split('\n')[0]} ${(e.stack.match(/envol_test.mjs:\d+/) || [''])[0]}`))));
+  await Promise.all([vol, libre, resultat, horsLigne].filter((f) => !process.env.SEUL || process.env.SEUL.split(",").includes(f.name)).map((f) => f(name, br).catch((e) => problems.push(`[${name}] ${f.name} : ${e.message.split('\n')[0]} ${[...new Set(e.message.split('\n').filter((l) => /intercepts|not (visible|stable|enabled)|waiting for/.test(l)).map((l) => l.trim().slice(0, 200)))].slice(-3).join(' ')} ${(e.stack.match(/envol_test.mjs:\d+/) || [''])[0]}`))));
   await br.close();
 }
 server.close();

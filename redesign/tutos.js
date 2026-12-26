@@ -1,6 +1,6 @@
 /* Petits tutos (refonte #80) : une bulle montre le vrai bouton du site, la personne appuie, on passe à la suite.
    Une étape : s = où regarder (« sélecteur » ou « sélecteur|début du texte »), t = quoi faire, f = 'appui' (toucher ce bouton), 'ecrit' (remplir) ou rien (lire).
-   saute : étape inutile si cet élément est déjà là ; si : étape inutile si cet élément manque (terrain sans vent mesuré) ; long : le site calcule avant de montrer l'élément. tests/repeter_test.mjs (SEUL=tutos) les déroule tous : un bouton renommé fait échouer le test. */
+   saute : étape inutile si cet élément est déjà là ; si : étape inutile si cet élément manque (terrain sans vent mesuré, pas de vol préparé) ; long : le site calcule avant de montrer l'élément. tests/repeter_test.mjs (SEUL=tutos) les déroule tous : un bouton renommé fait échouer le test. */
 (function () {
   const A = window.AWW, K = window.AWW_kit; if (!A || !K) return;
   const { store } = A, { el } = K, rub = (r, t) => ({ s: `#aww-nav [data-rub="${r}"]`, t, f: 'appui' });
@@ -84,6 +84,7 @@
       { s: '[data-preset="meteo"]', t: 'Appuie sur <b>Météo</b> pour revenir à la carte simple.', f: 'appui' }] },
     mesurer: { t: 'Mesurer un trajet', d: 'Distance, cap et temps entre deux points', e: [
       rub('carte', 'Appuie sur <b>Carte</b>.'),
+      { s: '#ts-x', si: '#ts-x', t: 'Un vol est déjà préparé : appuie sur la <b>croix</b> pour ranger son curseur.', f: 'appui' },
       { s: '#aww-outils-btn', t: 'Appuie sur la <b>règle</b> : les outils de la carte.', f: 'appui' },
       { s: '#btn-measure', t: 'Appuie sur <b>Mesurer</b>.', f: 'appui' },
       { s: '#map', t: 'Touche ton <b>départ</b> sur la carte, puis ton <b>arrivée</b>. Près d\'un terrain, le point s\'y accroche.' },

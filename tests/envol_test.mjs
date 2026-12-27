@@ -268,7 +268,7 @@ async function plane(name, br) {   // terrains à portée de plané : anneaux et
   await F(900); e = await etat(); dit(/^Aucun terrain à portée/.test(e.t) && !e.oui && !e.doute, `900 ft : ${JSON.stringify(e)}`);
   await F(null); e = await etat(); dit(/non calculé : altitude GPS absente/.test(e.t) && !e.oui && !e.doute, `sans altitude : ${JSON.stringify(e)}`); await F(6000, 120, 400); e = await etat(); dit(/altitude GPS imprécise/.test(e.t) && !e.oui, `altitude à ± 400 m : ${JSON.stringify(e)}`);
   await F(6000); await p.clock.runFor(15000); e = await etat(); dit(/non calculé : GPS perdu/.test(e.t) && !e.oui && !e.doute, `GPS perdu : ${JSON.stringify(e)}`); await F(6000, 0); e = await etat(); dit(!e.t && !e.oui, `au sol : ${JSON.stringify(e)}`);
-  await p.click('#envol [data-a="quitter"]'); await p.click('#envol [data-a="sortir"]'); dit(await p.evaluate(() => !document.querySelector('.v-plan')), 'anneaux restés sur la carte');
+  await p.click('#envol [data-a="quitter"]'); await p.click('#envol [data-a="sortir"]'); dit(await p.evaluate(() => !document.querySelector('.v-plan')), 'anneaux restés sur la carte'); await attend(p, () => !!document.querySelector('.apres'));   // la page suivante ne coupe pas le chargement du bilan
   // sans route : ni avion, ni vent, ni relief connus : incertain, finesse à vérifier
   await entre('libre'); await F(6000); e = await etat(); dit(/^Plané incertain : LF/.test(e.t) && !e.oui && e.doute >= 1, `sans route : ${JSON.stringify(e)}`); await p.click('#envol [data-a="terrains"]'); await p.clock.runFor(1000); f = (await p.innerText('.v-feuille')).replace(/\s+/g, ' '); dit(/finesse 9 à vérifier, vent inconnu/.test(f) && /Plané incertain : finesse, vent, relief à vérifier/.test(f), `sans route, feuille : ${f}`); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-plane-libre.png` });
   errs.forEach((x) => problems.push(`[${name}] plané : ${x}`)); await ctx.close();
@@ -292,6 +292,7 @@ async function urgence(name, br) {   // mode urgence : deux appuis, tout l'écra
   // GPS perdu : estimé, altitude à lire ; rechargement : l'écran revient
   await p.clock.runFor(20000); t = await texte(); dit(/Position estimée, sans GPS depuis 00:2/.test(t) && /Altitude … ?à lire sur l'altimètre|Altitude à lire sur l'altimètre/.test(t) && !/pieds GPS/.test(t), `GPS perdu : ${t}`);
   await p.reload(); dit(await attend(p, () => { const e = document.querySelector('.v-urg'); return !!e && !e.hidden; }), 'écran perdu après un rechargement'); await p.click('.v-urg [data-a="finurg"]'); await p.click('#envol [data-a="quitter"]'); await p.click('#envol [data-a="sortir"]');
+  dit(await attend(p, () => !!document.querySelector('.apres')), 'bilan du vol pas ouvert à la sortie');   // et la page suivante ne coupe pas son chargement
   await entre('libre'); await F(null); await p.click('.v-sos'); await p.click('.v-sos'); t = await texte(); dit(/ton indicatif/.test(t) && /nombre de personnes/.test(t) && !/F-TEST|pieds GPS/.test(t), `sans route : ${t}`);
   errs.forEach((x) => problems.push(`[${name}] urgence : ${x}`)); await ctx.close();
 }

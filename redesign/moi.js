@@ -81,7 +81,7 @@
     },
     reglages() {
       const t = window.AWW_theme.choix();
-      return `<h3>Réglages</h3><div class="i-seg" role="group" aria-label="Thème">${[['light', 'Clair'], ['dark', 'Sombre'], ['', 'Auto']].map(([k, l]) => `<button type="button" data-a="theme" data-id="${k}" aria-pressed="${t === k}">${l}</button>`).join('')}</div><p class="i-note">« Auto » suit le réglage de l'appareil.</p>${bt('ancien', 'Revenir à l\'ancien graphisme')}`;
+      return `<h3>Réglages</h3><div class="i-seg" role="group" aria-label="Thème">${[['light', 'Clair'], ['dark', 'Sombre'], ['', 'Auto']].map(([k, l]) => `<button type="button" data-a="theme" data-id="${k}" aria-pressed="${t === k}">${l}</button>`).join('')}</div><p class="i-note">« Auto » suit le réglage de l'appareil.</p>`;
     },
   };
   const COLS = () => (mac.matches ? [['alerte', 'vols', 'outils', 'carnet'], ['profil', 'mins', 'donnees'], ['avions', 'reglages']] : tab.matches ? [['alerte', 'vols', 'outils', 'carnet', 'donnees'], ['profil', 'mins', 'avions', 'reglages']] : [['alerte', 'vols', 'outils', 'profil', 'mins', 'avions', 'carnet', 'donnees', 'reglages']]);
@@ -129,7 +129,6 @@
     carnet() { if (!nom) { alert('Remplis d\'abord ton nom dans « Mon profil pilote ».'); edite = 'profil'; dessine('[data-f] input'); return; } edite = 'carnet'; dessine('[data-f] input'); },
     enligne() { $('#btn-carnet').click(); },
     theme(d) { window.AWW_theme.set(d.id); dessine(`[data-a="theme"][data-id="${d.id}"]`); },
-    ancien() { $('#skin-back').click(); },
     profil() { edite = 'profil'; dessine('[data-f] input'); }, mins() { edite = 'mins'; dessine('[data-f] input'); },
     annuler() { const k = edite; edite = ''; dessine(`[data-a="${k}"]`); },
   };

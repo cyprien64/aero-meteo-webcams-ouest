@@ -268,11 +268,7 @@ html[data-skin="redesign"] #aww-nav .aww-nav__item--principal .aww-ico { width: 
   html[data-skin="redesign"] #panel, html[data-skin="redesign"] #detail { top: 88px !important; max-height: calc(100% - 112px) !important; }
 }
 
-/* retour à l'ancien graphisme : lien discret sous le nom du site, dans l'en-tête du panneau */
-html[data-skin="redesign"] #skin-back { display: block; min-height: 24px; margin: 2px 0 0; padding: 4px 0; border: 0; background: none; color: inherit; cursor: pointer;
-  font: 600 12px/1.2 var(--aww-ff); text-decoration: underline; text-align: left; }
-@media (max-width: 700px) { html[data-skin="redesign"] #skin-back { min-height: 40px; } }   /* cible tactile du téléphone (Audit) */
-html[data-skin="redesign"] #skin-back:focus-visible, html[data-skin="redesign"] :is(.aww-rond, .aww-pastille, #aww-nav button, #aww-outils button):focus-visible { outline: 3px solid var(--aww-action); outline-offset: 2px; }
+html[data-skin="redesign"] :is(.aww-rond, .aww-pastille, #aww-nav button, #aww-outils button):focus-visible { outline: 3px solid var(--aww-action); outline-offset: 2px; }
 
 /* pastille d'état avec l'heure UTC : symbole + mot */
 html[data-skin="redesign"] #aww-etat { position: fixed; z-index: 1150; right: 12px; top: calc(12px + env(safe-area-inset-top, 0px)); display: inline-flex; align-items: center; gap: 6px;

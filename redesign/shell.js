@@ -2,9 +2,6 @@
    Structure (B2, docs/refonte/arborescence.md 3.2 et 3.6) : barre des 5 rubriques, colonne de boutons de carte, pastille d'état avec l'heure UTC,
    feuilles à 3 hauteurs, zone de bandeaux (un seul à la fois). Les boutons du site sont déplacés, jamais recréés : leurs fonctions ne changent pas. */
 (function () {
-  // adresse de retour : la même page avec ?skin=legacy (autres paramètres et vol partagé #vol= gardés)
-  const backHref = (href) => { const u = new URL(href); u.searchParams.set('skin', 'legacy'); return u.pathname + u.search + u.hash; };
-  console.assert(backHref('http://x/a/map.html?p=1&skin=redesign#vol=ab') === '/a/map.html?p=1&skin=legacy#vol=ab' && backHref('http://x/map.html') === '/map.html?skin=legacy', 'backHref');
 
   // bandeaux, du plus important au moins important (arborescence 3.6) : plantage, météo dégradée, rappel J-1, chargement en échec, nouvelle version.
   // Le même #remind-bar sert à la météo dégradée (⚠️) et au rappel (🔔). Renvoie celui à montrer et le nombre de ceux qui attendent.
@@ -251,14 +248,9 @@
     if (!document.getElementById('map') || typeof MutationObserver === 'undefined') return;   // carte seulement (guide.html charge aussi theme.js) ; pas dans le faux navigateur de tests/test_site.js
     const body = document.body;
 
-    // retour à l'ancien graphisme, toujours accessible : même effet que ?skin=legacy, choix retenu sur l'appareil (aww.skin).
-    // Dans l'en-tête du panneau : à sa place dans la page, il ne recouvre aucun repère de la carte (un bouton posé sur la carte en recouvre toujours).
-    // Le panneau, la fiche, la barre des rubriques et les boutons de carte passent AVANT la carte dans la page : au clavier, le retour vient en premier, la barre avant les marqueurs
+    // Le panneau, la fiche, la barre des rubriques et les boutons de carte passent AVANT la carte dans la page : au clavier, la barre vient avant les marqueurs
     const mapEl = $('#map');
     ['#panel', '#detail'].forEach((s) => { const x = $(s); if (x) mapEl.before(x); });
-    const head = $('#panel .brand-txt'), b = el('button'); b.type = 'button'; b.id = 'skin-back'; b.textContent = 'Revenir à l\'ancien graphisme';
-    b.addEventListener('click', () => { try { localStorage.setItem('aww.skin', 'legacy'); } catch (e) { /* stockage bloqué : ?skin=legacy vaut pour cette page */ } location.assign(backHref(location.href)); });
-    if (head) head.append(b);
 
     // barre des 5 rubriques : en bas sur téléphone, en haut sur iPad et Mac. Chaque entrée ouvre une fonction qui existe déjà.
     const detailOpen = () => { const d = $('#detail'); return d && !d.hidden; };

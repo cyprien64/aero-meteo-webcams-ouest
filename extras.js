@@ -419,12 +419,11 @@
   const GUIDE = guideUrl(A.IS_EXT, location.protocol, (window.AWW_CONFIG || {}).liveUrl);
   const guideLink = (txt, cls = '') => `<a${cls ? ` class="${cls}"` : ''} href="${esc(GUIDE)}" target="_blank" rel="noopener">${txt}</a>`;
   // visite courte (3 étapes) : l'essentiel d'abord, le reste est dans l'aide (bouton ?)
-  const NEUF = document.documentElement.dataset.skin === 'redesign';   // la barre des sections n'existe que dans l'ancien graphisme
   const STEPS = [
     ['#hello', 'Bienvenue', 'Carte de préparation des vols pour toute la France métropolitaine : webcams, METAR / TAF en direct, NOTAM, vigilance, espaces aériens, briefing PDF et log de nav. <b>C\'est un outil d\'aide</b> : il ne remplace pas la préparation réglementaire sur SOFIA-Briefing, le site du SIA et aviation.meteo.fr.'],
-    [NEUF ? '#aww-nav [data-rub=preparer]' : '#btn-prep', 'Préparer un vol', 'Départ, arrivée, avion : la route est calculée avec le vent, le relief, les zones, les NOTAM et la nuit. Tu obtiens un briefing PDF, le log de nav Excel du club et l\'envoi de la route vers ton appli de vol. Le bouton 📍 permet de choisir les terrains sur la carte.'],
-    NEUF ? ['#aww-nav', 'Les rubriques', '<b>Carte</b> : les couches et tes terrains. <b>Météo</b> : terrains, webcams, radar et comparaison. <b>Préparer</b> : la préparation du vol. <b>Moi</b> : préparations, profil, minimums, avions et carnet. <b>Aide</b> : état des données, guide et liens utiles.'] : ['#topbar', 'La barre des sections', '<b>Couches</b> : la carte. <b>Terrains</b> : la météo de tes terrains. <b>Pistes</b> : le vent sur chaque piste. <b>Profil</b> : la coupe verticale de ta route. <b>Préparer</b> : la préparation du vol. <b>Historique</b> : tes briefings. <b>Données</b> : la fraîcheur des données. Sur téléphone, fais défiler la barre du doigt.'],
-    ['#map', 'Sur la carte', '<b>Clic</b> sur un point : sa fiche (METAR, webcams, NOTAM, carburant…). <b>Clic droit</b> (ou appui long) : les espaces aériens au-dessus et leurs règles. Les <b>pastilles numérotées</b> regroupent des points : clique ou zoome. <b>Météo / Navigation / Tout</b> changent l\'affichage, la recherche trouve un terrain (LFCP) ou une ville. Un souci ? <b>Signaler un problème</b> prépare le journal ; ' + (NEUF ? 'la rubrique <b>Aide</b>' : 'le bouton <b>?</b>') + ' relance cette visite. Chaque fonction est expliquée pas à pas, avec des images, dans le ' + guideLink('<b>guide d\'utilisation</b>') + '.'],
+    ['#aww-nav [data-rub=preparer]', 'Préparer un vol', 'Départ, arrivée, avion : la route est calculée avec le vent, le relief, les zones, les NOTAM et la nuit. Tu obtiens un briefing PDF, le log de nav Excel du club et l\'envoi de la route vers ton appli de vol. Le bouton 📍 permet de choisir les terrains sur la carte.'],
+    ['#aww-nav', 'Les rubriques', '<b>Carte</b> : les couches et tes terrains. <b>Météo</b> : terrains, webcams, radar et comparaison. <b>Préparer</b> : la préparation du vol. <b>Moi</b> : préparations, profil, minimums, avions et carnet. <b>Aide</b> : état des données, guide et liens utiles.'],
+    ['#map', 'Sur la carte', '<b>Clic</b> sur un point : sa fiche (METAR, webcams, NOTAM, carburant…). <b>Clic droit</b> (ou appui long) : les espaces aériens au-dessus et leurs règles. Les <b>pastilles numérotées</b> regroupent des points : clique ou zoome. <b>Météo / Navigation / Tout</b> changent l\'affichage, la recherche trouve un terrain (LFCP) ou une ville. Un souci ? <b>Signaler un problème</b> prépare le journal ; ' + 'la rubrique <b>Aide</b>' + ' relance cette visite. Chaque fonction est expliquée pas à pas, avec des images, dans le ' + guideLink('<b>guide d\'utilisation</b>') + '.'],
   ];
   let tourI = -1;
   function tourShow() {
@@ -437,14 +436,14 @@
     if (!hl) { hl = document.createElement('div'); hl.id = 'tour-hl'; document.body.appendChild(hl); }
     if (!bub) { bub = document.createElement('div'); bub.id = 'tour-bub'; document.body.appendChild(bub); }
     let r = el.getBoundingClientRect();
-    if (sel === '#map') { const p = $('#panel').getBoundingClientRect(), tel = NEUF && innerWidth - p.right < 220;   // téléphone : le panneau prend toute la largeur, la carte est au-dessus
+    if (sel === '#map') { const p = $('#panel').getBoundingClientRect(), tel = innerWidth - p.right < 220;   // téléphone : le panneau prend toute la largeur, la carte est au-dessus
       r = tel ? { left: 12, top: 70, width: innerWidth - 24, height: Math.max(160, p.top - 80) } : { left: p.right + 20, top: 70, width: Math.max(200, innerWidth - p.right - 60), height: Math.max(160, innerHeight - 140) }; r.right = r.left + r.width; r.bottom = r.top + r.height; }
     Object.assign(hl.style, { left: r.left - 5 + 'px', top: r.top - 5 + 'px', width: r.width + 10 + 'px', height: r.height + 10 + 'px' });
     bub.innerHTML = `<b class="t">${title}</b>${txt}<div class="act"><span style="color:#789">${tourI + 1} / ${STEPS.length}</span><span><button class="sk">${tourI === STEPS.length - 1 ? 'Fermer' : 'Passer'}</button> ${tourI < STEPS.length - 1 ? '<button class="nx">Suivant →</button>' : ''}</span></div>`;
     const bw = bub.offsetWidth, bh = bub.offsetHeight;
     let left = r.right + 14, top = r.top;
     if (left + bw > innerWidth - 8) { left = Math.max(8, Math.min(innerWidth - bw - 8, r.left)); top = r.bottom + 12; }
-    if (sel === '#map') { left = NEUF ? Math.max(8, Math.min(innerWidth - bw - 8, r.left + 20)) : r.left + 20; top = r.top + 20; }
+    if (sel === '#map') { left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + 20)); top = r.top + 20; }
     if (top + bh > innerHeight - 8) top = Math.max(8, r.top - bh - 12);
     Object.assign(bub.style, { left: left + 'px', top: top + 'px' });
     bub.querySelector('.sk').onclick = () => { tourI = -1; tourShow(); };
@@ -537,7 +536,7 @@
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
   const NEWS = { v: 115, items: [
-    'Le nouveau graphisme est maintenant celui du site, avec les mêmes calculs. Pour l\'ancien : « Moi », « Réglages », « Revenir à l\'ancien graphisme », ou « map.html?skin=legacy » à la fin de l\'adresse.',
+    'Un seul site, avec le nouveau graphisme et les mêmes calculs. L\'ancien est retiré : rien à régler, tes données sont gardées.',
     'Vol de nuit : « Fiche nuit » dans le résultat (lune, horizon, nuages, terrains agréés). Pour emporter des passagers de nuit, un atterrissage de nuit dans les 90 jours est maintenant vérifié : note « Dont de nuit » dans ton carnet.',
     '« Tester l\'appareil et la batterie » dans « Je pars » : GPS, son, voix, écran, notifications, copies sans réseau, et autonomie de la batterie comparée au temps de vol.',
     'Webcams : « Comparer » met l\'image d\'aujourd\'hui à côté de celle que tu as gardée un jour de beau temps, sur ton appareil.',

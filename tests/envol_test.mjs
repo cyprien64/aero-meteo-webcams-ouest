@@ -1,6 +1,6 @@
 // Vol simulé du mode en vol (redesign/envol.js) : position GPS fabriquée, horloge avancée à la main, aucune requête extérieure (Open-Meteo répond 429).
 // Prouve : alerte d'espace (une sonnerie), perte puis retour du GPS, carburant lu aux jauges, reprise après rechargement, sortie protégée, bouton du résultat d'une vraie préparation.
-// Usage : node tests/envol_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=vol,libre,resultat,horsLigne ; SHOT=<préfixe> pour garder des captures.
+// Usage : node tests/envol_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=vol,retour,libre,resultat,horsLigne ; SHOT=<préfixe> pour garder des captures.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -92,6 +92,20 @@ async function vol(name, br) {   // vol complet, iPhone
   errs.forEach((e) => problems.push(`[${name}] ${e}`)); await ctx.close();
 }
 
+async function retour(name, br) {   // aller-retour : décollage à l'opposé de la route avec des jauges lues 25 min plus tôt, puis vrai demi-tour à l'arrivée
+  const dit = (ok, m) => { if (!ok) problems.push(`[${name}] aller-retour : ${m}`); }, { ctx, p, errs } = await page0(br, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, new Date(ROUTE[0].t));
+  const AR = [{ ...ROUTE[0], bord: 100, legs: [leg('LFAA', 'LFBB', -12, 18)] }, { ...ROUTE[0], et: 1, dep: 'LFBB', arr: 'LFAA', bord: 100, legs: [{ et: 1, from: 'LFBB', to: 'LFAA', a: P(18), b: P(-12), dist: 30, tc: 270, gs: 100 }] }];
+  await p.addInitScript((r) => { localStorage.setItem('aww.envolRoute', r); if (navigator.serviceWorker) navigator.serviceWorker.register = () => new Promise(() => {}); }, JSON.stringify(AR));
+  await p.goto(`http://localhost:${PORT}/map.html?skin=redesign`); await attend(p, () => !!document.querySelector('#aww-envol-btn')); await p.click('#aww-envol-btn'); await attend(p, () => !!document.querySelector('#envol [data-a="route"]')); await p.click('#envol [data-a="route"]'); await attend(p, () => !!window.AWW.AIR);
+  const F = async (nm, cap, kt, s = 5) => { await p.evaluate(([x, y, h, k]) => window.__fix(x, y, h, k, 1500), [...P(nm), cap, kt]); await p.clock.runFor(s * 1000); }, et = () => p.evaluate(() => { const S = JSON.parse(localStorage.getItem('aww.envol')); return { L: S.jauge && S.jauge.L, t0: Object.keys(S.t0).join() }; });
+  const lis = async (L) => { await p.click('#envol [data-a="essence"]'); for (let i = 0; i < 60; i++) { const n = parseInt(await p.textContent('#envol .v-litres'), 10); if (n === L) break; await p.click(`#envol [data-pas="${L - n >= 10 ? 10 : L > n ? 1 : n - L >= 10 ? -10 : -1}"]`); } await p.click('#envol [data-a="lu"]'); };
+  await F(-12, 270, 0); await lis(60); await p.clock.runFor(25 * 6e4); for (let i = 0; i < 6; i++) await F(-12 - i / 6, 270, 70, 6);
+  let v = await lit(p), s = await et(); dit(/LFAA → LFBB/.test(v.titre) && s.L === 60 && s.t0 === '0' && /jauges il y a/.test(v.vals), `décollage à l'opposé : ${v.titre} ${JSON.stringify(s)} ${v.vals}`);
+  for (let nm = -12; nm < 17.5; nm += 1.5) await F(nm, 90, 100, 54); await F(18, 90, 50); await F(18, 90, 0); for (let i = 0; i < 5; i++) await F(18, 90, 0, 60); s = await et(); dit(s.L === 60 && s.t0 === '0', `à l'arrêt à l'arrivée : ${JSON.stringify(s)}`);
+  for (let i = 0; i < 6; i++) await F(17.5 - i / 4, 270, 90, 6); v = await lit(p); s = await et(); dit(/LFBB → LFAA/.test(v.titre) && s.L == null && s.t0 === '0,1' && /jauges à lire/.test(v.vals), `retour : ${v.titre} ${JSON.stringify(s)} ${v.vals}`);
+  errs.forEach((e) => problems.push(`[${name}] aller-retour : ${e}`)); await ctx.close();
+}
+
 async function libre(name, br) {   // sans route, iPad en sombre ; vitesse et cap calculés entre deux positions
   const dit = (ok, m) => { if (!ok) problems.push(`[${name}] sans route : ${m}`); }, { ctx, p, errs } = await page0(br, { viewport: { width: 1180, height: 820 }, colorScheme: 'dark' }, new Date(ROUTE[0].t));
   await p.goto(`http://localhost:${PORT}/map.html?skin=redesign`); await attend(p, () => !!document.querySelector('#aww-envol-btn')); await p.click('#aww-envol-btn'); await attend(p, () => !!document.querySelector('#envol [data-a="libre"]'));
@@ -136,7 +150,7 @@ async function horsLigne(name, br0) {   // sans réseau : service worker install
 
 for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
   const br = await pw[name].launch(process.env.CHROMIUM_PATH && name === 'chromium' ? { executablePath: process.env.CHROMIUM_PATH } : {});
-  await Promise.all([vol, libre, resultat, horsLigne].filter((f) => !process.env.SEUL || process.env.SEUL.split(",").includes(f.name)).map((f) => f(name, br).catch((e) => problems.push(`[${name}] ${f.name} : ${e.message.split('\n')[0]} ${[...new Set(e.message.split('\n').filter((l) => /intercepts|not (visible|stable|enabled)|waiting for/.test(l)).map((l) => l.trim().slice(0, 200)))].slice(-3).join(' ')} ${(e.stack.match(/envol_test.mjs:\d+/) || [''])[0]}`))));
+  await Promise.all([vol, retour, libre, resultat, horsLigne].filter((f) => !process.env.SEUL || process.env.SEUL.split(",").includes(f.name)).map((f) => f(name, br).catch((e) => problems.push(`[${name}] ${f.name} : ${e.message.split('\n')[0]} ${[...new Set(e.message.split('\n').filter((l) => /intercepts|not (visible|stable|enabled)|waiting for/.test(l)).map((l) => l.trim().slice(0, 200)))].slice(-3).join(' ')} ${(e.stack.match(/envol_test.mjs:\d+/) || [''])[0]}`))));
   await br.close();
 }
 server.close();

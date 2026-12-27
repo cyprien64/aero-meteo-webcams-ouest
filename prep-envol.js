@@ -125,9 +125,11 @@
 
   // ================================================================== calculs du mode en vol du nouveau graphisme (redesign/envol.js) : fonctions pures
   // branche active : la plus proche (écart latéral), en privilégiant la suite logique
-  function branche(legs, p, trk, gs, k0) {
+  // etMax : dernière étape permise (voir volee) ; sans elle, toutes
+  function branche(legs, p, trk, gs, k0, etMax = Infinity) {
     let best = null;
     legs.forEach((lg, k) => {
+      if (lg.et > etMax) return;
       const r = routeDist(p, [lg.a, lg.b]);
       const off = trk != null && !isNaN(trk) && gs > 30 ? Math.abs(((trk - lg.tc + 540) % 360) - 180) : 0;
       const score = r.d + (off > 100 ? 8 : 0) + (k0 != null && k < k0 ? 3 : 0);
@@ -135,6 +137,17 @@
     });
     return best;
   }
+
+  // étape finie ? 'sol' : arrêt au terrain d'arrivée, ou ailleurs après 5 min de vol ; 'passe' : arrivée survolée puis quittée (toucher, passage) ; '' : pas encore.
+  // t0 : décollage de l'étape (0 : pas décollé) ; pres : déjà passé à moins de 3 NM de l'arrivée en vol
+  function volee({ p, gs, t, dep, arr, t0, pres }) {
+    const dA = distNm(p, arr), dD = distNm(p, dep), long = !!t0 && t - t0 > 3e5;
+    if (gs != null && gs < 30) return (dA < 3 && (distNm(dep, arr) > 3 || long)) || (long && dD > 3) ? 'sol' : '';
+    return pres && t0 && dA > 5 && distNm(dep, arr) > 3 ? 'passe' : '';
+  }
+  console.assert((() => { const A0 = [43.38, -.42], B0 = [43.47, -1.52], v = (o) => volee({ p: A0, gs: 0, t: 1e6, dep: A0, arr: B0, t0: 0, pres: false, ...o });
+    return v({}) === '' && v({ t0: 9e5 }) === '' && v({ t0: 1 }) === '' && v({ p: B0 }) === 'sol' && v({ p: B0, gs: null }) === '' && v({ p: B0, gs: 60, t0: 1, pres: true }) === '' && v({ p: [43.4, -.9], gs: 90, t0: 1, pres: true }) === 'passe' && v({ p: [43.4, -.9], gs: 0, t0: 1 }) === 'sol'
+      && v({ arr: A0, t0: 9e5 }) === '' && v({ arr: A0, t0: 1 }) === 'sol'; })(), 'volee : étape finie');
 
   // ce que le mode en vol garde d'une préparation (localStorage) : assez pour voler après un rechargement, sans réseau ni nouveau calcul
   const volRoute = (trip) => trip.map((b, et) => ({ et, dep: b.f.dep, arr: b.f.arr, t: +b.depT, ff: b.f.ff, bord: b.loaded, montee: b.climb ? b.climb.fuel : TAXI_L, res: b.resFuel, resMin: b.resMin || +b.f.res,
@@ -226,5 +239,5 @@
     const c = alerte([{ e: e('R 31 A1', 'R 31'), min: 0, dedans: true }, { e: e('R 31 A2', 'R 31'), min: 2 }], vu, 12e4), d = alerte([{ e: e('R 31 A1', 'R 31'), min: 2 }], vu, 20 * 6e4), z = {}, f = alerte([{ e: e('CTR', '1'), min: 0, dedans: true }], z, 0, true);
     return a.son && a.une && !b.son && b.une && !c.son && c.une.e.nom === 'R 31 A2' && d.son && !f.son && !f.une && !alerte([{ e: e('X', 'x'), min: 4 }], {}, 0).une; })(), 'alerte : une seule sonnerie par espace, de nouveau après 15 min loin de lui');
 
-  Object.assign(PV, { flightMode, envol: { branche, volRoute, estime, reste, essence, espaces, devant, alerte } });
+  Object.assign(PV, { flightMode, envol: { branche, volee, volRoute, estime, reste, essence, espaces, devant, alerte } });
 })();

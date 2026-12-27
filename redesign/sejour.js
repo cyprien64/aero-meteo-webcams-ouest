@@ -16,6 +16,9 @@
     const secours = [i - 1, i + 1].some((k) => N[k] > 0);
     return { lv: !ici ? 2 : ici === 2 && secours ? 0 : 1, avant, apres, secours };
   }
+  // prévision incomplète à une heure : ce qui manque, '' si tout est là. Un créneau incomplet n'est jamais compté comme bon
+  const absent = (x) => (x.vis == null ? 'visibilité non prévue' : x.ws == null || x.g == null ? 'vent non prévu' : x.t == null || x.td == null ? 'base des nuages non prévue' : x.rr == null ? 'pluie non prévue' : '');
+  console.assert(absent({ vis: 9000, ws: 5, g: 9, t: 12, td: 4, rr: 0 }) === '' && absent({ vis: null, ws: 5 }) === 'visibilité non prévue' && absent({ vis: 9000, ws: 5, g: null }) === 'vent non prévu' && /base/.test(absent({ vis: 9000, ws: 0, g: 0, t: 12 })), 'absent : donnée manquante dite');
   console.assert((() => { const b = bilanJour([9, 10, 11, 15]), r = (N, i) => { const x = risque(N, i); return [x.lv, x.avant, x.apres].join(); };
     return b.n === 2 && b.de === 9 && b.a === 11 && bilanJour([9, 12]).n === 1 && bilanJour([]).n === 0 && r([2, 2, 2], 1) === '0,0,2' && r([0, 2, 0], 1) === '1,,' && r([2, 0, 0, 1], 2) === '2,0,3' && r([1], 0) === '1,,' && r([2, 1, 2], 1) === '1,0,2'; })(), 'bilanJour, risque : heures de suite, dernier bon jour avant, premier après');
 
@@ -26,11 +29,13 @@
     try { S = await PV.departureSlots([retour]); } catch (e) { console.warn('séjour', e.message); }
     if (!z.isConnected) return;
     if (!S || !S.week.length) { z.innerHTML = `<p class="p-vide" role="alert">Prévisions indisponibles pour ${esc(nom(ici))} et ${esc(nom(base))} à ces dates. Réessaie plus près du vol.</p>`; return; }
-    const ferme = (id, t) => (((trip.flatMap((b) => b.adNotams || []).find((x) => x.id === id) || {}).list) || []).some((n) => PV.isClosure(n) && PV.notamAt(n, t));
+    const N = A.NOTAM || {}, ferme = (id, t) => ((N.ad || {})[id] || []).some((n) => PV.isClosure(n) && PV.notamAt(n, t));   // tous les NOTAM du terrain, pas seulement ceux de l'heure de l'aller
+    const sansNotam = [ici, base].filter((id) => N.lite || !(A.notamAsked && A.notamAsked(id)));
     const J = S.week.map((w) => {
       const L = w.slots.filter((s) => +s.t0 > Date.now() && +s.t0 >= +bN.eta + H / 2), hors = (s) => { const o = PV.outsideHours(PV.vacAt(ici), s.t0); return o && (o.closed || !o.ppr) ? `${ici} ${o.closed ? 'fermé' : 'hors horaires'}` : ''; };
-      const bon = L.filter((s) => !s.why.length && !hors(s)), x = bilanJour(bon.map((s) => s.h)), pire = L.slice().sort((a, b) => a.score - b.score)[0], raf = Math.max(0, ...w.slots.map((s) => s.p.g || 0));
-      return { d: w.day, vide: !L.length, ...x, pourquoi: pire ? pire.why[0] || hors(pire) : '', notam: L.some((s) => ferme(ici, s.t0) || ferme(base, new Date(+s.t0 + duree))), raf: Math.round(raf), t0: bon.length ? bon.slice().sort((a, b) => a.score - b.score)[0].t0 : null, loin: (w.day - Date.now()) / JOUR > 3 };
+      const parNotam = (s) => { const id = ferme(ici, s.t0) ? ici : ferme(base, new Date(+s.t0 + duree)) ? base : ''; return id && `fermeture par NOTAM à ${id}`; };
+      const sain = L.filter((s) => !s.why.length && !hors(s) && !parNotam(s)), bon = sain.filter((s) => !absent(s.p) && !absent(s.q)), trou = !bon.length && sain.length ? absent(sain[0].p) || absent(sain[0].q) : '', x = bilanJour(bon.map((s) => s.h)), pire = L.slice().sort((a, b) => a.score - b.score)[0], raf = Math.max(0, ...w.slots.map((s) => s.p.g || 0));
+      return { d: w.day, vide: !L.length, ...x, trou, pourquoi: trou ? `${trou} : à vérifier` : pire ? pire.why[0] || hors(pire) || parNotam(pire) : '', notam: L.some(parNotam), raf: Math.round(raf), t0: bon.length ? bon.slice().sort((a, b) => a.score - b.score)[0].t0 : null, loin: (w.day - Date.now()) / JOUR > 3 };
     }).filter((j) => !j.vide);
     if (!J.length) { z.innerHTML = '<p class="p-vide" role="alert">Aucune heure de retour possible dans les prévisions : elles s\'arrêtent avant ton arrivée.</p>'; return; }
     const NIV = [['ok', 'Risque faible'], ['verifier', 'Retour fragile'], ['panne', 'Risque de rester bloqué']], ETATS = ['Pas de créneau', 'Créneau court', 'Possible']; let i = Math.min(1, J.length - 1);
@@ -38,7 +43,9 @@
     const pil = store.get('prep2.pilots', {})[store.get('prep2.form', {}).pil] || {}, V = PV.vacAt(ici) || {}, E = V.escale || {};
 
     function dessine() {
-      const j = J[i], r = risque(J.map((x) => x.n), i), le = (k) => `${jourT(J[k].d)} (${heures(J[k])})`, plan = [], fin = +j.d + 12 * H;
+      const j = J[i], r = risque(J.map((x) => x.n), i), flou = !!j.trou || (!r.lv && sansNotam.length > 0), titre = flou ? 'Retour à vérifier' : NIV[r.lv][1], lv = flou ? 1 : r.lv, le = (k) => `${jourT(J[k].d)} (${heures(J[k])})`, plan = [], fin = +j.d + 12 * H;
+      if (j.trou) plan.push(`Prévision incomplète ce jour-là (${j.trou}) : ce n'est pas un feu vert.`);
+      if (sansNotam.length) plan.push(`NOTAM de ${sansNotam.join(' et ')} non collectés : lis-les sur SOFIA-Briefing.`);
       if (r.lv === 2) { plan.push(r.avant != null ? `Rentre plus tôt : dernier jour possible avant, ${le(r.avant)}.` : 'Aucun jour possible avant cette date.'); plan.push(r.apres != null ? `Sinon, premier jour possible après : ${le(r.apres)}.` : `Aucun jour possible après, jusqu'au ${jourT(J[J.length - 1].d)} : prévois un retour sans l'avion.`); }
       else { if (j.n === 1) plan.push('Le créneau est court : un retard suffit à le manquer.'); plan.push(r.apres != null ? `Si ça ne passe pas ce jour-là : ${le(r.apres)}.` : r.avant != null ? `Pas d'autre jour possible après. Le dernier avant : ${le(r.avant)}.` : 'C\'est le seul jour possible dans les prévisions.'); }
       if (j.loin) plan.push(`À plus de 3 jours, c'est une tendance : regarde de nouveau le ${jourT(+j.d - 2 * JOUR)}.`);
@@ -46,10 +53,10 @@
       [['lic', 'Ta licence'], ['med', 'Ton certificat médical']].forEach(([k, t]) => { if (/^\d{4}-\d{2}-\d{2}$/.test(pil[k] || '') && Date.parse(`${pil[k]}T23:59:59`) < fin) plan.push(`${t} expire avant ce retour.`); });
       const vent = J.slice(0, i + 1).filter((x) => x.raf >= 25).sort((a, b) => b.raf - a.raf)[0]; if (vent) plan.push(`Rafales jusqu'à ${vent.raf} kt au parking ${jourT(vent.d, { weekday: 'long' })} : prévois d'amarrer l'avion.`);
       const place = [E.fuel && E.fuel.length ? `Carburant : ${E.fuel.join(', ')}${E.pay && E.pay.length ? ` (${E.pay.join(', ')})` : ''}` : E.none ? 'Pas de carburant sur place' : 'Carburant : à vérifier', E.tel_ad && E.tel_ad.length ? `Terrain : ${E.tel_ad[0]}` : 'Téléphone du terrain : voir la carte VAC', 'Parking de nuit et accès le jour du retour : à demander au terrain'];
-      z.innerHTML = `<section class="p-carte j-tete" data-lv="${r.lv}"><p class="j-lv">${K.ico(NIV[r.lv][0])}${NIV[r.lv][1]}</p><h3>${esc(jourT(j.d))}</h3><p>${esc(nom(ici))} → ${esc(nom(base))}, ${esc(heures(j))}</p><ul class="j-plan">${plan.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${j.t0 ? '<button type="button" class="p-bt p-fort" data-j="prep">Préparer ce retour</button>' : ''}</section>
-        <div class="j-jours" role="group" aria-label="Jour du retour">${J.map((x, k) => `<button type="button" data-k="${k}" data-n="${x.n}" aria-pressed="${k === i}"><b>${esc(jourT(x.d, { weekday: 'long', day: 'numeric' }))}</b><span class="j-e">${ETATS[x.n]}</span><span>${esc(heures(x))}</span></button>`).join('')}</div>
+      z.innerHTML = `<section class="p-carte j-tete" data-lv="${lv}"><p class="j-lv">${K.ico(NIV[lv][0])}${titre}</p><h3>${esc(jourT(j.d))}</h3><p>${esc(nom(ici))} → ${esc(nom(base))}, ${esc(heures(j))}</p><ul class="j-plan">${plan.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${j.t0 ? '<button type="button" class="p-bt p-fort" data-j="prep">Préparer ce retour</button>' : ''}</section>
+        <div class="j-jours" role="group" aria-label="Jour du retour">${J.map((x, k) => `<button type="button" data-k="${k}" data-n="${x.n}" aria-pressed="${k === i}"><b>${esc(jourT(x.d, { weekday: 'long', day: 'numeric' }))}</b><span class="j-e">${x.trou ? 'À vérifier' : ETATS[x.n]}</span><span>${esc(heures(x))}</span></button>`).join('')}</div>
         <section class="p-carte"><h3>Sur place, à ${esc(nom(ici))}</h3><ul class="j-plan">${place.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>
-        <p class="p-mot">Météo des deux terrains seulement, ${S.fallback ? 'prévisions du site (3 jours)' : 'prévisions Open-Meteo'} : le relief et le temps entre les deux ne sont pas regardés. NOTAM connus aujourd'hui. Refais une vraie préparation pour le retour.</p>`;
+        <p class="p-mot">Météo des deux terrains seulement, ${S.fallback ? 'prévisions du site (3 jours)' : 'prévisions Open-Meteo'} : le relief et le temps entre les deux ne sont pas regardés. NOTAM collectés ${N.horizon || 24} h à l'avance : relis-les avant de rentrer. Refais une vraie préparation pour le retour.</p>`;
     }
     z.onclick = (ev) => {
       const b = ev.target.closest('button'); if (!b) return;

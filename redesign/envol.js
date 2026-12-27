@@ -3,7 +3,7 @@
    Aide de secours : une valeur inconnue ou ancienne est écrite comme telle, jamais complétée. */
 (function () {
   const A = window.AWW, K = window.AWW_kit, { el } = K, map = A.map, esc = A.esc, H6 = 6 * 36e5;
-  const VIDE = { on: false, t: 0, route: null, k: null, t0: {}, jauge: null, muet: false, vu: {}, fix: null, essence: null };
+  const VIDE = { on: false, t: 0, route: null, k: null, t0: {}, jauge: null, muet: false, vu: {}, fix: null, essence: null, et: null, pres: null, pose: 0 };   // et : dernière étape permise ; pres : étape dont l'arrivée a été approchée en vol ; pose : dernier arrêt au bout d'une étape
   let S = { ...VIDE }, PV = null, C = null, R = [], legs = [], E = null, manque = '', box = null, veille = null, gps = null, minuteur = 0, ref = null, hist = [], suivi = true, feuille = '', litres = 0, garde = 0, gardeT = 0, relance = 0, refus = false, flou = 0, ctx = null;
   let avion = null, trace = null, ligne = null, contour = null, vue = null;
   let sim = null, TR = [], suiv = null;   // sim : vol à blanc (redesign/blanc.js), ses positions et son heure remplacent celles de l'appareil, rien n'est gardé ; TR : trace du vol ; suiv : suivi par un proche
@@ -43,8 +43,13 @@
     const vs = vieux && alt != null && t - vieux.t >= 15000 ? (alt - vieux.alt) / ((t - vieux.t) / 6e4) : 0;   // tendance sur 15 à 60 s ; sous 150 ft/min : palier ; 1000 ft/min au plus, un saut du GPS n'est pas une montée
     const f = S.fix = { p, t, trk: trk ?? (S.fix && S.fix.trk), gs: gs ?? (S.fix && S.fix.gs) ?? 0, alt, vs: Math.abs(vs) < 150 ? 0 : Math.max(-1000, Math.min(1000, vs)), prec: (c.altitudeAccuracy || 0) * 3.28084, k: null };
     if (legs.length) {
-      const b = C.branche(legs, p, f.trk, f.gs, S.k), et = b.lg.et; f.k = S.k = b.k;
-      if (f.gs > 40 && !S.t0[et]) { S.t0[et] = t; if (et && S.jauge && t - S.jauge.t > 12e5) S.jauge = null; }   // décollage ; nouvelle étape : les jauges sont à relire
+      if (S.et == null && gs != null) S.et = S.k != null ? legs[S.k].et : gs > 40 ? C.branche(legs, p, f.trk, gs).lg.et : 0;   // mode ouvert en vol : l'étape la plus proche ; au sol : la première
+      if (S.et != null) {   // l'étape suivante n'est permise qu'une fois celle-ci finie : un décollage à l'opposé de la route reste sur l'aller
+        const e = R[S.et], arr = e.legs[e.legs.length - 1].b; if (S.t0[S.et] && PV.distNm(p, arr) < 3) S.pres = S.et;
+        const v = C.volee({ p, gs, t, dep: e.legs[0].a, arr, t0: S.t0[S.et] || 0, pres: S.pres === S.et }); if (v === 'sol') S.pose = t; if (v && R[S.et + 1]) S.et++;
+      }
+      const b = C.branche(legs, p, f.trk, f.gs, S.k, S.et ?? 0), et = b.lg.et; f.k = S.k = b.k;
+      if (f.gs > 40 && !S.t0[et]) { S.t0[et] = t; if (et && S.jauge && S.jauge.t < S.pose && S.pose > (S.t0[et - 1] || 0) && t - S.jauge.t > 12e5) S.jauge = null; }   // décollage ; nouvelle étape après un arrêt : les jauges lues avant sont à relire
     } else if (f.gs > 40 && !S.t0[0]) S.t0[0] = t;
     trace.addLatLng(p); note(t, p, alt, f.gs); if (suiv) suiv.position({ t, p, alt, gs: f.gs, trk: f.trk }, legs.length ? C.reste(legs, S.k ?? 0, p, f.gs).minA : null, legs.length ? R[legs[S.k ?? 0].et].arr : ''); affiche(); sauve();
   }

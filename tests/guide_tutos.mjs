@@ -16,7 +16,7 @@ function regle(L, min = 16, max = 38) { const s = L.reduce((a, b) => a + b, 0), 
 console.assert(Math.round(regle([30, 30]).reduce((a, b) => a + b)) === 38 && Math.round(regle([2, 2]).reduce((a, b) => a + b)) === 16 && regle([10, 10])[0] === 10, 'regle : durée entre 16 et 38 s');
 
 async function ouvre(hash) {
-  const c = await br.newContext({ viewport: { width: W, height: HT }, deviceScaleFactor: 2, serviceWorkers: 'block', hasTouch: true, isMobile: true, colorScheme: 'light', locale: 'fr-FR', timezoneId: 'Europe/Paris', permissions: ['geolocation'], geolocation: { latitude: 43.4, longitude: -.75 } });
+  const c = await br.newContext({ viewport: { width: W, height: HT }, deviceScaleFactor: 2, serviceWorkers: 'block', bypassCSP: true, hasTouch: true, isMobile: true, colorScheme: 'light', locale: 'fr-FR', timezoneId: 'Europe/Paris', permissions: ['geolocation'], geolocation: { latitude: 43.4, longitude: -.75 } });
   await c.addInitScript(() => { const s = (k, v) => localStorage.getItem('aww.' + k) == null && localStorage.setItem('aww.' + k, JSON.stringify(v)); s('favs', ['LFBP', 'LFBT', 'LFBZ']); s('tourDone', 1); s('newsSeen', 9999); });
   const p = await c.newPage(); await p.clock.install({ time: NOW }); p.setDefaultTimeout(20000); p.on('pageerror', (e) => err.push(e.message));
   await p.route(/open-meteo\.com/, (r) => { const b = meteo(new URL(r.request().url())); return b ? r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: b }) : r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true}' }); });

@@ -29,13 +29,14 @@
     relecture: { t: 'Relecture par un instructeur', avant: ['boite'], style: ['suivi', 'relecture'], va: async (z, x) => { await window.AWW_loadPrep(); return window.AWW_relecture(z, x); } },
     forme: { t: 'Suis-je en forme ?', css: 1, va: (z) => { window.AWW_forme(z); } },
     nuit: { t: 'Fiche nuit', style: ['suivi'], va: (z, trip) => { window.AWW_nuit(z, trip); } },
+    sol: { t: 'Test au sol', css: 1, avant: ['prep', 'copies'], style: ['suivi'], va: (z, x) => window.AWW_sol(z, x) },
     siri: { t: 'Dis Siri', style: ['suivi'], va: (z) => { window.AWW_siri(z); } },
     volable: { t: 'Préviens-moi quand c\'est volable', avant: ['prep', 'veille'], style: ['suivi', 'groupe'], va: (z) => { window.AWW_volable(z); } },
     suivi: { t: 'Prévenir un proche', css: 1, va: (z, route) => { window.AWW_suivi(z, route); } },
   };
   const charge = (nom) => {
     const e = E[nom], f = e.fichier ?? nom; if (!f) return Promise.resolve();
-    return (lus[f] = lus[f] || Promise.all([(e.avant || []).reduce((p, n) => p.then(() => (n === 'prep' ? window.AWW_loadPrep() : window[`AWW_${n}`] || K.lire('script', 'src', `redesign/${n}.js`))), Promise.resolve()).then(() => K.lire('script', 'src', `redesign/${f}.js`)), e.css && K.style(`redesign/${f}.css`), ...(e.style || []).map((n) => K.style(`redesign/${n}.css`))]).catch((x) => { delete lus[f]; throw x; }));
+    return (lus[f] = lus[f] || Promise.all([(e.avant || []).reduce((p, n) => p.then(() => (n === 'prep' ? window.AWW_loadPrep() : n === 'copies' ? window.AWW_copies || K.lire('script', 'src', 'redesign/depart.js') : window[`AWW_${n}`] || K.lire('script', 'src', `redesign/${n}.js`))), Promise.resolve()).then(() => K.lire('script', 'src', `redesign/${f}.js`)), e.css && K.style(`redesign/${f}.css`), ...(e.style || []).map((n) => K.style(`redesign/${n}.css`))]).catch((x) => { delete lus[f]; throw x; }));
   };
 
   function cadre(e) {

@@ -43,6 +43,8 @@
       carte: { n: U.filter((u) => mor.has(new URL(u, location.href).href)).length, tot: U.length }, vac, meteo: { ok: vu.every(Boolean), t: obs ? Math.min(obs, nt) : nt }, pdf };
   }
 
+  window.AWW_copies = async (trip) => lignes(await etatCopies(trip));   // redesign/sol.js
+
   const attends = (ok, ms) => new Promise((fin) => { const t0 = Date.now(), f = () => (ok() ? fin(true) : Date.now() - t0 > ms ? fin(false) : setTimeout(f, 250)); f(); });
   // recalcul avec les données du moment : le bouton « Mettre à jour » du résultat, sans rien de plus
   async function recalcule() {
@@ -84,7 +86,7 @@
           : `<section><h3>Changements</h3><p>${depuis ? `Aucun depuis ta préparation du ${esc(depuis.toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))} (NOTAM, TAF, vent, zones).` : 'Pas de préparation de plus de 45 min pour ce vol : rien à comparer.'}</p></section>`}
         ${manque.length ? `<section><h3>Données à vérifier</h3>${ul(manque)}</section>` : ''}${sans.length ? `<p class="d-note">Non publiés pour ces terrains : ${esc(sans.join(', '))}.</p>` : ''}
         <section class="d-obs" hidden></section>
-        <section><h3>Et toi ?</h3><div class="d-act"><button type="button" data-d="forme">Suis-je en forme ?</button></div></section>
+        <section><h3>Toi et ton appareil</h3><div class="d-act"><button type="button" data-d="forme">Suis-je en forme ?</button><button type="button" data-d="sol">Tester l'appareil et la batterie</button></div></section>
         <section class="d-copies"><h3>Sans réseau</h3><p>Contrôle des copies…</p></section>
         <p class="d-note">Synthèse automatique : la décision reste celle du pilote. Écoute l'ATIS et relis les NOTAM du jour sur SOFIA.</p>
         <footer><button type="button" data-d="refaire">Recalculer</button><button type="button" data-d="vol" class="d-fort">Passer en vol</button></footer></div>`;
@@ -100,7 +102,7 @@
       const d = (e.target.closest('[data-d]') || { dataset: {} }).dataset.d, T = window.AWW_LASTTRIP;
       if (d === 'fermer') ferme(); else if (d === 'refaire') lance();
       else if (d === 'pdf') { const b = $('#pf-pdf'); if (b) b.click(); }
-      else if (d === 'forme') K.ouvre('forme');
+      else if (d === 'forme' || d === 'sol') K.ouvre(d);
       else if (d === 'vol') { ferme(); PV.flightMode(T); }
       else if (d === 'garder') { e.target.closest('button').disabled = true; await Promise.all([PV.saveOfflineMap(T[0], '-0', (t) => { dit = t; }), PV.saveVac(T)]); copies().catch(() => {}); }
     });

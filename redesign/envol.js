@@ -7,7 +7,7 @@
   let S = { ...VIDE }, PV = null, X = null, C = null, R = [], legs = [], E = null, manque = '', box = null, veille = null, gps = null, minuteur = 0, ref = null, hist = [], suivi = true, feuille = '', litres = 0, garde = 0, gardeT = 0, relance = 0, refus = false, flou = 0, ctx = null;
   let avion = null, trace = null, ligne = null, contour = null, vue = null;
   let sim = null, TR = [], suiv = null;   // sim : vol à blanc (redesign/blanc.js), ses positions et son heure remplacent celles de l'appareil, rien n'est gardé ; TR : trace du vol ; suiv : suivi par un proche
-  let grp = null, ageTxt = null, avions = null, avionsK = '', anneaux = null, planeK = '';   // grp : partage de position avec « Mon groupe » (redesign/groupe.js), s'il est coché ; avions : ceux des autres, sur la carte
+  let grp = null, ageTxt = null, avions = null, avionsK = '', anneaux = null, planeK = '', arme = 0;   // grp : partage de position avec « Mon groupe » (redesign/groupe.js), s'il est coché ; avions : ceux des autres, sur la carte
   // X : voix (redesign/voix.js), null si le fichier manque
   const H = () => (sim ? sim.now() : Date.now());
   const $ = (s) => box.querySelector(s), fini = Number.isFinite, mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
@@ -48,7 +48,7 @@
 
   // ---------- voix : mêmes moments que le bip pour les dangers ; coupée avec le son
   const VOIX = { danger: ['Dangers', 'zones, carburant, GPS perdu'], point: ['Points tournants', 'cap, altitude et fréquence suivants'], rappel: ['Toutes les 15 min', 'heure et carburant'] };
-  const parle = (sorte, txt) => { if (X && !S.muet) X.dit(sorte, txt); };
+  const parle = (sorte, txt) => { if (X && !S.muet && !S.urg) X.dit(sorte, txt); };
   const voixEtat = () => (X ? X.etat() : 'La voix n\'a pas pu se charger : seul le bip sonne.');
   const voixTxt = () => { if (!box) return; box.querySelectorAll('.v-voix').forEach((e) => { e.textContent = voixEtat(); e.hidden = !e.textContent; }); if (X) box.querySelectorAll('[data-voix]').forEach((b) => { const on = X.regle()[b.dataset.voix]; b.setAttribute('aria-pressed', String(on)); b.querySelector('i').textContent = on ? 'Oui' : 'Non'; }); };
   const minutes = (m) => { const h = Math.floor(m / 60), n = Math.round(m % 60), t = (x, u) => `${x === 1 ? 'une' : x} ${u}${x > 1 ? 's' : ''}`; return h ? `${t(h, 'heure')}${n ? ` ${n}` : ''}` : t(n, 'minute'); };
@@ -114,6 +114,7 @@
   };
   const proches = (p, n) => A.APTS.map((a) => ({ a, d: PV.distNm(p, [a.la, a.lo]) })).sort((x, y) => x.d - y.d).slice(0, n);
   const vac = (i) => PV.vacAt(i) || A.vacOf(i) || {};
+  const radio = (x) => { const F = x.freqs || [], ok = (y) => /1[1-3]\d[.,]\d/.test(y), f = F.find((y) => /^\s*(TWR|AFIS|A\/A)/.test(y) && ok(y)) || F.find((y) => !/^\s*(ATIS|VOLMET)/i.test(y) && ok(y)), m = f && /^\s*([^:(\d]{0,24})[^\d]*(1[1-3]\d[.,]\d{1,3})/.exec(f); return m ? `${m[1].trim()} ${m[2]}`.trim() : f ? f.match(/1[1-3]\d[.,]\d{1,3}/)[0] : ''; };   // fréquence du terrain, sinon de l'approche, entière : un texte coupé au milieu donnerait une fausse fréquence
   const vari = (q) => { const b = legs.length && q.k != null && R[legs[q.k].et]; if (b && b.vari != null) return b.vari; const v = proches(q.p, 5).map((x) => vac(x.a.icao).var).find(fini); return v ?? null; };
   const cap = (deg, v) => (fini(deg) ? `${PV.r3((deg - (v || 0) + 360) % 360)}°` : '—');
   const heure = (min, now) => (fini(min) ? PV.utc(new Date(now + min * 6e4)) : '—');
@@ -149,9 +150,31 @@
   function groupe() {
     const L = grp ? grp.autres() : [], Z = map.getSize(), bord = L.map((x) => { const c = map.latLngToContainerPoint(x.p); return { haut: c.y > Z.y - 150 && c.y > 110, dx: c.x < 0 || c.x > Z.x ? 0 : Math.round(Math.max(100, Math.min(Z.x - 100, c.x)) - c.x) }; });   // près d'un bord, l'étiquette se décale : l'âge reste lisible
     const H0 = L.map((x, i) => `${fini(x.trk) ? `<svg viewBox="-17 -17 34 34" aria-hidden="true" style="transform:rotate(${x.trk}deg)"><path d="M0-15 L4-3 L14 3 L14 6 L3 3 L2 11 L6 14 L6 16 L0 14 L-6 16 L-6 14 L-2 11 L-3 3 L-14 6 L-14 3 L-4-3Z"/></svg>` : '<svg viewBox="-17 -17 34 34" aria-hidden="true"><circle r="8"/></svg>'}<span${bord[i].dx ? ` style="margin-left:${bord[i].dx}px"` : ''}><b>${esc(x.nom)}${x.reg ? ` ${esc(x.reg)}` : ''}</b>${x.alt == null ? 'altitude inconnue' : `${Math.round(x.alt / 10) * 10} ft`}<br>${x.vieux ? 'ancienne, ' : ''}${esc(ageTxt(x.age))}</span>`), k = JSON.stringify(L.map((x, i) => [x.p, H0[i], bord[i].haut]));
-    if (k === avionsK) return; avionsK = k; $('.v-retard').hidden = !L.length; box.classList.toggle('v-plusieurs', !!L.length);
+    if (k === avionsK) return; avionsK = k; $('.v-retard').hidden = !L.length;
     if (!avions) avions = A.L.layerGroup().addTo(map); avions.clearLayers();
     L.forEach((x, i) => A.L.marker(x.p, { interactive: false, keyboard: false, zIndexOffset: 3000, icon: A.L.divIcon({ className: `v-autre${x.vieux ? ' v-vieux' : ''}${bord[i].haut ? ' v-haut' : ''}`, iconSize: [32, 32], iconAnchor: [16, 16], html: H0[i] }) }).addTo(avions));
+  }
+
+  // ---------- urgence : deux appuis ; tout vient de l'appareil (aucun réseau). Une valeur inconnue est une case vide à dire soi-même
+  const degres = ([la, lo]) => [[la, 'N', 'S'], [lo, 'E', 'O']].map(([x, a, b]) => { const m = Math.round(Math.abs(x) * 600) / 10; return `${Math.floor(m / 60)}° ${(m % 60).toFixed(1)}' ${x < 0 ? b : a}`; }).join(' · ');
+  const armeTxt = () => { const b = box && $('.v-sos'); if (b) { b.classList.toggle('v-arme', !!arme); b.innerHTML = arme ? 'Appuie encore' : 'Urgence'; } };
+  function sos() {
+    if (!arme) { arme = setTimeout(() => { arme = 0; armeTxt(); }, 5000); armeTxt(); return; }
+    clearTimeout(arme); arme = 0; armeTxt(); S.urg = true; if (X) X.tais(); sauve(true); montreUrgence(); $('.v-urg [data-a="finurg"]').focus({ preventScroll: true });
+  }
+  function finUrgence() { S.urg = false; sauve(true); montreUrgence(); $('.v-sos').focus({ preventScroll: true }); }
+  function montreUrgence() {
+    const U = $('.v-urg'); if (!U) return; U.hidden = !S.urg; if (!S.urg) return;
+    if (!U.firstChild) U.innerHTML = `<header><h2>Urgence</h2><button type="button" data-a="finurg">Fermer</button></header><p><b>Pilote d'abord.</b> Ne remplace pas la check-list du manuel.</p>${sim ? '<p class="u-blanc"><b>Vol à blanc : n\'émets rien à la radio.</b></p>' : ''}
+      <div class="u-terrains"></div><div class="u-radio"><p><small>Fréquence en cours, sinon</small><b>121,5</b></p><p><small>Transpondeur</small><b>7700</b></p></div><div class="u-pos"></div><section class="u-mayday" aria-label="Message de détresse à lire"></section>`;
+    const q = vue, v = q ? vari(q) : null, mag = v == null ? ' (vrai)' : '', pl = q ? plane(q) : null, P = new Map(((pl && pl.L) || []).map((x) => [x.a.icao, x])), T = q ? proches(q.p, 2) : [], b = legs.length ? R[legs[(q && q.k) ?? 0].et] : null;
+    const pose = (s, h) => { const e = U.querySelector(s); if (e.innerHTML !== h) e.innerHTML = h; }, vide = (t) => `<i>${t}</i>`, nm = (d) => `${d.toFixed(d < 10 ? 1 : 0)} NM`;
+    pose('.u-terrains', T.length ? T.map(({ a, d }, i) => { const x = vac(a.icao), w = P.get(a.icao), portee = !pl || pl.non ? '' : !w || w.etat === 'non' ? 'hors de portée de plané' : w.etat === 'oui' ? 'à portée de plané' : `plané incertain (${w.manque.join(', ')})`;
+      const ou = `${cap(PV.bearing(q.p, [a.la, a.lo]), v)}${mag} · ${nm(d)}`; if (i) return `<p>Ensuite : <strong>${esc(a.icao)} ${ou}</strong>${portee ? `, ${portee}` : ''}</p>`;
+      return `<div class="u-un"><small>Terrain le plus proche : ${esc(a.icao)} ${esc(a.name)}</small><b>${ou}</b><span>${(x.rwy || [])[0] ? `Piste ${esc([(x.qfu || []).join('/'), x.rwy[0]].filter(Boolean).join(', '))}` : 'Piste à vérifier'} · <strong>${radio(x) ? esc(radio(x)) : 'fréquence à vérifier'}</strong></span>${portee ? `<strong>${portee[0].toUpperCase()}${portee.slice(1)}</strong>` : ''}</div>`; }).join('') : '<p><b>Position inconnue</b> : terrain le plus proche non calculé.</p>');
+    const n = T[0], vieux = q && (q.est ? `Position estimée, sans GPS depuis ${mmss(q.age)}` : q.perdu ? `Dernière position il y a ${mmss(q.age)}` : ''), rel = n && (n.d < 1 ? `verticale ${esc(n.a.icao)} ${esc(n.a.name)}` : `${Math.round(n.d)} NM ${C.vers8(PV.bearing([n.a.la, n.a.lo], q.p))} de ${esc(n.a.icao)} ${esc(n.a.name)}`);
+    pose('.u-pos', q ? `<small>${vieux ? `<strong class="v-att">${vieux}</strong>` : 'Ma position'}</small><b>${degres(q.p)}</b><span>${rel}</span>` : '<small>Ma position</small><b>Inconnue</b><span>Dis ton dernier repère sûr.</span>');
+    pose('.u-mayday', `<h3>À lire à la radio, lentement</h3><p><b>MAYDAY, MAYDAY, MAYDAY</b> ${vide('qui tu appelles')}</p><p>${b && b.reg ? `<b>${esc(b.reg)}</b>` : vide('ton indicatif')}</p><p>${vide('ce qui se passe (panne, feu, malaise)')}</p><p>${vide('ce que tu vas faire, où tu te poses')}</p><p>${rel ? `Position${vieux ? ' estimée' : ''} : <b>${rel}</b>` : `Position : ${vide('dernier repère sûr')}`}</p><p>${q && q.alt != null && !q.est && !q.perdu ? `Altitude <b>${Math.round(q.alt / 100) * 100} pieds</b> GPS` : `Altitude ${vide('à lire sur l\'altimètre')}`}${q && fini(q.trk) && !q.perdu ? `, route <b>${cap(q.trk, v)}</b>${mag}` : ''}</p><p>${b && b.pob ? `<b>${b.pob} personne${b.pob > 1 ? 's' : ''}</b> à bord <small>(${b.pobSur ? 'prévu à la préparation' : 'estimé d\'après les masses, à vérifier'})</small>` : `${vide('nombre de personnes')} à bord`}</p>`);
   }
 
   // ---------- écran
@@ -166,7 +189,7 @@
     else if (q.perdu) g('1', `<b>Dernière position il y a ${mmss(q.age)}</b>`);
     else g('0', '');
     if (q && q.est && !S.perte) { S.perte = true; bip([440, 330]); parle('danger', 'G P S perdu. Position estimée.'); } else if (q && !q.perdu) S.perte = false;
-    box.classList.toggle('v-est', !!(q && q.est));
+    box.classList.toggle('v-est', !!(q && q.est)); montreUrgence();
     if (!q) return;
     const noir = ciel(), P = $('.v-prop'); P.hidden = noir == null || noir === rouge() || S.ciel === noir;   // proposé une fois par nuit et par jour, jamais imposé
     if (!P.hidden && P.dataset.n !== String(noir)) { P.dataset.n = noir; P.innerHTML = `<p>${noir ? 'Il fait nuit : écran rouge ?' : 'Il fait jour : écran en couleurs ?'}</p><button type="button" data-a="${noir ? 'rouge' : 'couleurs'}">Oui</button><button type="button" data-a="garder">Non</button>`; }
@@ -181,8 +204,8 @@
         + val(`Heure à ${esc(l.to)}`, heure(r.min, now).replace('Z', ''), 'Z', `dans ${Math.max(0, Math.round(r.min))} min${q.est ? ', estimée' : ''}`) + vit + alt
         + val(`À l'arrivée ${esc(b.arr)}`, Math.floor(Math.max(0, es.arr)), 'L', `${es.etat === 'stop' ? `sous la réserve (${b.res} L)` : es.etat === 'att' ? 'dégagement entamé' : es.j ? `jauges il y a ${Math.round((now - es.j.t) / 6e4)} min` : 'prévu, jauges à lire'}`, es.etat === 'stop' ? ' v-stop' : es.etat === 'att' ? ' v-att' : ''));
     } else {
-      const n = proches(q.p, 1)[0], pos = ([la, lo]) => [[la, 'N', 'S'], [lo, 'E', 'O']].map(([x, a, b]) => { const m = Math.round(Math.abs(x) * 600) / 10; return `${Math.floor(m / 60)}° ${(m % 60).toFixed(1)}' ${x < 0 ? b : a}`; }).join(' · ');
-      pose('.v-titre', `<b>Sans route</b><span>${pos(q.p)}</span>`);
+      const n = proches(q.p, 1)[0];
+      pose('.v-titre', `<b>Sans route</b><span>${degres(q.p)}</span>`);
       pose('.v-vals', val(`Route suivie${nord}`, cap(q.trk, v), '', q.est ? 'dernière reçue' : 'au GPS') + vit + alt + (n ? val(`Terrain proche ${esc(n.a.icao)}`, n.d.toFixed(n.d < 10 ? 1 : 0), 'NM', `route ${cap(PV.bearing(q.p, [n.a.la, n.a.lo]), v)}`) : ''));
     }
     // espaces : où je suis, ce qui vient, et l'alerte à 3 minutes
@@ -226,7 +249,7 @@
     $('.v-liste').innerHTML = proches(q.p, 4).map(({ a, d }) => {
       const m = A.metars[a.icao], x = vac(a.icao), min = q.gs > 30 ? d / q.gs * 60 : null, vieux = m && now - m.obsTime * 1000 > 54e5;
       return `<li><b>${esc(a.icao)}</b><strong>${cap(PV.bearing(q.p, [a.la, a.lo]), v)} · ${d.toFixed(d < 10 ? 1 : 0)} NM${min == null ? '' : ` · ${Math.round(min)} min`}${min == null || !es ? '' : ` · ${Math.ceil(min * es.b.ff / 60)} L`}</strong>
-        <span>${esc(a.name)} · ${(x.rwy || [])[0] ? `piste ${esc(x.rwy[0])}` : 'piste à vérifier'} · ${(x.freqs || [])[0] ? esc(x.freqs[0].slice(0, 40)) : 'fréquence à vérifier'} · ${m ? `METAR ${new Date(m.obsTime * 1000).toISOString().slice(11, 16)}Z ${esc(m.fltCat || '?')}${vieux ? ', ancien, à vérifier' : ''}` : 'pas de METAR'}</span>${dit(a.icao) ? `<em>${dit(a.icao)}</em>` : ''}</li>`; }).join('');
+        <span>${esc(a.name)} · ${(x.rwy || [])[0] ? `piste ${esc(x.rwy[0])}` : 'piste à vérifier'} · ${radio(x) ? esc(radio(x)) : 'fréquence à vérifier'} · ${m ? `METAR ${new Date(m.obsTime * 1000).toISOString().slice(11, 16)}Z ${esc(m.fltCat || '?')}${vieux ? ', ancien, à vérifier' : ''}` : 'pas de METAR'}</span>${dit(a.icao) ? `<em>${dit(a.icao)}</em>` : ''}</li>`; }).join('');
   }
   function ouvre(f) {
     feuille = feuille === f ? '' : f; const F = $('.v-feuille'); F.hidden = !feuille; box.classList.toggle('v-ouvert', !!feuille);
@@ -262,6 +285,8 @@
     else if (a === 'rouge' || a === 'couleurs') choisitNuit(a === 'rouge');
     else if (a === 'garder') { S.ciel = ciel(); sauve(true); affiche(); }
     else if (a === 'vu') { if (b.dataset.k === 'essence') { if (S.essence) S.essence.ok = true; } else if (S.vu[b.dataset.k]) S.vu[b.dataset.k].ok = true; sauve(true); affiche(); }
+    else if (a === 'sos') sos();
+    else if (a === 'finurg') finUrgence();
     else if (a === 'essai') X.essai();
     else if (a === 'son') { if (etait || S.muet) S.muet = !S.muet; if (S.muet && X) X.tais(); sauve(true); sonTxt(); if (!S.muet) debloque().then(() => { sonTxt(); bip([880]); }); }
     else if (a === 'lu') { S.jauge = { L: litres, t: H() }; S.essence = null; ouvre('essence'); sauve(true); affiche(); }
@@ -283,7 +308,7 @@
     box.innerHTML = `<button type="button" class="v-alerte" data-a="vu" role="alert" hidden></button><button type="button" class="v-centre" data-a="centre" hidden>Recentrer</button><p class="v-retard" hidden>Position en retard, pas un anticollision</p>
       <section class="v-bas" aria-label="Mode en vol"><div class="v-gps" role="status" hidden></div><div class="v-prop" role="status" hidden></div><div class="v-titre"></div><div class="v-vals"></div><div class="v-esp"></div><div class="v-planeur v-esp"></div><div class="v-feuille" hidden></div>
       <div class="v-barre"><button type="button" data-a="terrains">${svg('terrains')}<span>Terrains</span></button>${legs.length ? `<button type="button" data-a="essence">${svg('essence')}<span>Jauges</span></button>` : ''}<button type="button" data-a="son"></button><button type="button" data-a="voix">${svg('voix')}<span>Voix</span></button><button type="button" data-a="nuit">${svg('nuit')}<span>Nuit</span></button><button type="button" data-a="quitter">${svg('quitter')}<span>Quitter</span></button></div>
-      <p class="v-note">Aide de secours : ne remplace ni la carte, ni l'estime, ni les instruments, ni la radio.</p></section>`;
+      <p class="v-note">Aide de secours : ne remplace ni la carte, ni l'estime, ni les instruments, ni la radio.</p></section><button type="button" class="v-sos" data-a="sos" aria-live="polite">Urgence</button><section class="v-urg" role="dialog" aria-modal="true" aria-label="Urgence" hidden></section>`;
     document.body.classList.add('aww-envol'); sonTxt(); nuitTxt(); if (taille) taille.observe($('.v-bas'));
     trace = A.L.polyline(TR.length ? TR.map((x) => [x[1], x[2]]) : S.fix ? [S.fix.p] : [], { color: '#1F6FEB', weight: 4, opacity: .8, interactive: false }).addTo(map);
     if (legs.length) ligne = A.L.polyline(R.map((b) => [b.legs[0].a, ...b.legs.map((l) => l.b)]), { color: '#C2188B', weight: 4, interactive: false }).addTo(map);
@@ -299,7 +324,7 @@
       if (!sim) navigator.geolocation.clearWatch(gps); gps = null; if (suiv) suiv.fin(); suiv = null; if (grp) grp.fin(); grp = null; clearInterval(minuteur); if (veille) veille.release().catch(() => {}); veille = null;
       [avion, trace, ligne, contour, avions, anneaux].forEach((x) => x && map.removeLayer(x)); avion = trace = ligne = contour = avions = anneaux = null; avionsK = planeK = '';
       map.off('dragstart', glisse); document.removeEventListener('visibilitychange', reveil); window.removeEventListener('pagehide', reveil0); if (taille) taille.disconnect();
-      if (X) X.tais(); if (ctx) ctx.suspend().catch(() => {});
+      clearTimeout(arme); arme = 0; if (X) X.tais(); if (ctx) ctx.suspend().catch(() => {});
       S = { ...VIDE }; TR = []; sauve(true);
     }
     document.body.classList.remove('aww-envol'); if (box) box.remove(); box = null; vue = null; map.invalidateSize({ animate: false });

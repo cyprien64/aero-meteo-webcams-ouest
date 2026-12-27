@@ -5,6 +5,7 @@ Compare les PDF page par page, en image. Sortie : index.json et, pour chaque pag
 Lancé une fois par cycle par .github/workflows/airac.yml ; Pillow et poppler (pdftoppm) requis. Aucune interprétation : le site montre, le pilote lit."""
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -13,17 +14,19 @@ from datetime import datetime, timezone
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-DPI, CASE, MARGE = 100, 10, 0.055   # résolution, côté d'une case en pixels, bandes haut et bas ignorées (date et numéro d'amendement, changés sur toute page rééditée)
+DPI, CASE, MARGE = 150, 10, 0.07   # résolution, côté d'une case en pixels, bandes haut et bas ignorées (date et numéro d'amendement, changés sur toute page rééditée)
 
 
 def zones(a, b):
     """Rectangles (x0, y0, x1, y1) des différences entre deux images grises de même taille ; cases voisines réunies."""
-    d = ImageChops.difference(a.filter(ImageFilter.GaussianBlur(1)), b.filter(ImageFilter.GaussianBlur(1))).point(lambda v: 255 if v > 60 else 0)
+    # un pixel compte s'il sort de ce que montre l'autre édition à un pixel près : un dessin décalé d'un rien n'est pas une différence, un chiffre changé en est une
+    hors = lambda x, y: ImageChops.lighter(ImageChops.subtract(x, y.filter(ImageFilter.MaxFilter(3))), ImageChops.subtract(y.filter(ImageFilter.MinFilter(3)), x))   # noqa: E731
+    d = ImageChops.lighter(hors(a, b), hors(b, a)).point(lambda v: 255 if v > 50 else 0)
     w, h = d.size
     d.paste(0, (0, 0, w, int(h * MARGE))); d.paste(0, (0, int(h * (1 - MARGE)), w, h))
     g = d.resize((w // CASE + 1, h // CASE + 1), Image.Resampling.BOX, box=(0, 0, min(w, (w // CASE + 1) * CASE), min(h, (h // CASE + 1) * CASE)))
     px = g.load()
-    reste = {(x, y) for x in range(g.width) for y in range(g.height) if px[x, y] > 8}
+    reste = {(x, y) for x in range(g.width) for y in range(g.height) if px[x, y] > 5}
     out = []
     while reste:
         pile = [reste.pop()]; bloc = []
@@ -33,7 +36,7 @@ def zones(a, b):
                 for j in range(-2, 3):
                     if (x + i, y + j) in reste:
                         reste.discard((x + i, y + j)); pile.append((x + i, y + j))
-        if len(bloc) > 1:   # une case seule : bruit de dessin
+        if len(bloc) > 1 or px[bloc[0]] > 15:   # une case seule à peine touchée : bruit de dessin
             xs = [c[0] for c in bloc]; ys = [c[1] for c in bloc]
             out.append((max(0, min(xs) * CASE - 6), max(0, min(ys) * CASE - 6), min(w - 1, (max(xs) + 1) * CASE + 6), min(h - 1, (max(ys) + 1) * CASE + 6)))
     return sorted(out, key=lambda r: (r[1], r[0]))
@@ -45,6 +48,13 @@ def _essai():
 
 
 _essai()
+
+
+def motif(pdf, n):
+    """« CHG : … » : raison du changement écrite par le SIA en bas de la page n, ou None."""
+    t = subprocess.run(['pdftotext', '-f', str(n), '-l', str(n), '-raw', pdf, '-'], capture_output=True, text=True, timeout=60).stdout
+    m = re.search(r'CHG\s*:\s*(.+?)(?:©|\n\s*\n|$)', t, re.S)
+    return re.sub(r'\s+', ' ', m.group(1)).strip()[:300] or None if m else None
 
 
 def pages(pdf, tmp, nom):
@@ -97,6 +107,8 @@ def compare(icao, vieux, neuf, sortie):
                     d = ImageDraw.Draw(im)
                     for r in z:
                         d.rounded_rectangle(r, 8, outline=(220, 0, 60), width=3)
+            if b is not None and motif(neuf, j + 1):
+                p['chg'] = motif(neuf, j + 1)
             for cle, im in (('av', a), ('ap', b)):
                 if im is not None:
                     p[cle] = f'{icao}-{p["p"]}{"x" if b is None else ""}-{cle}.webp'; im.save(os.path.join(sortie, p[cle]), 'WEBP', quality=55, method=4)

@@ -457,7 +457,7 @@
   const icon = (sel) => { const i = $(sel + ' .ico'); return i ? `<span class="help-ico">${i.outerHTML}</span>` : ''; };
   // ---------- données du pilote (carnet de vol, profils, bras de levier, notes, taxes saisies) : seulement sur l'appareil.
   // Safari efface ce stockage après 7 jours sans visite (sauf site ajouté à l'écran d'accueil) : fichier de sauvegarde + stockage persistant.
-  const SKIP_BACKUP = /^aww\.(prep2\.snaps|omcount|prep2\.remindSeen|liaison)$/;   // reconstruit tout seul, ou code qui ouvre mes données sur le serveur : hors de la sauvegarde
+  const SKIP_BACKUP = /^aww\.(prep2\.snaps|omcount|prep2\.remindSeen|liaison|camBeau|batterie)$/;   // propre à cet appareil, reconstruit tout seul, ou code qui ouvre mes données sur le serveur : hors de la sauvegarde
   const backupKeys = () => { const k = []; try { for (let i = 0; i < localStorage.length; i++) { const x = localStorage.key(i); if (/^aww\./.test(x) && !SKIP_BACKUP.test(x)) k.push(x); } } catch { /* stockage bloqué */ } return k; };
   window.AWW_backup = () => {
     try {
@@ -540,6 +540,7 @@
     'Le nouveau graphisme est maintenant celui du site, avec les mêmes calculs. Pour l\'ancien : « Moi », « Réglages », « Revenir à l\'ancien graphisme », ou « map.html?skin=legacy » à la fin de l\'adresse.',
     'Vol de nuit : « Fiche nuit » dans le résultat (lune, horizon, nuages, terrains agréés). Pour emporter des passagers de nuit, un atterrissage de nuit dans les 90 jours est maintenant vérifié : note « Dont de nuit » dans ton carnet.',
     '« Tester l\'appareil et la batterie » dans « Je pars » : GPS, son, voix, écran, notifications, copies sans réseau, et autonomie de la batterie comparée au temps de vol.',
+    'Webcams : « Comparer » met l\'image d\'aujourd\'hui à côté de celle que tu as gardée un jour de beau temps, sur ton appareil.',
     'En vol : écran rouge de nuit, et avions de ton groupe s\'ils partagent leur position. Ce n\'est pas un anticollision.',
     'Entre pilotes, dans « Moi » : « Mon groupe » (observations), « Mes appareils » (les mêmes vols partout, chiffrés), relecture par un instructeur, « Préviens-moi quand c\'est volable », « Dis Siri ».',
     '« En vol » (position GPS, alertes d\'espace, carburant), « Prévenir un proche », « Répéter ce vol », bilan « Après le vol », petits tutos en vidéo et deux guides PDF dans « Aide ».',

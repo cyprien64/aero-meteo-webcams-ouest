@@ -41,7 +41,7 @@ async function lance(browser, width) {
     const url = new URL(route.request().url());
     if (url.origin === `http://localhost:${port}`) return route.continue();
     if (/open-meteo\.com/i.test(url.hostname)) return route.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true}' });
-    sorties.push(url.href);
+    if (!/elevation-tiles-prod/.test(url.hostname)) sorties.push(url.href);   // relief du fond de carte : se charge quand il veut, sans rapport avec les photos
     return route.abort();
   });
   const dit = (ok, detail) => { if (!ok) problems.push(`[${nom}] ${detail}`); };

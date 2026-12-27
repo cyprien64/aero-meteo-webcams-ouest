@@ -448,7 +448,7 @@
     const para = ((ETAT.SPECIAL || {}).act || []).filter((x) => distNm(c, [x.la, x.lo]) <= R);
     let wx = [];
     try {
-      const d = await omFetch(`https://api.open-meteo.com/v1/forecast?latitude=${c[0].toFixed(3)}&longitude=${c[1].toFixed(3)}&hourly=temperature_2m,dew_point_2m,cloud_cover_low,visibility,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,wind_speed_180m,wind_direction_180m,cape&wind_speed_unit=kn&timezone=UTC&start_date=${t0.toISOString().slice(0, 10)}&end_date=${t1.toISOString().slice(0, 10)}`);
+      const d = await omFetch(`https://api.open-meteo.com/v1/forecast?latitude=${c[0].toFixed(3)}&longitude=${c[1].toFixed(3)}&hourly=temperature_2m,dew_point_2m,cloud_cover_low,visibility,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,wind_speed_180m,wind_direction_180m,cape&wind_speed_unit=kn&timezone=UTC&start_date=${t0.toISOString().slice(0, 10)}&end_date=${PV.wxDays([t1])[0]}`);
       for (let t = t0.getTime(); t <= t1.getTime(); t += 3600e3) { const r = PV.wxAt({ h: d.hourly }, t); if (r) wx.push([t, r]); }
     } catch (e) { console.warn('météo vol local', e); }
     const ad = vacAt(f.dep) || {}, notes = adNote(f.dep);

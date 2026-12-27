@@ -535,7 +535,10 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 116, items: [
+  const NEWS = { v: 117, items: [
+    'Avis du résultat plus sûr : orage, brouillard, moins de 1500 m ou plafond sous 600 ft au TAF du départ ou de l\'arrivée donnent « Ne pas partir ». Sans météo, ou avec des NOTAM, SUP AIP ou SIGMET absents ou trop vieux, l\'avis n\'est plus jamais vert.',
+    'Alertes rangées en trois listes dans « Sécurité » : à régler avant de partir, à surveiller, bon à savoir. La dernière (zones de parachutage, plané, QNH…) ne change plus l\'avis.',
+    'Le carburant du dégagement compte le vent, et un départ de nuit vérifie que le terrain est agréé.',
     'Avions reçus : FLARM (planeurs) en plus de l\'ADS-B, dans « Couches » et en vol. En vol, un appui sur la pastille « Trafic » les coupe. Toujours partiel et en retard : ce n\'est pas un anticollision.',
     'Site fermé, pour un vol surveillé : alerte si le METAR passe sous tes minimums ou si un SIGMET touche ta route, et point du matin. Règle tout dans « Moi », « Réglage des alertes ».',
     '« Avions autour du terrain » dit aussi si le terrain est animé : décollages et atterrissages reçus aujourd\'hui. « État des services », dans « Aide », montre ce qui marche en ce moment.',

@@ -63,6 +63,7 @@ setImmediate(() => setImmediate(() => {
     const f = { T, ac, tas: 100, ff: 15, ft: 3500, res: 30, alt: 'LFBP', fuel: 80, aux: 0, m1: 80, m2: 75, m3: 0, m4: 10 };
     const climb = C.climbExtra(T, 3500, 616, 100, 15);
     const p = C.legsPlan({ f, ids: ['LFBP', 'LFBZ'], pts: [PAU, BIA], winds: [{ dir: 270, spd: 20 }], legFt: null, depT: new Date('2026-06-21T08:00:00Z'), varDeg: 1, safe: null, climb, altPt: PAU });
+    const alt = (dir, spd) => C.legsPlan({ f, ids: ['LFBP', 'LFBZ'], pts: [PAU, BIA], winds: dir == null ? null : [{ dir, spd }], legFt: null, depT: new Date('2026-06-21T08:00:00Z'), varDeg: 1, safe: null, climb, altPt: PAU }).altLeg;
     const lg = p.legs[0], mb = C.massBalance(f), near = (x, y, e) => Math.abs(x - y) <= e;
     const checks = [
       ['montée DR400 (règle du log : +2 min, +4 L + 2 L de roulage)', climb.min === 2 && climb.fuel === 6],
@@ -74,14 +75,16 @@ setImmediate(() => setImmediate(() => {
       ['durée 36 min + 2 de montée', lg.min === 38 && p.totMin === 38],
       ['arrivée 08:38Z', p.eta.toISOString() === '2026-06-21T08:38:00.000Z'],
       ['carburant étape 9 + 6 L', p.totFuel === 15],
-      ['dégagement retour Pau 31 min / 10 L', p.altLeg && p.altLeg.min === 31 && p.altLeg.fuel === 10],
+      ['dégagement retour Pau, vent dans le dos : 26 min', p.altLeg && p.altLeg.min === 26],
+      ['dégagement retour Pau, 35 kt de face : 47 min au lieu de 31', alt(95, 35).min === 47 && alt(95, 35).fuel === 14],
+      ['dégagement sans vent chargé : 31 min / 10 L', alt(null).min === 31 && alt(null).fuel === 10],
       ['réserve finale 30 min = 8 L', p.resFuel === 8],
       ['masse 765,6 kg, centrage 0,473 m, dans le domaine', near(mb.mass, 765.6, 0.01) && near(mb.cg, 0.4729, 0.0005) && mb.inEnv(mb.cg, mb.mass)],
       ['hors domaine si 200 kg de bagages', (() => { const m = C.massBalance({ ...f, m4: 200 }); return !m.inEnv(m.cg, m.mass); })()],
     ];
     for (const [name, ok] of checks) { asserts++; if (!ok) failures.push('vol Pau → Biarritz : ' + name); }
     const fl = C.fuelLines({ night: null, climb, totFuel: p.totFuel, totDist: p.totDist, altLeg: p.altLeg, f, resFuel: p.resFuel, wxRes: null, reqFuel: p.totFuel + p.altLeg.fuel + p.resFuel, loaded: 80 });
-    asserts++; if (!(fl.total === 33 && fl.margin === 47 && !fl.short)) failures.push(`vol Pau → Biarritz : carburant nécessaire 33 L, marge 47 L (obtenu ${fl.total} / ${fl.margin})`);
+    asserts++; if (!(fl.total === 32 && fl.margin === 48 && !fl.short)) failures.push(`vol Pau → Biarritz : carburant nécessaire 32 L, marge 48 L (obtenu ${fl.total} / ${fl.margin})`);
   } catch (e) { errors.push('vol de référence Pau → Biarritz : ' + e.message); }
   // après la collecte (CHECK_LIVE=1) : lecture des horaires sur les vraies VAC — un changement d'écriture du SIA ne doit pas tout fermer ou tout ouvrir
   const vacFile = path.join(ROOT, 'data/live/vac.json');

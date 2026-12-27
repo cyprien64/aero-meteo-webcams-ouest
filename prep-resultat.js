@@ -109,9 +109,19 @@
   }
   console.assert((() => { const r = pdfAlerts(['vent fort', '⛔ R1', '⛔ R2', '⛔ ZRT', '⛔ P5'], 3); return r.lines.map((l) => l.t + (l.stop ? '!' : '')).join() === 'R1!,R2!,ZRT!,P5!' && r.more === 1; })(), 'pdfAlerts : 4 ⛔ sur 5 → les 4 d\'abord, aucune coupée');
   // PDF : ce qui rend le verdict rouge (verdict().all[0..red[) écrit BLOQUANT, en premier, jamais coupé ; puis le reste des raisons et les alertes sans ⛔
-  const pdfVerdictAlerts = (V, al, max) => pdfAlerts([...V.all.map((r, i) => (i < V.red ? '⛔ ' : '') + r), ...al.filter((x) => !/^⛔/.test(x))], max);
+  const pdfVerdictAlerts = (V, al, max) => pdfAlerts([...V.all.map((r, i) => (i < V.red ? '⛔ ' : '') + r), ...al.filter((x) => !/^⛔/.test(x) && !V.all.includes(x))], max);
   console.assert((() => { const r = pdfVerdictAlerts({ all: ['R1', 'carburant insuffisant', 'masse > MTOW', 'vent traversier'], red: 3 }, ['⛔ R1', 'relief indisponible', 'vent indisponible'], 4);
     return r.lines.map((l) => l.t + (l.stop ? '!' : '')).join() === 'R1!,carburant insuffisant!,masse > MTOW!,vent traversier' && r.more === 2; })(), 'pdfVerdictAlerts : rouges du verdict d\'abord, jamais coupées');
+  // rang d'une alerte : 2 à régler avant de partir, 1 à surveiller, 0 bon à savoir (sans effet sur le verdict). Un texte inconnu d'ici est « à surveiller »
+  const ZONE = /^(P|R|D|ZRT)\b/, REGLER = /^(⛔|Carburant insuffisant|Masse au décollage|Centrage hors limites|Météo en route : VFR défavorable)/;
+  const SAVOIR = /^(\d* ?zones? de (parachutage|voltige) |Hors de portée de plané|QNH de \d|Soleil bas|Turbulence thermique|Givrage carburateur fort probable en descente|Route modifiée pour contourner|(Licence|Certificat médical).* valable jusqu'au|[^:]+ \(RMZ, )/i;
+  function rang(x) {
+    if (REGLER.test(x)) return 2;
+    const c = /^Coupe verticale : à \d+ ft la route pénètre (.*) — /.exec(x);   // espace à clairance : la navigation habituelle ; zone réglementée ou dangereuse : à vérifier
+    return SAVOIR.test(x) || (c && !c[1].split(', ').some((n) => ZONE.test(n))) ? 0 : 1;
+  }
+  console.assert([['⛔ TAF LFDH vers 13:26Z', 2], ['Carburant insuffisant : 20 L', 2], ['Zone de voltige 6660 SITE 1', 0], ['Coupe verticale : à 2500 ft la route pénètre TMA PYRENEES 1 (D) — clairance', 0], ['Coupe verticale : à 2500 ft la route pénètre R 46 G , TMA PYRENEES 1 (D) — clairance', 1],
+    ['ZRT activable : ZRT SEYRESSE', 1], ['Givrage carburateur fort probable en croisière (T 5 °C)', 1], ['NOTAM : non chargés', 1], ['P 4 LACQ contournée à 0,8 NM seulement', 1], ['Une alerte ajoutée plus tard', 1]].every(([x, n]) => rang(x) === n), 'rang des alertes');
   function alertsOf(b) {
     const al = [];
     if (ETAT.ZONES && ETAT.ZONES.failed) al.push('⛔ Zones P / R / D non chargées (réseau) : contournement et traversées NON vérifiés. Relancer la préparation, ou vérifier sur la carte OACI.');
@@ -120,11 +130,17 @@
     for (const t of [b.depInfo, b.arrInfo, b.altInfo].filter(Boolean)) {
       t.notams.filter((n) => isClosure(n) && notamAt(n, t.when)).forEach((n) => al.unshift(`⛔ NOTAM ${n.ref} ${t.id} : ${/^MR/.test(n.q || '') ? 'piste fermée' : /^FA/.test(n.q || '') ? 'terrain fermé' : 'fermeture'} à l'heure ${t.role === 'DÉPART' ? 'du départ' : "d'arrivée"} (${utc(t.when)})${n.d ? `, créneaux ${n.d}` : ''} — ${(n.efr || n.e || '').slice(0, 140)}`));
       const tf = tafAt(A.tafs[t.id], t.when);
-      if (tf && tf.bad && tf.bad.length) al.push(`TAF ${t.id} vers ${utc(t.when)} : ${tf.bad.join(' ; ')}.`);
+      // dégagement sous un orage ou dans le brouillard : il ne sert plus à rien, mais le vol prévu n'y va pas
+      if (tf && tf.bad && tf.bad.length) al.push(`${tf.stop && t.role !== 'DÉGAGEMENT' ? '⛔ ' : ''}TAF ${t.id} vers ${utc(t.when)} : ${tf.bad.join(' ; ')}.${tf.stop && t.role === 'DÉGAGEMENT' ? ' Choisis un autre terrain de dégagement.' : ''}`);
       const oh = outsideHours(t.v, t.when), fa = t.role === 'ARRIVÉE' && (b.f.refuel || b.f.rt || b.f.stages) ? fuelAt(t.v, t.when) : null;
       if (fa && fa.open === false) al.push(`${t.id} : carburant — ${fa.txt} à l'arrivée ${utc(t.when)}. Prévoir un autre terrain pour l'avitaillement ou appeler.`);
       if (oh) al.push(`${t.id} : ${t.role === 'DÉPART' ? 'départ' : t.role === 'DÉGAGEMENT' ? 'dégagement éventuel' : 'arrivée'} ${utc(t.when)} ${oh.closed ? `: service ATS non assuré (${oh.win})` : `en dehors des horaires ATS publiés (${oh.win}${oh.wide ? ', fenêtre la plus large de la saison' : ''})`}, à vérifier sur la VAC${oh.ppr ? ' — PPR mentionné' : ''}.`);
     }
+    // donnée absente ou trop vieille : elle n'a rien prouvé, donc jamais « On peut partir »
+    if (!b.wxRoute || !b.wxRoute.pts || !b.wxRoute.pts.length) al.push(`Météo de route non chargée${b.wxRoute && b.wxRoute.err ? ` (${b.wxRoute.err})` : ''} : rien n'est vérifié en route, lire TEMSI, WINTEM et TAF sur aviation.meteo.fr.`);
+    if (!Object.keys(A.tafs || {}).length) al.push('TAF non chargés : à lire sur aviation.meteo.fr.');
+    sourcesOf(b).rows.filter((r) => !r.ok && /^(NOTAM|SUP AIP)$/.test(r.src)).forEach((r) => al.push(`${r.src} : ${r.why} — à lire sur SOFIA-Briefing avant le vol.`));
+    { const m = (A.NOTAM || {}).generated ? [...new Set([b.f.dep, b.f.arr, b.f.alt].filter((id) => id && !A.notamAsked(id)))] : []; if (m.length) al.push(`NOTAM de ${m.join(', ')} non collectés : à lire sur SOFIA-Briefing avant le vol.`); }
     al.push(...PV.vfrMinima(b), ...PV.icingAlerts(b), ...PV.specialZones(b), ...PV.borderAlerts(b), ...nightAlerts(b), ...PV.safetyAlerts(b));
     PV.sigmetAlerts(b).forEach((x) => (x.startsWith('⛔') ? al.unshift(x) : al.push(x)));
     PV.dayAlerts(b).forEach((x) => (x.startsWith('⛔') ? al.unshift(x) : al.push(x)));
@@ -197,7 +213,7 @@
     if (b.gramet && !b.gramet.err && b.gramet.icing) al.push(`GRAMET : givrage probable près de ${b.f.ft} ft (nuage entre 0 et -15 °C) — vol VFR hors nuages impératif, prévoir une altitude plus basse.`);
     if (b.gramet && !b.gramet.err && b.gramet.storm) al.push('GRAMET : instabilité / orages possibles sur le trajet (voir TEMSI).');
     if (b.mountain) b.mountain.warn.forEach((w) => al.push('Montagne : ' + w));
-    if (b.vprofile && b.vprofile.conflicts.length) al.push(`Coupe verticale : à ${b.f.ft} ft la route pénètre ${b.vprofile.conflicts.map((c) => c.name).slice(0, 4).join(', ')} — clairance ou changement d'altitude.`);
+    if (b.vprofile && b.vprofile.conflicts.length) al.push(`Coupe verticale : à ${b.f.ft} ft la route pénètre ${[...b.vprofile.conflicts].sort((x, y) => ZONE.test(y.name) - ZONE.test(x.name)).map((c) => c.name).slice(0, 4).join(', ')} — clairance ou changement d'altitude.`);
     if (b.legs.some((l) => l.safe && l.safe.alt > b.f.ft)) al.push(`Altitude de croisière ${b.f.ft} ft inférieure à l'alti sécu de ${b.legs.filter((l) => l.safe && l.safe.alt > b.f.ft).map((l) => `${l.from}-${l.to} (${l.safe.alt} ft)`).join(', ')}.`);
     return al;
   }
@@ -510,14 +526,15 @@
     if (b.mb.mass > b.f.T.mtow) why.push(`masse ${Math.round(b.mb.mass)} kg > ${b.f.T.mtow} kg`);
     const cg = cgVerdict(b.mb.status(b.mb.cg, b.mb.mass), b.mb.ldgCg != null ? b.mb.status(b.mb.ldgCg, b.landMass) : 'ok');
     if (cg === 'out') why.push('centrage hors limites'); else if (cg === 'unknown') warn.push('centrage non vérifié');
+    // la météo et les données manquantes toujours ; le reste seulement si rien d'autre n'explique l'orange
+    const sur = al.filter((x) => rang(x) && !/^⛔/.test(x)); warn.push(...sur.filter((x) => /^(TAF|NOTAM|SUP AIP|SIGMET|Météo de route non)/.test(x))); if (!stop.length && !why.length && !warn.length) warn.push(...sur);
     const reasons = [...stop.map((x) => x.replace(/^⛔\s*/, '')), ...why, ...warn];
-    const lv = stop.length || why.length ? 2 : warn.length || al.length > 12 ? 1 : 0;
+    const lv = stop.length || why.length ? 2 : warn.length ? 1 : 0;
     return { lv, reasons: reasons.slice(0, 3), all: reasons, stop: stop.length, red: stop.length + why.length, n: reasons.length };   // PDF : les `red` premières de all rendent le verdict rouge
   }
   // centrage pour le verdict : hors limites (décollage ou atterrissage) → déconseillé, non vérifié → prudence
   function cgVerdict(dep, ldg) { return dep === 'out' || ldg === 'out' ? 'out' : dep === 'unknown' ? 'unknown' : 'ok'; }
   console.assert(cgVerdict('out', 'ok') === 'out' && cgVerdict('ok', 'out') === 'out' && cgVerdict('unknown', 'ok') === 'unknown' && cgVerdict('ok', 'ok') === 'ok', 'cgVerdict');
-  console.assert((() => { const pick = (st, wh, wa, n) => (st || wh ? 2 : wa || n > 12 ? 1 : 0); return pick(1, 0, 0, 1) === 2 && pick(0, 0, 1, 1) === 1 && pick(0, 0, 0, 3) === 0; })(), 'verdict niveaux');
   // zone dans la marge de 500 ft du calcul : dire « survolée » ou « passée dessous », pas « traversée » (le niveau d'alerte ne change pas, #108)
   const pZoneUnknown = (z) => `⛔ Zone interdite ${z.id} ${z.name} (${z.lower} – ${z.upper}) : relief indisponible, impossible de vérifier si le vol passe au-dessus — relancer la préparation.`;
   console.assert(pZoneUnknown({ id: 'P 204', name: 'L PAU', lower: 'SFC', upper: '500ft ASFC' }) === '⛔ Zone interdite P 204 L PAU (SFC – 500ft ASFC) : relief indisponible, impossible de vérifier si le vol passe au-dessus — relancer la préparation.', 'pZoneUnknown');
@@ -535,13 +552,12 @@
     const head = ['Vol faisable', 'Vol possible avec prudence', 'Vol déconseillé en l\'état'][lv];
     const r = reasons.slice(0, 2).map((x) => x.replace(/\s+—.*$/, '').replace(/\s*\((?:[^()]|\([^()]*\))*\)/g, '').replace(/[.\s]+$/, ''));   // phrase courte : détails dans les onglets
     const more = nAll > 2 ? ` (${nAll - 2} autre${nAll > 3 ? 's' : ''} point${nAll > 3 ? 's' : ''} dans les onglets)` : '';
-    const none = lv === 1 ? ' : aucune alerte précise, mais beaucoup de points à lire dans l\'onglet Sécurité' : ', aucune alerte importante';   // orange sans raison : le dire
-    return `${head}${r.length ? ' : ' + r.join(' et ') + more : none}. ${hhmm(Math.round(min))} de vol${tot - min >= 1 ? ` (${hhmm(Math.round(tot))} en tout avec l'escale)` : ''}.`;
+    return `${head}${r.length ? ' : ' + r.join(' et ') + more : ', aucune alerte importante'}. ${hhmm(Math.round(min))} de vol${tot - min >= 1 ? ` (${hhmm(Math.round(tot))} en tout avec l'escale)` : ''}.`;
   }
   console.assert(oneLine(1, ['vent traversier 14 kt à LFBZ', 'météo marginale sur la route'], 65, 4) === 'Vol possible avec prudence : vent traversier 14 kt à LFBZ et météo marginale sur la route (2 autres points dans les onglets). 1h05 de vol.'
     && oneLine(2, ['Zone R 40 A DAX (SFC – 2000ft AMSL) active pendant le vol (NOTAM R354/26) et traversée à 2500 ft — contourner.'], 38, 1) === 'Vol déconseillé en l\'état : Zone R 40 A DAX active pendant le vol et traversée à 2500 ft. 0h38 de vol.'
     && oneLine(2, ['2 branches sans altitude possible (LFBP→BP-W : nuages (base ~1400 ft))', 'météo défavorable sur la route'], 30, 2).startsWith('Vol déconseillé en l\'état : 2 branches sans altitude possible et météo défavorable sur la route.')
-    && oneLine(0, [], 40, 0) === 'Vol faisable, aucune alerte importante. 0h40 de vol.' && oneLine(1, [], 62, 0, 107) === 'Vol possible avec prudence : aucune alerte précise, mais beaucoup de points à lire dans l\'onglet Sécurité. 1h02 de vol (1h47 en tout avec l\'escale).' && oneLine(2, ['carburant insuffisant (-3 L)'], 60, 1).startsWith('Vol déconseillé en l\'état : carburant insuffisant.'), 'oneLine');
+    && oneLine(0, [], 40, 0) === 'Vol faisable, aucune alerte importante. 0h40 de vol.' && oneLine(0, [], 62, 0, 107) === 'Vol faisable, aucune alerte importante. 1h02 de vol (1h47 en tout avec l\'escale).' && oneLine(2, ['carburant insuffisant (-3 L)'], 60, 1).startsWith('Vol déconseillé en l\'état : carburant insuffisant.'), 'oneLine');
   function verdictHtml(trip) {
     const V = trip.map(verdict), lv = Math.max(...V.map((v) => v.lv)), r = V.flatMap((v, i) => v.reasons.map((x) => (trip.length > 1 ? `étape ${i + 1} : ` : '') + x)).slice(0, 3);
     const lbl = ['On peut partir', 'À surveiller', 'Ne pas partir en l\'état'][lv], col = ['#34c759', '#ff9500', '#ff3b30'][lv];
@@ -713,7 +729,7 @@
   function briefSynth(b, al, src, now = Date.now()) {
     const r = { deg: [], vig: [], inc: [], chk: [], fav: [] };
     for (const x of al) {
-      if (/^Météo en route :/.test(x)) continue;   // remplacé par les secteurs dégradés
+      if (/^(Météo en route|NOTAM|SUP AIP) :|^Météo de route non/.test(x)) continue;   // remplacé par les secteurs dégradés et par les sources, plus bas
       (/^(⛔|TAF |Minima VFR|SIGMET)/.test(x) ? r.deg : /^(Prévision incertaine|Probabilité VFR faible)/.test(x) ? r.inc : /indisponible|non chargé|complétée par|non vérifié|inconnue? \(/i.test(x) ? r.chk : r.vig).push(x);
     }
     const pts = (b.wxRoute && b.wxRoute.pts) || [];
@@ -739,7 +755,7 @@
   const briefHtml = (r) => `<div class="brief5"><h4>Synthèse du briefing</h4>${BRIEF5.map(([k, l, q]) => `<div class="b5"><b><span class="q q-${r[k].length ? q : k === 'fav' || (r.partial && k !== 'chk') ? 'mid' : 'ok'}">${l}</span> ${r[k].length || (r.partial && k !== 'chk' && k !== 'fav' ? 'rien de détecté, mais données incomplètes (voir « À vérifier »)' : 'rien')}</b>
     ${r[k].length ? `<ul>${r[k].slice(0, 4).map((x) => `<li>${esc(x)}</li>`).join('')}${r[k].length > 4 ? `<li>et ${r[k].length - 4} de plus (onglet Sécurité)</li>` : ''}</ul>` : ''}</div>`).join('')}</div>`;
   function summaryHtml(b, sfx = '', top = {}) {
-    const al = alertsOf(b);
+    const al = alertsOf(b), infos = al.filter((x) => !rang(x));
     const nt = b.night;
     return tabsHtml({
       res: `
@@ -808,15 +824,16 @@
       ${fplHtml(b, sfx)}`,
       sec: `
       ${nt && nt.firstDark ? `<div class="warn">🌙 Il fera nuit aéronautique à partir de <b>${esc(nt.firstDark.id)}</b> (passage ${utc(nt.firstDark.eta)}, nuit aéro sur place ${utc(nt.firstDark.night)}) : ${nt.pts.filter((x) => x.dark).map((x) => esc(x.id)).join(', ')} de nuit. VFR de nuit = qualification requise.</div>` : ''}
-      ${al.map((w) => `<div class="warn">${esc(w)}</div>`).join('') || '<div class="okk">Aucune alerte majeure détectée automatiquement.</div>'}
+      ${[['À régler avant de partir', 2], ['À surveiller', 1]].map(([t, n]) => { const L = al.filter((x) => rang(x) === n); return L.length ? `<h4>${t} (${L.length})</h4>${L.map((w) => `<div class="warn">${esc(w)}</div>`).join('')}` : ''; }).join('') || '<div class="okk">Aucune alerte majeure détectée automatiquement.</div>'}
+      ${infos.length ? `<details class="al-infos"><summary><b>Bon à savoir</b> (${infos.length}, sans effet sur le verdict)</summary>${infos.map((w) => `<p class="meta">${esc(w)}</p>`).join('')}</details>` : ''}
       ${PV.safetyHtml(b)}
       ${PV.moreHtml(b, sfx)}
       ${whatIfHtml(b, sfx)}`,
-    }, { sec: al.length });
+    }, { sec: al.length - infos.length });
   }
 
   Object.assign(PV, {
     activeZones, adCheck, adCheckHtml, alertsOf, applyRes, arrivalPlan, bindWhatIf, drawRoute, finalRes, freqTimeline, fuelLines, isNightFlight, kneeboard, localPrep,
-    pdfAlerts, pdfVerdictAlerts, refuelHtml, routeMarks, sourcesOf, summaryHtml, turnBacks, verdict, verdictHtml, zoneCross,
+    pdfAlerts, pdfVerdictAlerts, rang, refuelHtml, routeMarks, sourcesOf, summaryHtml, turnBacks, verdict, verdictHtml, zoneCross,
   });
 })();

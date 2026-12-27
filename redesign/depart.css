@@ -16,3 +16,4 @@
 .d-in footer { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 10px; padding: 12px 18px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--aww-fond); } .d-in footer button { flex: 1; max-width: 330px; min-height: 56px; border-radius: 28px; font-size: 17px; }
 .d-in .d-fort { background: var(--aww-action); color: var(--aww-action-texte); }
 .d-attente { min-height: 70vh; align-content: center; justify-items: center; text-align: center; }
+#aww-depart ~ .p-cadre { z-index: 3001; }   /* « Suis-je en forme ? » s'ouvre par-dessus « Je pars » */

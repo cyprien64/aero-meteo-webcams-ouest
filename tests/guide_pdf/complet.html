@@ -1,0 +1,140 @@
+<!-- Textes du guide complet propres au PDF. Les chapitres « data-guide » viennent de redesign/guide.html. Fabriqué par tests/guide_pdf.mjs. -->
+<div class="couv"><div class="logo"><img src="{{icone}}" alt="">Aéro Météo</div><h1>Le guide complet</h1><div class="sous">Préparer un vol à vue avec Aéro Météo, écran par écran et geste par geste.</div>
+<img class="ecr" src="{{ecran:tel-resultat}}" alt="Le résultat d'une préparation sur téléphone" style="width:58mm;left:134mm;top:132mm"><img class="ecr" src="{{ecran:tel-carte}}" alt="La carte sur téléphone" style="width:58mm;left:66mm;top:150mm">
+<div class="pied" style="width:44mm">Pour les pilotes du club.<br>Décembre 2026.<br>Images : météo simulée.</div></div>
+
+<div data-page data-chap="Avant tout"><h1 id="avant" style="margin-bottom:5mm">Avant tout</h1>
+<p style="font-size:13pt;line-height:1.45;color:var(--doux);margin-bottom:6mm">Ce guide explique chaque écran du site, puis chaque tuto pas à pas. Tu peux le lire dans l'ordre, ou aller droit à ce que tu cherches.</p>
+<div class="warn" data-su="NOTAM,SIA,VAC,SUP AIP,METAR,TAF"><b>Aéro Météo est une aide. Ce n'est pas une source officielle.</b><br>La préparation officielle se fait ici :
+<ul style="margin:2mm 0 1mm"><li><a href="https://sofia-briefing.aviation-civile.gouv.fr/">SOFIA-Briefing</a> pour les NOTAM (les avis officiels temporaires, par exemple une piste fermée) et le plan de vol ;</li><li>le site du <a href="https://www.sia.aviation-civile.gouv.fr/">SIA</a>, le Service de l'information aéronautique, pour les cartes VAC (les cartes d'arrivée à vue) et les SUP AIP (les changements temporaires de la documentation) ;</li><li><a href="https://aviation.meteo.fr">aviation.meteo.fr</a> pour la météo : les METAR (le temps observé sur un terrain), les TAF (le temps prévu) et les cartes.</li></ul>
+<b>La décision de partir revient au commandant de bord.</b> Le site ne la prend jamais à ta place.</div>
+<h3>Ce que tu peux attendre du site</h3>
+<ul><li>Il rassemble la météo, les avis, les zones et les calculs du vol au même endroit.</li><li>Quand une donnée manque, il écrit « à vérifier » ou « non disponible ». Il ne la remplace pas.</li><li>Tes réglages et tes vols restent sur ton appareil.</li></ul>
+<h3>Ce qu'il ne fait pas encore</h3>
+<ul><li><b>Prévenir un proche</b> pendant le vol : bientôt.</li><li><b>Parler à la radio</b>, l'exercice de phraséologie : bientôt.</li></ul>
+<h3>Comment lire les images</h3>
+<p>Les images viennent du vrai site. La météo y est <b>simulée</b> : les vents, les nuages et les heures sont inventés pour l'exemple. Le vol montré va de Pau (LFBP) à Biarritz (LFBZ). <b>N'utilise jamais un chiffre de ce guide pour voler.</b></p>
+<p>Le guide montre le nouveau graphisme. Si ton écran est très différent, tu es encore sur l'ancien : les fonctions sont proches, mais les boutons ne sont pas au même endroit.</p></div>
+
+<div data-page data-chap="Sommaire"><h1 style="margin-bottom:7mm">Sommaire</h1><div class="som"></div></div>
+
+<div class="ciel"><h1 id="c-debut">Démarrer</h1><p>Ouvrir le site, le garder sur ton téléphone, préparer un premier vol.</p></div>
+<h2 id="rapide">Démarrage rapide</h2>
+<div class="duo" style="--l:58mm"><div><p>L'essentiel en six gestes. Compte quelques minutes pour ton premier vol.</p>
+<ol><li><b>Ouvre le site</b> : <a href="https://cyprien64.github.io/aero-meteo-webcams-ouest">cyprien64.github.io/aero-meteo-webcams-ouest</a>. Il n'y a pas de compte à créer.</li><li><b>Ajoute tes terrains</b> : cherche un terrain, puis touche l'étoile dans sa fiche.</li><li><b>Regarde la météo</b> : rubrique Météo, onglet Mes terrains.</li><li><b>Prépare le vol</b> : rubrique Préparer. Départ, arrivée, heure, avion, masses, carburant. Puis Calculer la route.</li><li><b>Lis le verdict</b> et ses raisons, puis les alertes. Vérifie sur les sites officiels.</li><li><b>Juste avant de partir</b> : touche Je pars. Le site relit tout et te dit ce qui a changé.</li></ol>
+<p>Tu préfères qu'on te montre ? Touche <b>Aide</b>, puis <b>Montre-moi comment faire</b>. Une bulle t'accompagne dans le vrai site.</p></div>
+<figure><img src="{{ecran:tel-meteo}}" alt="Rubrique Météo sur téléphone"><figcaption>La rubrique Météo. Les cinq rubriques sont en bas.</figcaption></figure></div>
+<h2 id="installer">Installer le site sur ton téléphone</h2>
+<p>Une fois installé, le site s'ouvre en plein écran, comme une application. Ses pages restent disponibles sans réseau.</p>
+<table class="nosig"><tr><td style="width:44mm"><b>iPhone et iPad</b></td><td>Ouvre le site dans <b>Safari</b>. Touche le bouton <b>Partager</b>, puis <b>Sur l'écran d'accueil</b>.</td></tr><tr><td><b>Android</b></td><td>Dans Chrome, ouvre le menu <b>⋮</b>, puis <b>Installer l'application</b>.</td></tr><tr><td><b>Ordinateur</b></td><td>Dans Chrome, Edge ou Safari, ouvre le menu du navigateur, puis <b>Installer</b>. Firefox ne sait pas installer un site.</td></tr></table>
+<div class="tip"><b>Sur iPhone et iPad, installe vraiment le site.</b> Sinon, Safari efface tes données après 7 jours sans visite : profil, avions, préparations.</div>
+<div data-guide="debut ecran tutos"></div>
+
+<div class="ciel"><h1 id="c-carte">La carte</h1><p>Tes terrains, les couches, les zones et les outils de mesure.</p></div>
+<div data-guide="reglette couches zones vues recherche clicdroit mesurer"></div>
+
+<div class="ciel"><h1 id="c-meteo">La météo</h1><p>Lire le temps de tes terrains, maintenant et dans les heures qui viennent.</p></div>
+<div data-guide="terrains radar comparer fiche"></div>
+
+<div class="ciel"><h1 id="c-prep">Préparer un vol</h1><p>Du départ à l'arrivée, puis tout ce que tu peux faire du résultat.</p></div>
+<div data-guide="prep verdict"></div>
+<h2 id="lire-verdict" data-page>Comment lire le verdict, et ses limites</h2>
+<p>Le verdict résume les alertes en un mot. Il aide à trier. Il ne remplace pas la lecture du dossier.</p>
+<div class="feu"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#E2F5E6"/><path d="M12 21l6 6 11-13" fill="none" stroke="#12803A" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg><div><h3>On peut partir</h3><p>Le site n'a trouvé ni alerte bloquante, ni point important. Cela ne prouve pas que tout va bien : il ne voit que les données qu'il a reçues.</p></div></div>
+<div class="feu"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#FFF1D6"/><path d="M20 10v13" stroke="#7A4300" stroke-width="3.8" stroke-linecap="round"/><circle cx="20" cy="29.5" r="2.4" fill="#7A4300"/></svg><div><h3>À surveiller</h3><p>Il y a au moins un point à lire. Le site passe à l'orange quand :</p><ul><li>la météo est marginale sur la route ;</li><li>une piste est juste, dans le cas le plus défavorable ;</li><li>le vent de travers atteint 80 % de la valeur démontrée de l'avion, ou dépasse ta limite personnelle ;</li><li>le centrage n'a pas pu être vérifié ;</li><li>il y a plus de 12 alertes, même petites.</li></ul></div></div>
+<div class="feu"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#FBE3E1"/><path d="M13 13l14 14M27 13L13 27" stroke="#C02A22" stroke-width="3.8" stroke-linecap="round"/></svg><div><h3>Ne pas partir en l'état</h3><p>Il y a au moins une raison bloquante :</p><ul><li>une alerte bloquante, par exemple une zone interdite sur la route ;</li><li>une partie de la route sans altitude possible ;</li><li>une météo défavorable sur la route ;</li><li>pas assez de carburant ;</li><li>une masse trop forte, ou un centrage hors limites.</li></ul><p>« En l'état » veut dire : avec cette heure, cette route et ce chargement. Change un élément et recalcule.</p></div></div>
+<h3>Ce que le verdict ne sait pas</h3>
+<ul><li><b>Ta forme, ton entraînement, l'état de l'avion.</b> Toi seul les connais.</li><li><b>Ce qui n'est pas arrivé jusqu'au site.</b> Une collecte peut échouer. Regarde l'âge des données dans l'onglet Résumé.</li><li><b>Le temps réel en route.</b> La météo entre les terrains vient d'un modèle. Un nuage bas peut lui échapper.</li><li><b>L'activité réelle des zones.</b> Quand le site n'a pas de preuve, il écrit « à vérifier ».</li><li><b>Un manuel de vol différent.</b> Les masses et les performances du site sont une aide : le manuel de ton avion et sa dernière pesée font foi.</li></ul>
+<div class="tip"><b>La chance VFR</b> n'est pas une promesse. C'est la part des scénarios météo qui restent favorables. Avec 80 %, un scénario sur cinq ne passe pas.</div>
+<div data-guide="onglets pdf envoyer carte-route depart repeter sejour envol proche apres actions options"></div>
+
+<div class="ciel"><h1 id="c-moi">Moi</h1><p>Ton profil, tes limites, tes avions et tes sauvegardes.</p></div>
+<div data-guide="historique mesoutils carnet donnees"></div>
+
+<div class="ciel"><h1 id="c-aide">Aide et données</h1><p>Savoir si les données sont fraîches, et apprendre à ton rythme.</p></div>
+<div data-guide="etat aide progresser outils probleme"></div>
+
+<div class="ciel"><h1 id="c-sans">Voler sans réseau</h1><p>En l'air, le téléphone capte mal. Tout se prépare au sol.</p></div>
+<h2 id="s-avant">Avant de quitter le réseau</h2>
+<div class="duo" style="--l:58mm"><div><ol><li>Ouvre le site avec du réseau, puis calcule ta préparation.</li><li>Dans le résultat, touche <b>Je pars</b>.</li><li>Descends jusqu'à <b>Sans réseau</b>. Cinq lignes te disent ce que ton téléphone a gardé.</li><li>Un <b>!</b> veut dire qu'il manque quelque chose. Touche <b>Garder la carte et les VAC</b>, puis <b>Créer le briefing PDF</b>.</li><li>Mets le téléphone en mode avion et rouvre le site : c'est le meilleur essai.</li></ol>
+<p>Fais-le au club ou à la maison, pas au point d'arrêt : garder la carte prend un peu de temps.</p>
+</div>
+<figure><img src="{{ecran:tel-pars}}" alt="Écran Je pars avec les cinq lignes Sans réseau"><figcaption>Ici, rien n'est encore gardé : cinq points d'exclamation.</figcaption></figure></div>
+<h2 id="s-lignes" data-page>Les cinq choses à garder</h2><ul><li><b>Le site</b> : ses pages, pour l'ouvrir.</li><li><b>La carte OACI du trajet</b> : seulement autour de ta route.</li><li><b>Les cartes VAC</b> : départ et arrivée, quand le site les a.</li><li><b>METAR, TAF et NOTAM</b> : ceux de moins de 2 heures.</li><li><b>Le briefing PDF</b> : ton dossier complet.</li></ul>
+<h2 id="s-marche">Ce qui marche, ce qui ne marche pas</h2>
+<table class="nosig"><tr><th style="width:50%">Sans réseau, tu gardes</th><th>Sans réseau, tu perds</th></tr><tr><td>Ta dernière préparation et son résultat</td><td>Les nouveaux METAR, TAF et NOTAM</td></tr><tr><td>Le briefing PDF déjà créé</td><td>Un nouveau calcul avec la météo du moment</td></tr><tr><td>La carte OACI gardée pour ce trajet</td><td>Les autres fonds de carte, sauf le schéma</td></tr><tr><td>Le mode En vol, avec le GPS de l'appareil</td><td>Le radar, les éclairs et les webcams</td></tr><tr><td>Tes check-lists et ton profil</td><td>Les liens vers les sites officiels</td></tr></table>
+<div class="warn"><b>Une donnée gardée vieillit.</b> Regarde toujours son heure. Emporte aussi une carte papier à jour et les VAC : un téléphone peut chauffer, tomber ou se vider.</div>
+
+<div class="ciel"><h1 id="c-tutos">Les tutos, pas à pas</h1><p>Vingt et un gestes, une image par étape importante. Le cadre jaune montre où toucher.</p></div>
+<p>Les mêmes tutos existent dans le site : <b>Aide</b>, puis <b>Montre-moi comment faire</b>. Une bulle t'explique et entoure le vrai bouton. Chacun existe aussi en courte vidéo sans le son, dans le même écran : <b>Regarder en vidéo, sans le son</b>.</p>
+<p>Sur ordinateur, les gestes sont les mêmes. Seule la place des boutons change : les cinq rubriques sont en haut.</p>
+<h3>Par lequel commencer ?</h3>
+<table class="nosig"><tr><td style="width:58mm"><b>Tu découvres le site</b></td><td><a href="#t-meteo">Regarder la météo</a>, puis <a href="#t-terrain">Trouver un terrain</a></td></tr><tr><td><b>Tu prépares ton premier vol</b></td><td><a href="#t-vol">Préparer mon premier vol</a>, puis <a href="#t-resultat">Lire le résultat</a></td></tr><tr><td><b>Tu hésites sur l'heure</b></td><td><a href="#t-heure">Choisir la bonne heure</a></td></tr><tr><td><b>Tu pars dans une heure</b></td><td><a href="#t-pars">Vérifier juste avant de partir</a>, puis <a href="#t-jour">Le jour du vol</a></td></tr><tr><td><b>Tu veux progresser</b></td><td><a href="#t-metar">M'entraîner à lire un METAR</a>, <a href="#t-repeter">M'entraîner avant de partir</a></td></tr><tr><td><b>Tu voles souvent</b></td><td><a href="#t-limites">Fixer mes limites</a>, <a href="#t-modeles">Garder un trajet que je refais</a>, <a href="#t-listes">Créer ma check-list</a></td></tr></table>
+{{tutos}}
+
+<div class="ciel"><h1 id="c-questions">Questions fréquentes</h1><p>Les réponses courtes aux questions du club.</p></div>
+<div class="qr"><h3>Est-ce que je peux partir si le verdict est vert ?</h3><p>Le vert veut dire que le site n'a rien trouvé de grave. Il te reste à lire la météo et les NOTAM officiels, à regarder le ciel et à décider.</p></div>
+<div class="qr"><h3>Le verdict est orange, mais je ne vois rien de grave. Pourquoi ?</h3><p>Plus de 12 alertes suffisent à passer à l'orange, même si chacune est petite. Ouvre l'onglet Sécurité et lis-les une par une.</p></div>
+<div class="qr"><h3>Pourquoi l'heure du site n'est pas celle de ma montre ?</h3><p>L'aviation utilise l'heure UTC, notée Z. En France métropolitaine, il faut ajouter une heure en hiver et deux en été. Dans Préparer, tu écris l'heure de ta montre : le site affiche l'heure Z à côté.</p></div>
+<div class="qr"><h3>Un terrain n'a ni METAR ni TAF. Que faire ?</h3><p>Beaucoup de petits terrains n'en publient pas. Regarde les terrains voisins et les webcams, puis appelle sur place. Le site écrit « pas de TAF » au lieu de deviner.</p></div>
+<div class="qr"><h3>Une zone est « à vérifier ». Elle est active ou pas ?</h3><p>Le site n'en sait rien, et il le dit. Regarde SOFIA-Briefing et la carte AZBA, ou demande par radio au service d'information de vol.</p></div>
+<div class="qr"><h3>La webcam montre une image ancienne.</h3><p>Certaines caméras se figent. La date et l'heure sont écrites avec l'image. Si elles sont anciennes, ne t'en sers pas.</p></div>
+<div class="qr"><h3>Mes données ont disparu.</h3><p>Safari efface les données d'un site après 7 jours sans visite, sauf s'il est installé sur l'écran d'accueil. Installe-le, puis fais une sauvegarde de temps en temps : Moi, Sauvegarder mes données.</p></div>
+<div class="qr"><h3>Je change de téléphone. Je perds tout ?</h3><p>Non, si tu as une sauvegarde. Dans Moi, crée le fichier avec Sauvegarder sur l'ancien téléphone. Ouvre-le avec Restaurer sur le nouveau.</p></div>
+<div class="qr"><h3>Les masses et la consommation ne sont pas celles de mon avion.</h3><p>Corrige-les dans Moi, Mes avions, avec le manuel de vol et la dernière pesée. Ce sont eux qui font foi.</p></div>
+<div class="qr"><h3>Est-ce que quelqu'un peut voir mes vols ?</h3><p>Non. Ils restent sur ton appareil, sauf si tu choisis d'utiliser le carnet en ligne. Le lien de Partager contient la route, l'avion, l'heure et les masses, mais pas ton nom.</p></div>
+<div class="qr"><h3>Je peux compter sur le mode En vol pour naviguer ?</h3><p>Non, c'est un secours. La carte, l'estime, les instruments et la radio passent avant. Si l'écran se verrouille, les alertes s'arrêtent.</p></div>
+<div class="qr"><h3>Le site dépose mon plan de vol ?</h3><p>Non. L'onglet Radio t'en donne un pré-rempli, à recopier dans SOFIA-Briefing. Pense à le clôturer après l'atterrissage.</p></div>
+<div class="qr"><h3>Le site affiche « En panne » ou reste vide.</h3><p>Touche la pastille en haut de l'écran : elle ouvre le journal des données. Si une source est en panne, utilise le site officiel. Tu peux aussi envoyer un rapport : Aide, Signaler un problème.</p></div>
+<div class="qr"><h3>Est-ce que je peux imprimer ce guide ?</h3><p>Oui. Il est au format A4. Le livret de démarrage, plus court, est au même endroit : Aide, Guides à emporter.</p></div>
+
+<div class="ciel"><h1 id="c-mots">Petit lexique</h1><p>Les mots et les sigles du site, en une phrase.</p></div>
+<dl class="mots" id="mots">
+<div><dt>AIRAC</dt><dd>Le calendrier des mises à jour aéronautiques, tous les 28 jours.</dd></div>
+<div><dt>ATIS</dt><dd>Message enregistré d'un aérodrome : piste en service, vent, QNH.</dd></div>
+<div><dt>AZBA</dt><dd>Carte officielle qui dit quand le réseau militaire à très basse altitude est actif.</dd></div>
+<div><dt>Branche</dt><dd>Un morceau de la route, entre deux points.</dd></div>
+<div><dt>Centrage</dt><dd>La position du centre de gravité de l'avion. Il doit rester dans les limites du manuel de vol.</dd></div>
+<div><dt>Classe (A à G)</dt><dd>Le type d'un espace aérien. Il dit s'il faut une autorisation et une radio pour entrer.</dd></div>
+<div><dt>CTR</dt><dd>Zone de contrôle autour d'un aérodrome, à partir du sol.</dd></div>
+<div><dt>Dégagement</dt><dd>Un terrain où aller si tu ne peux pas te poser à l'arrivée.</dd></div>
+<div><dt>Estime</dt><dd>Naviguer avec le cap, la vitesse et la montre.</dd></div>
+<div><dt>FL (niveau de vol)</dt><dd>Une altitude lue avec l'altimètre calé à 1013 hPa. FL65 : environ 6 500 ft.</dd></div>
+<div><dt>ft (pied)</dt><dd>Unité de hauteur, environ 30 cm.</dd></div>
+<div><dt>GRAMET</dt><dd>Une coupe de la météo prévue le long d'une route.</dd></div>
+<div><dt>IFR</dt><dd>Vol aux instruments. Sur la carte : un temps trop bas pour voler à vue.</dd></div>
+<div><dt>kt (nœud)</dt><dd>Unité de vitesse, 1,852 km/h.</dd></div>
+<div><dt>LIFR</dt><dd>Sur la carte : le temps le plus bas des quatre catégories.</dd></div>
+<div><dt>Log de nav</dt><dd>Le tableau de la route : caps, distances, temps, carburant.</dd></div>
+<div><dt>METAR</dt><dd>Le temps observé sur un terrain, dans un message codé.</dd></div>
+<div><dt>MVFR</dt><dd>VFR marginal : on peut voler à vue, mais avec peu de marge.</dd></div>
+<div><dt>NM (mille nautique)</dt><dd>Unité de distance, 1,852 km.</dd></div>
+<div><dt>NOTAM</dt><dd>Avis officiel temporaire pour les pilotes : piste fermée, grue, zone active.</dd></div>
+<div><dt>Nuit aéronautique</dt><dd>Elle commence 30 minutes après le coucher du soleil en métropole. Voler de nuit demande une qualification.</dd></div>
+</dl>
+<dl class="mots" data-page>
+<div><dt>OACI</dt><dd>Organisation de l'aviation civile internationale. Son code donne quatre lettres à chaque terrain : LFBP pour Pau.</dd></div>
+<div><dt>Plafond</dt><dd>La hauteur de la couche de nuages la plus basse qui couvre plus de la moitié du ciel.</dd></div>
+<div><dt>QFU</dt><dd>L'orientation magnétique d'une piste, en degrés.</dd></div>
+<div><dt>QNH</dt><dd>Le réglage de l'altimètre qui donne l'altitude au-dessus de la mer.</dd></div>
+<div><dt>RMZ, TMZ</dt><dd>Zones où la radio (RMZ) ou le transpondeur (TMZ) est obligatoire.</dd></div>
+<div><dt>RTBA</dt><dd>Réseau militaire à très basse altitude et à grande vitesse.</dd></div>
+<div><dt>SIA</dt><dd>Service de l'information aéronautique. Il publie les cartes et les textes officiels.</dd></div>
+<div><dt>SIGMET</dt><dd>Alerte météo dangereuse : orages, givrage ou turbulence forts.</dd></div>
+<div><dt>SIV</dt><dd>Secteur d'information de vol. Un service radio qui te renseigne en route.</dd></div>
+<div><dt>SUP AIP</dt><dd>Un changement temporaire de la documentation officielle.</dd></div>
+<div><dt>TAF</dt><dd>Le temps prévu sur un terrain, dans un message codé.</dd></div>
+<div><dt>TEMPO, PROB</dt><dd>Dans un TAF : un changement passager (TEMPO), ou une probabilité en pour cent (PROB).</dd></div>
+<div><dt>TEMSI</dt><dd>Carte officielle du temps significatif prévu : nuages, fronts, orages.</dd></div>
+<div><dt>TMA</dt><dd>Région de contrôle au-dessus d'un ou plusieurs aérodromes.</dd></div>
+<div><dt>UTC (Z)</dt><dd>L'heure universelle, la même pour tous les pilotes.</dd></div>
+<div><dt>VAC</dt><dd>La carte officielle d'arrivée à vue sur un terrain.</dd></div>
+<div><dt>Vent de travers</dt><dd>La part du vent qui pousse l'avion de côté, sur la piste.</dd></div>
+<div><dt>VFR</dt><dd>Vol à vue. Sur la carte : le temps est favorable au vol à vue.</dd></div>
+<div><dt>WINTEM</dt><dd>Carte officielle des vents et des températures en altitude.</dd></div>
+<div><dt>ZRT</dt><dd>Zone réglementée temporaire.</dd></div>
+<div><dt>Zones P, R, D</dt><dd>Interdite (P), réglementée (R), dangereuse (D).</dd></div>
+</dl>
+<h2 id="officiel">Les sites officiels</h2>
+<table class="nosig"><tr><td style="width:62mm"><a href="https://sofia-briefing.aviation-civile.gouv.fr/">SOFIA-Briefing</a></td><td>NOTAM, dossier de vol et plan de vol</td></tr><tr><td><a href="https://www.sia.aviation-civile.gouv.fr/">SIA</a></td><td>Cartes VAC, SUP AIP, documentation officielle</td></tr><tr><td><a href="https://aviation.meteo.fr">aviation.meteo.fr</a></td><td>METAR, TAF, TEMSI, WINTEM, SIGMET</td></tr></table>
+<p class="doux">Aéro Météo est une aide. La préparation officielle reste celle de ces trois sites, et la décision revient au commandant de bord. Images du nouveau graphisme, décembre 2026, avec une météo simulée.</p>

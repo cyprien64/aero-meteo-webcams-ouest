@@ -39,6 +39,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;   // API externes : réseau direct
+  if (/\/redesign\/guide\/.*\.(mp4|pdf)$/.test(url.pathname)) return;   // vidéos et PDF du guide : lus par morceaux par Safari, trop lourds pour la copie hors ligne
   // données en direct (data/live) et VAC : réseau d'abord ; si le réseau traîne plus de 8 s (mauvaise couverture),
   // la dernière copie s'affiche tout de suite et la réponse du réseau met le cache à jour pour la prochaine fois
   if (/\/data\/(live|vac)\//.test(url.pathname)) {

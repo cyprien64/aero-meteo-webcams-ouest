@@ -45,7 +45,7 @@
       { s: '.r-actions [data-a="depart"]', long: 1, t: '<b>Je pars</b> : juste avant de monter dans l\'avion. Le site relit tout et te dit ce qui a changé.' },
       { s: '.r-haut [data-a="vol"]', t: 'Appuie sur <b>En vol</b>.', f: 'appui' },
       { s: '#envol [data-a="route"], #envol :not(:has(> [data-a="route"])) > [data-a="libre"]', t: 'Ce bouton démarre le <b>suivi</b> : ta position sur la route, les alertes d\'espace et ton carburant. Appuie dessus au parking, pas maintenant.' },
-      { s: '#envol [data-a="proche"]', t: '<b>Prévenir un proche</b> arrive bientôt : il verra où tu en es sur une carte. D\'ici là, préviens par téléphone.' },
+      { s: '#envol [data-a="proche"]', t: '<b>Prévenir un proche</b> crée un lien privé : il voit où tu en es sur une carte. Ce n\'est pas une alerte de secours.' },
       { s: '#envol [data-a="listes"]', t: 'Tes <b>check-lists</b> sont ici aussi. En vol, d\'abord piloter : la documentation officielle et tes instruments passent avant.' }] },
     ou: { t: 'Trouver où voler', d: 'Le site cherche les terrains où la météo est bonne', e: [
       rub('preparer', 'Appuie sur <b>Préparer</b>.'),

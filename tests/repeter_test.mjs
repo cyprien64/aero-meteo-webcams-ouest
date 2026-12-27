@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { deflateSync } from 'node:zlib';
 import { extname, join, normalize } from 'node:path';
 process.env.TZ = 'UTC';
-const ROOT = process.argv[2] || '.', PORT = +(process.argv[3] || 8797), SHOT = process.env.SHOT, SEUL = (process.env.SEUL || 'blanc,examen,survol,sejour,ecrans,tutos,minuit').split(',');
+const ROOT = process.argv[2] || '.', PORT = +(process.argv[3] || 8797), SHOT = process.env.SHOT, SEUL = (process.env.SEUL || 'blanc,examen,survol,sejour,depart,ecrans,tutos,minuit').split(',');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const server = createServer(async (q, r) => { const p = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
   try { const b = await readFile(join(ROOT, p.endsWith('/') ? p + 'index.html' : p)); r.writeHead(200, { 'Content-Type': TYPES[extname(p)] || 'application/octet-stream' }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(PORT);
@@ -115,9 +115,30 @@ async function sejour(name, br, o, fmt) {
   dit(await attend(p, () => !!document.querySelector('.j-jours button'), 40000, 5000), `écran absent : ${await T(p, '.p-cadre:last-of-type')}`); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-sejour.png`, fullPage: false });
   const n = await p.$$eval('.j-jours button', (B) => B.length), t = await T(p, '.p-cadre:last-of-type'); dit(n >= 1 && !/undefined|NaN|null/.test(t), `${n} jours : ${t.slice(0, 300)}`); dit(/prévisions du site \(3 jours\)/.test(t), 'secours non dit');
   dit(/Biarritz.* → Pau/.test(t), 'sens du retour'); dit(!(await tailles(p, '.p-cadre:last-of-type')).length, `boutons : ${await tailles(p, '.p-cadre:last-of-type')}`);
+  // jamais « Risque faible » : terrain fermé par NOTAM à une autre heure que l'aller, visibilité ou vent non prévus, NOTAM non collectés
+  const cas = await p.evaluate(async () => { const A = window.AWW, PV = A.prep, T = window.AWW_LASTTRIP, dep0 = PV.departureSlots, asked = A.notamAsked, lit = async () => { const z = document.createElement('div'); document.body.append(z); await window.AWW_sejour(z, T); const t = [...z.querySelectorAll('.j-jours button')].map((_, k) => { z.querySelector(`[data-k="${k}"]`).click(); return z.querySelector('.j-tete').innerText.replace(/\s+/g, ' '); }); z.remove(); return t; };
+    A.notamAsked = () => true; const o = { bon: await lit() }, N = A.NOTAM.ad, av = N.LFBZ, j = T[0].depT.toISOString().slice(0, 10), J = (n) => new Date(Date.parse(j) + n * 864e5).toISOString();
+    N.LFBZ = [{ ref: 'T1/26', q: 'FALC', e: 'AD CLSD', from: J(1), to: J(20) }]; o.ferme = await lit(); N.LFBZ = av;
+    const sans = (k) => async (t) => { const S = await dep0(t); S.week.forEach((w) => w.slots.forEach((s) => { s.q = { ...s.q, [k]: null }; })); return S; };
+    PV.departureSlots = sans('vis'); o.vis = await lit(); PV.departureSlots = sans('ws'); o.vent = await lit(); PV.departureSlots = dep0; A.notamAsked = (id) => id !== 'LFBZ'; o.notam = await lit(); A.notamAsked = asked; return o; });
+  dit(cas.bon.some((t) => /Risque faible/.test(t)), `beau temps : ${cas.bon.join(' | ')}`); dit(cas.ferme.length > 1 && cas.ferme.slice(1).every((t) => /fermeture par NOTAM à LFBZ/.test(t) && !/Risque faible|Préparer ce retour/.test(t)), `terrain fermé : ${cas.ferme.join(' | ')}`);
+  dit([...cas.vis, ...cas.vent, ...cas.notam].every((t) => !/Risque faible/.test(t)) && cas.vis.every((t) => /Retour à vérifier.*visibilité non prévue/.test(t)) && cas.vent.every((t) => /vent non prévu/.test(t)) && cas.notam.some((t) => /NOTAM de LFBZ non collectés/.test(t)), `donnée absente : ${JSON.stringify(cas)}`);
   for (let i = 0; i < n; i++) { await p.click(`.j-jours [data-k="${i}"]`); dit(await p.$eval(`.j-jours [data-k="${i}"]`, (b) => b.getAttribute('aria-pressed')) === 'true', 'jour non choisi'); if (await p.$('[data-j="prep"]')) break; }
   if (await p.$('[data-j="prep"]')) { await p.click('[data-j="prep"]'); dit(await attend(p, () => !document.querySelector('.p-cadre') && (document.querySelector('#pf-dep') || {}).value === 'LFBZ' && document.querySelector('#pf-arr').value === 'LFBP'), 'le retour ne s\'ouvre pas dans Préparer'); }
   if (errs.length) problems.push(`[${name} ${fmt}] séjour, erreurs JS : ${[...new Set(errs)].join(' | ')}`); await ctx.close();
+}
+
+// « Je pars » ne descend jamais sous le niveau du verdict : sources toutes bonnes, seul le verdict change
+async function depart(name, br, o, fmt) {
+  const { ctx, p, errs } = await prepare(br, o);
+  await p.evaluate(() => { const PV = window.AWW.prep; PV.sourcesOf = () => ({ rows: [{ ok: true }] }); PV.alertsOf = () => []; });
+  for (const [lv, all, red, re] of [[0, [], 0, /^Rien de bloquant trouvé$/], [1, ['météo marginale sur la route'], 0, /^À revoir$/], [1, [], 0, /^À revoir$/], [2, ['terrain fermé'], 1, /ne pars pas/]]) {
+    await p.evaluate(([l, a, r]) => { window.AWW.prep.verdict = () => ({ lv: l, all: a, red: r, reasons: a, n: a.length }); window.AWW_LASTTRIP.forEach((b) => { b.changes = null; b.dataAt = { ...b.dataAt, calc: Date.now() }; }); document.querySelector('.r-actions [data-a="depart"]').click(); }, [lv, all, red]);
+    await attend(p, () => !!document.querySelector('#aww-depart .d-avis')); const [t, n, tout] = await p.evaluate(() => [document.querySelector('.d-avis h1').textContent, document.querySelector('.d-avis').dataset.lv, document.querySelector('.d-avis').textContent]);
+    if (!re.test(t) || +n !== lv || !tout.includes(all[0] && lv === 1 ? all[0] : '')) problems.push(`[${name} ${fmt}] « Je pars », verdict ${lv} : niveau ${n}, « ${tout} »`);
+    await p.evaluate(() => document.querySelector('#aww-depart [data-d="fermer"]').click());
+  }
+  if (errs.length) problems.push(`[${name} ${fmt}] « Je pars », erreurs JS : ${[...new Set(errs)].join(' | ')}`); await ctx.close();
 }
 
 // vol qui passe entre 23:30 et 24:00Z : l'heure ronde lue est 00:00 le lendemain, ce jour doit être demandé partout ; vent simulé 10 kt avant minuit, 20 kt après
@@ -194,7 +215,7 @@ async function tutos(name, br, o, fmt) {
   if (errs.length) problems.push(`[${name} ${fmt}] tutos, erreurs JS : ${[...new Set(errs)].join(' | ')}`); await ctx.close();
 }
 
-const JEUX = { blanc, examen, survol, sejour, ecrans, tutos, minuit }, FORMATS = [['iphone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'light' }], ['mac', { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' }]];
+const JEUX = { blanc, examen, survol, sejour, depart, ecrans, tutos, minuit }, FORMATS = [['iphone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'light' }], ['mac', { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' }]];
 for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
   // 3D : le survol doit vraiment être dessiné. Carte graphique sur Mac, rendu logiciel sur le serveur de tests (très lent : une page à la fois, et jamais pour les autres écrans)
   const lance = (args) => pw[name].launch(name === 'chromium' ? { args, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) } : {});

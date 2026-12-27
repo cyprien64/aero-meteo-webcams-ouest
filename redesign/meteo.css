@@ -71,3 +71,4 @@
   .m-tableau { padding: 8px 10px; } .m-tableau table { font-size: 12.5px; table-layout: fixed; } .m-tableau :is(th, td) { padding: 7px 4px; overflow-wrap: break-word; } .m-tableau tbody th, .m-tableau thead td { width: 74px; } .m-tableau .aww-cat { height: auto; min-height: 24px; padding: 3px 7px; } .m-tableau .aww-frise > i { width: 9px; }
 }
 @media (max-width: 700px) { html[data-skin="redesign"] body.aww-meteo :is(#update-bar, #remind-bar, #loadbar) { bottom: calc(var(--aww-bas) + 8px) !important; } }   /* bandeaux juste au-dessus de la barre : le panneau de la carte n'est pas là */
+.m-camb { display: flex; flex-direction: column; min-width: 0; } .m-camb .m-cam { flex: 1; } .m-camb .i-btn { min-height: 44px; margin-top: 6px; }

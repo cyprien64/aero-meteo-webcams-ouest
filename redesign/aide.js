@@ -9,7 +9,7 @@
 
   // rubriques du futur guide (plan, partie 4) → chapitres de redesign/guide.html, par leur ancre
   const PLAN = [['Démarrer', ['debut', 'tutos', 'ecran']], ['Carte', ['reglette', 'couches', 'zones', 'vues', 'recherche', 'clicdroit', 'mesurer']], ['Météo', ['terrains', 'radar', 'comparer', 'fiche']],
-    ['Préparer', ['prep', 'verdict', 'onglets', 'pdf', 'envoyer', 'carte-route', 'depart', 'repeter', 'sejour', 'envol', 'proche', 'apres', 'actions', 'options']], ['Moi', ['historique', 'mesoutils', 'carnet', 'donnees']], ['Aide et données', ['etat', 'aide', 'progresser', 'outils', 'probleme']]];
+    ['Préparer', ['prep', 'verdict', 'onglets', 'pdf', 'relecture', 'envoyer', 'carte-route', 'depart', 'nuit', 'repeter', 'volable', 'sejour', 'envol', 'proche', 'apres', 'actions', 'options']], ['Moi', ['historique', 'mesoutils', 'carnet', 'appareils', 'groupe', 'siri', 'donnees']], ['Aide et données', ['etat', 'aide', 'progresser', 'outils', 'probleme']]];
   function chapitres(doc) {
     const C = {}; let c = null;
     [...doc.querySelectorAll('main > *')].forEach((x) => { if (x.matches('h2[id]')) c = C[x.id] = { titre: x.textContent.replace(/^\d+\.\s*/, '').trim(), corps: [] }; else if (x.matches('footer, h2')) c = null; else if (c) c.corps.push(x); });
@@ -20,7 +20,7 @@
   const rang = (a, t, s) => `<button type="button" class="a-rang" data-a="${a}"><b>${t}</b><span>${s}</span><i aria-hidden="true">›</i></button>`;
   const ETAT = { ok: 'ok', mid: 'verifier', bad: 'panne' }, etat = (k, t) => `<span class="aww-etat" data-etat="${ETAT[k]}">${ico(ETAT[k])}${t}</span>`;
   // PDF fabriqués par tests/guide_pdf.mjs : pages et poids contrôlés par tests/test_site.js
-  const PDF = [['aero-meteo-demarrage', 'Livret de démarrage', 19, '2,5'], ['aero-meteo-guide', 'Guide complet', 59, '11,1']];
+  const PDF = [['aero-meteo-demarrage', 'Livret de démarrage', 19, '2,5'], ['aero-meteo-guide', 'Guide complet', 62, '10,9']];
   const CARTES = {
     async etat() {
       try {
@@ -31,7 +31,7 @@
           <ul class="a-don">${d.rows.map((r) => `<li><b>${esc(r.nom)}</b><span>${Number.isFinite(r.age) ? `collecte réussie ${d.ago(r.age)}` : r.age === Infinity ? 'aucune collecte réussie' : 'âge inconnu'} · seuil ${lim(r.h)}</span><span>dernier essai : ${esc(r.relWhy)}</span><span class="a-q">${etat(r.fresh, `Fraîcheur : ${d.lbl[r.fresh]}`)}${etat(r.rel, `Fiabilité : ${d.lbl[r.rel]}`)}</span></li>`).join('')}</ul>
           <p class="i-note">Fraîcheur : comparée au seuil du site (pas réglementaire). Fiabilité : dernier essai et cycle AIRAC.</p>
           <div class="i-lg"><small>Cycle AIRAC en vigueur</small><b>du ${fr(d.cyc.debut)} au ${fr(d.cyc.fin)}</b></div><div class="i-lg"><small>Prochain</small><b>${fr(d.cyc.suivant)}</b></div>
-          <p class="i-note">Calcul des cycles de 28 jours ; le SIA fait foi.</p>
+          <p class="i-note">Calcul des cycles de 28 jours ; le SIA fait foi.</p>${bt('airac', 'Voir les VAC modifiées')}
           <p class="i-note">${esc(window.AWW_LOG.omText())}</p>${bt('journal', 'Ouvrir le journal technique')}`;
       } catch (e) { console.warn('état des données', e); return `<p>${etat('bad', 'état des données non chargé, à vérifier')}</p>${bt('relire', 'Réessayer')}`; }
     },
@@ -63,7 +63,7 @@
       const un = tete.map((t) => B.find((b) => b.textContent === t)).filter(Boolean), reste = B.filter((b) => !un.includes(b));
       return un.map(l).join('') + (reste.length ? `<details><summary>Les ${reste.length} autres sites</summary>${reste.map(l).join('')}</details>` : '');
     },
-    probleme: () => `<p>Copie le rapport et envoie-le avec deux mots sur ce que tu faisais.</p>${bt('signaler', 'Signaler un problème')}`,
+    probleme: () => `<p>Copie le rapport et envoie-le avec deux mots sur ce que tu faisais.</p>${bt('signaler', 'Signaler un problème')}${bt('panne', 'Signaler les pannes tout seul')}`,
     propos: () => `<p><b>Outil d'aide</b> : la préparation réglementaire reste SOFIA-Briefing, le SIA et aviation.meteo.fr.</p><p class="i-note">Conçu et réalisé par Cyprien Agulhon.</p>${$('#btn-zip') ? bt('zip', 'Télécharger le site') : ''}`,
   };
   // vidéos des tutos : la liste vient de redesign/tutos.js, une vidéo n'est lue qu'au moment où on la choisit
@@ -93,7 +93,7 @@
   const ouvre = (k) => { const d = corps.querySelector(`[data-ch="${k}"]`); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); d.firstChild.focus({ preventScroll: true }); } };
   const quitte = (f) => () => { montre(false); marque('carte'); f(); };
   const ACTES = {
-    journal: () => X.donnees().then(() => window.AWW_DASH.state()), points: () => X.points(), visite: quitte(() => X.visite()), signaler: () => $('#btn-log').click(), zip: () => $('#btn-zip').click(), metar: () => window.AWW_kit.ouvre('metar'), tutos: () => window.AWW_kit.ouvre('tutos'), fiabilite: () => window.AWW_kit.ouvre('fiabilite'),
+    journal: () => X.donnees().then(() => window.AWW_DASH.state()), points: () => X.points(), visite: quitte(() => X.visite()), signaler: () => $('#btn-log').click(), zip: () => $('#btn-zip').click(), panne: () => window.AWW_kit.ouvre('panne'), airac: () => window.AWW_kit.ouvre('airac'), metar: () => window.AWW_kit.ouvre('metar'), tutos: () => window.AWW_kit.ouvre('tutos'), fiabilite: () => window.AWW_kit.ouvre('fiabilite'),
     lien: (b) => document.querySelectorAll('#tools button')[+b.dataset.n].click(), relire: (b) => remplit(b.closest('[data-c]').dataset.c), film,
   };
   S.addEventListener('click', (e) => {

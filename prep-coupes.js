@@ -14,7 +14,7 @@
   const ASP_COL = { A: '#d32f2f', C: '#3949ab', D: '#1e88e5', E: '#43a047', G: '#9e9e9e', UNC: '#9e9e9e' };
   // à l'écran seulement : couleur du nouveau graphisme (--aww-coupe-a, -c, -d, -e, -g) si elle est définie, choisie au dessin
   const aspCol = (k) => skinCol(`--aww-coupe-${k === 'UNC' ? 'g' : k.toLowerCase()}`, ASP_COL[k]);
-  console.assert(aspCol('D') === '#1e88e5' && aspCol('UNC') === '#9e9e9e', 'aspCol : couleurs d\'origine sans nouveau graphisme');
+  console.assert(document.documentElement.dataset.skin === 'redesign' || aspCol('D') === '#1e88e5' && aspCol('UNC') === '#9e9e9e', 'aspCol : couleurs d\'origine sans nouveau graphisme');
   function verticalProfile(profile, asp, zones, cruiseFt) {
     if (!profile.length) return null;
     const segs = [];

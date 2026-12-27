@@ -11,10 +11,8 @@ import { deflateSync } from 'node:zlib';
 const crc32 = (b) => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); } return ~c >>> 0; };
 
 const ROOT = process.argv[2] || '_site', PORT = +(process.argv[3] || 8790);
-// SKIN=redesign|legacy : même test avec ?skin= (refonte #80) ; vérifie aussi que le graphisme demandé est posé et son CSS chargé
-const SKIN = process.env.SKIN || '';
-const mapUrl = (q = '') => `http://localhost:${PORT}/map.html${q || SKIN ? '?' + [q, SKIN && `skin=${SKIN}`].filter(Boolean).join('&') : ''}`;
-console.assert(mapUrl() === `http://localhost:${PORT}/map.html${SKIN ? `?skin=${SKIN}` : ''}` && mapUrl('p=1').startsWith(`http://localhost:${PORT}/map.html?p=1`), 'mapUrl');
+const mapUrl = (q = '') => `http://localhost:${PORT}/map.html${q && `?${q}`}`;
+console.assert(mapUrl() === `http://localhost:${PORT}/map.html` && mapUrl('p=1').startsWith(`http://localhost:${PORT}/map.html?p=1`), 'mapUrl');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.pdf': 'application/pdf', '.xlsx': 'application/octet-stream' };
 const server = createServer(async (req, res) => {
   const p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
@@ -57,16 +55,15 @@ async function run(name) {
   const page = await ctx.newPage();
   await page.goto(mapUrl());
   await page.waitForTimeout(6000);
-  if (SKIN) { const sk = await page.evaluate(() => ({ skin: document.documentElement.dataset.skin, css: [...document.styleSheets].some((s) => /redesign\/skin\.css$/.test(s.href || '')), shell: !!document.querySelector('script[src="redesign/shell.js"]') }));
-    if (sk.skin !== SKIN) say(`graphisme : html[data-skin]=${sk.skin}, attendu ${SKIN}`);
-    if ((SKIN === 'redesign') !== sk.css || (SKIN === 'redesign') !== sk.shell) say(`graphisme ${SKIN} : redesign/skin.css ${sk.css ? 'chargé' : 'absent'}, redesign/shell.js ${sk.shell ? 'chargé' : 'absent'}`); }
+  { const sk = await page.evaluate(() => ({ skin: document.documentElement.dataset.skin, css: [...document.styleSheets].some((s) => /redesign\/skin\.css$/.test(s.href || '')), shell: !!document.querySelector('script[src="redesign/shell.js"]') }));
+    if (sk.skin !== 'redesign' || !sk.css || !sk.shell) say(`graphisme : ${JSON.stringify(sk)}`); }
   const st = await page.evaluate(() => { let poly = 0; try { window.AWW.map.eachLayer((l) => { if (l instanceof L.Polygon) poly++; }); } catch { poly = -1; } return { poly, alert: !!document.querySelector('[role=alert]'), log: (window.AWW_LOG && window.AWW_LOG.lines || []).filter((l) => /\[ERREUR\]/.test(l) && !/fetch|Load failed|NetworkError|network|http \d/i.test(l)) }; });   // sites extérieurs coupés par le test : échecs réseau attendus
   if (st.poly < 100) say(`carte : ${st.poly} zones dessinées (attendu > 100 : espaces aériens et zones)`);
   if (st.alert) say('bandeau « erreur au démarrage » affiché');
   st.log.filter((l) => !(process.env.LIVE_PARTIAL && /Error: 404 data\/live\/|\[ERREUR\] (Sources de données|Vigilance) /.test(l))).forEach((l) => say(`journal : ${l}`));   // LIVE_PARTIAL : test de pull request, sans collecte (data/live du dépôt, incomplet)
 
   // nouvelle carte (redesign/carte.js) : état des zones écrit, prévision terrain par terrain, fermeture et horaires en haut de la fiche. NOTAM, TAF et modèle fabriqués ici
-  if (SKIN === 'redesign') try {
+  try {
     const c = await ctx.newPage(), T = Date.now(), iso = (h) => new Date(T + h * 36e5).toISOString(), jj = (h) => iso(h).slice(8, 10) + iso(h).slice(11, 13), json = (o) => (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
     const n = 30, vars = ['wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m', 'precipitation'], serie = [12, 240, 25, 0].map((v) => Array(n).fill(v));
     await c.route(/live\/notam(_idx|_ad)?\.json/, json({ generated: iso(0), fir: [], fir_count: 0, partial: true, ok: ['LFBP', 'LFBT'], ad: { LFBP: [{ ref: 'A1234/26', q: 'MRLC', e: 'RWY 13/31 CLSD', from: iso(-2), to: iso(5) }] } }));
@@ -150,7 +147,7 @@ async function run(name) {
     const r = await prep.evaluate(() => { const ids = [...document.querySelectorAll('[id]')].map((e) => e.id); return { legs: document.querySelectorAll('table.legs tr').length, txt: /Route LFBP\b[^\n]*LFBZ/i.test(document.body.innerText), dup: [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))] }; });
     if (r.legs < 2 || !r.txt) say(`préparation Pau → Biarritz incomplète (${r.legs} lignes de log de nav)`);
     if (r.dup.length) say(`identifiants en double (un bouton peut ne rien faire) : ${r.dup.join(', ')}`);   // un id en double : le clic est relié au premier élément, le second bouton ne fait rien
-    if (SKIN === 'redesign') {   // écran Résultat (redesign/resultat.js) : rien de bloquant derrière un appui, sur grand écran et sur téléphone
+    {   // écran Résultat (redesign/resultat.js) : rien de bloquant derrière un appui, sur grand écran et sur téléphone
       for (const [w, h] of [[1440, 900], [390, 844]]) {
         await prep.setViewportSize({ width: w, height: h }); await prep.waitForTimeout(700);
         const e = await prep.evaluate(() => {
@@ -211,7 +208,7 @@ async function run(name) {
           for (const n of [1, 2, 3]) {
             q(`.steps [data-step="${n}"]`).click(); await wait(200);
             const p = q(n === 2 ? '.p-suite' : '#pf-calc'), r = p.getBoundingClientRect(); if (!vu(p) || r.height < 44 || r.bottom > innerHeight || r.right > innerWidth) out.push(`étape ${n} : bouton principal hors de l'écran`);
-            if (b.scrollWidth > b.clientWidth + 1) out.push(`étape ${n} : déborde en largeur, ${b.scrollWidth} px pour ${b.clientWidth}`);
+            if (b.scrollWidth > b.clientWidth + 1) out.push(`étape ${n} : déborde en largeur, ${b.scrollWidth} px pour ${b.clientWidth} : ${[...b.querySelectorAll('*')].filter((x) => vu(x) && x.getBoundingClientRect().right > b.getBoundingClientRect().left + b.clientWidth + 1).slice(-4).map((x) => `${x.tagName}#${x.id}.${x.className} « ${x.textContent.trim().slice(0, 60)} »`).join(', ')}`);
             [...b.querySelectorAll('input:not([type=checkbox]), select')].filter(vu).forEach((x) => { if (parseFloat(getComputedStyle(x).fontSize) < 16) out.push(`${x.id} : champ sous 16 px`); });
           }
           q('#pf-m1').value = '149'; q('#pf-m2').value = '149'; q('#pf-m3').value = '240'; q('#pf-m3').dispatchEvent(new Event('input', { bubbles: true })); await wait(200);
@@ -403,22 +400,8 @@ async function run(name) {
     }).catch((e) => `erreur : ${e.message}`);
     if (nav) say(`Mes navs : ${nav}`);
   }
-  // nouveau graphisme : lien « Revenir à l'ancien graphisme » visible ; un vrai clic ramène l'ancien, retenu sur l'appareil. Ancien graphisme : pas de lien.
-  if (SKIN) {
-    // un bouton (Safari Mac saute les liens à la touche Tab), atteint tôt au clavier, au-dessus de la page et posé sur aucun autre bouton ou lien, sur grand écran et sur téléphone
+  {
     await page.evaluate(() => { const d = document.querySelector('#detail'); if (d && !d.hidden) document.querySelector('#detail-close').click(); });
-    // chargements différés terminés (vac.json, points VFR : 1,5 s après l'ouverture) avant de quitter la page : sinon WebKit écrit une fausse erreur « access control checks »
-    const quiet = async () => { await page.waitForTimeout(2500); await page.waitForLoadState('networkidle').catch(() => {}); };
-    const backAt = () => page.evaluate(() => { const a = document.querySelector('#skin-back'); if (!a) return null; const r = a.getBoundingClientRect(), x = (q) => !(q.right <= r.left || q.left >= r.right || q.bottom <= r.top || q.top >= r.bottom);
-      const vis = !!(a.offsetWidth && a.offsetHeight) && a.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
-      // recouvert = un appui à cet endroit irait à cet élément si le bouton n'était pas là (un repère déjà caché sous le panneau ne compte pas)
-      a.style.visibility = 'hidden'; const hidden = (e) => { const q = e.getBoundingClientRect(), h = document.elementFromPoint((Math.max(q.left, r.left) + Math.min(q.right, r.right)) / 2, (Math.max(q.top, r.top) + Math.min(q.bottom, r.bottom)) / 2); return !!h && e.contains(h); };
-      const over = [...document.querySelectorAll('button, a[href], input, select, [role=button]')].filter((e) => e !== a && e.offsetWidth && x(e.getBoundingClientRect()) && hidden(e)).map((e) => e.id || e.textContent.trim().slice(0, 20) || e.className);
-      a.style.visibility = '';
-      return { visible: vis, h: Math.round(r.height), over,
-      }; });
-    const back = await backAt();
-    if (SKIN === 'redesign') {
       // fond « océan doux » calculé (redesign/relief.js) : tuiles calculées, temps par tuile (mesure WebKit en CI), tâche de fond ou repli
       // le test enregistre un autre fond (choix du visiteur, gardé) : passage au fond calculé pour la mesure, sans l'enregistrer
       await page.evaluate(() => { if (window.AWW.bases.relief) window.AWW.setBase('relief', true); });
@@ -451,22 +434,14 @@ async function run(name) {
       const carteOk = (w, c, max) => { if (c.ronds || !c.lettres || !/(kt|calme|non indiqué)/.test(c.fav) || c.tl > max || c.touche || c.chiffres !== 3 || !c.ligne || c.zones || !/^(Zones|État des zones)/.test(c.zoneTxt)) say(`écran Carte (${w}) : ${JSON.stringify(c)}`); };
       carteOk('grand écran', await carte(43.5), 12);
       await page.evaluate((v) => { window.AWW.map.setView([v[0], v[1]], v[2], { animate: false }); }, v0);
-      if (back && back.visible) { await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(800); const m = await backAt();
-        carteOk('téléphone', await carte(42.6), 6);   // plus au sud : LFBP au-dessus de la feuille
-        await page.evaluate((v) => { window.AWW.map.setView([v[0], v[1]], v[2], { animate: false }); }, v0); await page.setViewportSize({ width: 1280, height: 800 });
-        [['grand écran', back, 24], ['téléphone', m, 40]].forEach(([w, v, hMin]) => { if (!v.visible) say(`retour (${w}) : bouton caché`); if (v.h < hMin) say(`retour (${w}) : bouton de ${v.h} px de haut, ${hMin} px au moins`); if (v.over.length) say(`retour (${w}) : bouton posé sur ${v.over.join(', ')}`); });
-        // page qui vient de s'ouvrir : le premier appui sur Tab va au bouton
-        await quiet(); await page.reload(); await page.waitForSelector('#skin-back', { timeout: 30000 }); await page.keyboard.press('Tab');
-        if (!await page.evaluate(() => { const e = document.activeElement; return e && e.id === 'skin-back' && e.tagName === 'BUTTON'; })) say(`retour : le premier appui sur Tab atteint ${await page.evaluate(() => (document.activeElement || {}).id || 'autre chose')}, pas le bouton`); }
-      if (!back || !back.visible) say('nouveau graphisme : bouton « Revenir à l\'ancien graphisme » absent ou caché');
-      else {
-        try {
-          await quiet(); await Promise.all([page.waitForURL(/skin=legacy/), page.click('#skin-back')]); await page.waitForTimeout(1500);
-          const r = await page.evaluate(() => ({ skin: document.documentElement.dataset.skin, stored: localStorage.getItem('aww.skin'), link: !!document.querySelector('#skin-back') }));
-          if (r.skin !== 'legacy' || r.stored !== 'legacy' || r.link) say(`lien de retour : graphisme ${r.skin}, enregistré ${r.stored}, lien ${r.link ? 'encore là' : 'parti'} (attendu : legacy, legacy, parti)`);
-        } catch (e) { say(`lien de retour : ${e.message.split('\n')[0]}`); }
-      }
-    } else if (back) say('ancien graphisme : lien de retour affiché à tort');
+      await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(800);
+      carteOk('téléphone', await carte(42.6), 6);   // plus au sud : LFBP au-dessus de la feuille
+      await page.evaluate((v) => { window.AWW.map.setView([v[0], v[1]], v[2], { animate: false }); }, v0); await page.setViewportSize({ width: 1280, height: 800 });
+      // un seul graphisme : un vieux lien et un vieux choix enregistré n'ont plus d'effet. Chargements différés terminés avant de quitter la page : sinon WebKit écrit une fausse erreur « access control checks »
+      await page.waitForTimeout(2500); await page.waitForLoadState('networkidle').catch(() => {});
+      await page.evaluate(() => localStorage.setItem('aww.skin', 'legacy')); await page.goto(mapUrl('skin=legacy')); await page.waitForTimeout(1500);
+      const un = await page.evaluate(() => ({ skin: document.documentElement.dataset.skin, garde: localStorage.getItem('aww.skin'), barre: !!document.querySelector('#aww-nav'), retour: /ancien graphisme/i.test(document.body.innerText) }));
+      if (un.skin !== 'redesign' || un.garde || !un.barre || un.retour) say(`un seul graphisme : ${JSON.stringify(un)}`);
   }
   errs.forEach(say);
   console.log(`${name} : ${st.poly} zones, préparation ${ok ? 'affichée' : 'ABSENTE'}, ${errs.length} erreur(s) JavaScript`);

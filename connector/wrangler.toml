@@ -13,3 +13,18 @@ crons = ["11,41 * * * *"]
 
 [[kv_namespaces]]
 binding = "VEILLE"
+
+# Boîtes partagées (boite.js) : Durable Objects avec stockage SQLite, seuls permis par l'offre gratuite
+[[durable_objects.bindings]]
+name = "BOITE"
+class_name = "Boite"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Boite"]
+
+# au plus 60 demandes par minute et par connexion sur /boite et /suivi
+[[ratelimits]]
+name = "LIMITE"
+namespace_id = "1001"
+simple = { limit = 60, period = 60 }

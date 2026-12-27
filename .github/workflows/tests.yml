@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -60,36 +60,37 @@ jobs:
             echo "Clé secrète Supabase trouvée : à retirer"; exit 1
           fi
 
-  # même test que la publication (pages.yml), sur les données de data/live du dépôt (sans collecte) : Open-Meteo coupé. Un graphisme par tâche, en parallèle.
+  # même test que la publication (pages.yml), sur les données de data/live du dépôt (sans collecte) : Open-Meteo coupé. Deux parts en parallèle.
   # Navigateurs déjà installés dans l'image Playwright : « playwright install --with-deps » restait parfois bloqué sur les paquets d'Ubuntu (15 min, tâche coupée).
   navigateurs:
-    name: navigateurs (${{ matrix.skin || 'ancien graphisme' }})
+    name: navigateurs (${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        skin: ['', redesign]   # '' : sans paramètre, comme un visiteur
+        include:
+          - { part: site, cmd: 'node tests/browser_test.mjs _site' }
+          - { part: en vol, cmd: 'BROWSERS=chromium,webkit node tests/envol_test.mjs _site' }
+          - { part: écrans partagés, cmd: 'export BROWSERS=chromium,webkit; for t in veille partage nuit sol trafic; do echo "== $t"; node tests/${t}_test.mjs _site || exit 1; done; node tests/beau_test.mjs _site' }
     env:
       PW: 1.65.1   # même version pour le module npm et pour l'image
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Préparation du site
         run: |
-          mkdir _site && cp -r index.html map.html guide.html suivi.html guide *.js *.css *.json app.webmanifest icons lib data redesign _site/
+          mkdir _site && cp -r index.html map.html guide.html suivi.html *.js *.css *.json app.webmanifest icons lib data redesign _site/
           python3 claude-app/build.py
           (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock "playwright@$PW")
 
       - name: Test dans de vrais navigateurs (Chrome, Safari / WebKit)
         # LIVE_PARTIAL : data/live du dépôt, sans status.json ni vigilance.json (pas de collecte)
-        run: docker run --rm --init --ipc=host -v "$PWD:/w" -w /w -e LIVE_PARTIAL=1 -e "SKIN=${{ matrix.skin }}" "mcr.microsoft.com/playwright:v$PW-noble" node tests/browser_test.mjs _site
-
-      - name: Mode en vol et surveillance d'un vol (simulés, Chrome et Safari / WebKit)
-        if: matrix.skin == 'redesign'
-        run: docker run --rm --init --ipc=host -v "$PWD:/w" -w /w -e BROWSERS=chromium,webkit "mcr.microsoft.com/playwright:v$PW-noble" sh -c "node tests/envol_test.mjs _site && node tests/veille_test.mjs _site"
+        env:
+          CMD: ${{ matrix.cmd }}
+        run: docker run --rm --init --ipc=host -v "$PWD:/w" -w /w -e LIVE_PARTIAL=1 "mcr.microsoft.com/playwright:v$PW-noble" sh -c "$CMD"
 
   # Écrans ouverts à la demande de la refonte (répéter un vol, tutos, après le vol…), sur le même site préparé. Quatre parts en parallèle.
   ecrans:
@@ -107,13 +108,13 @@ jobs:
     env:
       PW: 1.65.1
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Préparation du site
         run: |
-          mkdir _site && cp -r index.html map.html guide.html suivi.html guide *.js *.css *.json app.webmanifest icons lib data redesign _site/
+          mkdir _site && cp -r index.html map.html guide.html suivi.html *.js *.css *.json app.webmanifest icons lib data redesign _site/
           python3 claude-app/build.py
           (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock "playwright@$PW")
 
@@ -121,44 +122,3 @@ jobs:
         env:
           CMD: ${{ matrix.cmd }}
         run: docker run --rm --init --ipc=host -v "$PWD:/w" -w /w -e BROWSERS=chromium "mcr.microsoft.com/playwright:v$PW-noble" sh -c "$CMD"
-
-  # Refonte (#80) : l'ancien graphisme doit rester identique, image par image. Référence = dernier commit de main contenu dans la branche testée.
-  # Séries comparées : la branche sans paramètre, avec ?skin=legacy, et le retour depuis le nouveau graphisme enregistré (retour…?skin=legacy).
-  legacy-captures:
-    if: github.base_ref == 'redesign' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 50   # l'installation de Chromium et de ses paquets système peut prendre 15 min sur ubuntu
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Sites de référence (main) et de la branche
-        run: |
-          REF=$(git merge-base HEAD origin/main)
-          echo "Référence : $REF"
-          git worktree add --detach ../ref "$REF"
-          for d in . ../ref; do
-            (cd "$d" && mkdir _site && cp -r index.html map.html guide.html guide *.js *.css *.json app.webmanifest icons lib data _site/ && if [ -d redesign ]; then cp -r redesign _site/; fi)
-          done
-          rm -rf ../ref/_site/data/live && cp -r data/live ../ref/_site/data/   # mêmes données en direct des deux côtés
-
-      - name: Navigateur Chromium (Playwright)
-        timeout-minutes: 25
-        run: (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock playwright@1.65.1 && npx playwright install --with-deps chromium > /dev/null)
-
-      - name: Captures de l'ancien graphisme (10 écrans dont fiche, rose, frise TAF et coupes ; 1440 et 390 px, clair et sombre)
-        timeout-minutes: 20
-        env:
-          CHROMIUM_ARGS: ${{ inputs.chromium_args }}
-        # main2 : le site de main photographié une 2e fois ; s'il diffère de ref, c'est le rendu qui est instable, pas le graphisme
-        run: node tests/legacy_captures.mjs captures ref=../ref/_site main2=../ref/_site branche=_site 'legacy=_site?skin=legacy' 'retour=_site?skin=legacy'
-
-      - name: Captures (pour regarder un écart)
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: captures-ancien-graphisme
-          path: captures
-          retention-days: 7

@@ -23,11 +23,24 @@
     sejour: { t: 'Rentrer un autre jour', css: 1, va: (z, trip) => window.AWW_sejour(z, trip) },
     photos: { css: 1 },
     tutos: { t: 'Petits tutos', css: 1, va: (z) => { window.AWW_tutos(z); } },
+    // écrans partagés : ils passent tous par la boîte chiffrée (redesign/boite.js)
+    liaison: { t: 'Mes appareils', avant: ['boite'], style: ['suivi'], va: (z, x) => { window.AWW_liaison(z, x); } },
+    groupe: { t: 'Mon groupe', avant: ['boite'], style: ['suivi', 'groupe'], va: (z, x) => { window.AWW_groupe(z, x); } },
+    relecture: { t: 'Relecture par un instructeur', avant: ['boite'], style: ['suivi', 'relecture'], va: async (z, x) => { await window.AWW_loadPrep(); return window.AWW_relecture(z, x); } },
+    forme: { t: 'Suis-je en forme ?', css: 1, va: (z) => { window.AWW_forme(z); } },
+    nuit: { t: 'Fiche nuit', style: ['suivi'], va: (z, trip) => { window.AWW_nuit(z, trip); } },
+    sol: { t: 'Test au sol', css: 1, avant: ['prep', 'copies'], style: ['suivi'], va: (z, x) => window.AWW_sol(z, x) },
+    airac: { t: 'VAC modifiées', css: 1, style: ['suivi'], va: (z, x) => window.AWW_airac(z, x) },
+    panne: { t: 'Pannes du site', style: ['suivi'], va: (z) => { window.AWW_panne(z); } },
+    trafic: { t: 'Avions autour du terrain', css: 1, style: ['suivi'], va: (z, x) => { window.AWW_trafic(z, x); } },
+    beau: { t: 'Comparer la webcam', css: 1, style: ['suivi'], va: (z, x) => { window.AWW_beau(z, x); } },
+    siri: { t: 'Dis Siri', style: ['suivi'], va: (z) => { window.AWW_siri(z); } },
+    volable: { t: 'Préviens-moi quand c\'est volable', avant: ['prep', 'veille'], style: ['suivi', 'groupe'], va: (z) => { window.AWW_volable(z); } },
     suivi: { t: 'Prévenir un proche', css: 1, va: (z, route) => { window.AWW_suivi(z, route); } },
   };
   const charge = (nom) => {
     const e = E[nom], f = e.fichier ?? nom; if (!f) return Promise.resolve();
-    return (lus[f] = lus[f] || Promise.all([K.lire('script', 'src', `redesign/${f}.js`), e.css && K.style(`redesign/${f}.css`)]).catch((x) => { delete lus[f]; throw x; }));
+    return (lus[f] = lus[f] || Promise.all([(e.avant || []).reduce((p, n) => p.then(() => (n === 'prep' ? window.AWW_loadPrep() : n === 'copies' ? window.AWW_copies || K.lire('script', 'src', 'redesign/depart.js') : window[`AWW_${n}`] || K.lire('script', 'src', `redesign/${n}.js`))), Promise.resolve()).then(() => K.lire('script', 'src', `redesign/${f}.js`)), e.css && K.style(`redesign/${f}.css`), ...(e.style || []).map((n) => K.style(`redesign/${n}.css`))]).catch((x) => { delete lus[f]; throw x; }));
   };
 
   function cadre(e) {
@@ -35,7 +48,7 @@
     box.dataset.ciel = 'neutre'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', e.t);
     box.append(el('header', 'p-tete', `<h2>${A.esc(e.t)}</h2><button type="button" class="p-fermer" aria-label="Fermer ${A.esc(e.t)}">Fermer</button>`), corps);
     const ferme = () => { const i = pile.indexOf(me); if (i < 0) return; pile.splice(i, 1); if (typeof fin === 'function') fin(); box.remove(); if (retour && retour.isConnected) retour.focus({ preventScroll: true }); };
-    const me = { box, ferme }; pile.push(me); box.querySelector('.p-fermer').addEventListener('click', ferme); document.body.append(box); box.querySelector('.p-fermer').focus({ preventScroll: true });
+    const me = { box, ferme, e }; pile.filter((x) => x.e === e).forEach((x) => x.ferme()); pile.push(me); box.querySelector('.p-fermer').addEventListener('click', ferme); document.body.append(box); box.querySelector('.p-fermer').focus({ preventScroll: true });
     return { corps, ferme, pose: (f) => { fin = f; } };
   }
   window.addEventListener('keydown', (ev) => {   // avant la carte : Échap et Tab restent dans l'écran du dessus
@@ -123,10 +136,10 @@
     dessine();
   }
 
-  // discret : ne montre rien, rend seulement ce que l'écran prépare pour le mode en vol (suivi par un proche)
+  // discret : ne montre rien ; rend ce que l'écran prépare pour le mode en vol (suivi par un proche, avions du groupe), ou lance son travail de fond (mes appareils, observations) ; donne : rend l'écran lui-même, pour lire ses données
   window.AWW_plus = async (nom, x) => {
     const e = E[nom]; if (!e) throw new Error(`écran inconnu : ${nom}`);
-    if (x && x.discret) { if (nom === 'suivi' && !A.store.get('suivi', null)) return null; await charge(nom); return window.AWW_suivi.vol(); }
+    if (x && x.discret) { if (!A.store.get(nom, null)) return null; await charge(nom); const f = window[`AWW_${nom}`]; return x.donne ? f : nom === 'suivi' ? f.vol() : f.discret(); }
     await charge(nom); if (e.seul) { e.va(null, x); return null; }
     const c = cadre(e); try { c.pose(await e.va(c.corps, x, c.ferme)); } catch (y) { c.ferme(); throw y; }
     return null;

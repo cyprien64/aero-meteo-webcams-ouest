@@ -173,6 +173,7 @@
       ${nAl ? `<button type="button" class="r-alertes">${stop ? `<b class="r-rouge">⛔ ${stop}</b>` : ''}<b class="r-orange">⚠${stop ? ` ${nAl - stop}` : ''}</b><span>${nAl} alerte${nAl > 1 ? 's' : ''}${stop ? ` dont ${stop} bloquante${stop > 1 ? 's' : ''}` : ''}</span><i aria-hidden="true">›</i></button>` : ''}
       <button type="button" class="r-alertes" data-a="vol"><b>En vol</b><span>GPS, alertes d'espace, carburant</span><i aria-hidden="true">›</i></button>
       <button type="button" class="r-alertes" data-a="repeter"><b>Répéter ce vol</b><span>${trip[0].f.dep === trip[trip.length - 1].f.arr ? 'Survol 3D, vol à blanc, examinateur' : 'Survol 3D, vol à blanc, examinateur, retour'}</span><i aria-hidden="true">›</i></button>
+      ${trip.some((b) => PV.isNightFlight(b.night)) ? '<button type="button" class="r-alertes" data-a="nuit"><b>Fiche nuit</b><span>Lune, nuages, terrains agréés, expérience</span><i aria-hidden="true">›</i></button>' : ''}
       ${trip.length > 1 ? `<div class="r-etapes" role="group" aria-label="Étapes">${trip.map((b, i) => { const s = al[i].filter((x) => /^⛔/.test(x)).length; return `<button type="button" data-et="${i}">${esc(b.f.dep)} → ${esc(b.f.arr)}<small>${s ? `⛔ ${s} · ` : ''}⚠ ${al[i].length - s}</small></button>`; }).join('')}</div>` : ''}`;
     r.append(haut);
     const blocs = trip.map((b, i) => {
@@ -203,16 +204,17 @@
     const src = el('p', 'r-ciel', esc(ciel.from ? `Ciel : ${ciel.from}` : 'Ciel neutre : il manque une donnée récente')); r.append(src);
     const barre = el('div', 'r-actions', '<button type="button" data-a="depart">Je pars</button><button type="button" data-a="pdf">Briefing PDF</button><button type="button" data-a="send">Vers mon appli</button><button type="button" data-a="share">Partager</button><button type="button" data-a="plus" aria-expanded="false" aria-controls="aww-r-plus">Plus</button>');
     r.append(plus, barre);
-    const suivi = PV.store.get('veille', null), bv = el('div', 'r-veille', `<button type="button" class="btn" data-a="veille">${suivi && suivi.dep > Date.now() ? 'Arrêter la surveillance' : 'Me prévenir, même site fermé'}</button><p class="meta" role="status"></p>`); plus.prepend(bv);
+    const suivi = PV.store.get('veille', null), bv = el('div', 'r-veille', `<button type="button" class="btn" data-a="veille">${suivi && suivi.dep > Date.now() ? 'Arrêter la surveillance' : 'Me prévenir, même site fermé'}</button><p class="meta" role="status"></p><button type="button" class="btn" data-a="relecture">Faire relire par mon instructeur</button>`); plus.prepend(bv);
     let n = 0;
     const dessine = () => { const x = blocs[n], z = x.dr.querySelector('.r-dessin'), W = Math.round(z.clientWidth); if (W > 0 && z.dataset.w !== `${W}`) { z.dataset.w = W; z.innerHTML = frise(x.b, W); } };
     const montre = (k) => { n = k; r.querySelectorAll('[data-et]').forEach((x) => { if (x.tagName === 'BUTTON') x.setAttribute('aria-pressed', String(+x.dataset.et === k)); else x.hidden = +x.dataset.et !== k; }); dessine(); };
     r.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.a === 'veille') { const dit = (t) => { b.nextElementSibling.textContent = t; }, Ki = window.AWW_kit; (window.AWW_veille ? Promise.resolve() : Ki.lire('script', 'src', 'redesign/veille.js')).then(() => window.AWW_veille(b, dit)).catch((x) => { console.error('veille', x); dit('Non chargé : vérifie le réseau.'); }); return; }
+      if (b.dataset.a === 'relecture') { window.AWW_kit.ouvre('relecture', trip); return; }
       const p = b.closest('.r-etapes') && b.dataset.et; if (p) { montre(+p); return; }
       if (b.dataset.a === 'vol') { window.AWW_kit.envol(); return; }
-      if (b.dataset.a === 'repeter') { window.AWW_kit.ouvre('repeter', trip); return; }   // redesign/envol.js, lu au premier appui
+      if (b.dataset.a === 'repeter' || b.dataset.a === 'nuit') { window.AWW_kit.ouvre(b.dataset.a, trip); return; }   // redesign/envol.js, lu au premier appui
       if (b.matches('.r-alertes')) { blocs[n].sec.click(); blocs[n].ga.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
       const a = b.closest('.r-actions') && b.dataset.a; if (!a) return;
       if (a === 'plus') { plus.hidden = !plus.hidden; b.setAttribute('aria-expanded', String(!plus.hidden)); return; }

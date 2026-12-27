@@ -1,7 +1,8 @@
 // Surveillance d'un vol, même site fermé : toutes les 30 min (Cron Trigger), compare TAF et NOTAM publiés par le site avec ceux du dernier passage, et réveille le téléphone (Web Push).
 // Gardé dans KV (liaison VEILLE) jusqu'à 1 h après le départ : adresse de notification, heure de départ, terrains, dernier TAF et numéros des NOTAM. Ni nom, ni avion, ni route.
 // Le push est vide (rien à chiffrer) : le téléphone vient lire son message (POST /veille/lire). Clés VAPID créées ici au premier passage : personne n'a de clé à recopier.
-const PAS = 30, MAX = 40;   // shortcut: 40 vols surveillés par passage (offre gratuite : 50 appels sortants), à passer à une file Queues au-delà
+import { volable, passageVolable } from './volable.js';
+const PAS = 30, MAX = 24;   // shortcut: 24 vols surveillés par passage (offre gratuite : 50 appels sortants, partagés avec volable.js), à passer à une file Queues au-delà
 const HOTES = /^https:\/\/([\w-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)\//;   // jamais d'appel vers une autre adresse
 const b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), txt = (s) => new TextEncoder().encode(s);
 const cle = async (endpoint) => `v:${b64(await crypto.subtle.digest('SHA-256', txt(endpoint)))}`;
@@ -35,6 +36,13 @@ export async function jeton(endpoint, k, site, now = Date.now()) {   // JWT VAPI
   const s = `${b64(txt(JSON.stringify({ typ: 'JWT', alg: 'ES256' })))}.${b64(txt(JSON.stringify({ aud: new URL(endpoint).origin, exp: Math.floor(now / 1000) + 12 * 3600, sub: site })))}`;
   return `${s}.${b64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, await crypto.subtle.importKey('jwk', k.jwk, EC, false, ['sign']), txt(s)))}`;
 }
+// réveille un téléphone et garde le texte que son service worker viendra lire ; 'retire' : notification enlevée sur le téléphone
+async function pousse(env, k, site, endpoint, texte, now = Date.now()) {
+  const r = await fetch(endpoint, { method: 'POST', headers: { TTL: '7200', Urgency: 'high', Authorization: `vapid t=${await jeton(endpoint, k, site, now)}, k=${k.pub}` } });
+  const m = (await cle(endpoint)).replace('v:', 'm:'); if (r.status === 404 || r.status === 410) { await env.VEILLE.delete(m); return 'retire'; } if (!r.ok) throw new Error(`push : HTTP ${r.status}`);
+  await env.VEILLE.put(m, JSON.stringify({ texte }), { expirationTtl: 86400 }); return 'ok';
+}
+export async function passageAlertes(env, site, now = Date.now()) { const k = await cles(env, true); return passageVolable(env, site, (e, t) => pousse(env, k, site, e, t, now), now); }
 const donnees = (site) => Promise.all(['taf', 'notam_idx'].map(async (n) => { const r = await fetch(`${site}/data/live/${n}.json`); if (!r.ok) throw new Error(`${n} : HTTP ${r.status}`); return r.json(); }));
 
 export async function passage(env, site, now = Date.now()) {
@@ -48,9 +56,7 @@ export async function passage(env, site, now = Date.now()) {
       const p = D ? photo(v.ids, ...D) : v.vu, { out, arret } = nouveautes(v, p, ages, now); if (!out.length && arret === !!v.arret) return;
       for (const i of v.ids) v.vu[i] = { taf: p[i].taf || (v.vu[i] || {}).taf, notam: p[i].notam || (v.vu[i] || {}).notam };
       v.arret = arret; if (out.length) v.msg = `${out.join(', ')}.`;
-      if (out.length) { const r = await fetch(v.endpoint, { method: 'POST', headers: { TTL: '7200', Urgency: 'high', Authorization: `vapid t=${await jeton(v.endpoint, k, site, now)}, k=${k.pub}` } });
-        if (r.status === 404 || r.status === 410) { await env.VEILLE.delete(name); return; }   // notification retirée sur le téléphone
-        if (!r.ok) throw new Error(`push : HTTP ${r.status}`); n++; }   // refusé : rien d'enregistré, nouvel essai au passage suivant
+      if (out.length) { if (await pousse(env, k, site, v.endpoint, `Vol ${v.ids[0]} de ${new Date(v.dep).toISOString().slice(11, 16)}Z : ${v.msg} Ouvre « Je pars » pour revoir le vol.`, now) === 'retire') { await env.VEILLE.delete(name); return; } n++; }   // refusé : rien d'enregistré, nouvel essai au passage suivant
       await env.VEILLE.put(name, JSON.stringify(v), { expiration: Math.floor(v.dep / 1000) + 3600 });
     } catch (e) { console.error('veille', e.message); }
   }));
@@ -66,8 +72,9 @@ export async function veille(req, env, H, site) {
   if (!o || typeof o.endpoint !== 'string') return out({ error: 'Demande illisible.' }, 400);
   const name = await cle(o.endpoint);
   if (quoi === 'stop') { await env.VEILLE.delete(name); return out({ ok: true }); }
-  if (quoi === 'lire') { const v = await env.VEILLE.get(name, 'json'); return v ? out({ msg: v.msg || '', dep: v.dep, ids: v.ids }) : out({ error: 'Aucun vol surveillé.' }, 404); }
+  if (quoi === 'lire') { const [v, m] = await Promise.all([env.VEILLE.get(name, 'json'), env.VEILLE.get(name.replace('v:', 'm:'), 'json')]); return v || m ? out({ ...(v ? { msg: v.msg || '', dep: v.dep, ids: v.ids } : {}), texte: (m && m.texte) || '' }) : out({ error: 'Aucun vol surveillé.' }, 404); }
+  if (/^volable(\/stop)?$/.test(quoi)) { if (o.endpoint.length >= 1000 || !HOTES.test(o.endpoint)) return out({ error: 'Demande illisible.' }, 400); const [s, r] = await volable(quoi.slice(8), o, name.slice(2), env); return out(r, s); }
   const d = lireDemande(o); if (!d) return out({ error: 'Vol non surveillable : départ dans les 48 h, 8 terrains au plus.' }, 400);
-  try { const D = await donnees(site); await env.VEILLE.put(name, JSON.stringify({ ...d, vu: photo(d.ids, ...D), arret: false, msg: '' }), { expiration: Math.floor(d.dep / 1000) + 3600 }); return out({ ok: true }); }
+  try { const vu = photo(d.ids, ...await donnees(site)); await env.VEILLE.put(name, JSON.stringify({ ...d, vu, arret: false, msg: '' }), { expiration: Math.floor(d.dep / 1000) + 3600 }); return out({ ok: true, sans: d.ids.filter((i) => !vu[i].notam) }); }
   catch (e) { console.error('veille', e.message); return out({ error: 'Données du site injoignables : réessaie.' }, 502); }
 }

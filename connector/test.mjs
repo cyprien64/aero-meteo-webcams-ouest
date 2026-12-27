@@ -20,7 +20,7 @@ const FIX = {
 };
 const live = process.env.LIVE === '1';
 if (!live) globalThis.fetch = async (u) => { const k = Object.keys(FIX).find((x) => String(u).endsWith(x)); return k ? new Response(typeof FIX[k] === 'string' ? FIX[k] : JSON.stringify(FIX[k])) : new Response('', { status: 404 }); };
-const { default: worker, distNm, courseDeg, inPoly, aiCache, metarIds, metCache, METNO_UA } = await import('./worker.js');
+const { default: worker, distNm, courseDeg, inPoly, aiCache, metarIds, metCache, metnoUa } = await import('./worker.js');
 
 const call = async (body) => { const r = await worker.fetch(new Request('https://x/mcp', { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } })); return r.status === 202 ? null : r.json(); };
 const tool = async (name, args = {}) => (await call({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } })).result;
@@ -102,7 +102,7 @@ assert.equal(big.status, 400, 'lot de plus de 10 requêtes refusé');
   assert.equal(a.status, 200); assert.equal(a.cors, '*', 'CORS ouvert');
   assert.match(a.d.metar, /^LFBP 211200Z/); assert.match(a.d.taf, /^TAF LFBP/);
   assert.equal(seen.length, 2, 'un appel METAR et un appel TAF');
-  assert.ok(seen.every((x) => x.ua === METNO_UA && /github\.com/.test(x.ua)), 'User-Agent identifié envoyé à met.no');
+  assert.ok(seen.every((x) => x.ua === metnoUa() && /github\.com/.test(x.ua)), 'User-Agent identifié envoyé à met.no');
   assert.ok(seen.every((x) => x.u.includes('icao=LFBP,LFBZ')), 'codes triés dans la requête');
   const b = await get('LFBP,LFBZ');
   assert.equal(seen.length, 2, 'même liste dans un autre ordre : réponse gardée, pas de nouvel appel'); assert.equal(b.d.cached, true);
@@ -145,7 +145,7 @@ assert.equal(big.status, 400, 'lot de plus de 10 requêtes refusé');
   const q = (quoi, o) => worker.fetch(new Request(`https://x/veille${quoi}`, o ? { method: 'POST', body: JSON.stringify(o) } : {}), env), vol = { endpoint: ep, dep: new Date(now + 5 * 36e5).toISOString(), ids: ['LFBP', 'LFBZ'] };
   assert.equal((await worker.fetch(new Request('https://x/veille/cle'), {})).status, 503, 'sans stockage : 503'); assert.equal((await q('/cle')).status, 503, 'clé pas encore créée');
   await worker.scheduled({}, env); const c = await (await q('/cle')).json(); assert.equal(Buffer.from(c.cle, 'base64url').length, 65, 'clé publique P-256');
-  assert.equal((await q('', { ...vol, endpoint: 'https://exemple.fr/' })).status, 400); assert.equal((await q('', vol)).status, 200);
+  assert.equal((await q('', { ...vol, endpoint: 'https://exemple.fr/' })).status, 400); { const r = await q('', vol); assert.equal(r.status, 200); assert.deepEqual((await r.json()).sans, []); } assert.deepEqual((await (await q('', { ...vol, ids: ['LFBZ', 'LFXX'] })).json()).sans, ['LFXX'], 'terrain sans NOTAM collectés : dit'); await q('', vol);
   assert.equal(await passage(env, 'https://s', now), 0, 'rien de neuf : pas de push'); refs = ['X1', 'X2']; code = 500; assert.equal(await passage(env, 'https://s', now), 0); code = 201;
   assert.equal(await passage(env, 'https://s', now), 1, 'push refusé : nouvel essai au passage suivant'); assert.equal(await passage(env, 'https://s', now), 0, 'un seul push par nouveauté');
   assert.match((await (await q('/lire', vol)).json()).msg, /nouveau NOTAM à LFBZ \(X2\)/); assert.match(push[0].Authorization, /^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=/);
@@ -165,5 +165,51 @@ assert.equal(big.status, 400, 'lot de plus de 10 requêtes refusé');
   for (const x of [{ jeton: 'court', d }, { jeton, d: 'trop court' }, { jeton, d: 'x'.repeat(6001) }, { jeton, d: '<script>'.repeat(9) }, { d }, null].map((o) => q('', o || { a: 1 }))) assert.equal((await x)[0], 400);
   assert.equal((await q('/vapid'))[0], 404); assert.equal((await q('/v:abcdefghijklmnopqrst'))[0], 404, 'pas d\'accès aux autres données'); assert.equal((await q('/stop', { jeton: 'K'.repeat(43) }))[0], 200); assert.equal(M.size, 1, 'un autre jeton n\'efface rien');
   assert.equal((await q('/stop', { jeton }))[0], 200); assert.equal(M.size, 0); let refus = 0; for (let i = 0; i < 70; i++) if ((await q('', { jeton, d }, env, '2'))[0] === 429) refus++; assert.equal(refus, 10, '60 envois par heure au plus');
+}
+// boîte partagée (/boite) : SQLite de Node à la place de Durable Objects ; messages chiffrés, limites, conflit entre deux appareils, effacement
+{
+  const { Boite, empreinte } = await import('./boite.js'), { DatabaseSync } = await import('node:sqlite'), objets = new Map(); let refuse = false;
+  const objet = (nom) => { if (!objets.has(nom)) { const db = new DatabaseSync(':memory:'), s = { reveil: null, getAlarm: async () => s.reveil, setAlarm: async (t) => { s.reveil = t; }, deleteAlarm: async () => { s.reveil = null; }, sql: { exec: (q, ...v) => { const r = db.prepare(q), l = /^SELECT/.test(q) ? r.all(...v) : (r.run(...v), []); return { toArray: () => l }; } } }, b = new Boite({ storage: s }); objets.set(nom, { b, s }); } return objets.get(nom); };
+  const env = { BOITE: { idFromName: (n) => n, get: (n) => ({ fetch: (u, i) => objet(n).b.fetch(new Request(u, i)) }) }, LIMITE: { limit: async () => ({ success: !refuse }) } };
+  const S = 's'.repeat(43), A = 'a'.repeat(43), B = 'b'.repeat(43), d = 'x'.repeat(60), q = async (quoi, o, e = env) => { const r = await worker.fetch(new Request(`https://x/boite${quoi}`, o ? { method: 'POST', body: JSON.stringify(o) } : {}), e); return [r.status, await r.json()]; };
+  assert.equal((await q('', { secret: S, jeton: A, d, vie: 3600 }, {}))[0], 503, 'pas installé'); const [s1, r1] = await q('', { secret: S, jeton: A, d, vie: 3600 }); assert.equal(s1, 200); assert.equal(r1.id, await empreinte(`boite:${S}`)); assert.ok(!JSON.stringify(r1).includes(S));
+  await q('', { secret: S, jeton: B, d: 'y'.repeat(60), vie: 7200 }); let l = (await q(`/${r1.id}`))[1].l; assert.deepEqual(l.map((x) => x.d[0]), ['x', 'y']); assert.equal(l[0].a, r1.a);
+  assert.deepEqual((await q(`/${'z'.repeat(22)}`))[1].l, [], 'autre adresse : rien'); assert.equal((await q('/vapid'))[0], 404);
+  assert.equal((await q('', { secret: S, jeton: A, d, vie: 3600, si: 0 }))[0], 409, 'modifié ailleurs : rien écrasé'); const [s2, r2] = await q('', { secret: S, jeton: A, d: 'w'.repeat(60), vie: 3600, si: r1.t }); assert.equal(s2, 200); assert.ok(r2.t > r1.t);
+  for (const o of [{ secret: 'court', jeton: A, d, vie: 3600 }, { secret: S, d, vie: 3600 }, { secret: S, jeton: A, d: '<b>'.repeat(20), vie: 3600 }, { secret: S, jeton: A, d, vie: 5 }, { secret: S, jeton: A, d, vie: 1e9 }, { secret: S, jeton: A, d }]) assert.equal((await q('', o))[0], 400);
+  assert.equal((await q('', { secret: S, jeton: A, d: 'x'.repeat(1.3e6), vie: 3600 }))[0], 413, 'trop gros'); for (let i = 0; i < 38; i++) await q('', { secret: S, jeton: String(i).padStart(43, '0'), d, vie: 3600 }); assert.equal((await q('', { secret: S, jeton: 'c'.repeat(43), d, vie: 3600 }))[0], 409, 'boîte pleine');
+  await q('/retire', { secret: S, jeton: B }); l = (await q(`/${r1.id}`))[1].l; assert.equal(l.length, 39); assert.ok(!l.some((x) => x.d[0] === 'y'), 'message retiré');
+  const o = objet(r1.id), vrai = Date.now; assert.ok(o.s.reveil > vrai()); Date.now = () => vrai() + 2 * 36e5; assert.deepEqual((await q(`/${r1.id}`))[1].l, [], 'terminé : plus lu'); await o.b.alarm(); assert.equal(o.b.lis(0).length, 0, 'terminé : effacé'); Date.now = vrai;
+  await q('', { secret: S, jeton: A, d, vie: 3600 }); await q('/vide', { secret: S }); assert.equal(o.b.lis(0).length, 0); assert.equal(o.s.reveil, null); refuse = true; assert.equal((await q(`/${r1.id}`))[0], 429); refuse = false;
+  // le suivi d'un proche passe par la même boîte, avec la même réponse qu'avant
+  const suit = async (quoi, x) => { const r = await worker.fetch(new Request(`https://x/suivi${quoi}`, x ? { method: 'POST', body: JSON.stringify(x) } : {}), env); return [r.status, await r.json()]; }, [, v] = await suit('', { jeton: A, d }); assert.equal(v.ok, true);
+  assert.deepEqual(await suit(`/${v.id}`), [200, { d }]); assert.deepEqual((await q(`/${v.id}`))[1].l, [], 'un suivi ne se lit pas comme une boîte'); await suit('/stop', { jeton: A }); assert.equal((await suit(`/${v.id}`))[0], 404);
+}
+// alerte « volable » : heures bonnes, minimums, donnée absente ou vieille, un seul message par changement
+{
+  const { lireAlerte, bonne, cherche, texte } = await import('./volable.js'), H = 36e5, T0 = Date.UTC(2026, 11, 28), now = T0 + 6 * H, M = { ceil: null, vis: null, wind: null };
+  const p = (o = {}, n = 72) => ({ g: new Date(now - H).toISOString(), s: '2026-12-28T00:00', ...Object.fromEntries(Object.entries({ vis: 200, bas: 10, base: 40, raf: 10, vent: 5, pluie: 0, code: 1, ...o }).map(([k, v]) => [k, Array.isArray(v) ? v : Array(n).fill(v)])) });
+  for (const [o, m, r] of [[{}, {}, true], [{ vis: 70 }, {}, false], [{ vis: 90 }, { vis: 10 }, false], [{ bas: 60, base: 15 }, {}, false], [{ bas: 60, base: 25 }, {}, true], [{ bas: 60, base: 25 }, { ceil: 3000 }, false], [{ bas: 60, base: null }, {}, null], [{ vis: null }, {}, null], [{ vis: null, raf: 30 }, {}, false], [{ raf: 20 }, { wind: 15 }, false], [{ pluie: 1.2 }, {}, false], [{ code: 95 }, {}, false], [{ bas: null }, {}, null]]) assert.equal(bonne(p(o), 0, { ...M, ...m }), r, JSON.stringify([o, m]));
+  const v = lireAlerte({ ids: ['LFBP', 'LFBZ'], de: T0 + 9 * H, a: T0 + 18 * H, duree: 3, mins: { ceil: '1500', vis: '' } }, now); assert.deepEqual(v.mins, { ceil: 1500, vis: null, wind: null });
+  for (const x of [{ ids: ['LEBL'] }, { ids: [] }, { ids: ['LFBP', 'LFBZ', 'LFBT', 'LFBO'] }, { a: now - 1 }, { a: T0 + 400 * H }, { duree: 0 }, { duree: 12 }, { de: 'x' }]) assert.equal(lireAlerte({ ...v, ...x }, now), null, JSON.stringify(x));
+  const vis = Array(72).fill(200); vis[13] = 30; assert.deepEqual(cherche(v, { LFBP: p(), LFBZ: p({ vis }) }, now), { etat: 'oui', de: T0 + 9 * H, a: T0 + 13 * H }, 'plus longue suite aux deux terrains'); assert.equal(cherche({ ...v, duree: 5 }, { LFBP: p(), LFBZ: p({ vis }) }, now).etat, 'non');
+  assert.equal(cherche(v, { LFBP: p() }, now).etat, 'attente', 'terrain sans prévision : jamais favorable'); assert.equal(cherche(v, { LFBP: p(), LFBZ: p({}, 8) }, now).etat, 'attente', 'jour pas encore prévu'); assert.equal(cherche(v, { LFBP: p(), LFBZ: { ...p(), g: new Date(now - 13 * H).toISOString() } }, now).etat, 'attente', 'prévision trop vieille');
+  assert.match(texte(v, { etat: 'oui', de: T0 + 9 * H, a: T0 + 13 * H }), /favorable lundi 28 décembre, de 10 h à 14 h/); assert.equal(texte({ ...v, etat: 'oui' }, { etat: 'attente' }), ''); assert.match(texte({ ...v, etat: 'oui' }, { etat: 'non' }), /n'est plus favorable/);
+  const K = new Map(), env = { VEILLE: { get: async (k) => (K.has(k) ? JSON.parse(K.get(k)) : null), put: async (k, x) => { K.set(k, x); }, delete: async (k) => { K.delete(k); }, list: async ({ prefix }) => ({ keys: [...K.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })) }) } }, vrai = globalThis.fetch, ep = 'https://web.push.apple.com/abc', { passageAlertes } = await import('./veille.js');
+  let bon = true, push = 0; const t1 = Date.now(), jour = Math.ceil(t1 / H) * H, q = async (quoi, o) => { const r = await worker.fetch(new Request(`https://x/veille${quoi}`, { method: 'POST', body: JSON.stringify(o) }), env); return [r.status, await r.json()]; };
+  globalThis.fetch = async (u) => { if (String(u).startsWith(ep)) { push++; return new Response(null, { status: 201 }); } return Response.json({ ...p({ vis: bon ? 200 : 20 }), g: new Date().toISOString(), s: new Date(jour).toISOString().slice(0, 16) }); };
+  const al = { endpoint: ep, ids: ['LFBP'], de: jour + H, a: jour + 9 * H, duree: 3, mins: {} }; assert.equal((await q('/volable', { ...al, endpoint: 'https://exemple.fr/' }))[0], 400); assert.equal((await q('/volable', al))[0], 200);
+  await passageAlertes(env, 'https://s'); await passageAlertes(env, 'https://s'); assert.equal(push, 1, 'un seul message'); assert.match((await q('/lire', al))[1].texte, /favorable/); bon = false; await passageAlertes(env, 'https://s'); assert.equal(push, 2); assert.match((await q('/lire', al))[1].texte, /n'est plus/);
+  await q('/volable/stop', al); assert.equal([...K.keys()].filter((k) => k.startsWith('w:')).length, 0); globalThis.fetch = vrai;
+}
+{   // trafic autour d'un terrain et pannes signalées
+  const { trie } = await import('./trafic.js'), { panne } = await import('./panne.js'), vrai = globalThis.fetch, ac = [{ r: 'F-TEST', t: 'DR40', alt_baro: 2500, gs: 100, track: 90, lat: 43.4, lon: -.4, seen_pos: 3 }, { alt_baro: 'ground', lat: 43.38, lon: -.42 }, { alt_baro: 35000, lat: 43.3, lon: -.6 }, { alt_baro: 900, lat: 43.3 }, { alt_baro: 900, lat: 43.3, lon: -.4, seen_pos: 90 }];
+  const v = trie({ ac }); assert.equal(v.l.length, 2); assert.equal(v.haut, 1); assert.equal(v.l[1].sol, true); assert.equal(v.l[1].alt, null); assert.throws(() => trie({}));
+  let n = 0; globalThis.fetch = async () => { n++; return Response.json({ ac }); }; const q = async (u) => { const r = await worker.fetch(new Request(`https://x/trafic${u}`), {}); return [r.status, await r.json()]; };
+  assert.equal((await q('?la=43.38&lo=-0.42'))[1].l.length, 2); await q('?la=43.38&lo=-0.42'); assert.equal(n, 1, 'une seule demande à la source en 10 s'); assert.equal((await q('?la=10&lo=0'))[0], 400); assert.equal((await q(''))[0], 400);
+  globalThis.fetch = async () => new Response('', { status: 500 }); assert.equal((await q('?la=44.38&lo=-0.42'))[0], 502, 'source en panne : dit, jamais « aucun avion »'); globalThis.fetch = vrai;
+  const M = new Map(), env = { BOITE: { idFromName: (x) => x, get: () => ({ fetch: async (u, i) => { if (!i) return Response.json({ l: [...M.values()], t: 1 }); const o = JSON.parse(i.body); if (o.quoi === 'retire') M.delete(o.a); else M.set(o.a, { a: o.a, d: o.d, t: M.size + 1 }); return Response.json({ ok: true }); } }) } };
+  const p = (o) => panne(new Request('https://x/panne', o ? { method: 'POST', body: JSON.stringify(o) } : {}), env, {}); assert.equal((await p({ m: '' })).status, 400); await p({ m: 'a <b>', f: 'x.js:1', v: '115', n: 'Mac' }); await p({ m: 'a <b>', f: 'x.js:1', v: '115', n: 'Mac' });
+  const l = (await (await p()).json()).l; assert.equal(l.length, 1); assert.equal(l[0].x, 2); assert.ok(!/[<>]/.test(l[0].m) && !('a' in l[0])); for (let i = 0; i < 50; i++) await p({ m: `panne ${i}`, f: 'y', v: '1', n: 'z' }); assert.equal(M.size, 38, 'liste bornée'); assert.equal((await panne(new Request('https://x/panne'), {}, {})).status, 503);
 }
 console.log('OK : connecteur (protocole MCP, 6 outils, /explain et relais /metar) vérifié sur les données d\'exemple.');

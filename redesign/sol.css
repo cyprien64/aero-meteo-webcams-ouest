@@ -1,0 +1,4 @@
+/* « Test au sol » (redesign/sol.js). */
+.s-l { list-style: none; margin: 10px 0 !important; padding: 0; } .s-l > li { display: flex; gap: 12px; padding: 10px 0; } .s-l > li + li { border-top: 1px solid color-mix(in srgb, var(--aww-texte) 12%, transparent); }
+.s-l > li > span { min-width: 0; } .s-l > li > i { flex: none; width: 20px; text-align: center; font: 700 16px/1.45 var(--aww-ff); color: var(--aww-attention); } .s-l > li[data-ok="1"] > i { color: var(--aww-ok-texte); } .s-l > li[data-ok="2"] > i { color: var(--aww-stop); }
+.s-l .d-act { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }

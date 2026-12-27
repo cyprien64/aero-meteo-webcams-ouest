@@ -24,6 +24,9 @@
     return { rise: toD(Jt - w / 360), set: toD(Jt + w / 360) };
   }
   A.sunTimes = sunTimes;
+  // atterrissages de nuit précédés d'un décollage de nuit, notés au carnet (nu), dans les 90 jours avant t ; null : aucun noté, mais des vols récents ne disent pas s'ils étaient de nuit
+  A.nuit90 = (log, t) => { const L = log.filter((e) => +t - Date.parse(e.d) <= 90 * 864e5 && Date.parse(e.d) <= +t), n = L.reduce((s, e) => s + (+e.nu || 0), 0); return n || (L.some((e) => +e.n > 0 && e.nu == null) ? null : 0); };
+  console.assert((() => { const t = Date.UTC(2026, 11, 27), f = (...l) => A.nuit90(l, t); return f() === 0 && f({ d: '2026-12-01', n: 3 }) === null && f({ d: '2026-12-01', n: 3, nu: 0 }) === 0 && f({ d: '2026-12-01', n: 3 }, { d: '2026-12-02', n: 1, nu: 1 }) === 1 && f({ d: '2026-08-01', n: 3, nu: 3 }) === 0; })(), 'nuit90');
   console.assert((() => { const s = sunTimes(new Date(Date.UTC(2026, 5, 21)), 43.38, -0.42); return s && s.rise.getUTCHours() === 4 && s.set.getUTCHours() === 19; })(), 'sunTimes Pau 21 juin');
 
   // ================================================================ préparation de vol chargée seulement quand on s'en sert
@@ -416,12 +419,11 @@
   const GUIDE = guideUrl(A.IS_EXT, location.protocol, (window.AWW_CONFIG || {}).liveUrl);
   const guideLink = (txt, cls = '') => `<a${cls ? ` class="${cls}"` : ''} href="${esc(GUIDE)}" target="_blank" rel="noopener">${txt}</a>`;
   // visite courte (3 étapes) : l'essentiel d'abord, le reste est dans l'aide (bouton ?)
-  const NEUF = document.documentElement.dataset.skin === 'redesign';   // la barre des sections n'existe que dans l'ancien graphisme
   const STEPS = [
     ['#hello', 'Bienvenue', 'Carte de préparation des vols pour toute la France métropolitaine : webcams, METAR / TAF en direct, NOTAM, vigilance, espaces aériens, briefing PDF et log de nav. <b>C\'est un outil d\'aide</b> : il ne remplace pas la préparation réglementaire sur SOFIA-Briefing, le site du SIA et aviation.meteo.fr.'],
-    [NEUF ? '#aww-nav [data-rub=preparer]' : '#btn-prep', 'Préparer un vol', 'Départ, arrivée, avion : la route est calculée avec le vent, le relief, les zones, les NOTAM et la nuit. Tu obtiens un briefing PDF, le log de nav Excel du club et l\'envoi de la route vers ton appli de vol. Le bouton 📍 permet de choisir les terrains sur la carte.'],
-    NEUF ? ['#aww-nav', 'Les rubriques', '<b>Carte</b> : les couches et tes terrains. <b>Météo</b> : terrains, webcams, radar et comparaison. <b>Préparer</b> : la préparation du vol. <b>Moi</b> : préparations, profil, minimums, avions et carnet. <b>Aide</b> : état des données, guide et liens utiles.'] : ['#topbar', 'La barre des sections', '<b>Couches</b> : la carte. <b>Terrains</b> : la météo de tes terrains. <b>Pistes</b> : le vent sur chaque piste. <b>Profil</b> : la coupe verticale de ta route. <b>Préparer</b> : la préparation du vol. <b>Historique</b> : tes briefings. <b>Données</b> : la fraîcheur des données. Sur téléphone, fais défiler la barre du doigt.'],
-    ['#map', 'Sur la carte', '<b>Clic</b> sur un point : sa fiche (METAR, webcams, NOTAM, carburant…). <b>Clic droit</b> (ou appui long) : les espaces aériens au-dessus et leurs règles. Les <b>pastilles numérotées</b> regroupent des points : clique ou zoome. <b>Météo / Navigation / Tout</b> changent l\'affichage, la recherche trouve un terrain (LFCP) ou une ville. Un souci ? <b>Signaler un problème</b> prépare le journal ; ' + (NEUF ? 'la rubrique <b>Aide</b>' : 'le bouton <b>?</b>') + ' relance cette visite. Chaque fonction est expliquée pas à pas, avec des images, dans le ' + guideLink('<b>guide d\'utilisation</b>') + '.'],
+    ['#aww-nav [data-rub=preparer]', 'Préparer un vol', 'Départ, arrivée, avion : la route est calculée avec le vent, le relief, les zones, les NOTAM et la nuit. Tu obtiens un briefing PDF, le log de nav Excel du club et l\'envoi de la route vers ton appli de vol. Le bouton 📍 permet de choisir les terrains sur la carte.'],
+    ['#aww-nav', 'Les rubriques', '<b>Carte</b> : les couches et tes terrains. <b>Météo</b> : terrains, webcams, radar et comparaison. <b>Préparer</b> : la préparation du vol. <b>Moi</b> : préparations, profil, minimums, avions et carnet. <b>Aide</b> : état des données, guide et liens utiles.'],
+    ['#map', 'Sur la carte', '<b>Clic</b> sur un point : sa fiche (METAR, webcams, NOTAM, carburant…). <b>Clic droit</b> (ou appui long) : les espaces aériens au-dessus et leurs règles. Les <b>pastilles numérotées</b> regroupent des points : clique ou zoome. <b>Météo / Navigation / Tout</b> changent l\'affichage, la recherche trouve un terrain (LFCP) ou une ville. Un souci ? <b>Signaler un problème</b> prépare le journal ; ' + 'la rubrique <b>Aide</b>' + ' relance cette visite. Chaque fonction est expliquée pas à pas, avec des images, dans le ' + guideLink('<b>guide d\'utilisation</b>') + '.'],
   ];
   let tourI = -1;
   function tourShow() {
@@ -434,14 +436,14 @@
     if (!hl) { hl = document.createElement('div'); hl.id = 'tour-hl'; document.body.appendChild(hl); }
     if (!bub) { bub = document.createElement('div'); bub.id = 'tour-bub'; document.body.appendChild(bub); }
     let r = el.getBoundingClientRect();
-    if (sel === '#map') { const p = $('#panel').getBoundingClientRect(), tel = NEUF && innerWidth - p.right < 220;   // téléphone : le panneau prend toute la largeur, la carte est au-dessus
+    if (sel === '#map') { const p = $('#panel').getBoundingClientRect(), tel = innerWidth - p.right < 220;   // téléphone : le panneau prend toute la largeur, la carte est au-dessus
       r = tel ? { left: 12, top: 70, width: innerWidth - 24, height: Math.max(160, p.top - 80) } : { left: p.right + 20, top: 70, width: Math.max(200, innerWidth - p.right - 60), height: Math.max(160, innerHeight - 140) }; r.right = r.left + r.width; r.bottom = r.top + r.height; }
     Object.assign(hl.style, { left: r.left - 5 + 'px', top: r.top - 5 + 'px', width: r.width + 10 + 'px', height: r.height + 10 + 'px' });
     bub.innerHTML = `<b class="t">${title}</b>${txt}<div class="act"><span style="color:#789">${tourI + 1} / ${STEPS.length}</span><span><button class="sk">${tourI === STEPS.length - 1 ? 'Fermer' : 'Passer'}</button> ${tourI < STEPS.length - 1 ? '<button class="nx">Suivant →</button>' : ''}</span></div>`;
     const bw = bub.offsetWidth, bh = bub.offsetHeight;
     let left = r.right + 14, top = r.top;
     if (left + bw > innerWidth - 8) { left = Math.max(8, Math.min(innerWidth - bw - 8, r.left)); top = r.bottom + 12; }
-    if (sel === '#map') { left = NEUF ? Math.max(8, Math.min(innerWidth - bw - 8, r.left + 20)) : r.left + 20; top = r.top + 20; }
+    if (sel === '#map') { left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + 20)); top = r.top + 20; }
     if (top + bh > innerHeight - 8) top = Math.max(8, r.top - bh - 12);
     Object.assign(bub.style, { left: left + 'px', top: top + 'px' });
     bub.querySelector('.sk').onclick = () => { tourI = -1; tourShow(); };
@@ -454,7 +456,7 @@
   const icon = (sel) => { const i = $(sel + ' .ico'); return i ? `<span class="help-ico">${i.outerHTML}</span>` : ''; };
   // ---------- données du pilote (carnet de vol, profils, bras de levier, notes, taxes saisies) : seulement sur l'appareil.
   // Safari efface ce stockage après 7 jours sans visite (sauf site ajouté à l'écran d'accueil) : fichier de sauvegarde + stockage persistant.
-  const SKIP_BACKUP = /^aww\.(prep2\.snaps|omcount|prep2\.remindSeen)$/;   // reconstruit tout seul, inutile dans la sauvegarde
+  const SKIP_BACKUP = /^aww\.(prep2\.snaps|omcount|prep2\.remindSeen|liaison|camBeau|batterie)$/;   // propre à cet appareil, reconstruit tout seul, ou code qui ouvre mes données sur le serveur : hors de la sauvegarde
   const backupKeys = () => { const k = []; try { for (let i = 0; i < localStorage.length; i++) { const x = localStorage.key(i); if (/^aww\./.test(x) && !SKIP_BACKUP.test(x)) k.push(x); } } catch { /* stockage bloqué */ } return k; };
   window.AWW_backup = () => {
     try {
@@ -533,9 +535,16 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 114, items: [
-    'Nouveau graphisme à essayer, avec les mêmes calculs : ouvre le site avec « map.html?skin=redesign » à la fin de l\'adresse. Le lien « Revenir à l\'ancien graphisme », sur la carte, ramène l\'ancien.',
-    'Dans le nouveau graphisme : bouton « En vol » (position GPS, alertes d\'espace, carburant), « Prévenir un proche », « Répéter ce vol », bilan « Après le vol », 21 petits tutos avec vidéos et deux guides PDF dans « Aide ».',
+  const NEWS = { v: 115, items: [
+    'Un seul site, avec le nouveau graphisme et les mêmes calculs. L\'ancien est retiré : rien à régler, tes données sont gardées.',
+    'Vol de nuit : « Fiche nuit » dans le résultat (lune, horizon, nuages, terrains agréés). Pour emporter des passagers de nuit, un atterrissage de nuit dans les 90 jours est maintenant vérifié : note « Dont de nuit » dans ton carnet.',
+    '« Tester l\'appareil et la batterie » dans « Je pars » : GPS, son, voix, écran, notifications, copies sans réseau, et autonomie de la batterie comparée au temps de vol.',
+    'Avant de partir : avions reçus autour du terrain (pas un anticollision), et cartes VAC modifiées au dernier cycle, différences entourées.',
+    'En vol : alertes parlées à régler, terrains à portée de plané, mode urgence avec le message prêt à lire, et autonomie de la batterie.',
+    'Webcams : « Comparer » met l\'image d\'aujourd\'hui à côté de celle que tu as gardée un jour de beau temps, sur ton appareil.',
+    'En vol : écran rouge de nuit, et avions de ton groupe s\'ils partagent leur position. Ce n\'est pas un anticollision.',
+    'Entre pilotes, dans « Moi » : « Mon groupe » (observations), « Mes appareils » (les mêmes vols partout, chiffrés), relecture par un instructeur, « Préviens-moi quand c\'est volable », « Dis Siri ».',
+    '« En vol » (position GPS, alertes d\'espace, carburant), « Prévenir un proche », « Répéter ce vol », bilan « Après le vol », petits tutos en vidéo et deux guides PDF dans « Aide ».',
     'Préparation et « Où voler ? » : pour un passage entre 23 h 30 et minuit UTC, la prévision est maintenant celle de minuit. Avant, le vent en altitude pouvait être celui du début de la journée, et d\'autres prévisions manquaient.',
     'Éclairs et radar : l\'heure de l\'image est écrite sur la carte. Une image de plus de 30 minutes n\'est plus montrée : la carte écrit « non disponible, à vérifier ». Une carte vide ne veut pas dire « pas d\'orage ».',
     'Météo de route et « Où voler ? » : une prévision absente ou incomplète n\'est plus jamais « favorable ». Elle compte comme marginale, avec « non prévu, à vérifier ».',
@@ -634,7 +643,7 @@
       <div class="row"><button class="btn primary" id="news-help">Comment ça marche ?</button></div>`);
     $('#news-help').addEventListener('click', showHelp);
   }
-  window.AWW_aideKit = { guide: GUIDE, nouveautes: () => newsHtml(NEWS.items), points: showHelp, visite: startTour, etapes: STEPS.length, donnees: loadDash };   // écran Aide du nouveau graphisme (redesign/aide.js)
+  window.AWW_aideKit = { version: NEWS.v, guide: GUIDE, nouveautes: () => newsHtml(NEWS.items), points: showHelp, visite: startTour, etapes: STEPS.length, donnees: loadDash };   // écran Aide du nouveau graphisme (redesign/aide.js)
   const firstVisit = !A.store.get('tourDone', 0);
   if (firstVisit) A.store.set('newsSeen', NEWS.v);   // un nouveau venu a la visite guidée, pas les nouveautés
   if (location.hash.startsWith('#vol=')) { /* lien partagé : on ouvre la préparation, rien d'autre */ }

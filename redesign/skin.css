@@ -268,11 +268,7 @@ html[data-skin="redesign"] #aww-nav .aww-nav__item--principal .aww-ico { width: 
   html[data-skin="redesign"] #panel, html[data-skin="redesign"] #detail { top: 88px !important; max-height: calc(100% - 112px) !important; }
 }
 
-/* retour à l'ancien graphisme : lien discret sous le nom du site, dans l'en-tête du panneau */
-html[data-skin="redesign"] #skin-back { display: block; min-height: 24px; margin: 2px 0 0; padding: 4px 0; border: 0; background: none; color: inherit; cursor: pointer;
-  font: 600 12px/1.2 var(--aww-ff); text-decoration: underline; text-align: left; }
-@media (max-width: 700px) { html[data-skin="redesign"] #skin-back { min-height: 40px; } }   /* cible tactile du téléphone (Audit) */
-html[data-skin="redesign"] #skin-back:focus-visible, html[data-skin="redesign"] :is(.aww-rond, .aww-pastille, #aww-nav button, #aww-outils button):focus-visible { outline: 3px solid var(--aww-action); outline-offset: 2px; }
+html[data-skin="redesign"] :is(.aww-rond, .aww-pastille, #aww-nav button, #aww-outils button):focus-visible { outline: 3px solid var(--aww-action); outline-offset: 2px; }
 
 /* pastille d'état avec l'heure UTC : symbole + mot */
 html[data-skin="redesign"] #aww-etat { position: fixed; z-index: 1150; right: 12px; top: calc(12px + env(safe-area-inset-top, 0px)); display: inline-flex; align-items: center; gap: 6px;
@@ -599,7 +595,7 @@ html[data-skin="redesign"] .aww-preparer :is(.p-carte, #pf-more) .btn { min-heig
 /* terrains */
 html[data-skin="redesign"] .p-tete { display: flex; align-items: center; gap: 10px; } html[data-skin="redesign"] .aww-preparer .p-tete label { flex: none; display: flex; flex-direction: row; align-items: center; gap: 8px; }
 html[data-skin="redesign"] .aww-preparer .p-tete label input { width: 92px; font-weight: 700; } html[data-skin="redesign"] .p-nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-html[data-skin="redesign"] .p-cat { flex: none; } html[data-skin="redesign"] .aww-preparer .pick-btn { position: static !important; flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--aww-panneau-2); color: var(--aww-texte); }
+html[data-skin="redesign"] .p-cat { flex: 0 1 auto; min-width: 0; } html[data-skin="redesign"] .aww-preparer .pick-btn { position: static !important; flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--aww-panneau-2); color: var(--aww-texte); }
 html[data-skin="redesign"] .aww-preparer .pick-btn .aww-ico { width: 20px; height: 20px; } html[data-skin="redesign"] .p-info p { margin: 5px 0 0; font-size: 13px; line-height: 1.35; } html[data-skin="redesign"] .p-info p:nth-child(2) { color: var(--aww-texte-2); }
 html[data-skin="redesign"] .p-inconnu { box-shadow: inset 0 0 0 2px var(--aww-attention); }
 html[data-skin="redesign"] .p-dist { width: fit-content; max-width: 100%; box-sizing: border-box; margin: 0 auto !important; padding: 5px 14px; border-radius: 16px; background: var(--aww-panneau); font-size: 13px; } html[data-skin="redesign"] .p-dist b { font-size: 16px; }

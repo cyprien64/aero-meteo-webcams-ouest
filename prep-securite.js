@@ -204,6 +204,9 @@
   }
 
   // ---------- tronçons sans terrain à portée de plané : hauteur au-dessus du terrain - 500 ft, finesse de l'avion (relief entre les deux non compté)
+  // plané jusqu'à un terrain à d NM, arrivée 500 ft au-dessus de el : à portée depuis ft ? n : altitude qu'il faut
+  const planeVers = (ft, el, d, fin) => ({ ok: d <= Math.max(0, ft - el - 500) * fin / 6076, n: el + 500 + d * 6076 / fin });
+  console.assert(planeVers(2500, 500, 2.2, 9).ok && !planeVers(2500, 500, 2.3, 9).ok && Math.round(planeVers(0, 500, 9, 9).n) === 7076, 'planeVers');
   function glideGaps(b) {
     const fin = b.f.T.glide || 9, apts = (A.APTS || []).filter((a) => a.la != null), out = [];
     let cur = null;
@@ -212,7 +215,7 @@
       let best = null;
       for (const a of apts) {
         const d = distNm(x.p, [+a.la, +a.lo]); if (d > 40) continue;
-        const el = +a.elev || 0, ok = d <= Math.max(0, ft - el - 500) * fin / 6076, n = el + 500 + d * 6076 / fin;
+        const { ok, n } = planeVers(ft, +a.elev || 0, d, fin);
         if (!best || (ok && !best.ok) || (ok === best.ok && n < best.n)) best = { a, d, ok, n };
       }
       if (best && best.ok) { cur = null; continue; }
@@ -503,8 +506,8 @@
     return al;
   }
 
-  Object.assign(PV, {
-    airfieldPhoto, airQuality, borderAlerts, borderInfo, efatoPlan, firesNear, glideGaps, grametAt, icingAlerts, moreHtml, osmObstacles, paxBrief, PNP_CORE,
+  Object.assign(PV, { sunPos,
+    airfieldPhoto, airQuality, borderAlerts, borderInfo, efatoPlan, firesNear, glideGaps, grametAt, icingAlerts, moreHtml, osmObstacles, paxBrief, planeVers, PNP_CORE,
     rescueFields, routeCamsHtml, routeSamples, safetyAlerts, safetyHtml, sigmetAlerts, specialZones, vfrMinima, waterOf,
   });
 })();

@@ -4,8 +4,12 @@
 // Transport : HTTP « streamable » sans session (une requête POST JSON-RPC -> une réponse JSON). Lecture seule.
 // Outil d'aide : ne remplace pas SOFIA, le SIA, aviation.meteo.fr ni les VAC officielles.
 
-import { veille, passage } from './veille.js';
+import { veille, passage, passageAlertes } from './veille.js';
 import { suivi } from './suivi.js';
+import { trafic } from './trafic.js';
+import { panne } from './panne.js';
+import { Boite, boite } from './boite.js';
+export { Boite };
 
 const SITE = 'https://cyprien64.github.io/aero-meteo-webcams-ouest';
 const TTL = 5 * 60 * 1000;   // données gardées 5 min en mémoire (la collecte tourne toutes les 15 min)
@@ -182,7 +186,7 @@ export async function rpc(msg) {
 }
 
 // ---------- assistant IA gratuit (Cloudflare Workers AI) : POST /explain {"icao":"LFBP"} -> { text } ; GET /explain -> { ok: true } (sonde du site)
-export const AI_MODEL = '@cf/google/gemma-4-26b-a4b-it';   // catalogue Workers AI du 17/12/2026 (llama-3.1-8b retiré le 30/05/2026) ; s'il est retiré à son tour, le journal du Worker (wrangler tail) l'indique
+const AI_MODEL = '@cf/google/gemma-4-26b-a4b-it';   // catalogue Workers AI du 17/12/2026 (llama-3.1-8b retiré le 30/05/2026) ; s'il est retiré à son tour, le journal du Worker (wrangler tail) l'indique
 const AI_LIMIT = 20;   // questions par jour et par IP
 const aiCount = new Map();
 let aiDay = '';
@@ -248,7 +252,8 @@ async function explain(req, env, H) {
 // ---------- relais METAR / TAF du site : GET /metar?ids=LFBP,LFBZ -> { metar, taf, at } (textes bruts de MET Norway)
 // le navigateur n'appelle plus api.met.no : un seul client, identifié par son User-Agent (conditions de MET Norway), et des réponses gardées 5 min
 const METNO = 'https://api.met.no/weatherapi/tafmetar/1.0';
-export const METNO_UA = 'aero-meteo-webcams-ouest/1.0 https://github.com/cyprien64/aero-meteo-webcams-ouest';
+const METNO_UA = 'aero-meteo-webcams-ouest/1.0 https://github.com/cyprien64/aero-meteo-webcams-ouest';   // un texte exporté d'ici empêcherait le service de démarrer (Cloudflare n'accepte que des fonctions et des objets)
+export const metnoUa = () => METNO_UA;
 const MET_TTL = 5 * 60 * 1000, MET_MAX = 300;   // ~120 terrains envoyés par le site (décembre 2026)
 const MET_LIMIT = 60;   // appels à met.no par heure et par IP (les réponses gardées ne comptent pas) ; au-delà le site repasse en appel direct
 const metCount = new Map();
@@ -292,6 +297,9 @@ export default {
     if (new URL(req.url).pathname === '/explain') return explain(req, env, CORS);
     if (new URL(req.url).pathname === '/metar' && req.method === 'GET') return metarRelay(req, CORS);
     if (/^\/veille(\/|$)/.test(new URL(req.url).pathname)) return veille(req, env, CORS, SITE);
+    if (/^\/boite(\/|$)/.test(new URL(req.url).pathname)) return boite(req, env, CORS);
+    if (new URL(req.url).pathname === '/trafic') return trafic(req, env, CORS);
+    if (new URL(req.url).pathname === '/panne') return panne(req, env, CORS);
     if (/^\/suivi(\/|$)/.test(new URL(req.url).pathname)) return suivi(req, env, CORS);
     if (req.method === 'GET') return new Response('Connecteur MCP Aéro Météo : à ajouter dans Claude (Réglages > Connecteurs) avec cette adresse.', { status: 405, headers: { ...CORS, Allow: 'POST', 'Content-Type': 'text/plain; charset=utf-8' } });
     if (req.method !== 'POST') return new Response(null, { status: 405, headers: CORS });
@@ -303,5 +311,5 @@ export default {
     return Response.json(out, { headers: CORS });
   },
   // surveillance des vols (veille.js) : toutes les 30 min
-  async scheduled(ev, env) { if (env.VEILLE) await passage(env, SITE); },
+  async scheduled(ev, env) { if (!env.VEILLE) return; await passage(env, SITE); await passageAlertes(env, SITE); },
 };

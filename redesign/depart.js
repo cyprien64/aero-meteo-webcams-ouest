@@ -43,6 +43,8 @@
       carte: { n: U.filter((u) => mor.has(new URL(u, location.href).href)).length, tot: U.length }, vac, meteo: { ok: vu.every(Boolean), t: obs ? Math.min(obs, nt) : nt }, pdf };
   }
 
+  window.AWW_copies = async (trip) => lignes(await etatCopies(trip));   // redesign/sol.js
+
   const attends = (ok, ms) => new Promise((fin) => { const t0 = Date.now(), f = () => (ok() ? fin(true) : Date.now() - t0 > ms ? fin(false) : setTimeout(f, 250)); f(); });
   // recalcul avec les données du moment : le bouton « Mettre à jour » du résultat, sans rien de plus
   async function recalcule() {
@@ -58,7 +60,7 @@
     document.body.append(box);
     let minuteur = 0, dit = '';
     const ferme = () => { clearTimeout(minuteur); window.removeEventListener('keydown', touche, true); box.remove(); if (retour && retour.isConnected) retour.focus(); };
-    const touche = (e) => { if (e.key === 'Escape' && !$('dialog[open]')) { e.stopImmediatePropagation(); ferme(); } }; window.addEventListener('keydown', touche, true);   // avant la carte : Échap ferme cet écran, pas le résultat dessous
+    const touche = (e) => { if (e.key === 'Escape' && !$('dialog[open]') && !$('#aww-depart ~ .p-cadre')) { e.stopImmediatePropagation(); ferme(); } }; window.addEventListener('keydown', touche, true);   // avant la carte : Échap ferme cet écran, pas le résultat dessous
     const ligne = (ok, t, s, non) => `<li data-ok="${ok ? 1 : non ? 2 : 0}"><i aria-hidden="true">${ok ? '✓' : non ? '✕' : '!'}</i><span><b>${esc(t)}</b>${s ? ` ${esc(s)}` : ''}</span></li>`;
     const copies = async () => {
       const z = box.querySelector('.d-copies'); if (!z) return;
@@ -66,6 +68,11 @@
       z.innerHTML = `<h3>${n ? `Sans réseau : il manque ${pl(n, 'élément')}` : 'Prêt sans réseau'}</h3><ul>${L.map((x) => ligne(x.ok, x.nom, x.txt)).join('')}</ul>${dit ? `<p class="d-note" role="status">${esc(dit)}</p>` : ''}
         ${n ? `<div class="d-act">${L.some((x) => !x.ok && /carte|vac/.test(x.k)) ? '<button type="button" data-d="garder">Garder la carte et les VAC</button>' : ''}${L.some((x) => !x.ok && x.k === 'pdf') ? '<button type="button" data-d="pdf">Créer le briefing PDF</button>' : ''}</div>` : ''}`;
       clearTimeout(minuteur); if (n) minuteur = setTimeout(copies, 4000);   // la copie de la carte ou le PDF se terminent pendant que l'écran est ouvert
+    };
+    // observations du groupe sur les terrains du vol : affichées à part, jamais comptées dans l'avis
+    const vus = async (T) => {
+      const g = await K.ouvre('groupe', { discret: true, donne: true }); if (!g) return; const ids = new Set(T.flatMap((b) => [b.f.dep, b.f.arr, b.f.alt])), L = (await g.observations()).filter((o) => ids.has(o.id)), z = box.querySelector('.d-obs'); if (!z || !L.length) return;
+      z.innerHTML = `<h3>Vu par ton groupe</h3><ul>${L.map((o) => `<li><i aria-hidden="true">•</i><span><b>${esc(o.id)}</b> ${esc(g.phrase(o))}<br><small>${esc(o.nom)}, ${g.age(o.age)}</small></span></li>`).join('')}</ul><p class="d-note">Avis de pilotes, sans effet sur le résultat.</p>`; z.hidden = false;
     };
     const affiche = (echec) => {
       const T = window.AWW_LASTTRIP, et = (i) => (T.length > 1 ? `étape ${i + 1} : ` : ''), V = T.map(PV.verdict), rouges = V.flatMap((v, i) => v.all.slice(0, v.red).map((x) => et(i) + x)), prud = V.flatMap((v, i) => v.all.slice(v.red).map((x) => et(i) + x));
@@ -78,10 +85,14 @@
         ${neuf.length || autres.length ? `<section><h3>Depuis ta préparation du ${esc(depuis.toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</h3>${ul(neuf)}${autres.length ? `<details><summary>${pl(autres.length, 'autre changement').replace(/autre (changements)/, 'autres $1')}</summary><ul>${autres.map((x) => ligne(true, x)).join('')}</ul></details>` : ''}</section>`
           : `<section><h3>Changements</h3><p>${depuis ? `Aucun depuis ta préparation du ${esc(depuis.toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))} (NOTAM, TAF, vent, zones).` : 'Pas de préparation de plus de 45 min pour ce vol : rien à comparer.'}</p></section>`}
         ${manque.length ? `<section><h3>Données à vérifier</h3>${ul(manque)}</section>` : ''}${sans.length ? `<p class="d-note">Non publiés pour ces terrains : ${esc(sans.join(', '))}.</p>` : ''}
+        <section class="d-obs" hidden></section>
+        <section><h3>Autour du terrain</h3><div class="d-act"><button type="button" data-d="trafic">Avions autour du terrain</button><button type="button" data-d="airac">VAC modifiées à ce cycle</button></div></section>
+        <section><h3>Toi et ton appareil</h3><div class="d-act"><button type="button" data-d="forme">Suis-je en forme ?</button><button type="button" data-d="sol">Tester l'appareil et la batterie</button></div></section>
         <section class="d-copies"><h3>Sans réseau</h3><p>Contrôle des copies…</p></section>
         <p class="d-note">Synthèse automatique : la décision reste celle du pilote. Écoute l'ATIS et relis les NOTAM du jour sur SOFIA.</p>
         <footer><button type="button" data-d="refaire">Recalculer</button><button type="button" data-d="vol" class="d-fort">Passer en vol</button></footer></div>`;
       box.querySelector('[data-d="fermer"]').focus();
+      vus(T).catch((e) => console.warn('groupe', e.message));
       copies().catch((e) => { console.warn('copies', e); const z = box.querySelector('.d-copies'); if (z) z.innerHTML = '<h3>Sans réseau</h3><p>Contrôle impossible sur ce navigateur : à vérifier toi-même en mode avion.</p>'; });
     };
     const lance = async () => {
@@ -92,6 +103,9 @@
       const d = (e.target.closest('[data-d]') || { dataset: {} }).dataset.d, T = window.AWW_LASTTRIP;
       if (d === 'fermer') ferme(); else if (d === 'refaire') lance();
       else if (d === 'pdf') { const b = $('#pf-pdf'); if (b) b.click(); }
+      else if (d === 'forme' || d === 'sol') K.ouvre(d);
+      else if (d === 'trafic') K.ouvre('trafic', [...new Set(T.flatMap((b) => [b.f.dep, b.f.arr]))]);
+      else if (d === 'airac') K.ouvre('airac', [...new Set(T.flatMap((b) => [b.f.dep, b.f.arr, b.f.alt]).filter(Boolean))]);
       else if (d === 'vol') { ferme(); PV.flightMode(T); }
       else if (d === 'garder') { e.target.closest('button').disabled = true; await Promise.all([PV.saveOfflineMap(T[0], '-0', (t) => { dit = t; }), PV.saveVac(T)]); copies().catch(() => {}); }
     });

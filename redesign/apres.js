@@ -145,6 +145,7 @@
           <label>Pilote <input name="nom" maxlength="60" required autocomplete="name"></label>
           <label>Date locale <input name="d" type="date" required></label>
           <label>Atterrissages <input name="n" type="number" min="0" max="99" step="1" required></label>
+          <label>Dont de nuit (décollage aussi) <input name="nu" type="number" min="0" max="99" step="1" required></label>
           <label class="ap-check"><input name="i" type="checkbox"> avec instructeur</label>
           <button type="submit" class="i-btn i-pri">Valider l’ajout au carnet</button>
           <button type="button" class="i-btn" data-a="annuler">Annuler</button>
@@ -224,6 +225,7 @@
       const P = A.store.get('prep2.pilots', {}), forme = A.store.get('prep2.form', {});
       return forme.pil && Object.hasOwn(P, forme.pil) ? forme.pil : Object.keys(P)[0] || forme.pil || '';
     };
+    const deNuit = (t) => { const p = calc.pts.find((x) => x.t >= t), s = p && A.sunTimes(new Date(t), p.la, p.lo); return !!s && (t > +s.set + 18e5 || t < +s.rise - 18e5); };
     const dateInitiale = dateLocale(calc.dep ?? calc.pts[0]?.t ?? Date.now());
     racine.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-a]'); if (!b) return;
@@ -231,7 +233,7 @@
         if (enregistre && enregistre.log) { statut('Ce vol a déjà été ajouté au carnet.'); return; }
         if (!window.AWW_PILOTE || typeof window.AWW_PILOTE.addLog !== 'function') { statut('Le carnet n’est pas chargé. Réessaie après l’ouverture de la préparation.'); return; }
         const f = $('.ap-form', racine); f.hidden = false;
-        f.elements.nom.value = piloteInitial(); f.elements.d.value = dateInitiale; f.elements.n.value = String(calc.landings.length); f.elements.i.checked = false; f.elements.nom.focus();
+        f.elements.nom.value = piloteInitial(); f.elements.d.value = dateInitiale; f.elements.n.value = String(calc.landings.length); f.elements.nu.value = String(calc.trips.filter((x) => deNuit(x.dep) && x.arr != null && deNuit(x.arr)).length); f.elements.i.checked = false; f.elements.nom.focus();
       } else if (b.dataset.a === 'annuler') $('.ap-form', racine).hidden = true;
       else if (b.dataset.a === 'gpx') exporte();
       else if (b.dataset.a === 'partager') await partage();
@@ -240,11 +242,11 @@
     racine.addEventListener('submit', (e) => {
       if (!e.target.matches('.ap-form')) return;
       e.preventDefault();
-      const f = e.target, nom = f.elements.nom.value.trim(), d = f.elements.d.value, n = Number(f.elements.n.value);
-      if (!nom || !/^\d{4}-\d\d-\d\d$/.test(d) || !Number.isInteger(n) || n < 0 || n > 99) { statut('Vérifie le nom, la date et le nombre d’atterrissages.'); return; }
+      const f = e.target, nom = f.elements.nom.value.trim(), d = f.elements.d.value, n = Number(f.elements.n.value), nu = Number(f.elements.nu.value);
+      if (!nom || !/^\d{4}-\d\d-\d\d$/.test(d) || !Number.isInteger(n) || n < 0 || n > 99 || !Number.isInteger(nu) || nu < 0 || nu > n) { statut('Vérifie le nom, la date et le nombre d’atterrissages.'); return; }
       try {
         const avant = A.store.get('prep2.pilots', {}), nb = (avant[nom] && Array.isArray(avant[nom].log) ? avant[nom].log.length : 0);
-        window.AWW_PILOTE.addLog(nom, { d, n, i: f.elements.i.checked, reg: String((route[0] && (route[0].reg || route[0].f && route[0].f.ac && route[0].f.ac.reg)) || A.store.get('prep2.form', {}).reg || ''), r: route.length ? [route[0].dep, ...route.map((x) => x.arr)].filter(Boolean).join('-') : '' });
+        window.AWW_PILOTE.addLog(nom, { d, n, nu, i: f.elements.i.checked, reg: String((route[0] && (route[0].reg || route[0].f && route[0].f.ac && route[0].f.ac.reg)) || A.store.get('prep2.form', {}).reg || ''), r: route.length ? [route[0].dep, ...route.map((x) => x.arr)].filter(Boolean).join('-') : '' });
         const apres = A.store.get('prep2.pilots', {}), ajoute = apres[nom] && Array.isArray(apres[nom].log) && (apres[nom].log.length > nb || nb >= 300);   // le carnet garde 300 lignes : plein, sa longueur ne change plus
         if (!ajoute) throw new Error('Le carnet n’a pas pu être enregistré. Vérifie l’espace libre sur cet appareil.');
         vols = lireVols().map((x) => x && x.id === id ? { ...x, log: true } : x);

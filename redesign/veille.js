@@ -1,5 +1,6 @@
 /* « Me prévenir, même site fermé » (nouveau graphisme) : inscrit le vol au serveur gratuit du site (connector/veille.js), qui compare TAF et NOTAM toutes les 30 min.
-   Lu au premier appui (redesign/resultat.js). Envoyé : adresse de notification du téléphone, heure de départ, codes des terrains. Rien d'autre. */
+   Lu au premier appui (redesign/resultat.js). Aussi METAR sous les minimums, SIGMET près de la route et point du matin (réglages : redesign/alertes.js).
+   Envoyé : adresse de notification du téléphone, heure de départ, codes et positions des terrains, minimums, réglages. Rien d'autre. */
 (function () {
   const A = window.AWW, PV = A && A.prep; if (!PV) return;
   const URL_V = 'https://aero-meteo-mcp.aero-meteo-ouest.workers.dev/veille', ios = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -22,8 +23,10 @@
     const pm = (await navigator.serviceWorker.ready).pushManager, vieux = await pm.getSubscription(), k = vieux && vieux.options && vieux.options.applicationServerKey; if (k && String(new Uint8Array(k)) === String(octets(c.cle))) return { endpoint: vieux.endpoint, pas: c.pas };
     if (vieux) await vieux.unsubscribe(); const s = await pm.subscribe({ userVisibleOnly: true, applicationServerKey: octets(c.cle) }); return { endpoint: s.endpoint, pas: c.pas };
   }
-  const alertes = () => PV.store && A.store.get('volable', []).some((x) => x.a > Date.now());
-  window.AWW_push = { poste, inscrit, empeche: (dep) => empeche({ push: pousse(), ios, installe: installe(), refuse: pousse() && Notification.permission === 'denied', dep }) };
+  const alertes = () => PV.store && (A.store.get('volable', []).some((x) => x.a > Date.now()) || A.store.get('pannesPush', false));   // la même inscription sert à d'autres alertes : ne pas la retirer
+  const demande = (endpoint, dep, ids) => { const m = A.store.get('minima', {}), g = A.store.get('alertes', {}), P = ids.map((i) => A.aptByIcao[i]); return { endpoint, dep: new Date(dep).toISOString(), ids, avance: g.avance || 6, matin: g.matin ?? null, mins: { ceil: m.ceil, vis: m.vis, wind: m.wind }, ...(P.every(Boolean) ? { pts: P.map((a) => [+a.la, +a.lo]) } : {}) }; };
+  const reinscrit = async ({ dep, ids }) => { const s = await inscrit(); return poste('', demande(s.endpoint, dep, ids)); };
+  window.AWW_push = { poste, inscrit, reinscrit, empeche: (dep) => empeche({ push: pousse(), ios, installe: installe(), refuse: pousse() && Notification.permission === 'denied', dep }) };
 
   window.AWW_veille = async (bouton, dit) => {
     const T = window.AWW_LASTTRIP, dep = T[0].depT, k = PV.store.get('veille', null); bouton.disabled = true;
@@ -36,9 +39,9 @@
       const non = empeche({ push, ios, installe: installe(), refuse: push && Notification.permission === 'denied', dep: +dep }); if (non) { dit(non); return; }
       if (await Notification.requestPermission() !== 'granted') { dit('Sans ton autorisation, aucune notification ne peut arriver.'); return; }   // avant tout appel réseau : Safari l'exige juste après l'appui
       const s = await inscrit(), ids = [...new Set(T.flatMap((b) => [b.f.dep, b.f.arr, b.f.alt]).filter(Boolean))];
-      const { sans = [] } = await poste('', { endpoint: s.endpoint, dep: dep.toISOString(), ids });
+      const { sans = [] } = await poste('', demande(s.endpoint, +dep, ids));
       PV.store.set('veille', { dep: +dep, ids }); bouton.textContent = 'Arrêter la surveillance';
-      dit(`${ids.join(', ')} surveillés jusqu'au départ, toutes les ${s.pas || 30} min : NOTAM nouveaux, et TAF nouveaux dans les 12 h avant. ${sans.length ? `NOTAM de ${sans.join(', ')} non surveillés, car non collectés : lis-les sur SOFIA-Briefing. ` : ''}Un seul vol à la fois. Sans notification, vérifie quand même avec « Je pars ».`);
+      dit(`${ids.join(', ')} surveillés jusqu'au départ, toutes les ${s.pas || 30} min : NOTAM nouveaux, TAF nouveaux dans les 12 h avant, METAR sous tes minimums et SIGMET près de la route dans les ${A.store.get('alertes', {}).avance || 6} h avant. ${sans.length ? `NOTAM de ${sans.join(', ')} non surveillés, car non collectés : lis-les sur SOFIA-Briefing. ` : ''}Un seul vol à la fois. Sans notification, vérifie quand même avec « Je pars ».`);
     } catch (e) { console.warn('veille', e); dit(`Surveillance impossible : ${e.message}.`); } finally { bouton.disabled = false; }
   };
 })();

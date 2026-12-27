@@ -159,5 +159,17 @@
     }).catch((e) => { console.error('fiche', e); N.push(ligne(1, 'Fermetures et horaires non vérifiés :', 'voir les NOTAM et la VAC.')); ecrire(); });
   };
 
+  // « Avions reçus » (redesign/trafic.js) : autour du centre de la carte, à partir du zoom 8 ; coupé pendant le vol, qui a sa propre pastille
+  const cT = $('input[data-layer="trafic"]'), dT = $('#trafic-dit'), DIT0 = dT && dT.textContent; let tra = null, traM = 0;
+  const calqueTrafic = async () => {
+    const voulu = () => cT.checked && !document.body.classList.contains('aww-envol');
+    if (!voulu()) { if (tra) tra.fin(); tra = null; dT.textContent = DIT0; return; }
+    if (tra) return;
+    try { if (!window.AWW_avions) await window.AWW_kit.lire('script', 'src', 'redesign/trafic.js'); } catch (e) { console.error('trafic', e); dT.textContent = 'non chargé : vérifie le réseau'; return; }
+    if (tra || !voulu()) return;
+    tra = window.AWW_avions({ map, ou: () => { const c = map.getCenter(); return map.getZoom() >= 8 ? [c.lat, c.lng] : null; }, dit: (n, t, s) => { dT.textContent = map.getZoom() < 8 ? 'zoome pour les voir' : `${t}${s ? ` (${s})` : ''}, à 25 NM du centre, pas un anticollision`; } });
+  };
+  if (cT) { cT.addEventListener('change', calqueTrafic); document.addEventListener('aww-envol', calqueTrafic); map.on('moveend', () => { clearTimeout(traM); if (tra) traM = setTimeout(() => tra && tra.lis(), 1500); }); calqueTrafic(); }
+
   toutes();
 })();

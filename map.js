@@ -303,7 +303,7 @@
   const sub = () => L.featureGroup.subGroup(ptsCluster);
   const layers = {
     metar: L.layerGroup(), apt: sub(), camAero: sub(), cam: sub(),
-    obs: sub(), wind: sub(), radar: L.layerGroup(), vig: L.layerGroup(), foudre: L.layerGroup(),
+    obs: sub(), wind: sub(), radar: L.layerGroup(), vig: L.layerGroup(), foudre: L.layerGroup(), trafic: L.layerGroup(),
     notam: L.layerGroup(), supaip: sub(),
     asp: L.layerGroup(), siv: L.layerGroup(), zones: L.layerGroup(), rtba: L.layerGroup(), vfr: L.layerGroup(),
   };

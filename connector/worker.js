@@ -4,7 +4,7 @@
 // Transport : HTTP « streamable » sans session (une requête POST JSON-RPC -> une réponse JSON). Lecture seule.
 // Outil d'aide : ne remplace pas SOFIA, le SIA, aviation.meteo.fr ni les VAC officielles.
 
-import { veille, passage, passageAlertes } from './veille.js';
+import { veille, passage, passageAlertes, passagePannes } from './veille.js';
 import { suivi } from './suivi.js';
 import { trafic } from './trafic.js';
 import { panne } from './panne.js';
@@ -311,5 +311,5 @@ export default {
     return Response.json(out, { headers: CORS });
   },
   // surveillance des vols (veille.js) : toutes les 30 min
-  async scheduled(ev, env) { if (!env.VEILLE) return; await passage(env, SITE); await passageAlertes(env, SITE); },
+  async scheduled(ev, env) { if (!env.VEILLE) return; await passage(env, SITE); await passageAlertes(env, SITE); await passagePannes(env, SITE); },
 };

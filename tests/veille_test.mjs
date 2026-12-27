@@ -59,7 +59,7 @@ async function lanceCas(browser, nom, options) {
       const code = url.pathname === '/veille/cle' ? 200 : url.pathname === '/veille' && options.error ? 503 : 200;
       const content = url.pathname === '/veille/cle'
         ? { cle: 'AQIDBA', pas: 30 }
-        : code === 503 ? { error: 'essai indisponible' } : { ok: true };
+        : url.pathname === '/veille/etat' ? { t: Date.now(), l: [{ k: 'metar', ok: true, d: 'répond' }, { k: 'flarm', ok: false, d: '<img src=x>' }] } : code === 503 ? { error: 'essai indisponible' } : { ok: true };
       return route.fulfill({ status: code, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(content) });
     }
     if (/open-meteo\.com/.test(url.hostname)) return route.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true}' });
@@ -102,11 +102,18 @@ async function lanceCas(browser, nom, options) {
     if (nom === 'inscription puis arrêt') {
       const demande = calls.find((x) => x.path === '/veille');
       dit(!!demande, 'aucune inscription envoyée');
-      dit(demande && Object.keys(demande.body || {}).sort().join(',') === 'dep,endpoint,ids', `champs envoyés : ${JSON.stringify(demande && demande.body)}`);
-      dit(demande && demande.body.endpoint === 'https://push.example/abonnement' && demande.body.dep === premier.dep && JSON.stringify(demande.body.ids) === '["LFBP","LFBZ"]', `données envoyées incorrectes : ${JSON.stringify(demande && demande.body)}`);
+      dit(demande && Object.keys(demande.body || {}).sort().join(',') === 'avance,dep,endpoint,etapes,ids,matin,mins,pts', `champs envoyés : ${JSON.stringify(demande && demande.body)}`);
+      dit(demande && demande.body.endpoint === 'https://push.example/abonnement' && demande.body.dep === premier.dep && JSON.stringify(demande.body.ids) === '["LFBP","LFBZ"]' && demande.body.avance === 6 && demande.body.pts.length === 2 && Math.abs(demande.body.pts[0][0] - 43.38) < .05, `données envoyées incorrectes : ${JSON.stringify(demande && demande.body)}`);
       dit(premier.texte === 'Arrêter la surveillance', `bouton après inscription : ${premier.texte}`);
       dit(premier.garde && premier.garde.dep === Date.parse(premier.dep) && JSON.stringify(premier.garde.ids) === '["LFBP","LFBZ"]', `surveillance non gardée : ${JSON.stringify(premier.garde)}`);
-      await appuie();
+      // réglages : appliqués au vol en cours ; état des services et notification de panne
+      const voit = async (f) => { for (let i = 0; i < 60; i++) { if (await page.evaluate(f).catch(() => false)) return; await page.waitForTimeout(100); } dit(false, `jamais vu : ${f}`); };
+      const page2 = (n) => page.evaluate((k) => window.AWW_kit.ouvre(k), n); await page2('alertes'); await page.waitForSelector('.u-form [name="avance"]'); await page.selectOption('[name="avance"]', '24'); await page.selectOption('[name="matin"]', '7'); await page.click('.u-form [type="submit"]'); await voit(() => /appliqué/.test(document.querySelector('.u-etat').textContent));
+      const re = calls.filter((x) => x.path === '/veille').pop().body; dit(re.avance === 24 && re.matin === 7 && re.dep === premier.dep && re.ids.length === 2, `réglages non appliqués : ${JSON.stringify(re)}`); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-alertes.png` }); await page.evaluate(() => window.AWW_kit.fermeTout());
+      await page2('services'); await voit(() => /en panne/.test(document.querySelector('.s-l').textContent)); const sv = await page.evaluate(() => [document.querySelector('.s-l').innerText, !!document.querySelector('.s-l img')]); dit(/METAR direct : OK/.test(sv[0]) && /FLARM : en panne \(<img src=x>\)/.test(sv[0]) && !sv[1], `services : ${sv}`);
+      if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-services.png` });
+      await page.click('[data-s="push"]'); await voit(() => /noté/.test(document.querySelector('.u-etat').textContent)); dit(calls.some((x) => x.path === '/veille/pannes'), 'panne : pas inscrit'); await page.click('[data-s="push"]'); await voit(() => /Arrêté/.test(document.querySelector('.u-etat').textContent)); dit(calls.some((x) => x.path === '/veille/pannes/stop'), 'panne : pas arrêté'); await page.evaluate(() => window.AWW_kit.fermeTout());
+      const avantArret = await page.evaluate(() => window.__veilleMock.unsubscribe); await appuie();
       const arret = await page.evaluate(() => ({
         texte: document.querySelector('#veille-test').textContent,
         statut: document.querySelector('#veille-statut').textContent,
@@ -115,7 +122,7 @@ async function lanceCas(browser, nom, options) {
       }));
       const demandeArret = calls.find((x) => x.path === '/veille/stop');
       dit(!!demandeArret && demandeArret.body.endpoint === 'https://push.example/abonnement', `appel d'arrêt : ${JSON.stringify(demandeArret)}`);
-      dit(arret.unsubscribe === 1, `désabonnement appelé ${arret.unsubscribe} fois`);
+      dit(arret.unsubscribe === avantArret + 1, `désabonnement à l'arrêt : ${arret.unsubscribe - avantArret} fois`);
       dit(arret.garde === null, `clé veille encore gardée : ${JSON.stringify(arret.garde)}`);
       dit(arret.texte === 'Me prévenir, même site fermé', `bouton après arrêt : ${arret.texte}`);
     } else if (nom === 'autorisation refusée') {

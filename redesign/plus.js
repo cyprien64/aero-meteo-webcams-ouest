@@ -36,6 +36,8 @@
     beau: { t: 'Comparer la webcam', css: 1, style: ['suivi'], va: (z, x) => { window.AWW_beau(z, x); } },
     siri: { t: 'Dis Siri', style: ['suivi'], va: (z) => { window.AWW_siri(z); } },
     volable: { t: 'Préviens-moi quand c\'est volable', avant: ['prep', 'veille'], style: ['suivi', 'groupe'], va: (z) => { window.AWW_volable(z); } },
+    alertes: { t: 'Réglage des alertes', avant: ['prep', 'veille'], style: ['suivi', 'groupe'], va: (z) => { window.AWW_alertes(z); } },
+    services: { t: 'État des services', avant: ['prep', 'veille'], style: ['suivi', 'groupe'], va: (z) => { window.AWW_services(z); } },
     suivi: { t: 'Prévenir un proche', css: 1, va: (z, route) => { window.AWW_suivi(z, route); } },
   };
   const charge = (nom) => {

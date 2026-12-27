@@ -63,7 +63,7 @@
       const un = tete.map((t) => B.find((b) => b.textContent === t)).filter(Boolean), reste = B.filter((b) => !un.includes(b));
       return un.map(l).join('') + (reste.length ? `<details><summary>Les ${reste.length} autres sites</summary>${reste.map(l).join('')}</details>` : '');
     },
-    probleme: () => `<p>Copie le rapport et envoie-le avec deux mots sur ce que tu faisais.</p>${bt('signaler', 'Signaler un problème')}${bt('panne', 'Signaler les pannes tout seul')}`,
+    probleme: () => `<p>Copie le rapport et envoie-le avec deux mots sur ce que tu faisais.</p>${bt('signaler', 'Signaler un problème')}${bt('panne', 'Signaler les pannes tout seul')}${bt('services', 'État des services')}`,
     propos: () => `<p><b>Outil d'aide</b> : la préparation réglementaire reste SOFIA-Briefing, le SIA et aviation.meteo.fr.</p><p class="i-note">Conçu et réalisé par Cyprien Agulhon.</p>${$('#btn-zip') ? bt('zip', 'Télécharger le site') : ''}`,
   };
   // vidéos des tutos : la liste vient de redesign/tutos.js, une vidéo n'est lue qu'au moment où on la choisit
@@ -93,7 +93,7 @@
   const ouvre = (k) => { const d = corps.querySelector(`[data-ch="${k}"]`); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); d.firstChild.focus({ preventScroll: true }); } };
   const quitte = (f) => () => { montre(false); marque('carte'); f(); };
   const ACTES = {
-    journal: () => X.donnees().then(() => window.AWW_DASH.state()), points: () => X.points(), visite: quitte(() => X.visite()), signaler: () => $('#btn-log').click(), zip: () => $('#btn-zip').click(), panne: () => window.AWW_kit.ouvre('panne'), airac: () => window.AWW_kit.ouvre('airac'), metar: () => window.AWW_kit.ouvre('metar'), tutos: () => window.AWW_kit.ouvre('tutos'), fiabilite: () => window.AWW_kit.ouvre('fiabilite'),
+    journal: () => X.donnees().then(() => window.AWW_DASH.state()), points: () => X.points(), visite: quitte(() => X.visite()), signaler: () => $('#btn-log').click(), zip: () => $('#btn-zip').click(), panne: () => window.AWW_kit.ouvre('panne'), services: () => window.AWW_kit.ouvre('services'), airac: () => window.AWW_kit.ouvre('airac'), metar: () => window.AWW_kit.ouvre('metar'), tutos: () => window.AWW_kit.ouvre('tutos'), fiabilite: () => window.AWW_kit.ouvre('fiabilite'),
     lien: (b) => document.querySelectorAll('#tools button')[+b.dataset.n].click(), relire: (b) => remplit(b.closest('[data-c]').dataset.c), film,
   };
   S.addEventListener('click', (e) => {

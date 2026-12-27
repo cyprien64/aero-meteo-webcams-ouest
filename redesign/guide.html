@@ -205,7 +205,9 @@
   <figure class="tel"><img src="guide/tel-pars.webp" width="520" height="1155" alt="Écran Je pars sur iPhone&nbsp;: Rien de bloquant trouvé, puis les cinq choses à avoir sans réseau" loading="lazy" decoding="async"><figcaption>L'écran Je pars. Ici, il manque encore les cinq éléments sans réseau.</figcaption></figure>
   <p class="tip">Si une donnée manque ou qu'elle est trop vieille, le site écrit «&nbsp;À revoir&nbsp;», jamais «&nbsp;Rien de bloquant&nbsp;». La carte gardée est celle du dernier trajet seulement. Cet écran n'existe pas pour un vol local.</p>
   <h3>Avions autour du terrain</h3>
-  <p>Montre les avions reçus à moins de 15 NM du terrain de départ ou d'arrivée, sous 10 000 ft, relus toutes les 15 secondes. <b>Beaucoup d'avions n'y sont pas</b>&nbsp;: ULM, planeurs, avions légers sans ADS-B. Une liste vide ne veut pas dire un ciel vide. Ce n'est pas un anticollision&nbsp;: à regarder avant de partir, jamais en vol. Données bénévoles&nbsp;: adsb.lol.</p>
+  <p>Montre les avions reçus à moins de 15&nbsp;NM du terrain de départ ou d'arrivée, sous 10&nbsp;000&nbsp;ft, relus toutes les 15&nbsp;secondes&nbsp;: ADS-B, et FLARM pour les planeurs. <b>Beaucoup d'avions n'y sont pas</b>&nbsp;: ceux sans ADS-B ni FLARM, ceux qui refusent d'être suivis, ceux trop bas pour être reçus. Une liste vide ne veut pas dire un ciel vide. Ce n'est pas un anticollision.</p>
+  <p>En haut, <b>Terrain animé</b> compte les décollages et atterrissages reçus aujourd'hui. Aucun mouvement reçu ne veut pas dire terrain vide ou fermé.</p>
+  <p>Sur la carte&nbsp;: <b>Couches</b>, <b>Météo et webcams</b>, puis <b>Avions reçus</b>. Touche un avion pour lire son altitude et l'âge de sa position. Réseaux bénévoles&nbsp;: adsb.lol, adsb.fi et Open Glider Network.</p>
   <h3>VAC modifiées à ce cycle</h3>
   <p>Tous les 28 jours, des cartes VAC changent. Cet écran montre l'ancienne et la nouvelle côte à côte, avec les différences entourées et la raison écrite par le SIA. Tes terrains sont en premier. Tu le retrouves dans <b>Aide</b>, sous l'état des données. Un détail peut échapper à la comparaison&nbsp;: pour voler, lis toujours la VAC en vigueur.</p>
   <h3>Suis-je en forme&nbsp;?</h3>
@@ -228,6 +230,9 @@
   <p><b>À quoi ça sert&nbsp;:</b> recevoir une notification quand la prévision devient bonne pour le jour choisi, puis une autre si elle se dégrade.</p>
   <ol class="steps"><li>Touche <b>Moi</b>, puis <b>Préviens-moi quand c'est volable</b>.</li><li>Choisis un à trois terrains français, le jour, les heures et la durée qu'il te faut.</li><li>Touche <b>Me prévenir</b> et autorise les notifications. Sur iPhone et iPad, le site doit être ajouté à l'écran d'accueil.</li></ol>
   <p>L'alerte compte tes minimums de plafond, de visibilité et de vent. Elle ne regarde ni le vent traversier, ni la route, ni les NOTAM, ni les zones. La prévision couvre 3 jours&nbsp;: l'alerte ne peut pas arriver plus tôt. <b>Sans message, ne conclus rien</b>&nbsp;: prépare ton vol normalement.</p>
+  <h3>Les alertes d'un vol, site fermé</h3>
+  <p>Dans le résultat d'une préparation, touche <b>Plus</b>, puis <b>Me prévenir, même site fermé</b>. Le vol est relu toutes les 30&nbsp;minutes jusqu'au départ. Règle le reste dans <b>Moi</b>, <b>Réglage des alertes</b>.</p>
+  <ul><li><b>NOTAM</b> nouveaux, et <b>TAF</b> nouveaux dans les 12&nbsp;h avant.</li><li><b>METAR</b> sous tes minimums, ou sous 8&nbsp;km, 2&nbsp;000&nbsp;ft de plafond, rafales de 25&nbsp;kt, ou orage.</li><li><b>SIGMET</b> à moins de 30&nbsp;NM de la ligne droite entre tes terrains. Ceux qui commencent au-dessus de 10&nbsp;000&nbsp;ft ne sont pas signalés.</li><li><b>Point du matin</b>&nbsp;: un résumé le jour du vol, à l'heure choisie.</li><li>Sans message, ne conclus rien&nbsp;: une notification peut se perdre. Relis toujours le vol avec <b>Je pars</b>.</li></ul>
   <h2 id="sejour">Rentrer un autre jour</h2>
   <p><b>À quoi ça sert&nbsp;:</b> savoir si tu risques de rester bloqué sur place quand tu pars plusieurs jours.</p>
   <ol class="steps"><li>Dans le résultat, touche <b>Répéter ce vol</b>, puis <b>Rentrer un autre jour</b>.</li><li>Lis le risque&nbsp;: <b>faible</b>, <b>retour fragile</b> ou <b>risque de rester bloqué</b>. Chaque jour montre ses heures possibles.</li><li>Touche <b>Préparer ce retour</b> pour calculer le vol du jour choisi.</li></ol>
@@ -240,6 +245,9 @@
   <h3>Alerte d'espace</h3>
   <p>Trois minutes avant un espace, un bandeau l'annonce en grand avec sa fréquence, et le téléphone sonne une fois. Touche le bandeau quand tu l'as lu. <b>Son</b> coupe ou remet la sonnerie.</p>
   <ul><li>Le calcul suit ta trajectoire réelle, tout droit, avec 0,5&nbsp;NM de marge de chaque côté.</li><li>L'altitude GPS n'est pas l'altitude au QNH&nbsp;: 500&nbsp;ft de marge, 1000&nbsp;ft pour une limite en niveau de vol.</li><li>Surveillés&nbsp;: classes A à D, RMZ, TMZ, zones P, R, D et ZRT des SUP AIP. <b>Pas surveillés</b>&nbsp;: la classe E et les zones créées par NOTAM.</li><li>«&nbsp;À vérifier&nbsp;» veut dire que le site ne sait pas. Une zone n'est jamais annoncée inactive.</li></ul>
+  <h3>Les avions reçus</h3>
+  <p>S'il y a du réseau, les avions reçus à moins de 15&nbsp;NM s'affichent en gris, avec leur altitude et l'âge de leur position. La pastille <b>Trafic partiel</b>, en haut, donne leur nombre&nbsp;: <b>un appui les coupe</b>, un autre les remontre. Ton choix est gardé.</p>
+  <ul><li><b>Ce n'est pas un anticollision</b>&nbsp;: ni distance, ni alerte, ni son. Regarde dehors et écoute la radio.</li><li>Une position de plus d'une minute est retirée. «&nbsp;Trafic non lu&nbsp;»&nbsp;: pas de réseau ou service en panne, pas un ciel vide.</li><li>L'altitude vient de l'ADS-B (1013&nbsp;hPa) ou du GPS du FLARM&nbsp;: jamais du QNH.</li><li>«&nbsp;Peut-être toi&nbsp;»&nbsp;: ton propre avion, reçu sans immatriculation.</li><li>Ta position part au service arrondie à 6&nbsp;NM près. Coupe le trafic pour ne rien envoyer.</li></ul>
   <h3>Si le GPS s'arrête</h3>
   <p>Après 10&nbsp;secondes, un chrono démarre. La position est <b>estimée</b> avec ta dernière vitesse sol, et c'est écrit. Vérifie-la avec tes repères. Tout reprend seul au retour du signal.</p>
   <h3>Le carburant réel</h3>
@@ -309,6 +317,7 @@
   <h2 id="probleme">Signaler un problème</h2>
   <ol class="steps"><li>Dans <b>Aide</b>, touche <b>Signaler un problème</b>.</li><li><b>Copier le rapport</b>, puis colle-le dans ton message avec deux mots sur ce que tu faisais.</li></ol>
   <p>Le rapport dit ce qui a chargé ou échoué. Il aide à trouver la panne.</p>
+  <p><b>État des services</b>&nbsp;: montre ce qui répond en ce moment (données, METAR, partage, avions, notifications). Tu peux demander une notification en cas de panne sur cet appareil.</p>
   <p><b>Signaler les pannes tout seul</b>&nbsp;: si tu l'actives, le site envoie chaque erreur dès qu'elle arrive. Il envoie le texte de l'erreur, la version du site et la famille d'appareil, jamais ton nom, ta position ni ton vol. C'est désactivé au départ, à activer sur chaque appareil.</p>
   <footer>Aéro Météo, conçu et réalisé par Cyprien Agulhon. Captures du nouveau graphisme, décembre 2026. La météo est simulée ; les chiffres changent à chaque visite.</footer>
 </main>

@@ -1,6 +1,6 @@
 // Vol simulé du mode en vol (redesign/envol.js) : position GPS fabriquée, horloge avancée à la main, aucune requête extérieure (Open-Meteo répond 429).
 // Prouve : alerte d'espace (une sonnerie), perte puis retour du GPS, carburant lu aux jauges, reprise après rechargement, sortie protégée, bouton du résultat d'une vraie préparation, affichage de nuit rouge (aucun pixel clair ou d'une autre couleur, contrastes), avions du groupe (boîte simulée : rien ne part sans accord ni en vol à blanc), alertes parlées (synthèse simulée), batterie, terrains à portée de plané, mode urgence.
-// Usage : node tests/envol_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=vol,retour,libre,nuit,groupe,voix,batterie,plane,urgence,resultat,horsLigne ; SHOT=<préfixe> pour garder des captures.
+// Usage : node tests/envol_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=vol,retour,libre,nuit,groupe,trafic,voix,batterie,plane,urgence,resultat,horsLigne ; SHOT=<préfixe> pour garder des captures.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -172,6 +172,24 @@ async function nuit(name, br) {   // vol de nuit, appareil en clair, fond de car
   console.log(`[${name}] contrastes les plus faibles en rouge : ${mesures.join(' ; ')}`); errs.forEach((x) => problems.push(`[${name}] nuit : ${x}`)); await m.context().close(); await ctx.close();
 }
 
+async function trafic(name, br) {   // avions reçus : montrés en gris avec leur âge, jamais l'avion du pilote, coupés en un appui ; choix gardé ; rien en vol à blanc
+  const dit = (ok, m) => { if (!ok) problems.push(`[${name}] trafic : ${m}`); }, { ctx, p, errs } = await page0(br, { viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'light' }, new Date(ROUTE[0].t)), Q = []; let mode = 'ok';
+  const [y, x] = P(-11), av = (o) => ({ h: 'a', r: '', ty: '', sol: false, alt: 2480, gs: 90, trk: 45, vs: 0, la: y, lo: x, age: 4, ...o });
+  await ctx.route(/workers\.dev\/trafic/, (r) => { Q.push(r.request().url()); const H = { 'Access-Control-Allow-Origin': '*' }; return mode === 'ko' ? r.fulfill({ status: 502, headers: H, json: { error: 'x' } }) : r.fulfill({ status: 200, headers: H, json: { t: Date.parse(ROUTE[0].t) || Date.now(), haut: 3, src: { adsb: 'adsb.lol', flarm: mode === 'ok' }, l: [av({ r: 'F-CGLI <img src=x>', ty: 'Planeur', g: 1, la: y + .06 }), av({ r: 'F-TEST' }), av({ r: '' }), av({ r: 'F-SOL', sol: true, alt: null, la: y - .05 }), av({ r: 'F-LOIN', la: y + .4 })] } }); });
+  await p.addInitScript((r) => { localStorage.setItem('aww.envolRoute', r); }, JSON.stringify(ROUTE));
+  await p.goto(`http://localhost:${PORT}/map.html`); await attend(p, () => !!document.querySelector('#aww-envol-btn') && !!(window.AWW && window.AWW_kit.envol));
+  await p.click('#aww-envol-btn'); await attend(p, () => !!document.querySelector('#envol [data-a="route"]')); await p.click('#envol [data-a="route"]'); await p.waitForTimeout(400);
+  const F = (nm) => p.evaluate(([a, b]) => window.__fix(a, b, 90, 120, 2500), P(nm)), V = () => p.evaluate(() => ({ b: document.querySelector('.v-trafic').innerText.replace(/\s+/g, ' '), l: [...document.querySelectorAll('.t-avion')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()), img: !!document.querySelector('.t-avion img'), retard: !!document.querySelector('.v-retard').getClientRects().length }));
+  dit(!Q.length, 'demande avant la première position'); await F(-11); await p.clock.runFor(16000); await attend(p, () => document.querySelectorAll('.t-avion').length > 0); let v = await V();
+  dit(Q.length >= 1 && /la=\d+\.\d&lo=-?\d+\.\d$/.test(Q[0]), `position envoyée trop précise : ${Q[0]}`); dit(/^Trafic partiel : 2, 3 plus haut Couper$/.test(v.b) && v.l.length === 2 && v.l.some((t) => /F-CGLI <img src=x> ?2500 ft GPS \d+ s/.test(t)) && v.l.some((t) => /Peut-être toi/.test(t)) && !v.img && v.retard, `avions : ${JSON.stringify(v)}`);
+  if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-trafic.png` });
+  const libre = await p.evaluate(() => { const r = document.querySelector('.v-trafic').getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.height >= 44 && !!e.closest('.v-trafic'); }); dit(libre, 'pastille trop petite ou recouverte');
+  await p.click('#envol [data-a="nuit"]'); await p.waitForTimeout(300); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-trafic-rouge.png` }); await p.click('#envol [data-a="nuit"]');
+  mode = 'sansflarm'; await p.clock.runFor(16000); await attend(p, () => /FLARM non lu/.test(document.querySelector('.v-trafic').innerText)); v = await V(); dit(/FLARM non lu/.test(v.b), `source absente non dite : ${v.b}`);
+  mode = 'ko'; await p.clock.runFor(16000); await attend(p, () => /non lu/.test(document.querySelector('.v-trafic').innerText)); for (let i = 0; i < 5; i++) { await p.clock.runFor(16000); await F(-11); } await p.waitForTimeout(200); v = await V(); dit(/^Trafic non lu/.test(v.b) && !v.l.length && !v.retard, `positions de plus d'une minute restées : ${JSON.stringify(v)}`);
+  mode = 'ok'; await p.click('.v-trafic'); await p.waitForTimeout(200); const n = Q.length; await p.clock.runFor(40000); v = await V(); dit(/^Trafic coupé Montrer$/.test(v.b) && !v.l.length && Q.length === n, `coupé : ${JSON.stringify(v)}, ${Q.length - n} demande(s)`);
+  await p.click('#envol [data-a="quitter"]'); await p.click('#envol [data-a="sortir"]'); await p.waitForTimeout(400); dit(await p.evaluate(() => localStorage.getItem('aww.envolTrafic') === 'false' && !document.querySelector('.t-avion')), 'choix perdu ou avions restés'); errs.forEach((e) => problems.push(`[${name}] trafic : ${e}`)); await ctx.close();
+}
 async function groupe(name, br) {   // vol à plusieurs : deux avions du groupe, un récent et un ancien ; service de partage simulé (le vrai est vérifié dans partage_test.mjs)
   const dit = (ok, m) => { if (!ok) problems.push(`[${name}] groupe : ${m}`); }, h22 = (t) => createHash('sha256').update(t).digest('base64url').slice(0, 22), code = 'g'.repeat(22);
   for (const accord of [true, false]) {
@@ -336,7 +354,7 @@ async function horsLigne(name, br0) {   // sans réseau : service worker install
 
 for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
   const br = await pw[name].launch(process.env.CHROMIUM_PATH && name === 'chromium' ? { executablePath: process.env.CHROMIUM_PATH } : {});
-  const F = [vol, nuit, libre, groupe, voix, resultat, batterie, plane, urgence, retour, horsLigne].filter((f) => !process.env.SEUL || process.env.SEUL.split(",").includes(f.name));
+  const F = [vol, nuit, libre, groupe, trafic, voix, resultat, batterie, plane, urgence, retour, horsLigne].filter((f) => !process.env.SEUL || process.env.SEUL.split(",").includes(f.name));
   while (F.length) await Promise.all(F.splice(0, 4).map((f) => f(name, br).catch((e) => problems.push(`[${name}] ${f.name} : ${e.message.split('\n')[0]} ${[...new Set(e.message.split('\n').filter((l) => /intercepts|not (visible|stable|enabled)|waiting for/.test(l)).map((l) => l.trim().slice(0, 200)))].slice(-3).join(' ')} ${(e.stack.match(/envol_test.mjs:\d+/) || [''])[0]}`))));
   await br.close();
 }

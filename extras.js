@@ -535,7 +535,10 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 115, items: [
+  const NEWS = { v: 116, items: [
+    'Avions reçus : FLARM (planeurs) en plus de l\'ADS-B, dans « Couches » et en vol. En vol, un appui sur la pastille « Trafic » les coupe. Toujours partiel et en retard : ce n\'est pas un anticollision.',
+    'Site fermé, pour un vol surveillé : alerte si le METAR passe sous tes minimums ou si un SIGMET touche ta route, et point du matin. Règle tout dans « Moi », « Réglage des alertes ».',
+    '« Avions autour du terrain » dit aussi si le terrain est animé : décollages et atterrissages reçus aujourd\'hui. « État des services », dans « Aide », montre ce qui marche en ce moment.',
     'Un seul site, avec le nouveau graphisme et les mêmes calculs. L\'ancien est retiré : rien à régler, tes données sont gardées.',
     'Vol de nuit : « Fiche nuit » dans le résultat (lune, horizon, nuages, terrains agréés). Pour emporter des passagers de nuit, un atterrissage de nuit dans les 90 jours est maintenant vérifié : note « Dont de nuit » dans ton carnet.',
     '« Tester l\'appareil et la batterie » dans « Je pars » : GPS, son, voix, écran, notifications, copies sans réseau, et autonomie de la batterie comparée au temps de vol.',

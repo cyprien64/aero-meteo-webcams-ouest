@@ -74,6 +74,14 @@ Limite : 20 questions par jour et par IP (compteur en mémoire, à rendre durabl
 Sur le site, le bouton reste caché tant que `IA_URL` (en haut de la partie « fiche » de `map.js`) est vide :
 y mettre l'adresse du Worker déployé.
 
+## Avions reçus (route `/trafic`, gratuit)
+
+`GET /trafic?la=43.38&lo=-0.42` : ADS-B par adsb.lol, adsb.fi en secours, et FLARM par l'Open Glider Network (`ogn.js`, écoute du flux public pendant 5 s). Un appareil qui refuse d'être suivi n'est jamais montré. Rien n'est gardé plus d'une minute, seulement en mémoire. adsb.fi : usage personnel et non commercial, lien obligatoire.
+
+## État des services (route `/veille/etat`, gratuit)
+
+Essaie données, METAR, partage, ADS-B, FLARM et notifications (`etat.js`). `POST /veille/pannes` : trois appareils au plus sont prévenus après deux passages en panne.
+
 ## Surveillance d'un vol, même site fermé (route `/veille`, gratuit)
 
 `veille.js` compare toutes les 30 min les TAF et les NOTAM publiés par le site avec ceux du passage précédent, et envoie une notification au téléphone.

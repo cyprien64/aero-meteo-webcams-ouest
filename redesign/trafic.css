@@ -1,3 +1,5 @@
 /* Avions autour du terrain (redesign/trafic.js). */
 .f-plan { display: block; width: 100%; max-width: 420px; margin: 0 auto 12px; } .f-plan circle { fill: none; stroke: var(--aww-texte-2); stroke-opacity: .4; } .f-plan text { fill: var(--aww-texte-2); font-size: 10px; text-anchor: middle; } .f-plan .f-t { stroke: var(--aww-texte); stroke-width: 2.5; } .f-plan .f-a { fill: var(--aww-action); stroke: none; }
 .p-bt[data-k][aria-pressed="true"] { outline: 2px solid var(--aww-action); }
+.t-avion svg { width: 26px; height: 26px; } .t-avion :is(path, circle) { fill: var(--aww-texte-2); stroke: var(--aww-panneau); stroke-width: 2.4; }
+.t-avion span { position: absolute; left: 50%; top: 27px; transform: translateX(-50%); padding: 2px 7px; border-radius: 9px; background: var(--aww-panneau); color: var(--aww-texte); font: 500 12px/1.25 var(--aww-ff); text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; } .t-avion b { display: block; }

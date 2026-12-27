@@ -41,7 +41,7 @@ jobs:
         run: python3 -m py_compile scripts/*.py
 
       - name: Test de la collecte (repli, sans réseau)
-        run: python3 tests/test_collect.py && python3 tests/test_health.py
+        run: python3 tests/test_collect.py && python3 tests/test_health.py && python3 tests/test_fiabilite.py
 
       - name: Noms de variables et de fonctions (ESLint)
         run: |
@@ -79,13 +79,48 @@ jobs:
 
       - name: Préparation du site
         run: |
-          mkdir _site && cp -r index.html map.html guide.html guide *.js *.css *.json app.webmanifest icons lib data redesign _site/
+          mkdir _site && cp -r index.html map.html guide.html suivi.html guide *.js *.css *.json app.webmanifest icons lib data redesign _site/
           python3 claude-app/build.py
           (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock "playwright@$PW")
 
       - name: Test dans de vrais navigateurs (Chrome, Safari / WebKit)
         # LIVE_PARTIAL : data/live du dépôt, sans status.json ni vigilance.json (pas de collecte)
         run: docker run --rm --init --ipc=host -v "$PWD:/w" -w /w -e LIVE_PARTIAL=1 -e "SKIN=${{ matrix.skin }}" "mcr.microsoft.com/playwright:v$PW-noble" node tests/browser_test.mjs _site
+
+      - name: Mode en vol et surveillance d'un vol (simulés, Chrome et Safari / WebKit)
+        if: matrix.skin == 'redesign'
+        run: docker run --rm --init --ipc=host -v "$PWD:/w" -w /w -e BROWSERS=chromium,webkit "mcr.microsoft.com/playwright:v$PW-noble" sh -c "node tests/envol_test.mjs _site && node tests/veille_test.mjs _site"
+
+  # Écrans ouverts à la demande de la refonte (répéter un vol, tutos, après le vol…), sur le même site préparé. Quatre parts en parallèle.
+  ecrans:
+    name: écrans de la refonte (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: répéter, cmd: 'SEUL=blanc,examen,survol node tests/repeter_test.mjs _site 8801' }
+          - { part: retour et boutons, cmd: 'SEUL=sejour,depart,ecrans node tests/repeter_test.mjs _site 8802 && node tests/suivi_test.mjs _site 8803' }
+          - { part: tutos, cmd: 'SEUL=tutos,minuit node tests/repeter_test.mjs _site 8804' }
+          - { part: petits écrans, cmd: 'for t in apres listes metar terrains modeles ecoute reco photos souvenir fiabilite club clavier exports notification sauvegarde; do echo "== $t"; node tests/${t}_test.mjs _site 8805 || exit 1; done' }
+    env:
+      PW: 1.65.1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Préparation du site
+        run: |
+          mkdir _site && cp -r index.html map.html guide.html suivi.html guide *.js *.css *.json app.webmanifest icons lib data redesign _site/
+          python3 claude-app/build.py
+          (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock "playwright@$PW")
+
+      - name: ${{ matrix.part }}
+        env:
+          CMD: ${{ matrix.cmd }}
+        run: docker run --rm --init --ipc=host -v "$PWD:/w" -w /w -e BROWSERS=chromium "mcr.microsoft.com/playwright:v$PW-noble" sh -c "$CMD"
 
   # Refonte (#80) : l'ancien graphisme doit rester identique, image par image. Référence = dernier commit de main contenu dans la branche testée.
   # Séries comparées : la branche sans paramètre, avec ?skin=legacy, et le retour depuis le nouveau graphisme enregistré (retour…?skin=legacy).

@@ -1,0 +1,57 @@
+/* Mise en page des deux PDF (tests/guide_pdf.mjs) : couleurs de la refonte, police Inter (tests/polices/, licence OFL) */
+@page { size: 210mm 297mm; margin: 0; }
+:root { --texte: #12202F; --doux: #43536A; --ligne: #D3DEEB; --action: #1A5FC4; --pale: #EEF5FC; --att-fond: #FFF1D6; --att: #7A4300; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #fff; }
+body { color: var(--texte); font: 10.6pt/1.5 Inter, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+#flux { display: none; }
+.page { position: relative; width: 210mm; height: 297mm; break-after: page; overflow: hidden; }
+.page:last-child { break-after: auto; }
+.corps { position: absolute; left: 18mm; right: 18mm; top: 20mm; height: 257mm; }
+.haut, .bas { position: absolute; left: 18mm; right: 18mm; color: var(--doux); font-size: 8.5pt; }
+.haut { top: 10mm; } .bas { bottom: 9mm; display: flex; justify-content: space-between; }
+h1, h2, h3, h4 { line-height: 1.2; margin: 0; text-wrap: balance; }
+h1 { font-size: 27pt; font-weight: 700; letter-spacing: -.02em; }
+h2 { font-size: 17pt; font-weight: 700; letter-spacing: -.012em; margin: 7mm 0 2.5mm; }
+h3 { font-size: 12.5pt; font-weight: 650; margin: 5mm 0 1.5mm; }
+.corps > :first-child, .duo > div > :first-child { margin-top: 0; }
+p { margin: 0 0 2.6mm; } ul, ol { margin: 0 0 2.8mm; padding-left: 5.2mm; } li { margin: 0 0 1.4mm; } li::marker { color: var(--action); font-weight: 600; }
+a { color: var(--action); text-decoration: none; }
+b { font-weight: 650; }
+kbd { font: inherit; font-weight: 650; }
+.doux, figcaption { color: var(--doux); } figcaption { font-size: 8.8pt; line-height: 1.4; margin-top: 1.8mm; }
+.sig { color: var(--doux); }
+.tip, .warn { padding: 3mm 4mm; border-radius: 3.5mm; background: var(--pale); margin: 1mm 0 3.4mm; }
+.warn { background: var(--att-fond); color: var(--att); } .warn a { color: inherit; text-decoration: underline; }
+figure { margin: 2mm 0 5mm; } figure img, .carte img { display: block; width: 100%; height: auto; border-radius: 3.4mm; border: .25mm solid var(--ligne); }
+.duo { display: grid; grid-template-columns: 1fr var(--l, 58mm); gap: 9mm; align-items: start; margin: 0 0 6mm; } .duo figure { margin: 0; } .duo > div > :last-child { margin-bottom: 0; } .duo figure + figure { margin-top: 4mm; } .duo h2, .duo h3 { margin-top: 0; } .duo h2 + h3 { margin-top: 3mm; }
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9mm; margin: 0 0 7mm; font-size: 9.8pt; line-height: 1.45; } .trio figure { margin: 0 0 3mm; } .trio figcaption { display: none; } .trio h3 { margin: 0 0 1mm; } .trio ol { padding-left: 4.6mm; }
+table { border-collapse: collapse; width: 100%; margin: 1mm 0 4mm; } th, td { text-align: left; vertical-align: top; padding: 1.8mm 3mm 1.8mm 0; border-bottom: .2mm solid var(--ligne); } th { color: var(--doux); font-weight: 600; font-size: 9pt; }
+.cat { display: inline-block; min-width: 6mm; border-radius: 1.4mm; color: #fff; font-weight: 700; text-align: center; padding: 0 1.4mm; }
+.VFR { background: #12803A; } .MVFR { background: #1A5FC4; } .IFR { background: #D3352E; } .LIFR { background: #A62E9E; }
+/* ouverture de chapitre : un bandeau de ciel */
+.ciel { margin: -20mm -18mm 8mm; padding: 25mm 18mm 8mm; color: #fff; background: linear-gradient(170deg, #0F2F63 0%, #2F78C8 78%, #7FB2E6 100%); }
+.corps > .ciel:first-child { margin-top: -20mm; } .ciel p { margin: 2mm 0 0; font-size: 12pt; line-height: 1.4; max-width: 140mm; } .ciel small { display: block; font-size: 10pt; font-weight: 600; margin-bottom: 1.5mm; }
+/* couverture */
+.couv { position: absolute; inset: 0; color: #fff; background: linear-gradient(172deg, #0F2F63 0%, #2F78C8 58%, #F2A65A 100%); overflow: hidden; }
+.couv .logo { position: absolute; left: 18mm; top: 20mm; display: flex; align-items: center; gap: 4mm; font-size: 14pt; font-weight: 650; } .couv .logo img { width: 14mm; border-radius: 3mm; }
+.couv h1 { position: absolute; left: 18mm; top: 52mm; width: 150mm; font-size: 42pt; line-height: 1.08; } .couv .sous { position: absolute; left: 18mm; top: 99mm; width: 120mm; font-size: 14pt; line-height: 1.4; }
+.couv .ecr { position: absolute; border-radius: 6mm; border: 1.2mm solid #0B1B33; } .couv .pied { position: absolute; left: 18mm; bottom: 12mm; width: 70mm; font-size: 9.5pt; line-height: 1.45; font-weight: 500; color: #12202F; }
+/* sommaire */
+.som { columns: 2; column-gap: 12mm; font-size: 9.7pt; line-height: 1.35; } .som .c { break-after: avoid; display: flex; justify-content: space-between; font-weight: 700; margin: 4.2mm 0 1.2mm; font-size: 11pt; } .som .c:first-child { margin-top: 0; }
+.som .s { display: flex; justify-content: space-between; gap: 4mm; margin: 0 0 1mm; } .som a { color: inherit; flex: 1; display: flex; justify-content: space-between; gap: 4mm; } .som i { font-style: normal; color: var(--doux); font-variant-numeric: tabular-nums; }
+/* tutos */
+.tuto { margin: 0 0 6mm; } .tuto h2 { margin: 0 0 .8mm; } .tuto > p { color: var(--doux); font-size: 9.6pt; margin: 0 0 3mm; }
+.cartes { display: grid; gap: 4mm 5mm; } .cartes.q { grid-template-columns: repeat(4, 1fr); } .cartes.q img { width: 36mm; } .cartes.t { grid-template-columns: repeat(3, 1fr); gap: 5mm 8mm; } .cartes.t img { width: 41mm; }
+.carte p { font-size: 8.9pt; line-height: 1.36; margin: 1.8mm 0 0; padding-left: 5.4mm; position: relative; } .carte p i { position: absolute; left: 0; top: 0; font-style: normal; font-weight: 700; color: var(--action); }
+.carte img { border-radius: 2.6mm; } .carte.note { align-self: center; } .carte.note p { padding: 0; color: var(--doux); }
+/* mots et questions */
+dl { margin: 0; } dt { font-weight: 650; } dd { margin: 0 0 2.6mm; color: var(--doux); }
+.mots { columns: 2; column-gap: 11mm; font-size: 9.6pt; line-height: 1.42; } .mots div { break-inside: avoid; }
+.qr h3 { margin: 0 0 1mm; font-size: 11.4pt; } .qr { margin: 0 0 5mm; } .qr p { margin: 0 0 1mm; }
+.feu { display: grid; grid-template-columns: 13mm 1fr; gap: 5mm; margin: 0 0 6mm; align-items: start; } .feu svg { width: 13mm; height: 13mm; } .feu h3 { margin: 0 0 1mm; }
+/* livret : plus grand, plus d'air */
+.livret { font-size: 12.4pt; line-height: 1.52; } .livret h1 { font-size: 26pt; margin: 0 0 5mm; } .livret h3 { font-size: 14pt; margin: 6mm 0 1.5mm; } .livret .chapo { font-size: 14pt; line-height: 1.45; color: var(--doux); margin-bottom: 6mm; } .livret li { margin-bottom: 2.6mm; } .livret figcaption { font-size: 9.6pt; }
+.livret .num { display: block; font-size: 11pt; font-weight: 650; color: var(--action); margin-bottom: 1mm; }
+.livret ol, .livret ul { padding-left: 7mm; } .paire { display: grid; grid-template-columns: 1fr 1fr; gap: 14mm; margin: 5mm 6mm 0; } .paire figure { margin: 0; } .livret .mots { font-size: 11pt; } .livret table { font-size: 12pt; } .livret td { padding: 3mm 3mm 3mm 0; }
+.livret .sig { font-size: .94em; }

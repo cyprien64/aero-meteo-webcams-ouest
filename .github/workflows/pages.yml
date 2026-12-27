@@ -107,10 +107,10 @@ jobs:
       - name: Préparation des fichiers publiés
         run: |
           mkdir _site
-          cp -r index.html map.html guide.html guide *.js *.css *.json app.webmanifest icons lib data redesign _site/
+          cp -r index.html map.html guide.html suivi.html guide *.js *.css *.json app.webmanifest icons lib data redesign _site/
           sed -i "s/^const VERSION = .*/const VERSION = 'aww-v${{ steps.ver.outputs.v }}';/" _site/sw.js
           grep -q "aww-v${{ steps.ver.outputs.v }}'" _site/sw.js
-          (cd _site && zip -qr ../site.zip . -x 'data/vac/*') && mv site.zip _site/
+          (cd _site && zip -qr ../site.zip . -x 'data/vac/*' 'redesign/guide/videos/*' 'redesign/guide/*.pdf') && mv site.zip _site/
 
       # version du code actuellement en ligne : si elle diffère de celle de ce commit (un push dont le test a échoué n'a jamais été publié),
       # la collecte planifiée suivante ne doit pas mettre ce code en ligne sans le test navigateur. Site injoignable : on teste par prudence.

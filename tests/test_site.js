@@ -45,7 +45,7 @@ const win = {
 win.window = win; win.self = win; win.globalThis = win;
 const ctx = vm.createContext(win);
 const html = fs.readFileSync(path.join(ROOT, 'map.html'), 'utf8');
-const scripts = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]).filter((s) => !/^lib\//.test(s) && !/^https?:/.test(s)).concat(['data/aircraft.js', 'prepavol.js', 'prep-coupes.js', 'prep-envol.js', 'prep-docs.js', 'carnet.js', 'sec-dash.js']);   // chargés à la demande par extras.js (premier clic sur « Préparer un vol »)
+const scripts = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]).filter((s) => !/^lib\//.test(s) && !/^https?:/.test(s)).concat(['data/aircraft.js', 'outils-vol.js', 'prepavol.js', 'prep-meteo.js', 'prep-resultat.js', 'prep-securite.js', 'prep-ou.js', 'prep-complements.js', 'prep-suivi.js', 'prep-coupes.js', 'prep-envol.js', 'prep-docs.js', 'carnet.js', 'sec-dash.js', 'redesign/sky.js', 'redesign/resultat.js', 'redesign/preparer.js', 'redesign/relief-worker.js', 'redesign/shell.js', 'redesign/carte.js', 'redesign/meteo.js', 'redesign/moi.js', 'redesign/ou.js', 'redesign/aide.js', 'redesign/depart.js', 'redesign/veille.js', ...'plus tutos listes metar apres terrains blanc examen survol sejour suivi modeles ecoute reco photos souvenir fiabilite club'.split(' ').map((n) => `redesign/${n}.js`)]);   // chargés à la demande par extras.js (premier clic sur « Préparer un vol »)
 for (const s of scripts) {
   try { vm.runInContext(fs.readFileSync(path.join(ROOT, s), 'utf8'), ctx, { filename: s }); } catch (e) { errors.push(`${s} : plante au chargement : ${e.message}`); }
 }
@@ -99,6 +99,15 @@ setImmediate(() => setImmediate(() => {
   // sw.js : chaque fichier de SHELL doit exister, sinon l'installation hors ligne échoue entièrement
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), shell = ((sw.match(/const SHELL = \[([\s\S]*?)\];/) || [])[1] || '');
   [...shell.matchAll(/'([^']+)'/g)].map((m) => m[1]).filter((f) => f !== './').forEach((f) => { if (!fs.existsSync(path.join(ROOT, f))) errors.push(`sw.js : fichier ${f} de SHELL absent`); });
+  // petits tutos : une vidéo par tuto, pas une de plus ; PDF du guide : pages et poids écrits dans l'écran Aide = ceux des fichiers ; rien de tout cela dans SHELL (installation légère)
+  try {
+    const G = path.join(ROOT, 'redesign/guide'), T = Object.keys(win.AWW_tutos.TUTOS), V = fs.readdirSync(path.join(G, 'videos')).filter((f) => /\.mp4$/.test(f)).map((f) => f.slice(0, -4));
+    T.filter((t) => !V.includes(t)).forEach((t) => errors.push(`vidéo du tuto « ${t} » absente : node tests/guide_tutos.mjs`)); V.filter((v) => !T.includes(v)).forEach((v) => errors.push(`vidéo ${v}.mp4 sans tuto`));
+    V.forEach((v) => { const ko = fs.statSync(path.join(G, 'videos', `${v}.mp4`)).size / 1024; if (ko > 1200) errors.push(`vidéo ${v}.mp4 : ${ko.toFixed(0)} Ko, trop lourde`); });
+    const dits = [...fs.readFileSync(path.join(ROOT, 'redesign/aide.js'), 'utf8').matchAll(/\['(aero-meteo-[a-z]+)', '[^']+', (\d+), '([\d,]+)'\]/g)]; if (dits.length !== 2) errors.push('aide.js : les deux PDF du guide sont introuvables');
+    dits.forEach(([, f, n, mo]) => { const b = fs.readFileSync(path.join(G, `${f}.pdf`)), vrai = (b.length / 1e6).toFixed(1).replace('.', ','), pages = (b.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length; if (vrai !== mo || pages !== +n || b.length > 12e6) errors.push(`${f}.pdf : ${pages} pages, ${vrai} Mo ; écran Aide : ${n} pages, ${mo} Mo`); });
+    if (/\.(mp4|pdf)'/.test(shell)) errors.push('sw.js : un PDF ou une vidéo est dans SHELL');
+  } catch (e) { errors.push('contrôle des vidéos et des PDF : ' + e.message); }
   // installation sur l'écran d'accueil de l'iPhone : méta, icône tactile pleine (sans coins transparents) et manifeste cohérents
   ['viewport-fit=cover', 'apple-mobile-web-app-capable', 'apple-mobile-web-app-status-bar-style', 'rel="manifest"', 'name="theme-color"'].forEach((k) => { if (!html.includes(k)) errors.push(`map.html : « ${k} » absent (installation iPhone)`); });
   const touch = (html.match(/rel="apple-touch-icon" href="([^"]+)"/) || [])[1];

@@ -1,0 +1,73 @@
+/* Écran Météo (redesign/meteo.js), lu avec lui au premier appui : hors du démarrage. Mêmes jetons que skin.css ; panneaux pleins sur le ciel neutre. */
+#aww-meteo { position: fixed; inset: 0; z-index: 1150; overflow: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 92px 60px 32px; font: 400 14px/1.45 var(--aww-ff); color: var(--aww-texte); font-variant-numeric: tabular-nums; }
+#aww-meteo[hidden] { display: none; }
+[data-sun="1"] #aww-meteo { background: var(--aww-fond); }
+#aww-meteo > * { max-width: 1400px; margin-inline: auto; }
+#aww-meteo :is(h2, h3, p, ul) { margin: 0; padding: 0; } #aww-meteo ul { list-style: none; }
+#aww-meteo :is(button, input, summary) { font-family: inherit; }
+#aww-meteo :is(button, summary, a, input, .m-tableau):focus-visible { outline: 3px solid var(--aww-action); outline-offset: 2px; }
+.m-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px !important; }
+.m-tete h2 { font: 700 26px/44px var(--aww-ff); letter-spacing: -.02em; color: #fff; } [data-sun="1"] .m-tete h2 { color: var(--aww-texte); }
+.m-onglets { display: flex; gap: 4px; padding: 4px; border-radius: 26px; background: var(--aww-panneau); }
+.m-onglets button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: none; color: var(--aww-texte-2); font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.m-onglets [aria-selected="true"] { background: var(--aww-action); color: var(--aww-action-texte); }
+.m-vig { padding: 8px 14px !important; border-radius: 20px; background: var(--aww-panneau); font-size: 13px; } .m-vig:empty { display: none; }
+.m-att, #aww-meteo em { color: var(--aww-attention); font-style: normal; font-weight: 700; } .m-att .aww-ico { width: 15px; height: 15px; vertical-align: -2px; }
+
+#m-corps { display: flex; flex-direction: column; gap: 12px; outline: 0; }
+#aww-meteo .m-note { width: fit-content; box-sizing: border-box; padding: 6px 14px; border-radius: 14px; background: var(--aww-panneau); color: var(--aww-texte-2); font-size: 12px; }
+#aww-meteo .m-btn { width: fit-content; min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: var(--aww-panneau); color: var(--aww-action-barre); font-size: 14px; font-weight: 600; cursor: pointer; } #aww-meteo .m-carte .m-btn { margin-top: 10px; background: var(--aww-panneau-2); }
+.m-carte { position: relative; min-width: 0; box-sizing: border-box; padding: 14px 18px; border-radius: 22px; background: var(--aww-panneau); }
+.m-carte p { font-size: 13px; color: var(--aww-texte-2); margin-top: 3px !important; } .m-carte p b { color: var(--aww-texte); } .m-carte p .m-att { color: var(--aww-attention); }
+.m-carte h3 { font: 700 13px/1.4 var(--aww-ff); color: var(--aww-texte-2); }
+.m-carte header { display: flex; align-items: center; gap: 8px; } .m-carte header button { flex: 1; min-width: 0; min-height: 32px; padding: 0; border: 0; background: none; color: inherit; font-size: 13px; text-align: left; cursor: pointer; display: flex; align-items: baseline; gap: 8px; }
+.m-carte header button::after { content: ""; position: absolute; inset: 0; border-radius: 22px; }   /* toute la carte s'appuie */
+#aww-meteo .m-carte header button:focus-visible { outline: 0; } #aww-meteo .m-carte header button:focus-visible::after { outline: 3px solid var(--aww-action); outline-offset: -3px; }
+.m-code { font-size: 18px; font-weight: 700; } .m-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--aww-texte-2); } .m-carte header .aww-cat { flex: none; }
+.m-grand { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.m-vent { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 22px; font-weight: 700; line-height: 1.15; } .m-vent > span { white-space: nowrap; } .m-vent strong { font-weight: 800; } .m-vent i { font-style: normal; } .m-vent em { font-size: 14px; } .m-vent .aww-vent { flex: none; color: var(--aww-action-barre); }
+.m-courbe { flex: none; display: flex; flex-direction: column; align-items: flex-end; color: var(--aww-action-barre); } .m-courbe svg { width: 96px; height: 26px; } .m-courbe polyline { fill: none; stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; } .m-courbe small { font-size: 11px; font-weight: 500; color: var(--aww-texte-2); }
+.m-carte .aww-frise { vertical-align: 0; } .m-carte .aww-frise > i { width: 14px; height: 10px; }
+
+/* mes terrains : une colonne (téléphone), deux (iPad), petite carte et détail (Mac) */
+.m-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.m-cote { display: grid; grid-template-columns: minmax(0, 470px) minmax(0, 1fr); gap: 12px; align-items: stretch; }
+.m-hote { display: flex; min-height: 320px; } .m-mini { flex: 1; min-width: 0; border-radius: 22px; overflow: hidden; z-index: 0; background: var(--aww-carte-plaine) !important; }
+.m-mini .leaflet-bottom.leaflet-right { bottom: 0 !important; max-width: 100%; } .m-mini .leaflet-control-attribution { display: block !important; font-size: 11px; background: var(--aww-panneau); color: var(--aww-texte-2); } .m-mini .leaflet-control-attribution a { color: inherit; }
+.m-pt { background: none; border: 0; } .m-pt .aww-sym { position: absolute; left: 8px; top: 8px; width: 28px; height: 28px; } .m-pt b { position: absolute; left: 50%; top: 36px; transform: translateX(-50%); padding: 1px 6px; border-radius: 8px; background: var(--aww-panneau); color: var(--aww-texte); font: 700 12px/1.3 var(--aww-ff); }
+.m-choisi::before { content: ""; position: absolute; inset: 0; border: 3px solid var(--aww-action-barre); border-radius: 50%; box-shadow: 0 0 0 2px var(--aww-panneau); } .m-choisi b { background: var(--aww-action); color: var(--aww-action-texte); }
+.m-detail .m-code { font-size: 26px; } .m-detail header { flex-wrap: wrap; } .m-age { margin-left: auto; font-size: 13px; color: var(--aww-texte-2); }
+.m-chiffres { display: grid; grid-template-columns: 1.7fr .9fr 1.3fr 1.1fr .9fr; gap: 8px; margin: 10px 0; }
+.m-chiffres > div { min-width: 0; padding: 8px 12px; border-radius: 14px; background: var(--aww-panneau-2); display: flex; flex-direction: column; } .m-chiffres > div > small { font-size: 12px; font-weight: 600; color: var(--aww-texte-2); } .m-chiffres > div > b { font-size: 20px; line-height: 1.3; } .m-chiffres > div > span { font-size: 12px; color: var(--aww-texte-2); }
+.m-chiffres .m-courbe { align-items: flex-start; }
+.m-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 10px; } .m-axe { display: flex; align-items: center; gap: 12px; } .m-pistes { flex: none; width: 120px; height: 120px; }
+.m-pistes .p { stroke: var(--aww-ligne-forte); stroke-width: 9; } .m-pistes path.v { stroke: var(--aww-action-barre); stroke-width: 4; stroke-linecap: round; } .m-pistes circle.v { fill: var(--aww-action-barre); } .m-pistes text { fill: var(--aww-texte); font: 700 12px var(--aww-ff); }
+.m-autres { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; } .m-courte .m-nom { display: none; } .m-courte .m-vent { font-size: 18px; } .m-courte .m-courbe svg { width: 64px; height: 20px; } .m-courte .m-courbe small { display: none; }
+.m-courte:has([aria-pressed="true"]) { box-shadow: inset 0 0 0 3px var(--aww-action-barre); }
+
+/* webcams */
+.m-cams { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.m-cam { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: 18px; background: var(--aww-panneau); color: var(--aww-texte); text-decoration: none; } .m-cam > :is(b, small) { padding: 0 12px; overflow-wrap: anywhere; } .m-cam > b { margin-top: 8px; font-size: 14px; line-height: 1.3; } .m-cam > small { margin: 2px 0 10px; font-size: 12px; color: var(--aww-texte-2); }
+.m-img { position: relative; display: flex; align-items: center; justify-content: center; height: 150px; background: var(--aww-panneau-2); color: var(--aww-action-barre); } .m-img img { width: 100%; height: 100%; object-fit: cover; } .m-gel img { filter: grayscale(1); opacity: .75; }
+.m-lien { padding-top: 4px; } .m-lien .m-img { order: 3; height: auto; flex-direction: column-reverse; align-items: flex-start; gap: 4px; padding: 0 12px 12px; background: none; font-size: 14px; } #aww-meteo .m-lien .m-badge { position: static; padding: 0; background: none; color: var(--aww-texte-2); font-weight: 500; font-size: 12px; } .m-lien > small { margin-bottom: 4px; }
+.m-badge { position: absolute; left: 8px; right: 8px; top: 8px; width: fit-content; padding: 3px 9px; border-radius: 11px; background: var(--aww-panneau); color: var(--aww-texte); font: 700 12px/1.3 var(--aww-ff); } .m-badge[data-att] { background: var(--aww-verifier-fond); color: var(--aww-verifier-texte); }
+.m-deux .m-cam { margin-top: 6px; background: var(--aww-panneau-2); }
+#m-corps > details > summary { width: fit-content; min-height: 44px; padding: 0 18px; border-radius: 22px; background: var(--aww-panneau); color: var(--aww-action-barre); font: 600 14px/44px var(--aww-ff); cursor: pointer; } #m-corps > details[open] > summary { margin-bottom: 12px; } #m-corps > details.m-carte { padding: 0 18px; } #m-corps > details.m-carte > summary { padding: 0; }
+
+/* radar et alertes */
+.m-radar { grid-template-columns: 1.25fr 1fr; align-items: start; } .m-radar > div { display: flex; flex-direction: column; gap: 12px; min-width: 0; } .m-radar .m-hote { height: 440px; }
+.m-carte li { display: flex; align-items: flex-start; gap: 8px; padding: 9px 0; font-size: 14px; } .m-carte li + li { border-top: 1px solid var(--aww-ligne); } .m-carte li small { display: block; font-size: 13px; color: var(--aww-texte-2); } .m-carte li.m-al > .aww-ico { flex: none; width: 18px; height: 18px; margin-top: 1px; } .m-carte li.m-al :is(b, .aww-ico) { color: var(--aww-attention); }
+
+/* comparer */
+.m-tableau { overflow-x: auto; } .m-tableau table { width: 100%; border-collapse: collapse; font-size: 14px; } .m-tableau :is(th, td) { padding: 8px; text-align: left; vertical-align: top; } .m-tableau tbody tr { border-top: 1px solid var(--aww-ligne); } .m-tableau tbody th { width: 110px; font-weight: 600; color: var(--aww-texte-2); } .m-tableau td { font-weight: 600; } .m-tableau thead th { font-size: 17px; } .m-tableau thead small { display: block; font-size: 12px; font-weight: 500; color: var(--aww-texte-2); } .m-tableau .aww-vent { width: 18px; height: 18px; vertical-align: -4px; color: var(--aww-action-barre); }
+.m-saisie { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 14px; } .m-saisie input { width: 86px; height: 44px; box-sizing: border-box; padding: 0 12px; border: 0; border-radius: 14px; background: var(--aww-panneau-2); color: var(--aww-texte); font-size: 16px; font-weight: 600; text-transform: uppercase; } #aww-meteo .m-saisie .m-btn { margin: 0; }
+
+@media (max-width: 1000px) { #aww-meteo { padding-inline: 24px; } .m-cote, .m-radar { grid-template-columns: minmax(0, 1fr); } .m-cams { grid-template-columns: repeat(3, minmax(0, 1fr)); } .m-radar .m-hote { height: 340px; } }
+@media (max-width: 700px) {
+  #aww-meteo { padding: calc(60px + env(safe-area-inset-top, 0px)) 12px calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .m-tete h2 { position: absolute; left: 16px; top: calc(10px + env(safe-area-inset-top, 0px)); font-size: 20px; }
+  .m-onglets { box-sizing: border-box; width: 100%; } .m-onglets button { flex: 1 1 auto; padding: 0 4px; font-size: 12.5px; letter-spacing: -.01em; }
+  .m-vig { box-sizing: border-box; width: 100%; } .m-liste { grid-template-columns: minmax(0, 1fr); } .m-cams { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .m-img { height: 116px; } .m-badge { font-size: 11px; } .m-radar .m-hote { height: 300px; min-height: 0; }
+  .m-tableau { padding: 8px 10px; } .m-tableau table { font-size: 12.5px; table-layout: fixed; } .m-tableau :is(th, td) { padding: 7px 4px; overflow-wrap: break-word; } .m-tableau tbody th, .m-tableau thead td { width: 74px; } .m-tableau .aww-cat { height: auto; min-height: 24px; padding: 3px 7px; } .m-tableau .aww-frise > i { width: 9px; }
+}
+@media (max-width: 700px) { html[data-skin="redesign"] body.aww-meteo :is(#update-bar, #remind-bar, #loadbar) { bottom: calc(var(--aww-bas) + 8px) !important; } }   /* bandeaux juste au-dessus de la barre : le panneau de la carte n'est pas là */

@@ -10,6 +10,7 @@ Bibliothèque standard uniquement. Utilisé par la GitHub Action (.github/workfl
 Si une source échoue et que FALLBACK_URL est défini, la dernière version publiée est reprise.
 """
 import csv
+import fiabilite
 import html
 import io
 import math
@@ -172,6 +173,24 @@ def collect_metar_taf():
     except Exception as e:  # noqa: BLE001
         print('  sigmet : échec', e)
         fallback('sigmet.json')
+    try:   # TAF comparés aux METAR (écran « La prévision disait vrai ? ») : la suite part toujours de la version publiée
+        lu = {k: json.load(open(os.path.join(OUT, f'{k}.json'), encoding='utf-8'))['data'] for k in ('taf', 'metar')}
+        save('fiabilite.json', fiabilite.met_a_jour(fiabilite_publiee(), lu['taf'], lu['metar'], NOW))
+    except Exception as e:  # noqa: BLE001
+        print('  fiabilité des TAF : échec', e)
+        fallback('fiabilite.json')
+
+
+def fiabilite_publiee():
+    """État publié ; vide seulement si le fichier n'a jamais existé (404). Autre erreur : on n'écrase pas 60 jours de comptes."""
+    if not FALLBACK_URL:
+        return {}
+    try:
+        return json.loads(get(f'{FALLBACK_URL}/data/live/fiabilite.json', timeout=30))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return {}
+        raise
 
 
 def sigmet_pack(raw):
@@ -1355,6 +1374,16 @@ def ppr_contacts(v):
 MANUAL_CONTACTS = os.path.join(ROOT, 'data', 'contacts.json')
 
 
+def ats_of(v):
+    """Rubrique ATS de la VAC (horaires du service), même découpe que atsHours (outils-vol.js) : la fiche d'un terrain la lit sans charger vac.json."""
+    txt = v.get('infos') or ''
+    blk = (txt.split('Location :1 -') + [''])[1].split('ATS :2 -')[0]
+    return f'Location :1 -{blk}ATS :2 -' + (' HOR ETE : -1HR' if 'HOR ETE : -1HR' in txt else '') if blk.strip() else ''
+
+
+assert ats_of({'infos': 'x\nHOR ETE : -1HR\nLocation :1 -\nLUN : 0700-1700.\nATS :2 - y'}) == 'Location :1 -\nLUN : 0700-1700.\nATS :2 - HOR ETE : -1HR' and ats_of({}) == ''
+
+
 def escale_of(icao, v, osm):
     """Fiche escale d'un terrain ; une VAC mal lue ne fait pas échouer toute la collecte (fiche réduite à ce que la VAC donne sûrement)."""
     try:
@@ -1803,7 +1832,7 @@ if __name__ == '__main__':
         if pts:
             save('vfr_points.json', {'source': f"SIA - VAC du cycle {vac.get('cycle')} (+ export XML SIA du {old.get('effDate')} pour {len(kept)} terrains)",
                                      'effDate': vac.get('cycle'), 'data': {**kept, **pts}})
-        esc = {k: {'escale': escale_of(k, v, osm)} for k, v in (vac.get('data') or {}).items()}
+        esc = {k: {'escale': escale_of(k, v, osm), 'infos': ats_of(v)} for k, v in (vac.get('data') or {}).items()}
         save('escale.json', {'generated': vac.get('generated'), 'cycle': vac.get('cycle'), 'data': esc})
         # ouverture de la carte : ce que la carte et les minimums lisent (carburant, QFU) ; le reste à l'ouverture d'une fiche
         save('escale_idx.json', {'generated': vac.get('generated'), 'cycle': vac.get('cycle'), 'lite': True,

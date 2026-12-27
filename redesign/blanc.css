@@ -1,0 +1,16 @@
+/* Vol à blanc (redesign/blanc.js) : bandeau et fiches par-dessus l'écran du mode en vol. Le bandeau reste toujours visible : on ne confond pas avec un vrai vol. */
+#envol .b-barre { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(10px + var(--v-cote, 0px)); right: 10px; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 18px; border-radius: 26px; background: #5B3FA8; color: #fff; }
+.b-barre b { flex: 1; font-size: 17px; white-space: nowrap; }
+#envol .b-barre button { min-height: 44px; min-width: 64px; padding: 0 14px; border-radius: 22px; background: #fff; color: #3B2580; font-size: 15px; }
+#envol.b-blanc .v-alerte { top: calc(76px + env(safe-area-inset-top, 0px)); }
+#envol .b-fiche { position: absolute; left: 0; right: 0; bottom: 0; max-height: 86%; overflow: auto; box-sizing: border-box; display: grid; gap: 12px; padding: 20px 18px calc(18px + env(safe-area-inset-bottom, 0px)); border-radius: 26px 26px 0 0; background: var(--aww-panneau); box-shadow: 0 -8px 40px rgba(8, 14, 34, .45); }
+.b-fiche h2 { font: 750 25px/1.2 var(--aww-ff); } .b-fiche p { font-size: 18px; line-height: 1.4; }
+.b-choix-l { display: grid; gap: 8px; }
+#envol .b-choix-l button { padding: 10px 18px; text-align: left; } .b-choix-l button :is(b, span) { display: block; } .b-choix-l button span { margin-top: 2px; font-size: 14px; font-weight: 500; color: var(--aww-texte-2); }
+.b-faits { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-top: 10px; }
+.p-carte .b-faits p { display: grid; margin: 0; } .b-faits b { font: 750 38px/1.1 var(--aww-ff); letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .b-faits :is(small, span) { font-size: 14px; color: var(--aww-texte-2); }
+.b-faits .b-non :is(b, span) { color: var(--aww-stop); }
+.b-fil { margin-top: 8px !important; padding: 0; list-style: none; display: grid; gap: 14px; } .b-fil b, .b-fil span { display: block; } .b-fil span { margin-top: 2px; color: var(--aww-texte-2); }
+.b-niveaux { margin-top: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.b-puces { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .b-puces button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--aww-panneau-2); color: var(--aww-texte); font-weight: 600; cursor: pointer; } .b-puces [aria-pressed="true"] { background: var(--aww-action); color: var(--aww-action-texte); }
+@media (min-width: 701px) { #envol .b-fiche { left: calc(50% + var(--v-cote, 0px) / 2); right: auto; bottom: 32px; width: min(560px, calc(100% - var(--v-cote, 0px) - 40px)); transform: translateX(-50%); border-radius: 26px; } #envol .b-barre { right: auto; min-width: 380px; } }

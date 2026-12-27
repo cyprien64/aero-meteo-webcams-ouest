@@ -1,0 +1,9 @@
+/* Petits tutos (redesign/tutos.js) : anneau autour du vrai bouton, bulle à l'opposé. Au-dessus de tous les écrans. */
+.t-rond { position: fixed; z-index: 4000; box-sizing: border-box; border-radius: 20px; pointer-events: none; box-shadow: 0 0 0 4px #FFC22E, 0 0 0 9999px rgba(8, 14, 32, .38); }
+.t-bulle { position: fixed; z-index: 4001; left: 50%; transform: translateX(-50%); width: min(420px, calc(100vw - 24px)); box-sizing: border-box; padding: 16px 18px; border-radius: 24px; background: var(--aww-panneau); color: var(--aww-texte); font: 400 17px/1.45 var(--aww-ff); box-shadow: 0 10px 34px rgba(0, 0, 0, .35); }
+.t-bulle[data-cote="haut"] { top: calc(12px + env(safe-area-inset-top, 0px)); } .t-bulle:not([data-cote="haut"]) { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+.t-bulle p { margin: 0; } .t-n { font-size: 13px; color: var(--aww-texte-2); } .t-bulle .t-t { margin-top: 4px; }
+.t-bts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px; } .t-bts button { min-height: 48px; padding: 0 18px; border: 0; border-radius: 24px; background: var(--aww-panneau-2); color: var(--aww-action-barre); font: 650 16px/1.2 var(--aww-ff); cursor: pointer; }
+.t-bts .t-fort { background: var(--aww-action); color: var(--aww-action-texte); } .t-bts button:focus-visible { outline: 3px solid var(--aww-action); outline-offset: 2px; }
+.p-corps .t-intro { padding: 0 4px 14px; font-size: 16px; }
+.t-rang { margin: 22px 4px 10px; font: 700 17px/1.3 var(--aww-ff); color: #fff; } [data-sun="1"] .t-rang { color: var(--aww-texte); } .t-intro + .t-rang { margin-top: 6px; }

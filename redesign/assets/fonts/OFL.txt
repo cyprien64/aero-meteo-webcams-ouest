@@ -1,5 +1,5 @@
 B612 et B612 Mono : Copyright 2012 The B612 Project Authors (https://github.com/polarsys/b612).
-Fichiers : b612-400/700.woff2 (B612) et b612-mono-400/700.woff2 (B612 Mono), sous-ensemble latin, tels que distribués par Fontsource (@fontsource/b612-mono 5.3.1 pour la Mono).
+Fichiers : b612-400/700.woff2 (B612) et b612-mono-400.woff2 (B612 Mono), sous-ensemble latin, tels que distribués par Fontsource (@fontsource/b612 et @fontsource/b612-mono, version 5.3.1).
 
 Copyright 2012 The B612 Project Authors (https://github.com/polarsys/b612) B612-Italic.ttf: Copyright 2012 The B612 Project Authors (https://github.com/polarsys/b612) B612-Bold.ttf: Copyright 2012 The B612 Project Authors (https://github.com/polarsys/b612) B612-BoldItalic.ttf: Copyright 2012 The B612 Project Authors (https://github.com/polarsys/b612)
 

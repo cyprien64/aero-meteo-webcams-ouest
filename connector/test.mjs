@@ -127,4 +127,43 @@ assert.equal(big.status, 400, 'lot de plus de 10 requêtes refusé');
   assert.equal((await worker.fetch(new Request('https://x/metar?ids=LFBP', { method: 'POST' }))).status, 400, 'POST /metar : pas le relais (JSON-RPC)');
   globalThis.fetch = realFetch;
 }
+// surveillance d'un vol (/veille) : KV et push simulés, aucune requête extérieure
+{
+  const { lireDemande, nouveautes, jeton, passage } = await import('./veille.js');
+  const T0 = Date.UTC(2026, 11, 26, 8), dep = T0 + 5 * 36e5, ep = 'https://web.push.apple.com/abc', bon = { endpoint: ep, dep: new Date(dep).toISOString(), ids: ['LFBP', 'LFBZ'] };
+  assert.ok(lireDemande(bon, T0)); assert.equal(lireDemande({ ...bon, endpoint: 'https://exemple.fr/web.push.apple.com/' }, T0), null, 'adresse inconnue refusée');
+  assert.equal(lireDemande({ ...bon, endpoint: 'https://evil-push.apple.com.exemple.fr/' }, T0), null); assert.equal(lireDemande({ ...bon, dep: new Date(T0 + 49 * 36e5).toISOString() }, T0), null, 'plus de 48 h');
+  assert.equal(lireDemande({ ...bon, ids: ['<b>'] }, T0), null); assert.equal(lireDemande(null, T0), null);
+  const v = { dep, ids: ['LFBZ'], vu: { LFBZ: { taf: 'A', notam: ['X1'] } } }, p = (taf, notam) => ({ LFBZ: { taf, notam } });
+  assert.deepEqual(nouveautes(v, p('A', ['X1']), [0], T0).out, []); assert.equal(nouveautes(v, p('B', ['X1', 'X2']), [0], T0).out.length, 2, 'TAF et NOTAM nouveaux');
+  assert.deepEqual(nouveautes({ ...v, dep: T0 + 20 * 36e5 }, p('B', ['X1']), [0], T0).out, [], 'TAF ignoré plus de 12 h avant'); assert.deepEqual(nouveautes(v, p('', null), [0], T0).out, [], 'donnée absente : pas une nouveauté');
+  assert.match(nouveautes(v, p('A', ['X1']), [4 * 36e5], T0).out[0], /plus à jour/); assert.match(nouveautes(v, p('A', ['X1']), [NaN], T0).out[0], /plus à jour/); assert.deepEqual(nouveautes({ ...v, arret: true }, p('A', ['X1']), [4 * 36e5], T0).out, [], 'arrêt dit une seule fois');
+  const M = new Map(), env = { VEILLE: { get: async (k, t) => (M.has(k) ? (t === 'json' ? JSON.parse(M.get(k)) : M.get(k)) : null), put: async (k, x) => { M.set(k, x); }, delete: async (k) => { M.delete(k); }, list: async ({ prefix }) => ({ keys: [...M.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })) }) } };
+  const realFetch = globalThis.fetch, push = []; let refs = ['X1'], code = 201, panne = false; const now = Date.now();
+  globalThis.fetch = async (u, init) => { u = String(u); if (u.startsWith(ep)) { push.push(init.headers); return new Response(null, { status: code }); } if (panne) throw new Error('site injoignable');
+    return Response.json(/taf\.json/.test(u) ? { generated: new Date(now).toISOString(), data: [{ icaoId: 'LFBZ', rawTAF: 'TAF LFBZ' }] } : { generated: new Date(now).toISOString(), ok: ['LFBZ', 'LFBP'], ad: { LFBZ: refs.map((ref) => ({ ref })) } }); };
+  const q = (quoi, o) => worker.fetch(new Request(`https://x/veille${quoi}`, o ? { method: 'POST', body: JSON.stringify(o) } : {}), env), vol = { endpoint: ep, dep: new Date(now + 5 * 36e5).toISOString(), ids: ['LFBP', 'LFBZ'] };
+  assert.equal((await worker.fetch(new Request('https://x/veille/cle'), {})).status, 503, 'sans stockage : 503'); assert.equal((await q('/cle')).status, 503, 'clé pas encore créée');
+  await worker.scheduled({}, env); const c = await (await q('/cle')).json(); assert.equal(Buffer.from(c.cle, 'base64url').length, 65, 'clé publique P-256');
+  assert.equal((await q('', { ...vol, endpoint: 'https://exemple.fr/' })).status, 400); assert.equal((await q('', vol)).status, 200);
+  assert.equal(await passage(env, 'https://s', now), 0, 'rien de neuf : pas de push'); refs = ['X1', 'X2']; code = 500; assert.equal(await passage(env, 'https://s', now), 0); code = 201;
+  assert.equal(await passage(env, 'https://s', now), 1, 'push refusé : nouvel essai au passage suivant'); assert.equal(await passage(env, 'https://s', now), 0, 'un seul push par nouveauté');
+  assert.match((await (await q('/lire', vol)).json()).msg, /nouveau NOTAM à LFBZ \(X2\)/); assert.match(push[0].Authorization, /^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=/);
+  const k = JSON.parse(M.get('vapid')), j = await jeton(ep, k, 'https://s'), [h, b, s] = j.split('.'), pub = await crypto.subtle.importKey('raw', Buffer.from(k.pub, 'base64url'), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+  assert.ok(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pub, Buffer.from(s, 'base64url'), new TextEncoder().encode(`${h}.${b}`)), 'signature VAPID valable'); assert.equal(JSON.parse(Buffer.from(b, 'base64url')).aud, 'https://web.push.apple.com');
+  panne = true; assert.equal(await passage(env, 'https://s', now), 1, 'site en panne : dit une fois'); assert.equal(await passage(env, 'https://s', now), 0); panne = false;
+  refs = ['X1', 'X2', 'X3']; code = 410; await passage(env, 'https://s', now); assert.equal((await q('/lire', vol)).status, 404, 'notification retirée du téléphone : vol oublié');
+  await q('', vol); assert.equal((await q('/stop', vol)).status, 200); assert.equal([...M.keys()].filter((x) => x.startsWith('v:')).length, 0, 'arrêt : rien gardé');
+  globalThis.fetch = realFetch;
+}
+// suivi d'un vol par un proche (/suivi) : le serveur garde un message chiffré qu'il ne lit pas ; seul le jeton du pilote peut écrire ou effacer
+{
+  const { adresse } = await import('./suivi.js'), M = new Map(), env = { VEILLE: { get: async (k) => (M.has(k) ? JSON.parse(M.get(k)[0]) : null), put: async (k, x, o) => { M.set(k, [x, o.expirationTtl]); }, delete: async (k) => { M.delete(k); } } };
+  const jeton = 'J'.repeat(43), d = 'x'.repeat(60), q = async (quoi, o, e = env, ip = '1') => { const r = await worker.fetch(new Request(`https://x/suivi${quoi}`, o ? { method: 'POST', body: JSON.stringify(o), headers: { 'CF-Connecting-IP': ip } } : {}), e); return [r.status, await r.json()]; };
+  assert.equal((await q('', { jeton, d }, {}))[0], 503, 'sans stockage : 503'); const [s, r] = await q('', { jeton, d }); assert.equal(s, 200); assert.equal(r.id, await adresse(jeton)); assert.ok(!r.id.includes('J'.repeat(5)) && r.id.length === 22);
+  assert.deepEqual(await q(`/${r.id}`), [200, { d }]); assert.equal(M.get(`s:${r.id}`)[1], 6 * 3600); await q('', { jeton, d, fin: true }); assert.equal(M.get(`s:${r.id}`)[1], 2 * 3600, 'effacé 2 h après la fin');
+  for (const x of [{ jeton: 'court', d }, { jeton, d: 'trop court' }, { jeton, d: 'x'.repeat(6001) }, { jeton, d: '<script>'.repeat(9) }, { d }, null].map((o) => q('', o || { a: 1 }))) assert.equal((await x)[0], 400);
+  assert.equal((await q('/vapid'))[0], 404); assert.equal((await q('/v:abcdefghijklmnopqrst'))[0], 404, 'pas d\'accès aux autres données'); assert.equal((await q('/stop', { jeton: 'K'.repeat(43) }))[0], 200); assert.equal(M.size, 1, 'un autre jeton n\'efface rien');
+  assert.equal((await q('/stop', { jeton }))[0], 200); assert.equal(M.size, 0); let refus = 0; for (let i = 0; i < 70; i++) if ((await q('', { jeton, d }, env, '2'))[0] === 429) refus++; assert.equal(refus, 10, '60 envois par heure au plus');
+}
 console.log('OK : connecteur (protocole MCP, 6 outils, /explain et relais /metar) vérifié sur les données d\'exemple.');

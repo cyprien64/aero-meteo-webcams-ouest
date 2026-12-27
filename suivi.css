@@ -1,0 +1,15 @@
+/* Page du proche (suivi.html) : la carte, puis une phrase claire. Mêmes couleurs que le nouveau graphisme, sans dépendre de lui. */
+:root { --fond: #EEF3FA; --panneau: #fff; --texte: #12202F; --texte2: #4A5A6C; --avis: #FFF1D6; --avis-t: #6B4300; --mer: #DCE9F5; }
+@media (prefers-color-scheme: dark) { :root { --fond: #0F1830; --panneau: #16203C; --texte: #F2F6FF; --texte2: #B4C0D8; --avis: #4A3408; --avis-t: #FFE2AE; --mer: #0F1830; } }
+* { box-sizing: border-box; } html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: var(--fond); color: var(--texte); font: 400 18px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+#carte { flex: 1; min-height: 240px; background: var(--mer); z-index: 0; }
+main { position: relative; z-index: 1; margin-top: -26px; padding: 22px 20px calc(20px + env(safe-area-inset-bottom, 0px)); border-radius: 26px 26px 0 0; background: var(--panneau); max-height: 62%; overflow: auto; }
+h1 { margin: 0; font-size: 28px; line-height: 1.2; letter-spacing: -.02em; } p { margin: 6px 0 0; } p:empty { display: none; }
+#arrivee { font-size: 21px; font-weight: 600; } #age, #detail { color: var(--texte2); } #note { margin-top: 14px; font-size: 14px; color: var(--texte2); }
+#avis { margin-top: 12px; padding: 14px 16px; border-radius: 18px; background: var(--avis); color: var(--avis-t); } [hidden] { display: none; }
+.pays { stroke: #fff; stroke-width: 1; fill: #F4F1E8; fill-opacity: 1; } .voisin { stroke: #F4F1E8; stroke-width: 26; stroke-linejoin: round; fill: #F4F1E8; fill-opacity: 1; } .prevue { stroke: #C2188B; stroke-width: 3; stroke-dasharray: 7 7; fill: none; } .faite { stroke: #1F6FEB; stroke-width: 5; fill: none; } .ici { fill: #1F6FEB; fill-opacity: 1; stroke: #fff; stroke-width: 4; }
+.nom.leaflet-tooltip { padding: 3px 10px; border: 0; border-radius: 12px; background: #12202F; color: #fff; font-size: 14px; font-weight: 600; box-shadow: none; } .nom.leaflet-tooltip::before { display: none; }
+.leaflet-container { font: inherit; } .leaflet-control-zoom { display: none; }
+@media (prefers-color-scheme: dark) { .pays { fill: #24304E; stroke: #3B4A70; } .voisin { fill: #24304E; stroke: #24304E; } }
+@media (min-width: 801px) { body { display: block; } #carte { position: absolute; inset: 0; } main { position: absolute; left: 24px; top: 24px; width: 420px; max-height: calc(100% - 48px); margin: 0; border-radius: 26px; } }

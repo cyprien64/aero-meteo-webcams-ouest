@@ -60,7 +60,7 @@
       .sort((p, q) => A.distKm(+a.la, +a.lo, p.la, p.lo) - A.distKm(+a.la, +a.lo, q.la, q.lo))[0];
     if (!near) return '';
     const im = ((st.imgs || {})[near.img]) || {}, lm = im.lm ? Date.parse(im.lm) : null, old = near.frozen || near.oldPreview;
-    const when = lm ? `image de ${new Date(lm).toISOString().slice(11, 16)} UTC le ${new Date(lm).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} (contrôle de la collecte)` : 'heure de l\'image inconnue';
+    const when = lm ? `image de ${new Date(lm).toISOString().slice(11, 16)} UTC le ${new Date(lm).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })} (contrôle de la collecte)` : 'heure de l\'image inconnue';
     return `<figure class="dash-cam"><a href="${esc(near.u)}" target="_blank" rel="noopener"><img loading="lazy" alt="${esc(near.n)}" src="${esc(near.img)}"></a>
       <figcaption>${dot(old ? 'bad' : lm && Date.now() - lm > 3 * 36e5 ? 'mid' : lm ? 'ok' : 'mid', old ? 'image figée' : 'webcam')} ${esc(near.n)} · ${esc(when)}</figcaption></figure>`;
   }
@@ -124,14 +124,18 @@
     const c = fileRow('vac.json', { state: 'repris (inchangé)', last_ok: '2026-12-20T02:00:00Z', cycle: '2026-10-29' }, 480, cyc, now), d = fileRow('x.json', null, 3, cyc, now);
     return a.fresh === 'ok' && a.rel === 'ok' && b.fresh === 'mid' && b.rel === 'bad' && c.fresh === 'ok' && c.rel === 'bad' && /ancien/.test(c.relWhy) && d.fresh === 'bad' && d.rel === 'bad'; })(), 'fileRow');
   const agoH = (h) => (!Number.isFinite(h) ? (h === Infinity ? 'jamais' : 'inconnu') : h < 1 ? `il y a ${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `il y a ${Math.round(h)} h` : `il y a ${Math.round(h / 24)} jours`);
-  async function state() {
-    A.showPanel('État des données', '<p class="meta" data-st-wait>Lecture de l\'état de la collecte…</p>');
+  // lecture seule, partagée avec l'écran Aide du nouveau graphisme (redesign/aide.js)
+  async function etat() {
     const [st, q, jr] = await Promise.all([A.getLive('status.json').catch(() => null), A.getJSON('data/quality.json', 'default').catch(() => ({ fichiers: {} })), A.getLive('journal.json').catch(() => null)]);
-    const box = document.getElementById('detail');
-    if (box.hidden || !box.querySelector('[data-st-wait]')) return;   // un autre panneau a été ouvert pendant la lecture
     const cyc = airac(), now = Date.now(), lbl = { ok: 'bon', mid: st ? 'à surveiller' : 'inconnu', bad: 'à vérifier' };
     const runH = st && st.run ? (now - Date.parse(st.run)) / 36e5 : Infinity;
     const rows = Object.entries(q.fichiers || {}).map(([n, x]) => ({ ...(st ? fileRow(n, st.files && st.files[n], x.h, cyc, now) : { age: NaN, fresh: 'mid', rel: 'mid', relWhy: 'état de la collecte illisible' }), nom: x.nom, h: x.h }));
+    return { st, q, jr, cyc, runH, rows, lbl, ago: agoH };
+  }
+  async function state() {
+    A.showPanel('État des données', '<p class="meta" data-st-wait>Lecture de l\'état de la collecte…</p>');
+    const { st, q, jr, cyc, runH, rows, lbl } = await etat(), box = document.getElementById('detail');
+    if (box.hidden || !box.querySelector('[data-st-wait]')) return;   // un autre panneau a été ouvert pendant la lecture
     const ev = ((jr && jr.events) || []).slice().reverse();
     const nm = (f) => ((q.fichiers || {})[f] || {}).nom || f;
     A.showPanel('État des données', `
@@ -166,5 +170,5 @@
     box.querySelector('[data-rwy-go]').addEventListener('click', () => go(q.value.trim().toUpperCase()));
     q.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(q.value.trim().toUpperCase()); });
   }
-  window.AWW_DASH = { open: render, state, runways };
+  window.AWW_DASH = { open: render, state, etat, runways };
 })();

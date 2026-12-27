@@ -347,6 +347,7 @@
     const m = metars[a.icao];
     const nN = (NOTAM.ad[a.icao] || []).length, nNew = (NOTAM.ad[a.icao] || []).filter((n) => n.isNew).length;
     const badge = nN ? `<b class="nbadge${nNew ? ' nnew' : ''}" title="${nN} NOTAM${nNew ? ` dont ${nNew} nouveau(x)` : ''}">${nN}</b>` : '';
+    if (m && window.AWW_aptIcon) return divIcon(window.AWW_aptIcon(a, m, badge), [44, 44], [22, 22], 'mk apt-metar');   // nouveau graphisme (redesign/shell.js)
     const lbl = `<span class="apt-label" style="position:absolute;left:${m ? 27 : 9}px;top:${m ? 5 : -7}px">${a.icao}${badge}<small>${esc(a.name)}</small></span>`;
     if (m) return divIcon(`<div style="position:relative">${svgMetar(m.fltCat || 'UNK', m)}${lbl}</div>`, [34, 34], [17, 17], 'mk apt-metar');
     return divIcon(`<div style="position:relative"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="#073450" stroke="#6fe000" stroke-width="2.6"/></svg>${lbl}</div>`, [14, 14], [7, 7], 'mk apt-plain');
@@ -849,23 +850,26 @@
     for (i++; i < toks.length && toks[i] !== 'RMK'; i++) {
       const t = toks[i]; let r;
       if (/^(BECMG|TEMPO|PROB\d\d)$/.test(t)) { if (t === 'TEMPO' && g.k === 'T' && !g.t) continue; groups.push(g); g = { k: t === 'BECMG' ? 'B' : 'T', toks: [] }; continue; }
-      if ((r = /^FM(\d\d)(\d\d)\d\d$/.exec(t))) { groups.push(g); g = { k: 'B', t: [at(r[1], r[2]), v1], toks: [] }; continue; }
+      if ((r = /^FM(\d\d)(\d\d)\d\d$/.exec(t))) { groups.push(g); g = { k: 'B', fm: true, t: [at(r[1], r[2]), v1], toks: [] }; continue; }
       if (!g.t && span(t)) { g.t = span(t); continue; }
       g.toks.push(t);
     }
     groups.push(g);
+    // p : pluie, neige, averses, orage écrits dans le TAF à cette heure (« NSW » ou FM les effacent) ; vide ne veut pas dire « sec »
+    const eau = (x) => x.toks.filter((t) => /^(?:[-+]|VC)?(?:[A-Z]{2}){0,2}(?:DZ|RA|SN|SG|PL|GR|GS|UP|TS|SH)(?:[A-Z]{2}){0,2}$/.test(t));
     const out = [];
     for (let h = v0; h < v1 && out.length < 36; h += 36e5) {
-      let s = { vis: 10, ceil: 99999 }, w = null;
-      for (const x of groups) if (x.t && x.k === 'B' && h >= x.t[0]) s = read(x.toks, s);   // état de base à cette heure, puis TEMPO / PROB par-dessus
-      for (const x of groups) if (x.t && x.k === 'T' && h >= x.t[0] && h < x.t[1]) { const c = cat(read(x.toks, s)); if (!w || RANK[c] > RANK[w]) w = c; }
-      const c = cat(s); out.push({ h, c, t: w && RANK[w] > RANK[c] ? w : null });
+      let s = { vis: 10, ceil: 99999 }, w = null, p = [];
+      for (const x of groups) if (x.t && x.k === 'B' && h >= x.t[0]) { s = read(x.toks, s); const e = eau(x); if (e.length || x.fm || x.toks.includes('NSW')) p = e; }   // état de base à cette heure, puis TEMPO / PROB par-dessus
+      for (const x of groups) if (x.t && x.k === 'T' && h >= x.t[0] && h < x.t[1]) { const c = cat(read(x.toks, s)); if (!w || RANK[c] > RANK[w]) w = c; p = p.concat(eau(x)); }
+      const c = cat(s); out.push({ h, c, t: w && RANK[w] > RANK[c] ? w : null, p: [...new Set(p)].join(' ') });
     }
     return out;
   }
   {
     const H = tafHours('TAF LFBP 171100Z 1712/1812 24010KT 9999 SCT030 BECMG 1714/1716 27015G25KT TEMPO 1718/1722 4000 SHRA BKN012CB PROB30 TEMPO 1800/1806 0800 FG=', Date.UTC(2026, 11, 17, 11));
     console.assert(H.length === 24 && H[0].c === 'VFR' && !H[0].t && H[6].t === 'IFR' && !H[10].t && H[12].t === 'LIFR' && new Date(H[12].h).getUTCDate() === 18, 'tafHours', H);
+    console.assert(H[6].p === 'SHRA' && !H[0].p && !H[12].p && tafHours('TAF LFXX 171100Z 1712/1812 9999 -RA BKN030 BECMG 1714/1715 NSW TEMPO 1716/1717 TSRA FM171800 9999 FEW040=', Date.UTC(2026, 11, 17, 11)).map((x) => x.p).slice(0, 7).join('|') === '-RA|-RA|||TSRA||', 'tafHours : pluie');
     console.assert(tafHours('TAF LFXX 171100Z 1712/1812 VRB03KT 3000 BR OVC004 FM171800 25010KT 9999 FEW040=', Date.UTC(2026, 11, 17, 11)).map((x) => x.c).join('').startsWith('LIFR'.repeat(6) + 'VFR'), 'tafHours FM');
     console.assert(!tafHours('TAF LFXX 171100Z NIL=').length && !tafHours('TAF AMD LFXX 171500Z 1712/1812 CNL=').length, 'tafHours NIL / CNL');
     console.assert(tafHours('TAF KXXX 171100Z 1712/1714 24010KT 5SM BR OVC050', Date.UTC(2026, 11, 17, 11))[0].c === 'MVFR', 'tafHours 5SM');
@@ -1204,6 +1208,7 @@
       store.set('prep2.form', { ...store.get('prep2.form', {}), [k]: icao, [k === 'dep' ? 'exit' : 'entry']: undefined });
       $('#btn-prep').click();
     }));
+    if (window.AWW_fiche) window.AWW_fiche(icao);   // nouveau graphisme : fermeture par NOTAM et horaires du service en haut de la fiche (redesign/carte.js)
     detail.hidden = false;
     if (fly) map.flyTo([a.la, a.lo], Math.max(map.getZoom(), 9), { duration: .6 });
   }
@@ -1287,14 +1292,15 @@
   const favsNoMetar = (list, M, mins) => ['ceil', 'vis', 'wind', 'xw'].some((k) => mins && mins[k] !== '' && mins[k] != null) ? list.filter((i) => !M[i]) : [];
   console.assert(favsNoMetar(['LFBP', 'LFXX'], { LFBP: {} }, { ceil: 1500 }).join() === 'LFXX' && !favsNoMetar(['LFXX'], {}, {}).length
     && !favsNoMetar(['LFXX'], {}, { ceil: '' }).length && !favsNoMetar(['LFXX'], {}, null).length, 'favsNoMetar');
-  function favAlertHtml() {
+  function favAlertList() {
     let ad = {}; try { ad = NOTAM.ad || {}; } catch { /* NOTAM pas encore déclaré au tout premier dessin */ }
     const al = favAlerts(favs(), metars, ad, Object.fromEntries(favs().filter((i) => tafs[i]).map((i) => [i, tafs[i].rawTAF])));
     const mins = store.get('minima', {}), qfu = (i) => (((escaleOf(i) || {}).qfu) || []).map(Number).filter((x) => x > 0);
     al.push(...favs().filter((i) => metars[i] && minimaCheck(metars[i], mins, qfu(i)).length).map((i) => `${i} hors de mes minimums`));
     al.push(...favsNoMetar(favs(), metars, mins).map((i) => `${i} : pas de METAR, minimums non vérifiés`));
-    return al.length ? `<div class="warn fav-alert">⚠️ ${esc(al.join(' · '))}</div>` : '';
+    return al;
   }
+  function favAlertHtml() { const al = favAlertList(); return al.length ? `<div class="warn fav-alert">⚠️ ${esc(al.join(' · '))}</div>` : ''; }
   function drawFavs() {
     const el = $('#favs'); if (!el) return;
     el.innerHTML = favs().map((i) => {
@@ -1867,7 +1873,7 @@
       const col = z.type === 'P' ? skinCol('--aww-zone-p', '#e0105a') : z.type === 'D' ? skinCol('--aww-zone-d', '#ff8a00') : skinCol('--aww-zone-r', '#9c27b0');
       const tip = `<b>${esc(z.id)} ${esc(z.name)}</b><br>${esc(z.lower)} – ${esc(z.upper)}${slots ? `<br><b style="color:#ff6b6b">RTBA active aujourd'hui : ${esc(slots.join(', '))} UTC</b>` : ''}<br><span style="opacity:.75">${esc((z.rmk || '').slice(0, 180))}</span><br><span style="opacity:.7">Clic : espaces superposés ici et règles</span>`;
       if (z.rtba && slots) L.polygon(z.poly, { color: skinCol('--aww-rtba-trait', '#c4001a'), weight: 3, fillColor: skinCol('--aww-rtba', '#ff3b30'), fillOpacity: .3 }).bindTooltip(tip, { className: 'tip', sticky: true }).on('click', stackOnClick).addTo(layers.rtba);
-      L.polygon(z.poly, { smoothFactor: 1.5, color: darken(col, .25), weight: 2, fillColor: col, fillOpacity: z.type === 'P' ? .3 : .14 }).bindTooltip(tip, { className: 'tip', sticky: true }).on('click', stackOnClick).addTo(layers.zones);
+      L.polygon(z.poly, { zone: z, smoothFactor: 1.5, color: darken(col, .25), weight: 2, fillColor: col, fillOpacity: z.type === 'P' ? .3 : .14 }).bindTooltip(tip, { className: 'tip', sticky: true }).on('click', stackOnClick).addTo(layers.zones);
     }
     for (const [ad, pts] of Object.entries(AIR.vfr)) {
       for (const p of pts) {
@@ -2079,19 +2085,21 @@
   const levelFor = (ft) => PLEVELS.reduce((b, l) => (Math.abs(l[1] - ft) < Math.abs(b[1] - ft) ? l : b))[0];
   console.assert(levelFor(2500) === 925 && levelFor(4500) === 850 && levelFor(0) === 1000 && MODELS.length === 4, 'levelFor / MODELS');
   window.AWW = {
+    bases, setBase, frOutline,   // fonds de carte et contour de la France : le nouveau graphisme ajoute son fond et allège le contour (redesign/relief.js)
     map, L, esc, openWin, getLive, getJSON, distKm, IS_EXT, fmtT, fl, isActive, notamColor, altFt,
-    metars, tafs, metHist, aptByIcao, APTS, SOURCES, minimaCheck, xwWorst, airac, MODELS, PLEVELS, levelFor, cmpCells, metarTrend, tafBarHtml, tafHtml, favs, showAerodrome: (i) => showAerodrome(i),
+    metars, tafs, metHist, tafHours, layers, drawAerodromes, aptByIcao, APTS, SOURCES, minimaCheck, xwWorst, airac, MODELS, PLEVELS, levelFor, cmpCells, metarTrend, tafBarHtml, tafHtml, favs, drawFavs, favAlertList, showAerodrome: (i) => showAerodrome(i),
     get camStatus() { return camSt; },
+    get vigilance() { return VIG; }, depOf: (la, lo) => (depAt(la, lo) || { properties: {} }).properties.n,
     showStack: (la, lo, t) => showStack(la, lo, t),
-    get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,
+    get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, loadNotamAd, rtbaToday, vacOf: (icao) => VACD[icao] || null, loadMetarTaf, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,
     showPanel(title, html) { showList(title, html); },
     detailBody, detail, store, highlight,
     setPickOff(v) { pickOff = v; },
     get AIR() { return AIR; }, loadAirLayers,
-    vigOnRoute(pts, a, b) {   // départements traversés en vigilance orange / rouge pendant le vol
+    vigOnRoute(pts, a, b, min = 2) {   // départements traversés en vigilance orange / rouge pendant le vol
       if (!VIG) return [];
       const out = new Map();
-      pts.forEach(([la, lo]) => { const f = depAt(la, lo); if (f && !out.has(f.properties.n)) out.set(f.properties.n, vigOf(f.properties.n, a, b).filter((w) => w.lvl >= 2)); });
+      pts.forEach(([la, lo]) => { const f = depAt(la, lo); if (f && !out.has(f.properties.n)) out.set(f.properties.n, vigOf(f.properties.n, a, b).filter((w) => w.lvl >= min)); });
       return [...out].filter(([, w]) => w.length).map(([dep, w]) => ({ dep, w }));
     },
     setNotamWindow(a, b) {

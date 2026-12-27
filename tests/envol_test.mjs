@@ -1,6 +1,6 @@
 // Vol simulé du mode en vol (redesign/envol.js) : position GPS fabriquée, horloge avancée à la main, aucune requête extérieure (Open-Meteo répond 429).
-// Prouve : alerte d'espace (une sonnerie), perte puis retour du GPS, carburant lu aux jauges, reprise après rechargement, sortie protégée, bouton du résultat d'une vraie préparation, affichage de nuit rouge (aucun pixel clair ou d'une autre couleur, contrastes), avions du groupe (boîte simulée : rien ne part sans accord ni en vol à blanc).
-// Usage : node tests/envol_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=vol,retour,libre,nuit,groupe,resultat,horsLigne ; SHOT=<préfixe> pour garder des captures.
+// Prouve : alerte d'espace (une sonnerie), perte puis retour du GPS, carburant lu aux jauges, reprise après rechargement, sortie protégée, bouton du résultat d'une vraie préparation, affichage de nuit rouge (aucun pixel clair ou d'une autre couleur, contrastes), avions du groupe (boîte simulée : rien ne part sans accord ni en vol à blanc), alertes parlées (synthèse simulée).
+// Usage : node tests/envol_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=vol,retour,libre,nuit,groupe,voix,resultat,horsLigne ; SHOT=<préfixe> pour garder des captures.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -151,7 +151,7 @@ async function nuit(name, br) {   // vol de nuit, appareil en clair, fond de car
   // alertes : mot, symbole et trait différents deux à deux
   const S = {}, touche = () => p.click('#envol .v-alerte'); for (let i = 0; i < 60 && !(S.espace && S.zone); i++) {
     const x = await signe('.v-alerte'), k = x.mot === 'Espace' ? 'espace' : 'zone'; if (x.cache) { await avance(10); continue; } if (!S[k]) { S[k] = x; await mesure(k); if (k === 'zone') { await p.setViewportSize({ width: 1024, height: 1366 }); await mesure('zone-ipad'); await p.setViewportSize({ width: 390, height: 844 }); } } await touche(); }
-  await p.click('#envol [data-a="essence"]'); for (let i = 0; i < 90; i++) { const n = parseInt(await p.textContent('#envol .v-litres'), 10); if (n === 5) break; await p.click(`#envol [data-pas="${n >= 15 ? -10 : n > 5 ? -1 : 1}"]`); } await mesure('jauges'); await p.click('#envol [data-a="lu"]'); await F(); await p.clock.runFor(2000); await F();
+  await p.click('#envol [data-a="voix"]'); await mesure('voix'); await p.click('#envol [data-a="essence"]'); for (let i = 0; i < 90; i++) { const n = parseInt(await p.textContent('#envol .v-litres'), 10); if (n === 5) break; await p.click(`#envol [data-pas="${n >= 15 ? -10 : n > 5 ? -1 : 1}"]`); } await mesure('jauges'); await p.click('#envol [data-a="lu"]'); await F(); await p.clock.runFor(2000); await F();
   for (let i = 0; i < 12; i++) { S.carburant = await signe('.v-alerte'); if (S.carburant.cache || S.carburant.mot === 'Carburant') break; await touche(); } await mesure('carburant');
   await touche(); for (let i = 0; i < 9 && (await lit(p)).al; i++) await touche(); await p.clock.runFor(20000); S.gps = await signe('.v-gps'); await mesure('gps');
   dit(S.espace && S.zone && S.espace.mot === 'Espace' && S.zone.mot === 'Zone interdite' && S.carburant.mot === 'Carburant' && !S.gps.cache && S.gps.mot === 'Sans GPS depuis', `mots : ${Object.values(S).map((x) => x.mot).join(', ')}`);
@@ -213,13 +213,43 @@ async function resultat(name, br) {   // vraie préparation Pau → Biarritz (m�
   if (!await pret()) { dit(false, 'pas de résultat'); await ctx.close(); return; }
   if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-resultat.png` });
   await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(400); dit(await p.evaluate(() => { const b = document.querySelector('.r-haut [data-a="vol"]'), r = b.getBoundingClientRect(); return b.scrollWidth <= b.clientWidth + 1 && r.right <= innerWidth && r.height >= 44; }), 'bouton « En vol » trop large sur iPhone'); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-resultat-390.png` }); await p.setViewportSize({ width: 1180, height: 820 });
-  const T = await p.evaluate(() => { const b = window.AWW_LASTTRIP[0], r = JSON.parse(localStorage.getItem('aww.envolRoute'))[0]; return { ok: r.res === b.resFuel && r.ff === b.f.ff && r.bord === b.loaded && r.legs.length === b.legs.length, a: r.legs[0].a, tc: r.legs[0].tc, ko: JSON.stringify(r).length }; });
+  const T = await p.evaluate(() => { const b = window.AWW_LASTTRIP[0], r = JSON.parse(localStorage.getItem('aww.envolRoute'))[0]; return { ok: r.res === b.resFuel && r.ff === b.f.ff && r.bord === b.loaded && r.legs.length === b.legs.length && r.legs.every((l, i) => l.ft > 0 && l.hm === (b.legs[i].wind ? b.legs[i].hm : null) && l.fq !== undefined) && r.legs.some((l) => l.fq), a: r.legs[0].a, tc: r.legs[0].tc, ko: JSON.stringify(r).length }; });
   dit(T.ok && T.ko < 60000, `route gardée différente de la préparation : ${JSON.stringify(T)}`);
   await p.click('.r-haut [data-a="vol"]'); await attend(p, () => !!document.querySelector('#envol [data-a="route"]')); await p.click('#envol [data-a="route"]'); await attend(p, () => window.AWW.AIR);
   for (let i = 0; i < 3; i++) { await p.evaluate(([a, h, i]) => window.__fix(a[0] + .002 * i, a[1] - .12 - .003 * i, h, 104, 2500), [T.a, T.tc, i]); await p.waitForTimeout(300); }
   const v = await lit(p); dit(/LFBZ/.test(v.titre) && /104 ?kt/.test(v.vals) && /\d ?L/.test(v.vals), JSON.stringify(v)); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-ipad-route.png` });
   await p.click('#envol [data-a="quitter"]'); await p.click('#envol [data-a="sortir"]'); dit(await p.evaluate(() => !!document.querySelector('.r-actions').offsetWidth), 'résultat perdu en quittant');
   errs.forEach((e) => problems.push(`[${name}] ${e}`)); await ctx.close();
+}
+
+async function voix(name, br) {   // alertes parlées : synthèse simulée, qui note chaque phrase, sa fin et ses coupures
+  const dit = (ok, m) => { if (!ok) problems.push(`[${name}] voix : ${m}`); }, FAUX = (fr) => { const s = window.__v = { dit: [], coupe: [], duree: 3000 }; let n = null, t = 0;
+    const synth = { getVoices: () => [{ lang: 'en-US', localService: true }, ...(fr ? [{ lang: 'fr-FR', localService: false, name: 'réseau' }, { lang: 'fr-FR', localService: true, name: 'locale' }] : [])], speak(u) { if (u.volume === 0) { s.muette = (s.muette || 0) + 1; return; } n = u; s.dit.push({ x: u.text, v: u.voice && u.voice.name, t: Date.now(), sons: +(document.querySelector('#envol').dataset.sons || 0) }); t = setTimeout(() => { n = null; u.onend({ type: 'end' }); }, s.duree); }, cancel() { clearTimeout(t); if (n) { s.coupe.push(n.text); n = null; } }, addEventListener() {}, removeEventListener() {} };
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: synth }); window.SpeechSynthesisUtterance = function (x) { this.text = x; this.volume = 1; }; };
+  const route = [{ ...ROUTE[0], legs: [ROUTE[0].legs[0], { ...ROUTE[0].legs[1], hm: 94.4, ft: 3500, fq: ['SIV AQUITAINE', '120.575'] }] }];
+  const ouvre = async (fr) => { const o = await page0(br, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'light' }, new Date(ROUTE[0].t)); await o.p.addInitScript(FAUX, fr); await o.p.addInitScript((r) => { localStorage.setItem('aww.envolRoute', r); if (navigator.serviceWorker) navigator.serviceWorker.register = () => new Promise(() => {}); }, JSON.stringify(route));
+    await o.p.goto(`http://localhost:${PORT}/map.html?skin=redesign`); await attend(o.p, () => !!document.querySelector('#aww-envol-btn')); await o.p.click('#aww-envol-btn'); await attend(o.p, () => !!document.querySelector('#envol [data-a="route"]')); return o; };
+  const { ctx, p, errs } = await ouvre(true), V = () => p.evaluate(() => window.__v), etat = () => p.evaluate(() => { const e = document.querySelector('.v-voix'); return e && !e.hidden ? e.textContent : ''; });
+  dit(!await etat(), `voix française présente, mais : ${await etat()}`); await p.click('#envol [data-a="route"]'); await attend(p, () => !!window.AWW.AIR); dit((await V()).muette >= 1, 'voix non débloquée par le bouton de départ');
+  await p.click('#envol [data-a="voix"]'); dit(await p.locator('#envol .v-regle[aria-pressed="true"]').count() === 3, 'trois sortes d\'alertes, toutes actives au départ'); await p.click('#envol [data-a="essai"]'); let v = await V();
+  dit(v.dit.length === 1 && /Cap deux sept unité\. Fréquence unité deux unité décimale cinq/.test(v.dit[0].x) && v.dit[0].v === 'locale', `essai : ${JSON.stringify(v.dit)}`); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-voix.png` });
+  dit(await p.evaluate(() => [...document.querySelectorAll('#envol .v-barre button, #envol .v-regle')].every((b) => b.scrollWidth <= b.clientWidth + 1 && b.offsetHeight >= 56) && document.documentElement.scrollWidth <= innerWidth), 'bouton trop étroit'); await p.click('#envol .v-feuille [data-a="fermer"]'); await p.clock.runFor(4000);
+  let nm = -11.5; const F = () => p.evaluate(([x, y]) => window.__fix(x, y, 90, 120, 2500), P(nm)), avance = async (s) => { for (let i = 0; i < s; i += 5) { await p.clock.runFor(5000); nm += 1 / 6; await F(); } };
+  await F(); await attend(p, () => /Devant/.test(document.querySelector('.v-esp').textContent)); const s0 = (await lit(p)).sons; for (let i = 0; i < 80 && !(await lit(p)).al; i++) await avance(5); await p.clock.runFor(1500); v = await V(); const al = v.dit[1] || {};
+  dit(/^C T R Cazaux dans 3 minutes\. Fréquence unité unité neuf décimale six/.test(al.x || '') && al.sons === s0 + 1, `danger : ${JSON.stringify(v.dit)}, ${s0} sonneries avant`);
+  // point tournant à 15 NM, phrase longue, coupée par la perte du GPS puis redite
+  while (nm < 14.6) await avance(5); await p.clock.runFor(4000); await F(); await p.evaluate(() => { window.__v.duree = 20000; window.__v.dit.length = 0; }); for (let i = 0; i < 12 && !(await V()).dit.length; i++) await avance(5); v = await V();
+  dit((v.dit[0] || {}).x === 'P T 1. Vers Lima Fox Bravo Bravo. Cap prévu zéro neuf quatre. Altitude 3500 pieds. S I V Aquitaine. Fréquence unité deux zéro décimale cinq sept cinq.', `point tournant : ${JSON.stringify(v.dit)}`);
+  await p.clock.runFor(12500); v = await V(); dit(v.coupe.some((x) => /^P T 1/.test(x)) && /^G P S perdu/.test((v.dit[1] || {}).x || ''), `danger pendant une phrase : ${JSON.stringify(v)}`); await p.evaluate(() => { window.__v.duree = 3000; }); nm += 12.5 / 30; await F(); await p.clock.runFor(8500); await F(); await p.clock.runFor(8500); await F(); await p.clock.runFor(5000); v = await V(); dit(/^P T 1/.test((v.dit[2] || {}).x || ''), `phrase coupée non redite : ${JSON.stringify(v.dit)}`); nm += .7;
+  // rappel des 15 minutes, une fois ; coupé par son interrupteur, gardé après un rechargement
+  for (let i = 0; i < 60 && !(await V()).dit.some((x) => /^Il est/.test(x.x)); i++) await avance(5); const R = (await V()).dit.filter((x) => /^Il est/.test(x.x)); dit(R.length === 1 && /^Il est 9 heures \d+, U T C\. En vol depuis 1[45] minutes\. Carburant estimé \d+ litres, .* avant la réserve\. Lis tes jauges\.$/.test(R[0].x), `rappel : ${JSON.stringify(R)}`);
+  await p.click('#envol [data-a="voix"]'); await p.click('#envol [data-voix="rappel"]'); dit(await p.evaluate(() => { const b = document.querySelector('[data-voix="rappel"]'); return b.getAttribute('aria-pressed') === 'false' && /Non/.test(b.textContent) && JSON.parse(localStorage.getItem('aww.envolVoix')).rappel === false; }), 'réglage non gardé'); await p.click('#envol .v-feuille [data-a="fermer"]');
+  // « Son » coupe aussi la voix
+  await p.click('#envol [data-a="son"]'); await p.evaluate(() => { window.__v.dit.length = 0; }); await p.clock.runFor(15000); v = await V(); dit(/Sans GPS/.test((await lit(p)).gps) && !v.dit.length, `voix malgré le son coupé : ${JSON.stringify(v.dit)}`);
+  errs.forEach((e) => problems.push(`[${name}] voix : ${e}`)); await ctx.close();
+  // aucune voix française : écrit à l'écran, le bip sonne quand même
+  const b = await ouvre(false); dit(/Pas de voix française.*bip/.test(await b.p.textContent('.v-voix')), 'voix absente non dite à l\'accueil'); await b.p.click('#envol [data-a="route"]'); await attend(b.p, () => !!window.AWW.AIR); await b.p.click('#envol [data-a="voix"]'); dit(/Pas de voix française/.test(await b.p.textContent('.v-feuille .v-voix')), 'voix absente non dite en vol'); if (SHOT) await b.p.screenshot({ path: `${SHOT}-${name}-voix-absente.png` });
+  nm = -3; await b.p.evaluate(([x, y]) => window.__fix(x, y, 90, 120, 2500), P(nm)); await b.p.clock.runFor(1000); const n0 = (await lit(b.p)).sons; await b.p.clock.runFor(12000); dit((await lit(b.p)).sons === n0 + 1 && !(await b.p.evaluate(() => window.__v.dit.length)), 'bip absent, ou phrase dite sans voix française'); b.errs.forEach((e) => problems.push(`[${name}] voix : ${e}`)); await b.ctx.close();
 }
 
 async function horsLigne(name, br0) {   // sans réseau : service worker installé, puis réseau coupé et page rouverte. Chromium seulement ; tout site extérieur est introuvable pour ce navigateur
@@ -238,9 +268,9 @@ async function horsLigne(name, br0) {   // sans réseau : service worker install
 
 for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
   const br = await pw[name].launch(process.env.CHROMIUM_PATH && name === 'chromium' ? { executablePath: process.env.CHROMIUM_PATH } : {});
-  await Promise.all([vol, retour, libre, nuit, groupe, resultat, horsLigne].filter((f) => !process.env.SEUL || process.env.SEUL.split(",").includes(f.name)).map((f) => f(name, br).catch((e) => problems.push(`[${name}] ${f.name} : ${e.message.split('\n')[0]} ${[...new Set(e.message.split('\n').filter((l) => /intercepts|not (visible|stable|enabled)|waiting for/.test(l)).map((l) => l.trim().slice(0, 200)))].slice(-3).join(' ')} ${(e.stack.match(/envol_test.mjs:\d+/) || [''])[0]}`))));
+  await Promise.all([vol, retour, libre, nuit, groupe, voix, resultat, horsLigne].filter((f) => !process.env.SEUL || process.env.SEUL.split(",").includes(f.name)).map((f) => f(name, br).catch((e) => problems.push(`[${name}] ${f.name} : ${e.message.split('\n')[0]} ${[...new Set(e.message.split('\n').filter((l) => /intercepts|not (visible|stable|enabled)|waiting for/.test(l)).map((l) => l.trim().slice(0, 200)))].slice(-3).join(' ')} ${(e.stack.match(/envol_test.mjs:\d+/) || [''])[0]}`))));
   await br.close();
 }
 server.close();
 if (problems.length) { console.log(`${problems.length} problème(s) :\n - ${problems.join('\n - ')}\nÉCHEC.`); process.exit(1); }
-console.log('OK : alerte d\'espace, perte et retour du GPS, jauges, reprise, sortie, résultat, affichage de nuit et avions du groupe vérifiés (position simulée).');
+console.log('OK : alerte d\'espace, perte et retour du GPS, jauges, reprise, sortie, résultat, affichage de nuit, avions du groupe et alertes parlées vérifiés (position simulée).');

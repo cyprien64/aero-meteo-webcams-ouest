@@ -30,7 +30,7 @@ html[data-skin="redesign"] body.aww-envol .leaflet-control-zoom a { width: 56px;
 .v-esp span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .v-barre { display: flex; gap: 8px; }
 .v-barre button { flex: 1 1 0; min-width: 0; padding: 6px 2px; display: grid; justify-items: center; align-content: center; gap: 2px; }
-#envol .v-barre button { font-size: 13px; }
+#envol .v-barre button { font-size: 13px; } @media (max-width: 480px) { .v-barre { gap: 6px; } #envol .v-barre button { font-size: 12px; } }
 #envol .v-barre [aria-expanded="true"] { background: var(--aww-action); color: var(--aww-action-texte); }
 .v-barre svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #envol .v-note { font-size: 12px; line-height: 1.3; color: var(--aww-texte-2); text-align: center; }
@@ -45,6 +45,9 @@ html[data-skin="redesign"] body.aww-envol .leaflet-control-zoom a { width: 56px;
 .v-litres { font: 750 64px/1 var(--aww-ff); text-align: center; font-variant-numeric: tabular-nums; }
 .v-pas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 #envol .v-pas button { min-height: 64px; font-size: 24px; }
+
+#envol .v-regle { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 16px; text-align: left; } .v-regle small { display: block; font-size: 14px; font-weight: 500; } .v-regle i { font-style: normal; font-size: 20px; } #envol .v-regle[aria-pressed="false"] i { opacity: .7; }
+.v-voix { font-weight: 650; } li .v-voix { display: block; }
 
 /* alerte : en haut de la carte, tout le bandeau se touche */
 #envol .v-alerte { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(10px + var(--v-cote, 0px)); right: 10px; padding: 12px 16px; display: grid; gap: 2px; text-align: left; background: #FFB020; color: #1A0F00; font-weight: 600; }

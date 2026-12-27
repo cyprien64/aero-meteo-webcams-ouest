@@ -23,10 +23,10 @@
 @media (max-width: 480px) { .p-actes .p-bt { flex: 1 1 100%; } .p-tete h2 { font-size: 23px; } }
 a.p-choix { box-sizing: border-box; text-decoration: none; }
 /* écrans qui avaient leur propre titre : celui du cadre suffit */
-.p-corps :is(.aww-modeles > h2, .reco > header h2, .fiab-carte > h2, .fiab-terrain, .s-entete h2, .apres > h2) { display: none; }
+.p-corps :is(.aww-modeles > h2, .reco > header h2, .fiab-carte > h2, .fiab-terrain, .s-entete h2, .apres > h2, .al-entete h2, .mj-jeu > h2) { display: none; }
 .p-cadre .i-btn { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--aww-panneau-2); color: var(--aww-action-barre); font-size: 15px; font-weight: 600; cursor: pointer; } .p-cadre .i-btn.i-pri { background: var(--aww-action); color: var(--aww-action-texte); }
 .p-cadre .i-btn[aria-pressed="true"] { background: var(--aww-action); color: var(--aww-action-texte); } .p-cadre .i-btn:disabled { opacity: .5; cursor: default; } .p-cadre .i-note { font-size: 13px; color: var(--aww-texte-2); }
 .p-corps > .p-carte:not(:first-child) { margin-top: 12px; }
 /* textes posés sur le ciel, hors d'une carte */
-.p-corps :is(.apres > .ap-note, .aww-modeles > p, .s-entete p) { color: #E4EAF7; } [data-sun="1"] .p-corps :is(.apres > .ap-note, .aww-modeles > p, .s-entete p) { color: var(--aww-texte-2); }
+.p-corps :is(.apres > .ap-note, .aww-modeles > p, .s-entete p, .al-entete p, .mj-jeu > :is(.mj-note, .mj-score)) { color: #E4EAF7; } [data-sun="1"] .p-corps :is(.apres > .ap-note, .aww-modeles > p, .s-entete p, .al-entete p, .mj-jeu > :is(.mj-note, .mj-score)) { color: var(--aww-texte-2); }
 .p-images:not(:empty) { margin-top: 12px; } .p-images .aww-photos { padding: 0; } .p-images .aww-photos h2 { font-size: 19px; }

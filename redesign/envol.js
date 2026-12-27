@@ -3,15 +3,37 @@
    Aide de secours : une valeur inconnue ou ancienne est écrite comme telle, jamais complétée. */
 (function () {
   const A = window.AWW, K = window.AWW_kit, { el } = K, map = A.map, esc = A.esc, H6 = 6 * 36e5;
-  const VIDE = { on: false, t: 0, route: null, k: null, t0: {}, jauge: null, muet: false, vu: {}, fix: null, essence: null, et: null, pres: null, pose: 0 };   // et : dernière étape permise ; pres : étape dont l'arrivée a été approchée en vol ; pose : dernier arrêt au bout d'une étape
+  const VIDE = { on: false, t: 0, route: null, k: null, t0: {}, jauge: null, muet: false, vu: {}, fix: null, essence: null, et: null, pres: null, pose: 0, ciel: null };   // et : dernière étape permise ; pres : étape dont l'arrivée a été approchée en vol ; pose : dernier arrêt au bout d'une étape ; ciel : nuit (true) ou jour (false) pour lequel l'affichage a déjà été choisi
   let S = { ...VIDE }, PV = null, C = null, R = [], legs = [], E = null, manque = '', box = null, veille = null, gps = null, minuteur = 0, ref = null, hist = [], suivi = true, feuille = '', litres = 0, garde = 0, gardeT = 0, relance = 0, refus = false, flou = 0, ctx = null;
   let avion = null, trace = null, ligne = null, contour = null, vue = null;
   let sim = null, TR = [], suiv = null;   // sim : vol à blanc (redesign/blanc.js), ses positions et son heure remplacent celles de l'appareil, rien n'est gardé ; TR : trace du vol ; suiv : suivi par un proche
+  let grp = null, ageTxt = null, avions = null, avionsK = '';   // grp : partage de position avec « Mon groupe » (redesign/groupe.js), s'il est coché ; avions : ceux des autres, sur la carte
   const H = () => (sim ? sim.now() : Date.now());
   const $ = (s) => box.querySelector(s), fini = Number.isFinite, mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
   const sauve = (fort) => { if (sim) return; const n = H(); if (!fort && n - garde < 5000) return; garde = n; S.t = n; A.store.set('envol', S); if (fort || n - gardeT > 3e4) { gardeT = n; A.store.set('envolTrace', TR); } };
-  const IC = { terrains: 'M3 20h18M12 3v11m-5-4 5 5 5-5', essence: 'M5 21V4h9v17M3 21h13M14 9h3l2 2v7a1.5 1.5 0 0 0 3 0v-8l-3-3M8 8h3', son: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11', muet: 'M4 9v6h4l5 4V5L8 9zM17 9.5l5 5m0-5-5 5', quitter: 'M6 6l12 12M18 6 6 18' };
+  const IC = { terrains: 'M3 20h18M12 3v11m-5-4 5 5 5-5', essence: 'M5 21V4h9v17M3 21h13M14 9h3l2 2v7a1.5 1.5 0 0 0 3 0v-8l-3-3M8 8h3', son: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11', muet: 'M4 9v6h4l5 4V5L8 9zM17 9.5l5 5m0-5-5 5', quitter: 'M6 6l12 12M18 6 6 18', nuit: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z' };
   const svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg>`;
+
+  // ---------- affichage de nuit : tout en rouge (envol.css, body.aww-rouge), thème sombre dessous pour le fond de carte ; le thème enregistré ne change pas
+  const racine = document.documentElement, rouge = () => document.body.classList.contains('aww-rouge');
+  let barre = '', attente = false, voile = null;   // voile : noir à 70 % entre le fond de carte et les tracés ; barre : couleur de la barre du navigateur avant le rouge ; attente : la fenêtre d'après le vol arrive
+  const theme = (t) => { if (racine.dataset.theme !== t) { racine.dataset.theme = t; document.dispatchEvent(new Event('aww-theme')); } };
+  function rougit(on) {
+    if (on === rouge()) return;
+    const m = document.querySelector('meta[name="theme-color"]'); if (m) { if (on) barre = m.content; m.content = on ? '#000000' : barre; }
+    document.body.classList.toggle('aww-rouge', on);
+    if (on) { if (!map.getPane('voile')) { const z = map.createPane('voile').style; z.zIndex = 397; z.pointerEvents = 'none'; } voile = A.L.rectangle([[-85, -180], [85, 180]], { pane: 'voile', renderer: A.L.svg({ pane: 'voile', padding: 1 }), stroke: false, fillColor: '#000', fillOpacity: .7, interactive: false }).addTo(map); } else if (voile) { map.removeLayer(voile); voile = null; }
+    theme(on ? 'dark' : window.AWW_theme.choix() || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  }
+  document.addEventListener('aww-theme', () => { if (rouge()) theme('dark'); });   // l'appareil passe en clair ou en sombre pendant le vol
+  const libere = () => { if (!box && !attente && !document.querySelector('.p-cadre')) rougit(false); };   // le rouge reste jusqu'à la fermeture du bilan d'après vol
+  new MutationObserver(libere).observe(document.body, { childList: true });
+  const ciel = () => { const c = map.getCenter(), n = PV.nightAt(H(), ...(vue ? vue.p : [c.lat, c.lng])); return n ? n.dark : null; };
+  const nuitTxt = () => { const b = box && $('[data-a="nuit"]'); if (b) b.setAttribute('aria-pressed', String(rouge())); };
+  function choisitNuit(on) { S.ciel = ciel(); A.store.set('envolNuit', on); rougit(on); nuitTxt(); traits(); if (S.on) { sauve(true); affiche(); } }
+  function traits() {   // en rouge, la route est pleine et la trace en tirets : la couleur ne les distingue plus
+    const n = rouge(); if (trace) trace.setStyle({ color: n ? '#B0B0B0' : '#1F6FEB', dashArray: n ? '3 8' : null }); if (ligne) ligne.setStyle({ color: n ? '#FFFFFF' : '#C2188B' });
+  }
 
   // ---------- son : débloqué par un toucher (Safari) ; « playback » : pour passer aussi quand l'iPhone est sur silencieux (Safari 17)
   function debloque() {
@@ -51,7 +73,7 @@
       const b = C.branche(legs, p, f.trk, f.gs, S.k, S.et ?? 0), et = b.lg.et; f.k = S.k = b.k;
       if (f.gs > 40 && !S.t0[et]) { S.t0[et] = t; if (et && S.jauge && S.jauge.t < S.pose && S.pose > (S.t0[et - 1] || 0) && t - S.jauge.t > 12e5) S.jauge = null; }   // décollage ; nouvelle étape après un arrêt : les jauges lues avant sont à relire
     } else if (f.gs > 40 && !S.t0[0]) S.t0[0] = t;
-    trace.addLatLng(p); note(t, p, alt, f.gs); if (suiv) suiv.position({ t, p, alt, gs: f.gs, trk: f.trk }, legs.length ? C.reste(legs, S.k ?? 0, p, f.gs).minA : null, legs.length ? R[legs[S.k ?? 0].et].arr : ''); affiche(); sauve();
+    trace.addLatLng(p); note(t, p, alt, f.gs); if (suiv) suiv.position({ t, p, alt, gs: f.gs, trk: f.trk }, legs.length ? C.reste(legs, S.k ?? 0, p, f.gs).minA : null, legs.length ? R[legs[S.k ?? 0].et].arr : ''); if (grp) grp.position({ p, alt, gs: f.gs, trk: f.trk }, legs.length ? R[legs[S.k ?? 0].et].arr : '', ''); affiche(); sauve();
   }
 
   // trace gardée pour « Après le vol » : un point toutes les 5 s, 5 h de vol au plus ; au-delà, un point sur deux est retiré
@@ -87,10 +109,19 @@
     manque = !s && !z ? 'Espaces et zones non chargés : aucune alerte' : !s ? 'Espaces non chargés : alertes pour les zones seulement' : !z ? 'Zones P, R, D non chargées : alertes pour les espaces seulement' : '';
   }
 
+  // ---------- avions du groupe : une position d'il y a une à plusieurs minutes, pour savoir où sont les autres. Jamais de distance, de cap ni d'alerte : ce n'est pas un anticollision. Les noms viennent d'autres appareils : toujours échappés
+  function groupe() {
+    const L = grp ? grp.autres() : [], Z = map.getSize(), bord = L.map((x) => { const c = map.latLngToContainerPoint(x.p); return { haut: c.y > Z.y - 150 && c.y > 110, dx: c.x < 0 || c.x > Z.x ? 0 : Math.round(Math.max(100, Math.min(Z.x - 100, c.x)) - c.x) }; });   // près d'un bord, l'étiquette se décale : l'âge reste lisible
+    const H0 = L.map((x, i) => `${fini(x.trk) ? `<svg viewBox="-17 -17 34 34" aria-hidden="true" style="transform:rotate(${x.trk}deg)"><path d="M0-15 L4-3 L14 3 L14 6 L3 3 L2 11 L6 14 L6 16 L0 14 L-6 16 L-6 14 L-2 11 L-3 3 L-14 6 L-14 3 L-4-3Z"/></svg>` : '<svg viewBox="-17 -17 34 34" aria-hidden="true"><circle r="8"/></svg>'}<span${bord[i].dx ? ` style="margin-left:${bord[i].dx}px"` : ''}><b>${esc(x.nom)}${x.reg ? ` ${esc(x.reg)}` : ''}</b>${x.alt == null ? 'altitude inconnue' : `${Math.round(x.alt / 10) * 10} ft`}<br>${x.vieux ? 'ancienne, ' : ''}${esc(ageTxt(x.age))}</span>`), k = JSON.stringify(L.map((x, i) => [x.p, H0[i], bord[i].haut]));
+    if (k === avionsK) return; avionsK = k; $('.v-retard').hidden = !L.length; box.classList.toggle('v-plusieurs', !!L.length);
+    if (!avions) avions = A.L.layerGroup().addTo(map); avions.clearLayers();
+    L.forEach((x, i) => A.L.marker(x.p, { interactive: false, keyboard: false, zIndexOffset: 3000, icon: A.L.divIcon({ className: `v-autre${x.vieux ? ' v-vieux' : ''}${bord[i].haut ? ' v-haut' : ''}`, iconSize: [32, 32], iconAnchor: [16, 16], html: H0[i] }) }).addTo(avions));
+  }
+
   // ---------- écran
   const val = (t, v, u, s, c = '') => `<div class="v-val${c}"><small>${t}</small><b>${v}${u ? `<i>${u}</i>` : ''}</b><span>${s}</span></div>`;
   function affiche() {
-    if (!S.on || !box) return;
+    if (!S.on || !box) return; groupe();
     const now = H(), q = vue = situation(now), G = $('.v-gps'), g = (cl, h) => { G.hidden = !h; G.dataset.lv = cl; if (h && G.innerHTML !== h) G.innerHTML = h; };
     if ((!q || q.perdu) && now - relance > 30000 && !refus) ecoute();   // Safari n'envoie parfois plus rien : on redemande la position
     if (refus) g('2', '<b>Position refusée</b> Autorise la position pour ce site dans les réglages, puis recharge la page.');
@@ -101,6 +132,8 @@
     if (q && q.est && !S.perte) { S.perte = true; bip([440, 330]); } else if (q && !q.perdu) S.perte = false;
     box.classList.toggle('v-est', !!(q && q.est));
     if (!q) return;
+    const noir = ciel(), P = $('.v-prop'); P.hidden = noir == null || noir === rouge() || S.ciel === noir;   // proposé une fois par nuit et par jour, jamais imposé
+    if (!P.hidden && P.dataset.n !== String(noir)) { P.dataset.n = noir; P.innerHTML = `<p>${noir ? 'Il fait nuit : écran rouge ?' : 'Il fait jour : écran en couleurs ?'}</p><button type="button" data-a="${noir ? 'rouge' : 'couleurs'}">Oui</button><button type="button" data-a="garder">Non</button>`; }
     const v = vari(q), vol = q.gs > 30 && fini(q.trk), D = vol && E ? C.devant(E, { ...q, prec: q.prec }, sol) : [];
     const l = legs.length ? legs[q.k ?? 0] : null, r = l && C.reste(legs, q.k ?? 0, q.p, q.gs), es = l && carburant(q, now, r.minA), nord = v == null ? ' (vraie)' : '';
     const alt = val('Altitude GPS', q.alt == null ? '—' : Math.round(q.alt / 10) * 10, 'ft', q.alt == null ? 'non reçue' : q.est ? 'dernière reçue' : 'pas le QNH'), vit = val('Vitesse sol', Math.round(q.gs), 'kt', q.est ? 'dernière reçue' : S.t0[l ? l.et : 0] ? `en vol ${PV.hhmm((now - S.t0[l ? l.et : 0]) / 6e4)}` : 'au sol');
@@ -131,10 +164,11 @@
     if (al.son) { bip([880, 1175, 880]); sauve(true); }
     const e = al.une && !(ess && al.une.dedans) ? al.une.e : null;   // la réserve passe devant un espace où l'avion est déjà
     Z.hidden = !e && !ess; Z.dataset.lv = e ? (e.stop ? 2 : 1) : 2; Z.dataset.k = e ? e.nom : ess ? 'essence' : '';
+    Z.dataset.mot = !e ? 'Carburant' : !e.stop ? 'Espace' : e.etat === 'interdite' ? 'Zone interdite' : 'Zone active';   // mot et symbole montrés en rouge (envol.css)
     if (e) pose('.v-alerte', `<b>${al.une.dedans ? `Dans ${esc(e.nom)}` : `${esc(e.nom)} dans ${dit(al.une)}`}</b><strong>${e.call ? esc(e.call) + ' ' : ''}${fr(e)}</strong><span>${esc(e.etat)} · ${esc(e.loS.slice(0, 40))} – ${esc(e.upS.slice(0, 40))}${q.alt == null ? ' · altitude inconnue' : ''}${q.est ? ' · position estimée' : ''}</span><em>${al.autres > 0 ? `+ ${al.autres} autre${al.autres > 1 ? 's' : ''} · ` : ''}Toucher : vu</em>`);
     else if (ess) pose('.v-alerte', `<b>Réserve non couverte</b><strong>${Math.floor(Math.max(0, es.arr))} L à l'arrivée, réserve ${es.b.res} L</strong><span>Autonomie avant réserve ${PV.hhmm(es.avantRes)}${es.j ? '' : ' (carburant prévu, jauges non lues)'}</span><em>Toucher : vu</em>`);
     if (contour) { map.removeLayer(contour); contour = null; }
-    if (e) contour = A.L.polygon(e.poly, { color: e.stop ? '#D3352E' : '#E07A00', weight: 4, fillOpacity: .15, interactive: false }).addTo(map);
+    if (e) contour = A.L.polygon(e.poly, { ...(rouge() ? { color: '#FFFFFF', weight: e.stop ? 9 : 5, dashArray: e.stop ? null : '12 9' } : { color: e.stop ? '#D3352E' : '#E07A00', weight: 4 }), fillOpacity: .15, interactive: false }).addTo(map);
     if (feuille === 'terrains') terrains(q, v, es);
     dessine(q);
   }
@@ -181,6 +215,9 @@
     else if (a === 'annuler') ferme();
     else if (a === 'proche') K.ouvre('suivi', A.store.get('envolRoute', []));
     else if (a === 'listes') K.ouvre('listes');
+    else if (a === 'nuit') choisitNuit(!rouge());
+    else if (a === 'rouge' || a === 'couleurs') choisitNuit(a === 'rouge');
+    else if (a === 'garder') { S.ciel = ciel(); sauve(true); affiche(); }
     else if (a === 'vu') { if (b.dataset.k === 'essence') { if (S.essence) S.essence.ok = true; } else if (S.vu[b.dataset.k]) S.vu[b.dataset.k].ok = true; sauve(true); affiche(); }
     else if (a === 'son') { if (etait || S.muet) S.muet = !S.muet; sauve(true); sonTxt(); if (!S.muet) debloque().then(() => { sonTxt(); bip([880]); }); }
     else if (a === 'lu') { S.jauge = { L: litres, t: H() }; S.essence = null; ouvre('essence'); sauve(true); affiche(); }
@@ -196,32 +233,33 @@
 
   function partir(route, reprise) {
     if (!sim && !navigator.geolocation) { alert('Position non disponible sur cet appareil.'); return; }
-    if (!reprise) { S = { ...VIDE, t0: {}, vu: {}, on: true, route }; TR = []; ref = null; hist = []; debloque().then(() => { sonTxt(); bip([880]); }); }
+    if (!reprise) { S = { ...VIDE, t0: {}, vu: {}, on: true, route, ciel: S.ciel }; TR = []; ref = null; hist = []; debloque().then(() => { sonTxt(); bip([880]); }); }
     R = S.route || []; legs = R.flatMap((b) => b.legs); suivi = true; feuille = '';
     box.className = legs.length ? '' : 'v-libre';
-    box.innerHTML = `<button type="button" class="v-alerte" data-a="vu" role="alert" hidden></button><button type="button" class="v-centre" data-a="centre" hidden>Recentrer</button>
-      <section class="v-bas" aria-label="Mode en vol"><div class="v-gps" role="status" hidden></div><div class="v-titre"></div><div class="v-vals"></div><div class="v-esp"></div><div class="v-feuille" hidden></div>
-      <div class="v-barre"><button type="button" data-a="terrains">${svg('terrains')}<span>Terrains</span></button>${legs.length ? `<button type="button" data-a="essence">${svg('essence')}<span>Jauges</span></button>` : ''}<button type="button" data-a="son"></button><button type="button" data-a="quitter">${svg('quitter')}<span>Quitter</span></button></div>
+    box.innerHTML = `<button type="button" class="v-alerte" data-a="vu" role="alert" hidden></button><button type="button" class="v-centre" data-a="centre" hidden>Recentrer</button><p class="v-retard" hidden>Position en retard, pas un anticollision</p>
+      <section class="v-bas" aria-label="Mode en vol"><div class="v-gps" role="status" hidden></div><div class="v-prop" role="status" hidden></div><div class="v-titre"></div><div class="v-vals"></div><div class="v-esp"></div><div class="v-feuille" hidden></div>
+      <div class="v-barre"><button type="button" data-a="terrains">${svg('terrains')}<span>Terrains</span></button>${legs.length ? `<button type="button" data-a="essence">${svg('essence')}<span>Jauges</span></button>` : ''}<button type="button" data-a="son"></button><button type="button" data-a="nuit">${svg('nuit')}<span>Nuit</span></button><button type="button" data-a="quitter">${svg('quitter')}<span>Quitter</span></button></div>
       <p class="v-note">Aide de secours : ne remplace ni la carte, ni l'estime, ni les instruments, ni la radio.</p></section>`;
-    document.body.classList.add('aww-envol'); sonTxt(); if (taille) taille.observe($('.v-bas'));
+    document.body.classList.add('aww-envol'); sonTxt(); nuitTxt(); if (taille) taille.observe($('.v-bas'));
     trace = A.L.polyline(TR.length ? TR.map((x) => [x[1], x[2]]) : S.fix ? [S.fix.p] : [], { color: '#1F6FEB', weight: 4, opacity: .8, interactive: false }).addTo(map);
     if (legs.length) ligne = A.L.polyline(R.map((b) => [b.legs[0].a, ...b.legs.map((l) => l.b)]), { color: '#C2188B', weight: 4, interactive: false }).addTo(map);
-    map.on('dragstart', glisse); document.addEventListener('visibilitychange', reveil); window.addEventListener('pagehide', reveil0);
+    traits(); map.on('dragstart', glisse); document.addEventListener('visibilitychange', reveil); window.addEventListener('pagehide', reveil0);
     allume(); ecoute(); chargeEspaces().then(affiche); affiche(); sauve(true); minuteur = setInterval(affiche, 1000);
     if (!sim) K.ouvre('suivi', { discret: true }).then((x) => { suiv = x || null; }).catch(() => {});
+    const ici = box; if (!sim) K.ouvre('groupe', { discret: true, donne: true }).then((g) => { if (g && box === ici && S.on) { ageTxt = g.age; grp = g.vol(); } }).catch(() => {});
   }
   const reveil0 = () => sauve(true);
   function ferme() {
     const vol = !sim && S.on && Object.keys(S.t0).length ? { route: R, trace: TR, jauges: S.jauge } : null, fini0 = sim, etat0 = { jauge: S.jauge, alertes: S.nAl || 0 };
     if (S.on) {
-      if (!sim) navigator.geolocation.clearWatch(gps); gps = null; if (suiv) suiv.fin(); suiv = null; clearInterval(minuteur); if (veille) veille.release().catch(() => {}); veille = null;
-      [avion, trace, ligne, contour].forEach((x) => x && map.removeLayer(x)); avion = trace = ligne = contour = null;
+      if (!sim) navigator.geolocation.clearWatch(gps); gps = null; if (suiv) suiv.fin(); suiv = null; if (grp) grp.fin(); grp = null; clearInterval(minuteur); if (veille) veille.release().catch(() => {}); veille = null;
+      [avion, trace, ligne, contour, avions].forEach((x) => x && map.removeLayer(x)); avion = trace = ligne = contour = avions = null; avionsK = '';
       map.off('dragstart', glisse); document.removeEventListener('visibilitychange', reveil); window.removeEventListener('pagehide', reveil0); if (taille) taille.disconnect();
       if (ctx) ctx.suspend().catch(() => {});
       S = { ...VIDE }; TR = []; sauve(true);
     }
     document.body.classList.remove('aww-envol'); if (box) box.remove(); box = null; vue = null; map.invalidateSize({ animate: false });
-    sim = null; if (fini0) fini0.fin(etat0); else if (vol) K.ouvre('apres', vol);   // décollage vu par le GPS : le bilan s'ouvre
+    attente = !!vol; sim = null; if (fini0) fini0.fin(etat0); else if (vol) K.ouvre('apres', vol).finally(() => { attente = false; libere(); });   // décollage vu par le GPS : le bilan s'ouvre
   }
 
   function accueil() {
@@ -230,22 +268,23 @@
     box.innerHTML = `<section class="v-bas" role="dialog" aria-modal="true" aria-label="En vol"><h2>En vol</h2>
       ${T.length ? `<button type="button" class="v-fort" data-a="route">Suivre ${esc(T[0].dep)} → ${esc(z.arr)}<span>${T.length > 1 ? `${T.length} étapes, p` : 'P'}réparation du ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}, départ ${PV.utc(d)}</span></button>` : '<p>Aucune préparation enregistrée sur cet appareil.</p>'}
       <button type="button" class="${T.length ? '' : 'v-fort'}" data-a="libre">Sans route<span>Position, vitesse, altitude, espaces, terrains proches</span></button>
+      <button type="button" data-a="nuit">Écran rouge, pour voler de nuit</button>
       <div class="v-duo"><button type="button" data-a="proche">Prévenir un proche</button><button type="button" data-a="listes">Mes check-lists</button></div>
       <ul><li>Garde cette page affichée : la position et les alertes s'arrêtent si l'écran se verrouille ou si tu changes d'application.</li><li>Tu dois entendre un bip au départ. Sinon, monte le volume et coupe le mode silencieux.</li><li>Alertes : classes A à D, RMZ, TMZ, zones P, R, D et ZRT des SUP AIP. Les zones créées par NOTAM ne sont pas surveillées.</li><li>L'altitude GPS n'est pas l'altitude au QNH : une marge de 500 ft est gardée.</li></ul>
-      <p class="v-note">Aide de secours : ne remplace ni la carte, ni l'estime, ni les instruments, ni la radio.</p><button type="button" data-a="annuler">Fermer</button></section>`;
+      <p class="v-note">Aide de secours : ne remplace ni la carte, ni l'estime, ni les instruments, ni la radio.</p><button type="button" data-a="annuler">Fermer</button></section>`; nuitTxt();
   }
   // vol à blanc : même écran, positions et heure fournies par redesign/blanc.js. Refusé pendant un vrai vol
   window.AWW_envolBlanc = async (route, source) => {
     const g = A.store.get('envol', {}); if (box || (g.on && Date.now() - g.t < H6)) return null;
-    await window.AWW_loadPrep(); PV = A.prep; C = PV.envol; sim = source; box = el('div'); box.id = 'envol'; box.addEventListener('click', clic); document.body.append(box); partir(route);
+    await window.AWW_loadPrep(); PV = A.prep; C = PV.envol; sim = source; box = el('div'); box.id = 'envol'; box.addEventListener('click', clic); document.body.append(box); rougit(A.store.get('envolNuit', false)); partir(route);
     return { etat: () => ({ vue, jauge: S.jauge }), ferme };
   };
   window.AWW_envol = async () => {
     if (box) return;
     try { await window.AWW_loadPrep(); } catch (e) { if (/nouvelle version/.test(e.message)) { A.store.set('envolOuvre', 1); location.reload(); return; } throw e; }   // site mis à jour pendant que la page était ouverte : on recharge, puis on rouvre
     if (box) return;
-    PV = A.prep; C = PV.envol; box = el('div'); box.id = 'envol'; box.addEventListener('click', clic); document.body.append(box); A.store.set('envolOuvre', 0);
+    PV = A.prep; C = PV.envol; box = el('div'); box.id = 'envol'; box.addEventListener('click', clic); document.body.append(box); rougit(A.store.get('envolNuit', false)); A.store.set('envolOuvre', 0);
     const g = A.store.get('envol', {});
-    if (g.on && H() - g.t < H6) { S = { ...VIDE, ...g }; TR = A.store.get('envolTrace', []); partir(S.route, true); } else accueil();
+    if (g.on && H() - g.t < H6) { S = { ...VIDE, ...g }; TR = A.store.get('envolTrace', []); partir(S.route, true); } else { S = { ...VIDE }; accueil(); }
   };
 })();

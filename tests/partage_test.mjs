@@ -58,6 +58,7 @@ async function essai(name, br) {
   // position pendant un vol : seulement si elle est demandée, retirée à la fin
   dit(await J.evaluate(() => window.AWW_groupe.vol()) === null, 'position partagée sans accord'); for (const p of [M, J]) await p.check('[data-u="position"]');
   const pos = await J.evaluate(async () => { const v = window.AWW_groupe.vol(); window.__v = v; await v.position({ p: [43.4, -1], alt: 2500, gs: 100, trk: 280 }, 'LFBZ', 'F-AMI'); return v.autres(); }); dit(pos.length === 0, 'son propre avion compté');
+  dit((await J.evaluate(async () => { const v = window.AWW_groupe.vol(); await v.position({ p: [43.4, -1], alt: 2500, gs: 100, trk: 280 }, 'LFBZ', 'F-AMI'); return v.autres(); })).length === 0, 'page rechargée en vol : le pilote se voit comme un autre avion');
   const vus = await M.evaluate(async () => { const v = window.AWW_groupe.vol(); await v.position({ p: [43.3, -.4], alt: 1500, gs: 90, trk: 90 }, 'LFBT', ''); return v.autres(); }); dit(vus.length === 1 && vus[0].nom === 'Max' && vus[0].reg === 'F-AMI' && vus[0].alt === 2500 && !vus[0].vieux, `avion du groupe : ${JSON.stringify(vus)}`);
   await J.evaluate(() => window.__v.fin()); dit(await attend(M, async () => { const v = window.AWW_groupe.vol(); await v.position({ p: [43.3, -.4] }, '', ''); const n = v.autres().filter((x) => x.nom === 'Max').length; v.fin(); return n === 0; }), 'position gardée après la fin du vol');
 

@@ -18,6 +18,9 @@
   }
   // prévision incomplète à une heure : ce qui manque, '' si tout est là. Un créneau incomplet n'est jamais compté comme bon
   const absent = (x) => (x.vis == null ? 'visibilité non prévue' : x.ws == null || x.g == null ? 'vent non prévu' : x.t == null || x.td == null ? 'base des nuages non prévue' : x.rr == null ? 'pluie non prévue' : '');
+  // NOTAM collectés jusqu'à : au-delà, un NOTAM de fermeture peut exister sans qu'on le voie ; collecte sans date : rien n'est couvert
+  const horsNotam = (N, t) => !(+t <= Date.parse(N.generated || '') + (N.horizon || 24) * H);
+  console.assert((() => { const g = '2026-12-27T00:00:00Z', T = Date.parse(g); return !horsNotam({ generated: g, horizon: 72 }, T + 72 * H) && horsNotam({ generated: g, horizon: 72 }, T + 73 * H) && horsNotam({ generated: g }, T + 25 * H) && horsNotam({}, T); })(), 'horsNotam : retour après la fin de la collecte des NOTAM');
   console.assert(absent({ vis: 9000, ws: 5, g: 9, t: 12, td: 4, rr: 0 }) === '' && absent({ vis: null, ws: 5 }) === 'visibilité non prévue' && absent({ vis: 9000, ws: 5, g: null }) === 'vent non prévu' && /base/.test(absent({ vis: 9000, ws: 0, g: 0, t: 12 })), 'absent : donnée manquante dite');
   console.assert((() => { const b = bilanJour([9, 10, 11, 15]), r = (N, i) => { const x = risque(N, i); return [x.lv, x.avant, x.apres].join(); };
     return b.n === 2 && b.de === 9 && b.a === 11 && bilanJour([9, 12]).n === 1 && bilanJour([]).n === 0 && r([2, 2, 2], 1) === '0,0,2' && r([0, 2, 0], 1) === '1,,' && r([2, 0, 0, 1], 2) === '2,0,3' && r([1], 0) === '1,,' && r([2, 1, 2], 1) === '1,0,2'; })(), 'bilanJour, risque : heures de suite, dernier bon jour avant, premier après');
@@ -43,9 +46,10 @@
     const pil = store.get('prep2.pilots', {})[store.get('prep2.form', {}).pil] || {}, V = PV.vacAt(ici) || {}, E = V.escale || {};
 
     function dessine() {
-      const j = J[i], r = risque(J.map((x) => x.n), i), flou = !!j.trou || (!r.lv && sansNotam.length > 0), titre = flou ? 'Retour à vérifier' : NIV[r.lv][1], lv = flou ? 1 : r.lv, le = (k) => `${jourT(J[k].d)} (${heures(J[k])})`, plan = [], fin = +j.d + 12 * H;
+      const j = J[i], r = risque(J.map((x) => x.n), i), sansVue = !!j.t0 && !sansNotam.length && horsNotam(N, +j.t0 + duree), flou = !!j.trou || (!r.lv && (sansNotam.length > 0 || sansVue)), titre = flou ? 'Retour à vérifier' : NIV[r.lv][1], lv = flou ? 1 : r.lv, le = (k) => `${jourT(J[k].d)} (${heures(J[k])})`, plan = [], fin = +j.d + 12 * H;
       if (j.trou) plan.push(`Prévision incomplète ce jour-là (${j.trou}) : ce n'est pas un feu vert.`);
       if (sansNotam.length) plan.push(`NOTAM de ${sansNotam.join(' et ')} non collectés : lis-les sur SOFIA-Briefing.`);
+      if (sansVue) plan.push(`NOTAM collectés seulement ${N.horizon || 24} h à l'avance : ce jour n'est pas couvert, un terrain peut être fermé. Relis-les sur SOFIA-Briefing.`);
       if (r.lv === 2) { plan.push(r.avant != null ? `Rentre plus tôt : dernier jour possible avant, ${le(r.avant)}.` : 'Aucun jour possible avant cette date.'); plan.push(r.apres != null ? `Sinon, premier jour possible après : ${le(r.apres)}.` : `Aucun jour possible après, jusqu'au ${jourT(J[J.length - 1].d)} : prévois un retour sans l'avion.`); }
       else { if (j.n === 1) plan.push('Le créneau est court : un retard suffit à le manquer.'); plan.push(r.apres != null ? `Si ça ne passe pas ce jour-là : ${le(r.apres)}.` : r.avant != null ? `Pas d'autre jour possible après. Le dernier avant : ${le(r.avant)}.` : 'C\'est le seul jour possible dans les prévisions.'); }
       if (j.loin) plan.push(`À plus de 3 jours, c'est une tendance : regarde de nouveau le ${jourT(+j.d - 2 * JOUR)}.`);

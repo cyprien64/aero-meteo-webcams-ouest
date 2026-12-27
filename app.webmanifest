@@ -16,6 +16,8 @@
     { "src": "icons/icon512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Préparer un vol", "short_name": "Préparer", "url": "map.html#prep", "icons": [{ "src": "icons/icon192.png", "sizes": "192x192", "type": "image/png" }] }
+    { "name": "Préparer un vol", "short_name": "Préparer", "url": "map.html#prep", "icons": [{ "src": "icons/icon192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Météo des terrains", "short_name": "Météo", "url": "map.html#aller=meteo", "icons": [{ "src": "icons/icon192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "En vol", "url": "map.html#aller=vol", "icons": [{ "src": "icons/icon192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }

@@ -25,7 +25,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false   # aucun envoi git ici : le jeton ne reste pas sur le disque (outils npm)
 
@@ -76,7 +76,7 @@ jobs:
           echo "fast=$f" >> "$GITHUB_OUTPUT"
 
       - if: steps.mode.outputs.fast == 'true'
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: data/vac
           key: vac-pdf-${{ steps.cyc.outputs.c }}-${{ hashFiles('data/sources.js') }}
@@ -85,7 +85,7 @@ jobs:
             vac-pdf-
 
       - if: steps.mode.outputs.fast != 'true'
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: data/vac
           # la liste des terrains fait partie de la clé : quand elle change, le cache est réenregistré avec les nouvelles VAC
@@ -101,7 +101,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 -u scripts/collect.py ${{ steps.mode.outputs.fast == 'true' && 'fast' || '' }}   # -u : journal au fil de l'eau
 
-      - uses: actions/configure-pages@v6
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
       # Seuls les fichiers du site sont publiés (pas les scripts, la doc ni le README), plus une archive pour l'extension Chrome
       - name: Préparation des fichiers publiés
@@ -132,7 +132,7 @@ jobs:
           python3 claude-app/build.py   # page de l'app Claude, testée avec le site (le site complet derrière le pont)
           docker run --rm --init --ipc=host -v "$PWD:/w" -w /w "mcr.microsoft.com/playwright:v$PW-noble" node tests/browser_test.mjs _site
 
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site
 
@@ -140,7 +140,7 @@ jobs:
       # peut être ignoré tout en répondant « succès » ; une autre version que l'empreinte du commit est refusée (404).
       # Pas de parade sûre ici : health.py alerte si la version en ligne ne change plus (site figé 15-16/12/2026).
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         continue-on-error: true   # raté passager de GitHub : nouvel essai ci-dessous
 
       - name: Nouvel essai de mise en ligne (après 30 s)
@@ -149,7 +149,7 @@ jobs:
 
       - id: deployment2
         if: steps.deployment.outcome == 'failure'
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
       # Échoue si NOTAM / METAR ne se mettent plus à jour -> GitHub envoie un e-mail d'échec
       - name: Contrôle de fraîcheur des données
@@ -167,7 +167,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Commit de maintien si nécessaire
         run: |
           last=$(git log -1 --format=%ct)

@@ -15,22 +15,30 @@
   const octets = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
   const poste = async (quoi, o) => { const r = await fetch(`${URL_V}${quoi}`, { method: 'POST', body: JSON.stringify(o) }), d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || `serveur : HTTP ${r.status}`); return d; };
 
+  // inscription aux notifications, partagée avec l'alerte « volable » (redesign/volable.js) ; refaite seulement si la clé du serveur a changé
+  const pousse = () => 'PushManager' in window && 'serviceWorker' in navigator && 'Notification' in window;
+  async function inscrit() {
+    const r = await fetch(`${URL_V}/cle`), c = await r.json().catch(() => ({})); if (!r.ok || !c.cle) throw new Error(c.error || 'service pas encore en ligne');
+    const pm = (await navigator.serviceWorker.ready).pushManager, vieux = await pm.getSubscription(), k = vieux && vieux.options && vieux.options.applicationServerKey; if (k && String(new Uint8Array(k)) === String(octets(c.cle))) return { endpoint: vieux.endpoint, pas: c.pas };
+    if (vieux) await vieux.unsubscribe(); const s = await pm.subscribe({ userVisibleOnly: true, applicationServerKey: octets(c.cle) }); return { endpoint: s.endpoint, pas: c.pas };
+  }
+  const alertes = () => PV.store && A.store.get('volable', []).some((x) => x.a > Date.now());
+  window.AWW_push = { poste, inscrit, empeche: (dep) => empeche({ push: pousse(), ios, installe: installe(), refuse: pousse() && Notification.permission === 'denied', dep }) };
+
   window.AWW_veille = async (bouton, dit) => {
     const T = window.AWW_LASTTRIP, dep = T[0].depT, k = PV.store.get('veille', null); bouton.disabled = true;
     try {
-      const push = 'PushManager' in window && 'serviceWorker' in navigator && 'Notification' in window;
+      const push = pousse();
       if (k && k.dep > Date.now()) {   // déjà en route : arrêter
-        const s = push && await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (s) { await poste('/stop', { endpoint: s.endpoint }); await s.unsubscribe(); }
+        const s = push && await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (s) { await poste('/stop', { endpoint: s.endpoint }); if (!alertes()) await s.unsubscribe(); }
         PV.store.set('veille', null); bouton.textContent = 'Me prévenir, même site fermé'; dit('Surveillance arrêtée.'); return;
       }
       const non = empeche({ push, ios, installe: installe(), refuse: push && Notification.permission === 'denied', dep: +dep }); if (non) { dit(non); return; }
       if (await Notification.requestPermission() !== 'granted') { dit('Sans ton autorisation, aucune notification ne peut arriver.'); return; }   // avant tout appel réseau : Safari l'exige juste après l'appui
-      const r = await fetch(`${URL_V}/cle`), c = await r.json().catch(() => ({})); if (!r.ok || !c.cle) throw new Error(c.error || 'service pas encore en ligne');
-      const reg = await navigator.serviceWorker.ready, vieux = await reg.pushManager.getSubscription(); if (vieux) await vieux.unsubscribe();   // clé du serveur peut-être changée
-      const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: octets(c.cle) }), ids = [...new Set(T.flatMap((b) => [b.f.dep, b.f.arr, b.f.alt]).filter(Boolean))];
-      await poste('', { endpoint: s.endpoint, dep: dep.toISOString(), ids });
+      const s = await inscrit(), ids = [...new Set(T.flatMap((b) => [b.f.dep, b.f.arr, b.f.alt]).filter(Boolean))];
+      const { sans = [] } = await poste('', { endpoint: s.endpoint, dep: dep.toISOString(), ids });
       PV.store.set('veille', { dep: +dep, ids }); bouton.textContent = 'Arrêter la surveillance';
-      dit(`${ids.join(', ')} surveillés jusqu'au départ, toutes les ${c.pas || 30} min : NOTAM nouveaux, et TAF nouveaux dans les 12 h avant. Un seul vol à la fois. Sans notification, vérifie quand même avec « Je pars ».`);
+      dit(`${ids.join(', ')} surveillés jusqu'au départ, toutes les ${s.pas || 30} min : NOTAM nouveaux, et TAF nouveaux dans les 12 h avant. ${sans.length ? `NOTAM de ${sans.join(', ')} non surveillés, car non collectés : lis-les sur SOFIA-Briefing. ` : ''}Un seul vol à la fois. Sans notification, vérifie quand même avec « Je pars ».`);
     } catch (e) { console.warn('veille', e); dit(`Surveillance impossible : ${e.message}.`); } finally { bouton.disabled = false; }
   };
 })();

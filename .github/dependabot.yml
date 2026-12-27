@@ -1,0 +1,11 @@
+# outils des workflows figés par empreinte : une PR par mois propose les nouvelles versions, vers redesign
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: redesign
+    schedule:
+      interval: monthly
+    groups:
+      outils:
+        patterns: ["*"]

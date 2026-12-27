@@ -22,6 +22,10 @@
   }
   console.assert((() => { const T = Date.UTC(2026, 11, 24, 12), f = (l) => recence(l, T).join('|'); return f([]).startsWith('verifier|non vérifiée') && f([{ d: '2026-12-01', n: 3 }]) === '|3 atterrissages dans les 90 derniers jours' && /^verifier\|0 att/.test(f([{ d: '2026-08-01', n: 5 }, { d: '2027-01-01', n: 5 }])); })(), 'recence : carnet vide, assez, trop ancien ou futur');
 
+  // rappel de sauvegarde : jamais faite, ou plus de 30 jours ; '' : rien à dire
+  const aSauver = (t, now = Date.now()) => (!t ? 'Aucune sauvegarde sur cet appareil' : now - t > 30 * JOUR ? `Dernière sauvegarde il y a ${Math.floor((now - t) / JOUR)} jours` : '');
+  console.assert(/^Aucune/.test(aSauver(0)) && aSauver(1, 30 * JOUR) === '' && /31 jours/.test(aSauver(1, 31 * JOUR + 1)), 'aSauver : jamais, récente, ancienne');
+
   const prep = (k, d) => store.get('prep2.' + k, d), pilotes = () => prep('pilots', {}), forme = () => prep('form', {});
   let nom = null, edite = '', avion = '', panne = '';
   const moi = () => { const P = pilotes(), f = forme().pil; if (nom == null || (nom && !Object.hasOwn(P, nom))) nom = Object.hasOwn(P, f || '') ? f : Object.keys(P)[0] || ''; const p = P[nom]; return p && typeof p === 'object' ? p : {}; };
@@ -39,11 +43,11 @@
   const vol = (e) => `<div class="i-vol"><b>${esc(e.title)}</b><small>${esc(e.reg)} · vol du ${quand(e.dep, { hour: '2-digit', minute: '2-digit' })}, préparé le ${quand(e.at)}</small><div class="i-actes">${bt('refaire', 'Refaire', `data-id="${esc(e.id)}"`)}${(e.files || []).map((n, j, l) => [n, j, l]).sort((x, y) => /\.pdf$/.test(y[0]) - /\.pdf$/.test(x[0])).map(([n, j, l]) => bt('fichier', (/\.pdf$/.test(n) ? 'PDF' : 'Excel') + (l.filter((x) => x.slice(-4) === n.slice(-4)).length > 1 ? ' ' + esc(n.split('_')[2] || '') : ''), `data-id="${esc(e.id)}" data-n="${j}"`)).join('')}${bt('oter', 'Supprimer', `data-id="${esc(e.id)}"`)}</div></div>`;
   const CARTES = {
     alerte() {
-      const t = +store.get('lastBackup', 0) || 0; if (t) return '';
-      return `<div class="i-al">${ico('verifier')}<h3>Aucune sauvegarde sur cet appareil</h3></div><p>Gardé seulement sur cet appareil. Safari l'efface après 7 jours sans visite, sauf si le site est ajouté à l'écran d'accueil.</p>${bt('sauver', 'Sauvegarder mes données').replace('i-btn', 'i-btn i-pri')}`;
+      const m = aSauver(+store.get('lastBackup', 0) || 0); if (!m) return '';
+      return `<div class="i-al">${ico('verifier')}<h3>${m}</h3></div><p>Gardé seulement sur cet appareil. Safari l'efface après 7 jours sans visite, sauf si le site est ajouté à l'écran d'accueil.</p>${bt('sauver', 'Sauvegarder mes données').replace('i-btn', 'i-btn i-pri')}`;
     },
     outils() {
-      return `<h3>Mes outils</h3><div class="i-actes">${bt('ouvre', 'Vols modèles', 'data-id="modeles"')}${bt('ouvre', 'Mes check-lists', 'data-id="listes"')}${bt('ouvre', 'Mes vols enregistrés', 'data-id="vols"')}${bt('ouvre', 'Mes terrains', 'data-id="terrains"')}${bt('ouvre', 'Écran du club', 'data-id="club"')}</div>`;
+      return `<h3>Mes outils</h3><div class="i-actes">${bt('ouvre', 'Vols modèles', 'data-id="modeles"')}${bt('ouvre', 'Mes check-lists', 'data-id="listes"')}${bt('ouvre', 'Mes vols enregistrés', 'data-id="vols"')}${bt('ouvre', 'Mes terrains', 'data-id="terrains"')}${bt('ouvre', 'Écran du club', 'data-id="club"')}</div><h3 class="i-titre2">Avec d'autres</h3><div class="i-actes">${bt('ouvre', 'Mon groupe', 'data-id="groupe"')}${bt('ouvre', 'Relectures', 'data-id="relecture"')}${bt('ouvre', 'Préviens-moi quand c\'est volable', 'data-id="volable"')}</div>`;
     },
     vols() {
       const H = histoire(), n = 3;
@@ -73,7 +77,7 @@
     },
     donnees() {
       const t = +store.get('lastBackup', 0) || 0;
-      return `<h3>Mes données</h3>${lg('Dernière sauvegarde', t ? new Date(t).toLocaleDateString('fr-FR') : ['verifier', 'aucune sur cet appareil'])}<div class="i-actes">${bt('sauver', 'Sauvegarder')}${bt('restaurer', 'Restaurer')}</div><div class="i-inst">${window.AWW_installer ? window.AWW_installer.html() : ''}</div>`;
+      return `<h3>Mes données</h3>${lg('Dernière sauvegarde', t ? new Date(t).toLocaleDateString('fr-FR') : ['verifier', 'aucune sur cet appareil'])}<div class="i-actes">${bt('sauver', 'Sauvegarder')}${bt('restaurer', 'Restaurer')}${bt('ouvre', 'Mes appareils', 'data-id="liaison"')}</div><div class="i-inst">${window.AWW_installer ? window.AWW_installer.html() : ''}</div>`;
     },
     reglages() {
       const t = window.AWW_theme.choix();

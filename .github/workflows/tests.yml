@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -73,7 +73,7 @@ jobs:
     env:
       PW: 1.65.1   # même version pour le module npm et pour l'image
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -87,9 +87,9 @@ jobs:
         # LIVE_PARTIAL : data/live du dépôt, sans status.json ni vigilance.json (pas de collecte)
         run: docker run --rm --init --ipc=host -v "$PWD:/w" -w /w -e LIVE_PARTIAL=1 -e "SKIN=${{ matrix.skin }}" "mcr.microsoft.com/playwright:v$PW-noble" node tests/browser_test.mjs _site
 
-      - name: Mode en vol et surveillance d'un vol (simulés, Chrome et Safari / WebKit)
+      - name: Mode en vol, surveillance d'un vol, écrans partagés (simulés, Chrome et Safari / WebKit)
         if: matrix.skin == 'redesign'
-        run: docker run --rm --init --ipc=host -v "$PWD:/w" -w /w -e BROWSERS=chromium,webkit "mcr.microsoft.com/playwright:v$PW-noble" sh -c "node tests/envol_test.mjs _site && node tests/veille_test.mjs _site"
+        run: docker run --rm --init --ipc=host -v "$PWD:/w" -w /w -e BROWSERS=chromium,webkit "mcr.microsoft.com/playwright:v$PW-noble" sh -c "node tests/envol_test.mjs _site && node tests/veille_test.mjs _site && node tests/partage_test.mjs _site"
 
   # Écrans ouverts à la demande de la refonte (répéter un vol, tutos, après le vol…), sur le même site préparé. Quatre parts en parallèle.
   ecrans:
@@ -107,7 +107,7 @@ jobs:
     env:
       PW: 1.65.1
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -129,7 +129,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 50   # l'installation de Chromium et de ses paquets système peut prendre 15 min sur ubuntu
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -157,7 +157,7 @@ jobs:
 
       - name: Captures (pour regarder un écart)
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: captures-ancien-graphisme
           path: captures

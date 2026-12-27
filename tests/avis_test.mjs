@@ -29,6 +29,8 @@ async function base(br, dit) {   // un seul calcul, puis une donnée changée à
   await cas('TAF orage possible (PROB30)', 1, /TAF LFBP.*TSRA/, taf, '25008KT 9999 SCT040 PROB30 TEMPO 2612/2615 TSRA'); await cas('brouillard levé avant le vol', 0, /^$/, taf, '00000KT 0300 FG VV001 BECMG 2610/2611 25008KT 9999 NSW SCT040');
   await cas('TAF non chargés', 1, /TAF non chargés/, () => { delete AWW.tafs.LFBP; }); await cas('sans météo de route', 1, /Météo de route non chargée/, (b) => { b.wxRoute = { err: 'panne' }; }); await cas('météo jamais calculée', 1, /Météo de route non chargée/, (b) => { b.wxRoute = null; });
   await cas('NOTAM de 3 h', 1, /NOTAM : collecte de plus de 2 h/, () => { AWW.NOTAM.generated = new Date(Date.now() - 3 * 36e5).toISOString(); }); await cas('NOTAM absents', 1, /NOTAM : non chargés/, () => { AWW.NOTAM.generated = ''; });
+  await cas('classe A', 2, /classe A, interdit au VFR.*TMA PARIS 4 \(A\)/, (b) => { b.vprofile.conflicts.unshift({ name: 'TMA PARIS 4 (A)' }); }); await p.evaluate(() => AWW_LASTTRIP[0].vprofile.conflicts.shift());
+  await cas('météo gardée de 20 h', 1, /Météo de route non actualisée/, (b) => { b.dataAt.calc -= 20 * 36e5; }); await p.evaluate(() => { AWW_LASTTRIP[0].dataAt.calc += 20 * 36e5; });
   a = await avis(p); dit(a.lv === 0, 'le test n\'a pas tout remis en place'); if (process.env.SHOT) { await p.click('.r-alertes'); await p.screenshot({ path: `${process.env.SHOT}-vert.png` }); } await c.close();
 }
 async function un(br, dit, nom, donnees, v, lv, re, non = /^\b$/) { const { c, p } = await vol(br, dit, donnees, v), a = await avis(p); dit(a.lv === lv && re.test(a.t) && !non.test(a.t), `${nom} : niveau ${lv} attendu, obtenu ${a.lv} (${a.t})`); if (process.env.SHOT) { await p.click('.r-alertes'); await p.screenshot({ path: `${process.env.SHOT}-${nom.replace(/\W+/g, '-')}.png` }); } await c.close(); }
@@ -37,6 +39,7 @@ for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
   const essais = [() => base(br, dit),
     () => un(br, dit, 'SUP AIP et SIGMET absents', { supaip: null, sigmet: null }, {}, 1, /(?=.*SUP AIP : non chargés)(?=.*SIGMET non disponibles)/),
     () => un(br, dit, 'SIGMET de 3 h', { sigmet: { generated: date(3), data: [] } }, {}, 1, /SIGMET : collecte de plus de 2 h/),
+    () => un(br, dit, 'vol dans 5 jours', {}, { time: '2026-12-31T13:00:00.000Z' }, 1, /(?=.*TAF LFBP : ne couvre pas)(?=.*NOTAM connus seulement jusqu'au 29 décembre)/),
     () => un(br, dit, 'départ de nuit d\'un terrain non agréé', {}, { dep: 'LFCB', arr: 'LFBT', time: '2026-12-26T19:00:00.000Z' }, 2, /LFCB n'est pas agréé VFR de nuit \(VAC\) : départ de nuit impossible/)];
   await Promise.all(essais.map((f) => f().catch((e) => dit(false, e.message.split('\n')[0])))); await br.close();
 }

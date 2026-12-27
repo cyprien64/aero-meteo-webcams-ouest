@@ -114,13 +114,14 @@
     return r.lines.map((l) => l.t + (l.stop ? '!' : '')).join() === 'R1!,carburant insuffisant!,masse > MTOW!,vent traversier' && r.more === 2; })(), 'pdfVerdictAlerts : rouges du verdict d\'abord, jamais coupées');
   // rang d'une alerte : 2 à régler avant de partir, 1 à surveiller, 0 bon à savoir (sans effet sur le verdict). Un texte inconnu d'ici est « à surveiller »
   const ZONE = /^(P|R|D|ZRT)\b/, REGLER = /^(⛔|Carburant insuffisant|Masse au décollage|Centrage hors limites|Météo en route : VFR défavorable)/;
-  const SAVOIR = /^(\d* ?zones? de (parachutage|voltige) |Hors de portée de plané|QNH de \d|Soleil bas|Turbulence thermique|Givrage carburateur fort probable en descente|Route modifiée pour contourner|(Licence|Certificat médical).* valable jusqu'au|[^:]+ \(RMZ, )/i;
+  const SAVOIR = /^(\d* ?zones? de (parachutage|voltige) |Hors de portée de plané|QNH de \d|Soleil bas|Turbulence thermique|Givrage carburateur fort probable en descente|Route modifiée pour contourner|Pas de TAF pour |(Licence|Certificat médical).* valable jusqu'au|[^:]+ \(RMZ, )/i;
   function rang(x) {
     if (REGLER.test(x)) return 2;
+    if (/^Zone de parachutage .* à 0\.\d NM de la route/.test(x)) return 1;   // à moins de 1 NM : des parachutistes peuvent tomber sur la route
     const c = /^Coupe verticale : à \d+ ft la route pénètre (.*) — /.exec(x);   // espace à clairance : la navigation habituelle ; zone réglementée ou dangereuse : à vérifier
     return SAVOIR.test(x) || (c && !c[1].split(', ').some((n) => ZONE.test(n))) ? 0 : 1;
   }
-  console.assert([['⛔ TAF LFDH vers 13:26Z', 2], ['Carburant insuffisant : 20 L', 2], ['Zone de voltige 6660 SITE 1', 0], ['Coupe verticale : à 2500 ft la route pénètre TMA PYRENEES 1 (D) — clairance', 0], ['Coupe verticale : à 2500 ft la route pénètre R 46 G , TMA PYRENEES 1 (D) — clairance', 1],
+  console.assert([['⛔ TAF LFDH vers 13:26Z', 2], ['Carburant insuffisant : 20 L', 2], ['Zone de voltige 6660 SITE 1', 0], ['Zone de parachutage 307 WRIGHT à 1.0 NM de la route', 0], ['Zone de parachutage 307 WRIGHT à 0.4 NM de la route', 1], ['⛔ Classe A', 2], ['Coupe verticale : à 2500 ft la route pénètre TMA PYRENEES 1 (D) — clairance', 0], ['Coupe verticale : à 2500 ft la route pénètre R 46 G , TMA PYRENEES 1 (D) — clairance', 1],
     ['ZRT activable : ZRT SEYRESSE', 1], ['Givrage carburateur fort probable en croisière (T 5 °C)', 1], ['NOTAM : non chargés', 1], ['P 4 LACQ contournée à 0,8 NM seulement', 1], ['Une alerte ajoutée plus tard', 1]].every(([x, n]) => rang(x) === n), 'rang des alertes');
   function alertsOf(b) {
     const al = [];
@@ -132,6 +133,8 @@
       const tf = tafAt(A.tafs[t.id], t.when);
       // dégagement sous un orage ou dans le brouillard : il ne sert plus à rien, mais le vol prévu n'y va pas
       if (tf && tf.bad && tf.bad.length) al.push(`${tf.stop && t.role !== 'DÉGAGEMENT' ? '⛔ ' : ''}TAF ${t.id} vers ${utc(t.when)} : ${tf.bad.join(' ; ')}.${tf.stop && t.role === 'DÉGAGEMENT' ? ' Choisis un autre terrain de dégagement.' : ''}`);
+      else if (tf && tf.out) al.push(`TAF ${t.id} : ne couvre pas ${utc(t.when)}, à relire avant le vol.`);
+      else if (!tf && Object.keys(A.tafs || {}).length) al.push(`Pas de TAF pour ${t.id} : regarder les terrains voisins et la météo de route.`);
       const oh = outsideHours(t.v, t.when), fa = t.role === 'ARRIVÉE' && (b.f.refuel || b.f.rt || b.f.stages) ? fuelAt(t.v, t.when) : null;
       if (fa && fa.open === false) al.push(`${t.id} : carburant — ${fa.txt} à l'arrivée ${utc(t.when)}. Prévoir un autre terrain pour l'avitaillement ou appeler.`);
       if (oh) al.push(`${t.id} : ${t.role === 'DÉPART' ? 'départ' : t.role === 'DÉGAGEMENT' ? 'dégagement éventuel' : 'arrivée'} ${utc(t.when)} ${oh.closed ? `: service ATS non assuré (${oh.win})` : `en dehors des horaires ATS publiés (${oh.win}${oh.wide ? ', fenêtre la plus large de la saison' : ''})`}, à vérifier sur la VAC${oh.ppr ? ' — PPR mentionné' : ''}.`);
@@ -140,6 +143,8 @@
     if (!b.wxRoute || !b.wxRoute.pts || !b.wxRoute.pts.length) al.push(`Météo de route non chargée${b.wxRoute && b.wxRoute.err ? ` (${b.wxRoute.err})` : ''} : rien n'est vérifié en route, lire TEMSI, WINTEM et TAF sur aviation.meteo.fr.`);
     if (!Object.keys(A.tafs || {}).length) al.push('TAF non chargés : à lire sur aviation.meteo.fr.');
     sourcesOf(b).rows.filter((r) => !r.ok && /^(NOTAM|SUP AIP)$/.test(r.src)).forEach((r) => al.push(`${r.src} : ${r.why} — à lire sur SOFIA-Briefing avant le vol.`));
+    if (b.dataAt && b.dataAt.calc && Date.now() - b.dataAt.calc > 3 * 36e5) al.push('Météo de route non actualisée : obtenue il y a plus de 3 h, relancer la préparation avec du réseau.');
+    { const N = A.NOTAM || {}, fin = Date.parse(N.generated || '') + (N.horizon || 24) * 36e5; if (+b.eta > fin) al.push(`NOTAM connus seulement jusqu'au ${new Date(fin).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' })} à ${utc(new Date(fin))} : à relire sur SOFIA-Briefing avant le vol.`); }
     { const m = (A.NOTAM || {}).generated ? [...new Set([b.f.dep, b.f.arr, b.f.alt].filter((id) => id && !A.notamAsked(id)))] : []; if (m.length) al.push(`NOTAM de ${m.join(', ')} non collectés : à lire sur SOFIA-Briefing avant le vol.`); }
     al.push(...PV.vfrMinima(b), ...PV.icingAlerts(b), ...PV.specialZones(b), ...PV.borderAlerts(b), ...nightAlerts(b), ...PV.safetyAlerts(b));
     PV.sigmetAlerts(b).forEach((x) => (x.startsWith('⛔') ? al.unshift(x) : al.push(x)));
@@ -213,6 +218,7 @@
     if (b.gramet && !b.gramet.err && b.gramet.icing) al.push(`GRAMET : givrage probable près de ${b.f.ft} ft (nuage entre 0 et -15 °C) — vol VFR hors nuages impératif, prévoir une altitude plus basse.`);
     if (b.gramet && !b.gramet.err && b.gramet.storm) al.push('GRAMET : instabilité / orages possibles sur le trajet (voir TEMSI).');
     if (b.mountain) b.mountain.warn.forEach((w) => al.push('Montagne : ' + w));
+    { const A1 = ((b.vprofile && b.vprofile.conflicts) || []).filter((c) => /\(A\)$/.test(c.name)); if (A1.length) al.unshift(`⛔ Espace de classe A, interdit au VFR : à ${b.f.ft} ft la route pénètre ${[...new Set(A1.map((c) => c.name))].join(', ')} — changer d'altitude ou contourner.`); }
     if (b.vprofile && b.vprofile.conflicts.length) al.push(`Coupe verticale : à ${b.f.ft} ft la route pénètre ${[...b.vprofile.conflicts].sort((x, y) => ZONE.test(y.name) - ZONE.test(x.name)).map((c) => c.name).slice(0, 4).join(', ')} — clairance ou changement d'altitude.`);
     if (b.legs.some((l) => l.safe && l.safe.alt > b.f.ft)) al.push(`Altitude de croisière ${b.f.ft} ft inférieure à l'alti sécu de ${b.legs.filter((l) => l.safe && l.safe.alt > b.f.ft).map((l) => `${l.from}-${l.to} (${l.safe.alt} ft)`).join(', ')}.`);
     return al;
@@ -729,7 +735,7 @@
   function briefSynth(b, al, src, now = Date.now()) {
     const r = { deg: [], vig: [], inc: [], chk: [], fav: [] };
     for (const x of al) {
-      if (/^(Météo en route|NOTAM|SUP AIP) :|^Météo de route non/.test(x)) continue;   // remplacé par les secteurs dégradés et par les sources, plus bas
+      if (/^(Météo en route|NOTAM|SUP AIP) :|^Météo de route non|^TAF \w+ : ne couvre pas/.test(x)) continue;   // remplacé par les secteurs dégradés et par les sources, plus bas
       (/^(⛔|TAF |Minima VFR|SIGMET)/.test(x) ? r.deg : /^(Prévision incertaine|Probabilité VFR faible)/.test(x) ? r.inc : /indisponible|non chargé|complétée par|non vérifié|inconnue? \(/i.test(x) ? r.chk : r.vig).push(x);
     }
     const pts = (b.wxRoute && b.wxRoute.pts) || [];

@@ -9,7 +9,7 @@
   const SIGNE = [['✓', 'VFR favorable'], ['!', 'VFR marginal'], ['✕', 'VFR défavorable']];
 
   // alertes toujours écrites en entier sous le verdict, même sans ⛔ (arborescence 3.7) : vigilance orange ou rouge, orage, réserve relevée, donnée non disponible
-  const forte = (x) => !/^⛔/.test(x) && /vigilance[^:]*(orange|rouge)|\borages?\b|foudre|\bTS\b|\bCB\b|réserve finale relevée|non disponibles?|non chargé|indisponible|non collectés|collecte de plus de/i.test(x);
+  const forte = (x) => !/^⛔/.test(x) && /vigilance[^:]*(orange|rouge)|\borages?\b|foudre|\bTS\b|\bCB\b|réserve finale relevée|non disponibles?|non chargé|indisponible|non collectés|non actualisée|ne couvre pas|connus seulement|collecte de plus de/i.test(x);
   console.assert(forte('Vigilance Météo-France ORANGE sur Landes pendant le vol : vent.') && forte('SIGMET non disponibles sur le site : les lire') && forte('Réserve finale relevée à 30 min (vol de jour)') && forte('TAF LFBP vers 16:00Z : TEMPO : TS CB.')
     && !forte('Zone de voltige 6660 SITE 1') && !forte('⛔ Zones P / R / D non chargées'), 'forte : alertes jamais repliées');
 

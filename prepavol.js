@@ -146,7 +146,7 @@
     return groups;
   }
   // stop : un groupe interdit le VFR (orage, brouillard, givrage au sol, ou sous les minima du VFR spécial, SERA.5010 : 1500 m et 600 ft). PROB : possible, pas prévu, donc jamais stop
-  const TAF_CIEL = /^(CAVOK|NSC|SKC|(FEW|SCT|BKN|OVC|VV)\d{3})/, TAF_TEMPS = /^[+-]?(VC)?(TS|FZ|FG|SN|GR|GS|SQ|FC|PL)|^\+/;
+  const TAF_CIEL = /^(CAVOK|NSC|SKC|(FEW|SCT|BKN|OVC|VV)(\d{3}|\/\/\/))/, TAF_TEMPS = /^[+-]?(VC)?(BC|PR|DR|BL|SH|RA|DZ)*(TS|FZ|FG|SN|GR|GS|SQ|FC|PL)|^\+/;
   function tafAt(taf, when) {
     const groups = tafGroups(taf); if (!groups) return null;
     const t = when.getTime();
@@ -157,13 +157,14 @@
       let vis = null, ceil = null; const wx = [];
       // BECMG terminé : il remplace ce qu'il redonne (visibilité, ciel, temps) dans les groupes d'avant ; un brouillard levé n'est plus prévu
       const neuf = /^(TAF|FM|BECMG)$/.test(g.kind) ? G.slice(i + 1).filter((h) => h.kind === 'BECMG' && h.fin <= t - 1800e3).flatMap((h) => h.toks) : [];
-      const nVis = neuf.some((x) => /^(CAVOK|\d{4})$/.test(x)), nCiel = neuf.some((x) => TAF_CIEL.test(x)), nTemps = neuf.some((x) => /^(CAVOK|NSW)$/.test(x) || TAF_TEMPS.test(x) || (/^\d{4}$/.test(x) && +x >= 5000));
-      for (const x of g.toks.filter((x) => !(nVis && /^\d{4}$/.test(x)) && !(nCiel && TAF_CIEL.test(x)) && !(nTemps && TAF_TEMPS.test(x)))) {
+      const nVis = neuf.some((x) => /^(CAVOK|\d{4})$/.test(x)), nCiel = neuf.some((x) => TAF_CIEL.test(x)), nTemps = neuf.some((x) => /^(CAVOK|NSW)$/.test(x) || TAF_TEMPS.test(x)), nClair = neuf.some((x) => /^\d{4}$/.test(x) && +x >= 5000);   // 5 km sans NSW : le brouillard est levé, pas l'orage ni la pluie verglaçante
+      for (const x of g.toks.filter((x) => !(nVis && /^\d{4}$/.test(x)) && !(nCiel && TAF_CIEL.test(x)) && !(nTemps && TAF_TEMPS.test(x)) && !(nClair && /^(BC|PR)?FG$/.test(x)))) {
         let m;
         if (x === 'CAVOK') vis = 9999;
         else if (/^\d{4}$/.test(x)) vis = +x;
         else if ((m = /^(BKN|OVC|VV)(\d{3})/.exec(x))) ceil = Math.min(ceil ?? 1e9, +m[2] * 100);
         if (/^(FEW|SCT|BKN|OVC)\d{3}(CB|TCU)$/.test(x)) wx.push(x.slice(-3).replace(/^\d/, ''));
+        else if (x === 'VV///') wx.push('ciel invisible');
         else if (TAF_TEMPS.test(x)) wx.push(x);
       }
       const why = [vis != null && vis < 5000 && `visibilité ${vis} m`, ceil != null && ceil < 1500 && `plafond ${ceil} ft`, wx.length && wx.join(' ')].filter(Boolean);
@@ -178,7 +179,8 @@
   console.assert(tafAt({ rawTAF: 'TAF LFBO 121455Z 1214/1318 27010KT 9999 BKN020 BECMG 1300/1302 0800 FG', validTimeFrom: Date.UTC(2026, 10, 12, 14) / 1000, validTimeTo: Date.UTC(2026, 10, 13, 18) / 1000 }, new Date(Date.UTC(2026, 10, 13, 10))).bad.length === 1, 'tafAt BECMG persistant');
   console.assert((() => { const h = (x) => Date.UTC(2026, 10, 12, x), f = (s, x = 15) => { const r = tafAt({ rawTAF: `TAF LFBO 121100Z 1212/1312 ${s}`, validTimeFrom: h(12) / 1000, validTimeTo: h(36) / 1000 }, new Date(h(x))); return r.stop ? 2 : r.bad.length ? 1 : 0; };
     return f('24020G40KT 1500 +TSRA BKN004CB') === 2 && f('00000KT 0300 FG VV001') === 2 && f('9999 SCT030 TEMPO 1214/1216 TSRA') === 2 && f('9999 SCT030 PROB30 TEMPO 1214/1216 TSRA') === 1 && f('4000 BR BKN012') === 1 && f('9999 VCTS SCT030') === 1 && f('9999 BKN020') === 0
-      && f('1500 BR BKN006') === 1 && f('1400 BR BKN006') === 2 && f('1500 BR BKN005') === 2 && f('0300 FG VV001 BECMG 1213/1214 9999 NSW SCT030') === 0 && f('0300 FG VV001 BECMG 1213/1215 9999 NSW SCT030') === 2 && f('0300 FG VV001 BECMG 1213/1214 25010KT') === 2 && f('9999 BKN020 BECMG 1213/1214 0800 FG') === 2; })(), 'tafAt : rouge, orange ou rien');
+      && f('1500 BR BKN006') === 1 && f('1400 BR BKN006') === 2 && f('1500 BR BKN005') === 2 && f('0300 FG VV001 BECMG 1213/1214 9999 NSW SCT030') === 0 && f('0300 FG VV001 BECMG 1213/1215 9999 NSW SCT030') === 2 && f('0300 FG VV001 BECMG 1213/1214 25010KT') === 2 && f('9999 BKN020 BECMG 1213/1214 0800 FG') === 2
+      && f('9999 TSRA BKN030CB BECMG 1213/1214 9999 SCT040') === 2 && f('9999 -FZRA BKN030 BECMG 1213/1214 9999 SCT040') === 2 && f('0300 FG VV001 BECMG 1213/1214 9999 SCT030') === 0 && ['SHGR', 'SHSN', 'BCFG', 'VV///', 'RASN'].every((x) => f(`9999 ${x}`) === 1) && f('9999 -SHRA BKN020') === 0; })(), 'tafAt : rouge, orange ou rien');
 
   // ---------- NOTAM de fermeture (terrain QFALC, piste QMRLC, ou texte « AD/RWY … CLSD / FERME »)
   const { isClosure, notamAt, isSummer, atsHours, hoursCheck, outsideHours, adwxHourly, sigmetWhat: what, sigmetLvl: lvl } = window.AWW_outils;   // outils-vol.js, chargé juste avant : partagé avec la carte du nouveau graphisme

@@ -150,11 +150,13 @@
       A.setBase('schema', true);
       const o = document.querySelector('#basemap option[value=relief]'); if (o) o.textContent = 'Relief doux (indisponible, réessayer)';
     });
+    // 180 Ko : lus quand la page a fini de charger, pour ne pas retarder la carte
+    const depart = document.readyState === 'complete' ? Promise.resolve() : new Promise((ok) => { addEventListener('load', () => setTimeout(ok, 1500), { once: true }); });
     const Names = L.Layer.extend({
       onAdd(map) {
         if (!map.getPane('relief-noms')) map.createPane('relief-noms');
         labels.addTo(map); map.on('moveend zoomend', bouge); document.addEventListener('aww-marqueurs', draw);
-        if (towns) draw(); else fetch('data/landmarks.json').then((r) => r.json()).then((d) => { towns = (d.towns || []).slice().sort((a, b) => b[3] - a[3]); draw(); }).catch(() => { towns = []; });
+        if (towns) draw(); else depart.then(() => fetch('data/landmarks.json').then((r) => r.json()).then((d) => { towns = (d.towns || []).slice().sort((a, b) => b[3] - a[3]); draw(); })).catch(() => { towns = []; });
       },
       onRemove(map) { map.off('moveend zoomend', bouge); document.removeEventListener('aww-marqueurs', draw); map.removeLayer(labels); },
     });

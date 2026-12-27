@@ -1,0 +1,9 @@
+/* Mon groupe (redesign/groupe.js) : observations et étiquettes sur la carte. */
+.g-l { list-style: none; margin: 10px 0 0 !important; padding: 0; display: grid; gap: 10px; }
+.g-l li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 14px 16px; border-radius: 18px; background: var(--aww-panneau-2); } .g-l li > :is(span, small:last-of-type) { grid-column: 1 / -1; }
+.g-l small { color: var(--aww-texte-2); font-size: 14px; } .g-l .p-bt { grid-column: 1 / -1; justify-self: start; min-height: 44px; margin-top: 6px; font-size: 15px; background: var(--aww-panneau); }
+.g-deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px; }
+html[data-skin="redesign"] .u-form select { width: 100%; box-sizing: border-box; min-height: 52px; padding: 0 16px; border: 0; border-radius: 18px; background: var(--aww-panneau-2); color: var(--aww-texte); font-size: 17px; }
+.g-case { display: flex; align-items: center; gap: 12px; min-height: 52px; font-weight: 600; } .g-case input { flex: none; }
+.g-obs span { position: absolute; transform: translateX(-50%); white-space: nowrap; padding: 3px 9px; border-radius: 11px; background: var(--aww-panneau); color: var(--aww-texte); font: 600 12px/1.3 var(--aww-ff); box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
+.g-obs span::before { content: "Vu par "; font-weight: 400; }

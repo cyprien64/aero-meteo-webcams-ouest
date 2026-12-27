@@ -454,7 +454,7 @@
   const icon = (sel) => { const i = $(sel + ' .ico'); return i ? `<span class="help-ico">${i.outerHTML}</span>` : ''; };
   // ---------- données du pilote (carnet de vol, profils, bras de levier, notes, taxes saisies) : seulement sur l'appareil.
   // Safari efface ce stockage après 7 jours sans visite (sauf site ajouté à l'écran d'accueil) : fichier de sauvegarde + stockage persistant.
-  const SKIP_BACKUP = /^aww\.(prep2\.snaps|omcount|prep2\.remindSeen)$/;   // reconstruit tout seul, inutile dans la sauvegarde
+  const SKIP_BACKUP = /^aww\.(prep2\.snaps|omcount|prep2\.remindSeen|liaison)$/;   // reconstruit tout seul, ou code qui ouvre mes données sur le serveur : hors de la sauvegarde
   const backupKeys = () => { const k = []; try { for (let i = 0; i < localStorage.length; i++) { const x = localStorage.key(i); if (/^aww\./.test(x) && !SKIP_BACKUP.test(x)) k.push(x); } } catch { /* stockage bloqué */ } return k; };
   window.AWW_backup = () => {
     try {

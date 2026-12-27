@@ -237,6 +237,14 @@
   let ancienMoi = false, ancienneAide = false;   // repli : l'historique d'origine, sans repasser par l'écran Moi
   const meteo = ecran('meteo', () => { const q = $('#q-dash'); if (q) q.click(); }), moi = ecran('moi', () => { ancienMoi = true; $('#btn-hist').click(); }), aide = ecran('aide', () => { ancienneAide = true; $('#btn-tour').click(); });
 
+  // liens reçus (#lier=, #groupe=, #relire=) et raccourcis (#aller=meteo, #aller=vol…) ; travail de fond des appareils reliés et du groupe, une fois la carte affichée
+  const suite = () => {
+    const h = /^#(lier|groupe|relire|aller)=([\w-]+)$/.exec(location.hash), va = window.AWW_kit.ouvre, dedans = (k) => { try { return JSON.parse(localStorage.getItem('aww.' + k)); } catch (e) { return null; } };
+    if (h) { history.replaceState(null, '', location.pathname + location.search); if (h[1] === 'aller') { const b = h[2] === 'vol' ? $('#aww-envol-btn') : $(`#aww-nav [data-rub="${h[2].replace(/\W/g, '')}"]`); if (b) b.click(); } else va({ lier: 'liaison', groupe: 'groupe', relire: 'relecture' }[h[1]], h[2]); }
+    ['liaison', 'groupe'].forEach((k) => { if (dedans(k)) va(k, { discret: true }); });
+  };
+  addEventListener('load', () => setTimeout(suite, 600)); addEventListener('hashchange', suite);
+
   const envol = window.AWW_kit.envol = ecran('envol', () => alert('Le mode en vol n\'a pas pu se charger (réseau ?).'));
 
   const start = () => {

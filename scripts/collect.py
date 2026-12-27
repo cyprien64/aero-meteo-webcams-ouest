@@ -1625,6 +1625,31 @@ assert adwx_pack([('LFBP', {'time': ['2026-11-26T00:00'], **{v: [1.26] for v in 
 assert adwx_pack([('LFBP', {'time': ['2026-11-26T00:00'], **{v: [9540 if v == 'visibility' else 264 if 'direction' in v else 2.0] for v in ADWX_VARS}})])[1]['LFBP'][3:8] == [[95], [2.0], [2], [2], [260]]
 
 
+def prev_terrain(d, icao):
+    """Prévision d'un terrain réduite à ce que lit l'alerte « volable » (connector/volable.js) : visibilité (hm), nuages bas (%), base estimée (centaines de ft sol, même calcul que wxLevel), rafales, vent, pluie, code temps."""
+    s = dict(zip(d['vars'], d['data'][icao]))
+    base = [None if t is None or r is None else max(0, int((t - r) * 4 + .5)) for t, r in zip(s['temperature_2m'], s['dew_point_2m'])]
+    return {'g': d['generated'], 's': d['start'], 'vis': s['visibility_hm'], 'bas': s['cloud_cover_low'], 'base': base, 'raf': s['wind_gusts_10m'], 'vent': s['wind_speed_10m'], 'pluie': s['precipitation'], 'code': s['weather_code']}
+
+
+assert prev_terrain({'generated': 'g', 'start': 's', 'vars': ['temperature_2m', 'dew_point_2m', 'visibility_hm', 'cloud_cover_low', 'wind_gusts_10m', 'wind_speed_10m', 'precipitation', 'weather_code'],
+                     'data': {'LFBP': [[10, 5, None], [6, 6, 1], [99, 9, 9], [0, 0, 0], [5, 5, 5], [3, 3, 3], [0, 0, 0], [1, 1, 1]]}}, 'LFBP')['base'] == [16, 0, None]
+
+
+def save_prev():
+    """Un petit fichier par terrain : le service gratuit de Cloudflare n'a que quelques millisecondes, trop peu pour lire adwx.json (1,8 Mo) en entier."""
+    try:
+        with open(os.path.join(OUT, 'adwx.json'), encoding='utf-8') as f:
+            d = json.load(f)
+        os.makedirs(os.path.join(OUT, 'prev'), exist_ok=True)
+        for icao in d['data']:
+            if re.fullmatch(r'LF[A-Z0-9]{2}', icao):
+                with open(os.path.join(OUT, 'prev', f'{icao}.json'), 'w', encoding='utf-8') as f:
+                    json.dump(prev_terrain(d, icao), f, separators=(',', ':'))
+    except Exception as e:  # noqa: BLE001
+        print('  prévision par terrain : échec', e)
+
+
 def collect_adwx():
     print('Prévision des terrains (Open-Meteo)')
     if FALLBACK_URL:
@@ -1818,6 +1843,7 @@ if __name__ == '__main__':
         collect_fires()
     if 'adwx' in what:
         collect_adwx()
+        save_prev()
     if 'runways' in what:
         collect_runways()
     if os.path.exists(os.path.join(OUT, 'vac.json')):   # extrait léger pour la carte (carburant, paiement) : 700 ko -> quelques dizaines

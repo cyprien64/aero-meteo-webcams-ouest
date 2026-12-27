@@ -1,6 +1,6 @@
 // Vol simulé du mode en vol (redesign/envol.js) : position GPS fabriquée, horloge avancée à la main, aucune requête extérieure (Open-Meteo répond 429).
-// Prouve : alerte d'espace (une sonnerie), perte puis retour du GPS, carburant lu aux jauges, reprise après rechargement, sortie protégée, bouton du résultat d'une vraie préparation.
-// Usage : node tests/envol_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=vol,retour,libre,resultat,horsLigne ; SHOT=<préfixe> pour garder des captures.
+// Prouve : alerte d'espace (une sonnerie), perte puis retour du GPS, carburant lu aux jauges, reprise après rechargement, sortie protégée, bouton du résultat d'une vraie préparation, affichage de nuit rouge (aucun pixel clair ou d'une autre couleur, contrastes).
+// Usage : node tests/envol_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=vol,retour,libre,nuit,resultat,horsLigne ; SHOT=<préfixe> pour garder des captures.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -117,6 +117,57 @@ async function libre(name, br) {   // sans route, iPad en sombre ; vitesse et ca
   errs.forEach((e) => problems.push(`[${name}] ${e}`)); await ctx.close();
 }
 
+// pixels de la capture : la plus forte valeur de vert ou de bleu, et la luminance la plus haute des pixels (0 à 1) ; mesure faite dans une page à part, non filtrée
+async function pixels(p, m) { const b = (await p.screenshot()).toString('base64');
+  return m.evaluate(async (b) => { const i = new Image(); i.src = `data:image/png;base64,${b}`; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data, l = (v) => ((v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+    let vb = 0, lum = 0, moy = 0, n = 0; for (let k = 0; k < d.length; k += 4) { const L = .2126 * l(d[k]) + .7152 * l(d[k + 1]) + .0722 * l(d[k + 2]); vb = Math.max(vb, d[k + 1], d[k + 2]); lum = Math.max(lum, L); moy += L; n++; } return { vb, lum: +lum.toFixed(3), moy: +(moy / n).toFixed(4) }; }, b); }
+// textes visibles de l'écran « En vol » et des fenêtres : contraste avec le premier fond opaque derrière eux
+const contraste = (p) => p.evaluate(() => { const rgb = (c) => (c.match(/[\d.]+/g) || [0, 0, 0, 0]).map(Number), l = (v) => ((v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), L = (c) => .2126 * l(c[0]) + .7152 * l(c[1]) + .0722 * l(c[2]); let min = 99, ou = '';
+  document.querySelectorAll('#envol *, .p-cadre *').forEach((e) => { if (!e.getClientRects().length || !([...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) || /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName))) return; let f = e; while (f && (rgb(getComputedStyle(f).backgroundColor)[3] ?? 1) < 1) f = f.parentElement;
+    const a = L(rgb(getComputedStyle(e).color)), b = f ? L(rgb(getComputedStyle(f).backgroundColor)) : 0, c = (Math.max(a, b) + .05) / (Math.min(a, b) + .05); if (c < min) { min = c; ou = `${e.tagName}.${e.className} « ${(e.textContent || '').trim().slice(0, 30)} »`; } }); return { min: +min.toFixed(2), ou }; });
+
+async function nuit(name, br) {   // vol de nuit, appareil en clair, fond de carte tout blanc : le pire cas
+  const dit = (ok, m) => { if (!ok) problems.push(`[${name}] nuit : ${m}`); }, { ctx, p, errs } = await page0(br, { viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'light' }, new Date('2026-06-20T22:00:00Z')), m = await (await br.newContext()).newPage();
+  await ctx.route(/geopf|opentopomap|eox\.at/, (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', headers: { 'Access-Control-Allow-Origin': '*' }, body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#fff"/></svg>' }));
+  await ctx.route(/data\/live\/zones\.json/, async (r) => { const j = JSON.parse(await readFile(join(ROOT, 'data/live/zones.json'), 'utf8')); j.data.find((z) => z.id === Z.id).type = 'P'; await r.fulfill({ json: j }); });   // la R 31 A1 devient interdite : alerte « Zone interdite »
+  await p.addInitScript((r) => { localStorage.setItem('aww.envolRoute', r); if (!localStorage.getItem('aww.base')) localStorage.setItem('aww.base', '"topo"'); if (navigator.serviceWorker) navigator.serviceWorker.register = () => new Promise(() => {}); }, JSON.stringify(ROUTE));
+  await p.goto(`http://localhost:${PORT}/map.html?skin=redesign`); await attend(p, () => !!document.querySelector('#aww-envol-btn') && !!(window.AWW && window.AWW_kit.envol)); await p.click('#aww-envol-btn'); await attend(p, () => !!document.querySelector('#envol [data-a="route"]'));
+  let nm = -11.5; const F = () => p.evaluate(([x, y]) => window.__fix(x, y, 90, 120, 2500), P(nm)), avance = async (s) => { for (let i = 0; i < s; i += 5) { await p.clock.runFor(5000); nm += 1 / 6; await F(); } };
+  const etat = () => p.evaluate(() => ({ rouge: document.body.classList.contains('aww-rouge'), theme: document.documentElement.dataset.theme, garde: localStorage.getItem('aww.theme'), choix: localStorage.getItem('aww.envolNuit'), prop: (() => { const e = document.querySelector('.v-prop'); return e && !e.hidden ? e.innerText.replace(/\s+/g, ' ') : ''; })() }));
+  const mesures = [], mesure = async (quoi) => { await p.waitForTimeout(250); const x = await pixels(p, m), c = await contraste(p); mesures.push(`${quoi} ${c.min}`); dit(x.vb <= 40 && x.lum <= .24 && x.moy <= .06, `${quoi} : surface claire ou autre couleur ${JSON.stringify(x)}`); dit(c.min >= 4.5, `${quoi} : contraste ${c.min} sur ${c.ou}`); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-rouge-${quoi}.png` }); };
+  const signe = (s) => p.evaluate((s) => { const e = document.querySelector(s), c = getComputedStyle(e), a = getComputedStyle(e, '::after'); return { cache: e.hidden, mot: s === '.v-gps' ? e.innerText.split('\n')[0].replace(/\d.*/, '').trim() : getComputedStyle(e, '::before').content.replace(/"/g, ''), trait: `${c.borderTopWidth} ${c.borderTopStyle}`, dessin: (a.maskImage || a.webkitMaskImage || '').slice(0, 400), l: parseFloat(a.width) }; }, s);
+
+  // proposé, jamais imposé ; refus gardé pour la nuit ; le bouton marche quand même
+  await p.click('#envol [data-a="route"]'); await attend(p, () => !!window.AWW.AIR); await F(); let e = await etat(); dit(!e.rouge && e.theme === 'light' && /Il fait nuit.*Oui Non/.test(e.prop), `proposition attendue : ${JSON.stringify(e)}`); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-proposition.png` });
+  await p.click('#envol [data-a="garder"]'); await avance(20); e = await etat(); dit(!e.rouge && !e.prop && e.choix === null, `refus non respecté : ${JSON.stringify(e)}`);
+  await p.click('#envol [data-a="nuit"]'); e = await etat(); dit(e.rouge && e.theme === 'dark' && e.garde === null && e.choix === 'true' && !e.prop, `bouton Nuit : ${JSON.stringify(e)}`); await avance(5);
+  await mesure('vol'); for (const [w, h, q] of [[1024, 1366, 'ipad'], [1366, 1024, 'ipad-couche'], [1440, 900, 'pc'], [844, 390, 'tel-couche']]) { await p.setViewportSize({ width: w, height: h }); await mesure(q); } await p.setViewportSize({ width: 390, height: 844 });
+  dit(await p.evaluate(() => [...document.querySelectorAll('#envol .v-barre button')].every((b) => b.scrollWidth <= b.clientWidth + 1 && b.offsetHeight >= 56) && document.documentElement.scrollWidth <= innerWidth), 'barre de boutons trop large sur iPhone');
+
+  // alertes : mot, symbole et trait différents deux à deux
+  const S = {}, touche = () => p.click('#envol .v-alerte'); for (let i = 0; i < 60 && !(S.espace && S.zone); i++) {
+    const x = await signe('.v-alerte'), k = x.mot === 'Espace' ? 'espace' : 'zone'; if (x.cache) { await avance(10); continue; } if (!S[k]) { S[k] = x; await mesure(k); if (k === 'zone') { await p.setViewportSize({ width: 1024, height: 1366 }); await mesure('zone-ipad'); await p.setViewportSize({ width: 390, height: 844 }); } } await touche(); }
+  await p.click('#envol [data-a="essence"]'); for (let i = 0; i < 90; i++) { const n = parseInt(await p.textContent('#envol .v-litres'), 10); if (n === 5) break; await p.click(`#envol [data-pas="${n >= 15 ? -10 : n > 5 ? -1 : 1}"]`); } await mesure('jauges'); await p.click('#envol [data-a="lu"]'); await F(); await p.clock.runFor(2000); await F();
+  for (let i = 0; i < 12; i++) { S.carburant = await signe('.v-alerte'); if (S.carburant.cache || S.carburant.mot === 'Carburant') break; await touche(); } await mesure('carburant');
+  await touche(); for (let i = 0; i < 9 && (await lit(p)).al; i++) await touche(); await p.clock.runFor(20000); S.gps = await signe('.v-gps'); await mesure('gps');
+  dit(S.espace && S.zone && S.espace.mot === 'Espace' && S.zone.mot === 'Zone interdite' && S.carburant.mot === 'Carburant' && !S.gps.cache && S.gps.mot === 'Sans GPS depuis', `mots : ${Object.values(S).map((x) => x.mot).join(', ')}`);
+  dit(new Set(Object.values(S).map((x) => x.dessin)).size === 4 && Object.values(S).every((x) => /^url/.test(x.dessin) && x.l >= 24), 'symboles absents ou identiques'); dit(S.espace.trait === '3px dashed' && S.zone.trait === '9px solid' && S.carburant.trait === '9px solid' && S.gps.trait === '6px double', `traits : ${Object.values(S).map((x) => x.trait).join(', ')}`);
+
+  // choix gardé après un rechargement, y compris si l'appareil change de thème ; bilan d'après vol encore rouge, puis retour au thème de l'appareil
+  await p.reload(); await attend(p, () => !!document.querySelector('#envol .v-vals')); e = await etat(); dit(e.rouge && e.theme === 'dark', `rouge perdu au rechargement : ${JSON.stringify(e)}`); await p.emulateMedia({ colorScheme: 'dark' }); await p.emulateMedia({ colorScheme: 'light' }); dit((await etat()).theme === 'dark', 'thème clair revenu pendant le rouge');
+  await p.click('#envol [data-a="quitter"]'); await mesure('quitter'); await p.click('#envol [data-a="sortir"]'); await attend(p, () => !!document.querySelector('.p-cadre .apres')); dit((await etat()).rouge, 'bilan ouvert en couleurs'); await mesure('apres'); await p.evaluate(() => { const c = document.querySelector('.p-cadre .ap-map'); if (c) c.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(600); await mesure('apres-carte');
+  await p.click('.p-cadre .p-fermer'); await p.waitForTimeout(200); e = await etat(); dit(!e.rouge && e.theme === 'light' && e.choix === 'true', `sortie : ${JSON.stringify(e)}`);
+  // accueil, check-lists et « Prévenir un proche » en rouge
+  await p.click('#aww-envol-btn'); await attend(p, () => !!document.querySelector('#envol [data-a="listes"]')); await mesure('accueil');
+  await p.evaluate(() => localStorage.setItem('aww.listes', JSON.stringify({ version: 1, listes: [{ id: 'a', nom: 'DR400', immat: 'F-TEST', phases: [{ titre: 'Avant mise en route', points: [{ texte: 'Freins', coche: true, date: Date.now() }, { texte: 'Essence ouverte', coche: false, date: 0 }] }] }] })));
+  for (const x of ['listes', 'proche']) { await p.click(`#envol [data-a="${x}"]`); await attend(p, () => !!document.querySelector('.p-cadre .p-corps').children.length); await mesure(x); if (x === 'listes') { await p.setViewportSize({ width: 1440, height: 900 }); await mesure('listes-pc'); await p.setViewportSize({ width: 390, height: 844 }); } await p.click('.p-cadre .p-fermer'); }
+  // retour aux couleurs, puis « Oui » à la proposition du vol suivant
+  await p.click('#envol [data-a="nuit"]'); e = await etat(); dit(!e.rouge && e.theme === 'light' && e.choix === 'false', `retour aux couleurs : ${JSON.stringify(e)}`); await p.click('#envol [data-a="annuler"]');
+  await p.click('#aww-envol-btn'); await p.click('#envol [data-a="libre"]'); await F(); dit(/Il fait nuit/.test((await etat()).prop), 'pas de proposition au vol suivant'); await p.click('#envol [data-a="rouge"]'); e = await etat(); dit(e.rouge && !e.prop && e.choix === 'true', `« Oui » : ${JSON.stringify(e)}`);
+  await p.clock.fastForward(8 * 36e5); await F(); dit(/Il fait jour/.test((await etat()).prop) && (await etat()).rouge, 'de jour, le retour aux couleurs n\'est pas proposé');
+  console.log(`[${name}] contrastes les plus faibles en rouge : ${mesures.join(' ; ')}`); errs.forEach((x) => problems.push(`[${name}] nuit : ${x}`)); await m.context().close(); await ctx.close();
+}
+
 async function resultat(name, br) {   // vraie préparation Pau → Biarritz (météo coupée) : bouton du résultat, route gardée, iPad en clair
   const dit = (ok, m) => { if (!ok) problems.push(`[${name}] résultat : ${m}`); }, { ctx, p, errs } = await page0(br, { viewport: { width: 1180, height: 820 }, colorScheme: 'light' }, new Date());
   await p.goto(`http://localhost:${PORT}/map.html?skin=redesign&p=1#vol=${b64(JSON.stringify({ dep: 'LFBP', arr: 'LFBZ', ft: 2500, m1: 75, m2: 70, m3: 0, fuel: 80, time: new Date(Date.now() + 36e5).toISOString() }))}`);
@@ -150,9 +201,9 @@ async function horsLigne(name, br0) {   // sans réseau : service worker install
 
 for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
   const br = await pw[name].launch(process.env.CHROMIUM_PATH && name === 'chromium' ? { executablePath: process.env.CHROMIUM_PATH } : {});
-  await Promise.all([vol, retour, libre, resultat, horsLigne].filter((f) => !process.env.SEUL || process.env.SEUL.split(",").includes(f.name)).map((f) => f(name, br).catch((e) => problems.push(`[${name}] ${f.name} : ${e.message.split('\n')[0]} ${[...new Set(e.message.split('\n').filter((l) => /intercepts|not (visible|stable|enabled)|waiting for/.test(l)).map((l) => l.trim().slice(0, 200)))].slice(-3).join(' ')} ${(e.stack.match(/envol_test.mjs:\d+/) || [''])[0]}`))));
+  await Promise.all([vol, retour, libre, nuit, resultat, horsLigne].filter((f) => !process.env.SEUL || process.env.SEUL.split(",").includes(f.name)).map((f) => f(name, br).catch((e) => problems.push(`[${name}] ${f.name} : ${e.message.split('\n')[0]} ${[...new Set(e.message.split('\n').filter((l) => /intercepts|not (visible|stable|enabled)|waiting for/.test(l)).map((l) => l.trim().slice(0, 200)))].slice(-3).join(' ')} ${(e.stack.match(/envol_test.mjs:\d+/) || [''])[0]}`))));
   await br.close();
 }
 server.close();
 if (problems.length) { console.log(`${problems.length} problème(s) :\n - ${problems.join('\n - ')}\nÉCHEC.`); process.exit(1); }
-console.log('OK : alerte d\'espace, perte et retour du GPS, jauges, reprise, sortie et résultat vérifiés (position simulée).');
+console.log('OK : alerte d\'espace, perte et retour du GPS, jauges, reprise, sortie, résultat et affichage de nuit vérifiés (position simulée).');

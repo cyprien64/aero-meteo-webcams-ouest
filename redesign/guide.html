@@ -38,7 +38,7 @@
 </head>
 <body>
 <main>
-  <p><a class="btn" href="../map.html?skin=redesign">← Ouvrir la carte</a></p>
+  <p><a class="btn" href="../map.html">← Ouvrir la carte</a></p>
   <h1>Guide d'utilisation d'Aéro Météo</h1>
   <p class="sub">Chaque fonction du site, à quoi elle sert et comment t'en servir. Les images viennent du site, avec une météo simulée.</p>
   <div class="warn"><b>C'est un outil d'aide, pas une source officielle.</b> La préparation réglementaire reste <a href="https://sofia-briefing.aviation-civile.gouv.fr/" target="_blank" rel="noopener">SOFIA-Briefing</a> (NOTAM, plan de vol), le site du <a href="https://www.sia.aviation-civile.gouv.fr/" target="_blank" rel="noopener">SIA</a> (cartes VAC, SUP AIP) et <a href="https://aviation.meteo.fr" target="_blank" rel="noopener">aviation.meteo.fr</a> (TEMSI, WINTEM, METAR, TAF). La décision de partir reste la tienne.</div>
@@ -206,6 +206,15 @@
   <p class="tip">Si une donnée manque ou qu'elle est trop vieille, le site écrit «&nbsp;À revoir&nbsp;», jamais «&nbsp;Rien de bloquant&nbsp;». La carte gardée est celle du dernier trajet seulement. Cet écran n'existe pas pour un vol local.</p>
   <h3>Suis-je en forme&nbsp;?</h3>
   <p>Dans <b>Je pars</b>, touche <b>Suis-je en forme&nbsp;?</b> et réponds à sept questions&nbsp;: santé, médicament, stress, alcool, fatigue, repas, pression pour partir. Tes réponses ne sont ni gardées ni envoyées, et elles ne changent pas l'avis de vol. Tu es seul juge de ta forme.</p>
+  <h3>Tester l'appareil et la batterie</h3>
+  <p>Dans <b>Je pars</b>, touche <b>Tester l'appareil et la batterie</b>. Mets le volume à fond, branche ton casque si tu voles avec, puis touche <b>Lancer le test</b>. En 30 secondes, le site essaie le GPS, le bip, la voix, l'écran allumé, les notifications et les copies sans réseau.</p>
+  <ol class="steps"><li>Pour la batterie, ouvre <b>En vol</b> et laisse l'écran allumé&nbsp;: c'est ainsi qu'elle s'use en vol.</li><li>Sur iPhone et iPad, tape la charge affichée, puis une seconde fois au moins 15 minutes plus tard, sans recharger. Sur Chrome et Edge, le site la lit seul.</li><li>Le site compare l'autonomie au temps de vol, dégagement compris&nbsp;: <b>suffit</b>, <b>juste</b> (moins de 30 minutes de marge) ou <b>trop court</b>.</li></ol>
+  <p>C'est une estimation, arrêtée à 10&nbsp;% de charge. Le froid et une vieille batterie la réduisent&nbsp;: garde un chargeur à bord.</p>
+  <h2 id="nuit">Voler de nuit</h2>
+  <p><b>À quoi ça sert&nbsp;:</b> réunir ce qui change la nuit. Quand une partie du vol est de nuit, le résultat montre le bouton <b>Fiche nuit</b>.</p>
+  <ul><li><b>La lumière</b>&nbsp;: coucher du soleil, nuit aéronautique, heure où l'horizon ne se voit plus, hauteur et éclairage de la lune.</li><li><b>Les nuages</b> prévus sur la partie de nuit.</li><li><b>Les terrains agréés</b> de nuit d'après la VAC, sur ta route et jusqu'à 25&nbsp;NM.</li><li><b>Ton expérience</b>&nbsp;: pour emporter des passagers de nuit, il faut un atterrissage de nuit dans les 90 jours, en plus de la règle des 3 atterrissages, sauf avec une qualification IR. Le site le lit dans ton carnet&nbsp;: note <b>Dont de nuit</b> à chaque vol.</li></ul>
+  <p>En vol, le bouton <b>Nuit</b> passe l'écran en rouge sur noir pour garder ta vision de nuit. Le site le propose aussi quand la nuit tombe.</p>
+  <p class="tip">«&nbsp;Agréé&nbsp;» ne veut pas dire «&nbsp;allumé&nbsp;»&nbsp;: vérifie le balisage, les horaires et les demandes préalables dans la VAC et les NOTAM.</p>
   <h2 id="repeter">Répéter ce vol</h2>
   <p><b>À quoi ça sert&nbsp;:</b> faire le vol une première fois chez toi. Dans le résultat, touche <b>Répéter ce vol</b>.</p>
   <figure class="tel"><img src="guide/tel-repeter.webp" width="520" height="1155" alt="Écran Répéter ce vol sur iPhone&nbsp;: survol, vol à blanc, examinateur, radio, terrain, briefing à écouter" loading="lazy" decoding="async"><figcaption>Tout ce que tu peux répéter avant de partir.</figcaption></figure>
@@ -274,9 +283,10 @@
   <h2 id="groupe">Mon groupe&nbsp;: les observations d'autres pilotes</h2>
   <p><b>À quoi ça sert&nbsp;:</b> partager entre pilotes qui se connaissent le plafond, la visibilité et la turbulence vus en vol.</p>
   <ol class="steps"><li>Touche <b>Moi</b>, <b>Mon groupe</b>, puis <b>Créer ou rejoindre</b>.</li><li>Envoie le lien aux autres pilotes.</li><li>Touche <b>Ajouter une observation</b>. Elle s'affiche sur leur carte et dans <b>Je pars</b>.</li></ol>
+  <p>Coche <b>Partager ma position</b> pour montrer ton avion aux autres pendant tes vols, et voir le leur dans <b>En vol</b>. Les positions ont du retard&nbsp;: ce n'est <b>pas un anticollision</b>. La tienne est retirée à la fin du vol.</p>
   <p>Une observation s'efface au bout de 4 heures. C'est l'avis d'un pilote, pas une donnée officielle&nbsp;: elle ne change jamais le résultat de ta préparation.</p>
   <h2 id="siri">Ouvrir le site avec Siri</h2>
-  <p>Touche <b>Moi</b>, puis <b>Dis Siri</b>&nbsp;: copie un lien et mets-le dans l'app Raccourcis de l'iPhone. Il ouvre directement le mode en vol, la préparation ou la météo.</p>
+  <p>Touche <b>Moi</b>, puis <b>Dis Siri</b>&nbsp;: copie un lien et mets-le dans l'app Raccourcis de l'iPhone. Il ouvre directement le mode en vol, la préparation ou la météo. Un autre raccourci peut transmettre la charge de la batterie au test au sol.</p>
   <h2 id="donnees">Garder tes données, installer l'appli</h2>
   <ul><li>Safari efface les données d'un site après <b>7 jours sans visite</b>, sauf si le site est sur l'écran d'accueil.</li><li><b>Sauvegarder</b> crée un fichier avec tout ce qui est à toi. <b>Restaurer</b> le relit.</li><li><b>Installer sur iPhone ou iPad</b>&nbsp;: dans Safari, bouton Partager, puis «&nbsp;Sur l'écran d'accueil&nbsp;».</li><li><b>Voler sans réseau</b>&nbsp;: dans le résultat, <b>Garder la carte OACI du trajet</b> enregistre la carte autour de la route.</li></ul>
 

@@ -536,9 +536,13 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 114, items: [
-    'Nouveau graphisme à essayer, avec les mêmes calculs : ouvre le site avec « map.html?skin=redesign » à la fin de l\'adresse. Le lien « Revenir à l\'ancien graphisme », sur la carte, ramène l\'ancien.',
-    'Dans le nouveau graphisme : bouton « En vol » (position GPS, alertes d\'espace, carburant), « Prévenir un proche », « Répéter ce vol », bilan « Après le vol », 21 petits tutos avec vidéos et deux guides PDF dans « Aide ».',
+  const NEWS = { v: 115, items: [
+    'Le nouveau graphisme est maintenant celui du site, avec les mêmes calculs. Pour l\'ancien : « Moi », « Réglages », « Revenir à l\'ancien graphisme », ou « map.html?skin=legacy » à la fin de l\'adresse.',
+    'Vol de nuit : « Fiche nuit » dans le résultat (lune, horizon, nuages, terrains agréés). Pour emporter des passagers de nuit, un atterrissage de nuit dans les 90 jours est maintenant vérifié : note « Dont de nuit » dans ton carnet.',
+    '« Tester l\'appareil et la batterie » dans « Je pars » : GPS, son, voix, écran, notifications, copies sans réseau, et autonomie de la batterie comparée au temps de vol.',
+    'En vol : écran rouge de nuit, et avions de ton groupe s\'ils partagent leur position. Ce n\'est pas un anticollision.',
+    'Entre pilotes, dans « Moi » : « Mon groupe » (observations), « Mes appareils » (les mêmes vols partout, chiffrés), relecture par un instructeur, « Préviens-moi quand c\'est volable », « Dis Siri ».',
+    '« En vol » (position GPS, alertes d\'espace, carburant), « Prévenir un proche », « Répéter ce vol », bilan « Après le vol », petits tutos en vidéo et deux guides PDF dans « Aide ».',
     'Préparation et « Où voler ? » : pour un passage entre 23 h 30 et minuit UTC, la prévision est maintenant celle de minuit. Avant, le vent en altitude pouvait être celui du début de la journée, et d\'autres prévisions manquaient.',
     'Éclairs et radar : l\'heure de l\'image est écrite sur la carte. Une image de plus de 30 minutes n\'est plus montrée : la carte écrit « non disponible, à vérifier ». Une carte vide ne veut pas dire « pas d\'orage ».',
     'Météo de route et « Où voler ? » : une prévision absente ou incomplète n\'est plus jamais « favorable ». Elle compte comme marginale, avec « non prévu, à vérifier ».',

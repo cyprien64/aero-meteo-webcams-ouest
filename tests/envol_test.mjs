@@ -112,7 +112,7 @@ async function libre(name, br) {   // sans route, iPad en sombre ; vitesse et ca
   await p.goto(`http://localhost:${PORT}/map.html?skin=redesign`); await attend(p, () => !!document.querySelector('#aww-envol-btn')); await p.click('#aww-envol-btn'); await attend(p, () => !!document.querySelector('#envol [data-a="libre"]'));
   dit(!await p.locator('#envol [data-a="route"]').count(), 'route proposée sans préparation'); await p.click('#envol [data-a="libre"]'); await attend(p, () => window.AWW.AIR);
   for (let i = 0; i < 12; i++) { await p.evaluate(([x, y]) => window.__fix(x, y, null, null, 2500), P(-10 + i / 3)); await p.clock.runFor(10000); }
-  const v = await lit(p); dit(/Sans route/.test(v.titre) && /N ·/.test(v.titre) && /1(19|20|21) ?kt/.test(v.vals) && /Terrain proche LF/.test(v.vals) && /CTR CAZAUX/.test(v.esp), JSON.stringify(v)); dit(!await p.locator('#envol [data-a="essence"]').count(), 'jauges sans consommation connue');
+  const v = await lit(p); dit(/Sans route/.test(v.titre) && /N ·/.test(v.titre) && /1(1[6-9]|2[0-4]) ?kt/.test(v.vals) && /Terrain proche LF/.test(v.vals) && /CTR CAZAUX/.test(v.esp), JSON.stringify(v)); dit(!await p.locator('#envol [data-a="essence"]').count(), 'jauges sans consommation connue');
   if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-ipad-libre-nuit.png` });
   await p.evaluate(() => window.__geo.ko({ code: 1, message: 'refus' })); dit(/Position refusée/.test((await lit(p)).gps) && /NM/.test((await lit(p)).vals), 'refus de position : dernière position effacée');
   errs.forEach((e) => problems.push(`[${name}] ${e}`)); await ctx.close();

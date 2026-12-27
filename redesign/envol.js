@@ -7,7 +7,7 @@
   let S = { ...VIDE }, PV = null, X = null, C = null, R = [], legs = [], E = null, manque = '', box = null, veille = null, gps = null, minuteur = 0, ref = null, hist = [], suivi = true, feuille = '', litres = 0, garde = 0, gardeT = 0, relance = 0, refus = false, flou = 0, ctx = null;
   let avion = null, trace = null, ligne = null, contour = null, vue = null;
   let sim = null, TR = [], suiv = null;   // sim : vol à blanc (redesign/blanc.js), ses positions et son heure remplacent celles de l'appareil, rien n'est gardé ; TR : trace du vol ; suiv : suivi par un proche
-  let grp = null, ageTxt = null, avions = null, avionsK = '';   // grp : partage de position avec « Mon groupe » (redesign/groupe.js), s'il est coché ; avions : ceux des autres, sur la carte
+  let grp = null, ageTxt = null, avions = null, avionsK = '', anneaux = null, planeK = '';   // grp : partage de position avec « Mon groupe » (redesign/groupe.js), s'il est coché ; avions : ceux des autres, sur la carte
   // X : voix (redesign/voix.js), null si le fichier manque
   const H = () => (sim ? sim.now() : Date.now());
   const $ = (s) => box.querySelector(s), fini = Number.isFinite, mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
@@ -117,6 +117,23 @@
   const vari = (q) => { const b = legs.length && q.k != null && R[legs[q.k].et]; if (b && b.vari != null) return b.vari; const v = proches(q.p, 5).map((x) => vac(x.a.icao).var).find(fini); return v ?? null; };
   const cap = (deg, v) => (fini(deg) ? `${PV.r3((deg - (v || 0) + 360) % 360)}°` : '—');
   const heure = (min, now) => (fini(min) ? PV.utc(new Date(now + min * 6e4)) : '—');
+  // terrains à portée de plané, seulement en vol et avec une altitude sûre : reçue maintenant, précise à 500 ft près. Rend { non : pourquoi } ou { L, fin, sur, vent }
+  function plane(q) {
+    if (q.gs <= 30) return null; if (q.est || q.perdu) return { non: 'GPS perdu' }; if (q.alt == null) return { non: 'altitude GPS absente' }; if (!(q.prec > 0 && q.prec <= 500)) return { non: 'altitude GPS imprécise' };
+    const b = legs.length ? R[legs[q.k ?? 0].et] : null, fin = (b && b.fin) || 9, vent = (b && legs[q.k ?? 0].vent) || null, max = Math.min(40, q.alt * fin / 6076);
+    const T = proches(q.p, 60).filter((x) => x.d <= max).map(({ a }) => { const v = vac(a.icao).alt, e = v != null && v !== '' ? +v : a.elev != null && a.elev !== '' ? +a.elev : NaN; return { a, p: [+a.la, +a.lo], el: fini(e) ? e : null }; });
+    return { L: C.plane(q, T, { fin, vf: b && b.vf, vent, legs: b ? legs.filter((l) => l.et === b.et) : [] }), fin, sur: !!(b && b.fin), vent };
+  }
+  function cercles(pl) {   // plein : à portée ; tirets : incertain
+    const L = pl && pl.L ? pl.L.filter((x) => x.etat !== 'non').slice(0, 8) : [], k = L.map((x) => x.a.icao + x.etat).join(); if (k === planeK) return; planeK = k;
+    if (!anneaux) anneaux = A.L.layerGroup().addTo(map); anneaux.clearLayers();
+    L.forEach((x) => A.L.marker([+x.a.la, +x.a.lo], { interactive: false, keyboard: false, zIndexOffset: 2000, icon: A.L.divIcon({ className: `v-plan v-${x.etat}`, iconSize: [48, 48], iconAnchor: [24, 24], html: `<span>${esc(x.a.icao)}${x.etat === 'doute' ? ' ?' : ''}</span>` }) }).addTo(anneaux));
+  }
+  function planeTxt(pl) {
+    if (!pl) return ''; if (pl.non) return `<span class="v-att">Plané non calculé : ${pl.non}</span>`;
+    const n = (e) => pl.L.filter((x) => x.etat === e).slice(0, 2).map((x) => `<b>${esc(x.a.icao)}</b> ${x.d.toFixed(0)} NM`).join(', '), o = n('oui'), d = n('doute');
+    return o ? `<span>À portée de plané : ${o}</span>` : d ? `<span>Plané incertain : ${d}</span>` : '<span class="v-att">Aucun terrain à portée de plané</span>';
+  }
   function carburant(q, now, minA) {
     const b = R[legs[q.k].et], t0 = S.t0[b.et], j = S.jauge;
     return { b, j, ...C.essence({ L: j ? j.L - (t0 && j.t < t0 ? b.montee : 0) : b.bord - (t0 ? b.montee : 0), min: (now - (j ? j.t : t0 || now)) / 6e4, ff: b.ff, trajet: minA, res: b.res, autres: b.deg + b.wx, plus: t0 ? 0 : b.montee }) };
@@ -173,6 +190,7 @@
     const dit = (x) => (x.min < 1 ? 'moins d\'une minute' : `${Math.round(x.min)}\u00a0min`);
     pose('.v-esp', !E || manque ? `<b class="v-att">${esc(manque || 'Espaces en cours de chargement')}</b>` : !vol ? 'Alertes d\'espace dès 30 kt'
       : `<span>Ici : ${ici.length ? ici.sort((x, y) => !!x.e.info - !!y.e.info).slice(0, 2).map((x) => `<b>${esc(x.e.nom)}</b> ${x.e.freq || ici.length < 2 ? fr(x.e) : ''}`).join(' · ') : 'aucun espace connu du site'}</span><span>Devant : ${suite ? `<b>${esc(suite.e.nom)}</b> dans ${dit(suite)}` : 'rien à moins de 10 min'}</span>`);
+    const pl = plane(q); cercles(pl); pose('.v-planeur', planeTxt(pl));
     const debut = !S.vole; if (vol && E) S.vole = true;
     const su = new Set(Object.keys(S.vu)), al = vol && E ? C.alerte(D, S.vu, now, debut) : { une: null, autres: 0, son: false }, Z = $('.v-alerte');
     // réserve : une minute de suite, pour ne pas sonner sur une vitesse sol passagère ; tout de suite après une lecture des jauges
@@ -191,7 +209,7 @@
     else if (ess) pose('.v-alerte', `<b>Réserve non couverte</b><strong>${Math.floor(Math.max(0, es.arr))} L à l'arrivée, réserve ${es.b.res} L</strong><span>Autonomie avant réserve ${PV.hhmm(es.avantRes)}${es.j ? '' : ' (carburant prévu, jauges non lues)'}</span><em>Toucher : vu</em>`);
     if (contour) { map.removeLayer(contour); contour = null; }
     if (e) contour = A.L.polygon(e.poly, { ...(rouge() ? { color: '#FFFFFF', weight: e.stop ? 9 : 5, dashArray: e.stop ? null : '12 9' } : { color: e.stop ? '#D3352E' : '#E07A00', weight: 4 }), fillOpacity: .15, interactive: false }).addTo(map);
-    if (feuille === 'terrains') terrains(q, v, es);
+    if (feuille === 'terrains') terrains(q, v, es, pl);
     dessine(q);
   }
   function dessine(q) {
@@ -202,17 +220,18 @@
     if (map.getZoom() < 9) { map.setView(q.p, 10, { animate: false }); dessine(q); } else if (Math.abs(c.x - z.x / 2) > z.x * .15 || Math.abs(c.y - y) > z.y * .1) map.panBy([c.x - z.x / 2, c.y - y], { animate: false });
   }
 
-  function terrains(q, v, es) {
-    const now = H();
+  function terrains(q, v, es, pl) {
+    const now = H(), P = new Map(((pl && pl.L) || []).map((x) => [x.a.icao, x])), dit = (i) => { const x = P.get(i); return !pl || pl.non ? '' : !x || x.etat === 'non' ? 'Hors de portée de plané' : x.etat === 'oui' ? 'À portée de plané' : `Plané incertain : ${x.manque.join(', ')} à vérifier`; };
+    $('.v-hyp').textContent = !pl ? '' : pl.non ? `Plané non calculé : ${pl.non}.` : `Plané : finesse ${String(pl.fin).replace('.', ',')}${pl.sur ? ' (manuel)' : ' à vérifier'}, ${pl.vent ? `vent prévu ${PV.r3(pl.vent.dir)}° ${Math.round(pl.vent.spd)} kt` : 'vent inconnu'}, arrivée 500 ft au-dessus. Virages non comptés.`;
     $('.v-liste').innerHTML = proches(q.p, 4).map(({ a, d }) => {
       const m = A.metars[a.icao], x = vac(a.icao), min = q.gs > 30 ? d / q.gs * 60 : null, vieux = m && now - m.obsTime * 1000 > 54e5;
       return `<li><b>${esc(a.icao)}</b><strong>${cap(PV.bearing(q.p, [a.la, a.lo]), v)} · ${d.toFixed(d < 10 ? 1 : 0)} NM${min == null ? '' : ` · ${Math.round(min)} min`}${min == null || !es ? '' : ` · ${Math.ceil(min * es.b.ff / 60)} L`}</strong>
-        <span>${esc(a.name)} · ${(x.rwy || [])[0] ? `piste ${esc(x.rwy[0])}` : 'piste à vérifier'} · ${(x.freqs || [])[0] ? esc(x.freqs[0].slice(0, 40)) : 'fréquence à vérifier'} · ${m ? `METAR ${new Date(m.obsTime * 1000).toISOString().slice(11, 16)}Z ${esc(m.fltCat || '?')}${vieux ? ', ancien, à vérifier' : ''}` : 'pas de METAR'}</span></li>`; }).join('');
+        <span>${esc(a.name)} · ${(x.rwy || [])[0] ? `piste ${esc(x.rwy[0])}` : 'piste à vérifier'} · ${(x.freqs || [])[0] ? esc(x.freqs[0].slice(0, 40)) : 'fréquence à vérifier'} · ${m ? `METAR ${new Date(m.obsTime * 1000).toISOString().slice(11, 16)}Z ${esc(m.fltCat || '?')}${vieux ? ', ancien, à vérifier' : ''}` : 'pas de METAR'}</span>${dit(a.icao) ? `<em>${dit(a.icao)}</em>` : ''}</li>`; }).join('');
   }
   function ouvre(f) {
     feuille = feuille === f ? '' : f; const F = $('.v-feuille'); F.hidden = !feuille; box.classList.toggle('v-ouvert', !!feuille);
     box.querySelectorAll('.v-barre [data-a]').forEach((b) => b.setAttribute('aria-expanded', String(b.dataset.a === feuille)));
-    if (feuille === 'terrains') { F.innerHTML = `<h2>Terrains les plus proches</h2><p>Ouverture, piste et NOTAM à vérifier.</p><ul class="v-liste"></ul><button type="button" data-a="fermer">Fermer</button>`; affiche(); }
+    if (feuille === 'terrains') { F.innerHTML = `<h2>Terrains les plus proches</h2><p>Ouverture, piste et NOTAM à vérifier.</p><p class="v-hyp"></p><ul class="v-liste"></ul><button type="button" data-a="fermer">Fermer</button>`; affiche(); }
     if (feuille === 'essence') {
       const q = vue, es = q && legs.length && carburant(q, H(), C.reste(legs, q.k ?? 0, q.p, q.gs).minA); litres = Math.floor(es ? es.la : S.jauge ? S.jauge.L : R[0].bord);
       F.innerHTML = `<h2>Lis tes jauges : total à bord</h2><output class="v-litres" aria-live="polite">${litres} L</output><div class="v-pas">${[-10, -1, 1, 10].map((n) => `<button type="button" data-pas="${n}" aria-label="${n > 0 ? 'Ajouter' : 'Enlever'} ${Math.abs(n)} litre${Math.abs(n) > 1 ? 's' : ''}">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}</div>
@@ -262,7 +281,7 @@
     R = S.route || []; legs = R.flatMap((b) => b.legs); suivi = true; feuille = '';
     box.className = legs.length ? '' : 'v-libre';
     box.innerHTML = `<button type="button" class="v-alerte" data-a="vu" role="alert" hidden></button><button type="button" class="v-centre" data-a="centre" hidden>Recentrer</button><p class="v-retard" hidden>Position en retard, pas un anticollision</p>
-      <section class="v-bas" aria-label="Mode en vol"><div class="v-gps" role="status" hidden></div><div class="v-prop" role="status" hidden></div><div class="v-titre"></div><div class="v-vals"></div><div class="v-esp"></div><div class="v-feuille" hidden></div>
+      <section class="v-bas" aria-label="Mode en vol"><div class="v-gps" role="status" hidden></div><div class="v-prop" role="status" hidden></div><div class="v-titre"></div><div class="v-vals"></div><div class="v-esp"></div><div class="v-planeur v-esp"></div><div class="v-feuille" hidden></div>
       <div class="v-barre"><button type="button" data-a="terrains">${svg('terrains')}<span>Terrains</span></button>${legs.length ? `<button type="button" data-a="essence">${svg('essence')}<span>Jauges</span></button>` : ''}<button type="button" data-a="son"></button><button type="button" data-a="voix">${svg('voix')}<span>Voix</span></button><button type="button" data-a="nuit">${svg('nuit')}<span>Nuit</span></button><button type="button" data-a="quitter">${svg('quitter')}<span>Quitter</span></button></div>
       <p class="v-note">Aide de secours : ne remplace ni la carte, ni l'estime, ni les instruments, ni la radio.</p></section>`;
     document.body.classList.add('aww-envol'); sonTxt(); nuitTxt(); if (taille) taille.observe($('.v-bas'));
@@ -278,7 +297,7 @@
     const vol = !sim && S.on && Object.keys(S.t0).length ? { route: R, trace: TR, jauges: S.jauge } : null, fini0 = sim, etat0 = { jauge: S.jauge, alertes: S.nAl || 0 };
     if (S.on) {
       if (!sim) navigator.geolocation.clearWatch(gps); gps = null; if (suiv) suiv.fin(); suiv = null; if (grp) grp.fin(); grp = null; clearInterval(minuteur); if (veille) veille.release().catch(() => {}); veille = null;
-      [avion, trace, ligne, contour, avions].forEach((x) => x && map.removeLayer(x)); avion = trace = ligne = contour = avions = null; avionsK = '';
+      [avion, trace, ligne, contour, avions, anneaux].forEach((x) => x && map.removeLayer(x)); avion = trace = ligne = contour = avions = anneaux = null; avionsK = planeK = '';
       map.off('dragstart', glisse); document.removeEventListener('visibilitychange', reveil); window.removeEventListener('pagehide', reveil0); if (taille) taille.disconnect();
       if (X) X.tais(); if (ctx) ctx.suspend().catch(() => {});
       S = { ...VIDE }; TR = []; sauve(true);

@@ -1,6 +1,6 @@
 // Vol simulé du mode en vol (redesign/envol.js) : position GPS fabriquée, horloge avancée à la main, aucune requête extérieure (Open-Meteo répond 429).
-// Prouve : alerte d'espace (une sonnerie), perte puis retour du GPS, carburant lu aux jauges, reprise après rechargement, sortie protégée, bouton du résultat d'une vraie préparation, affichage de nuit rouge (aucun pixel clair ou d'une autre couleur, contrastes), avions du groupe (boîte simulée : rien ne part sans accord ni en vol à blanc), alertes parlées (synthèse simulée).
-// Usage : node tests/envol_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=vol,retour,libre,nuit,groupe,voix,resultat,horsLigne ; SHOT=<préfixe> pour garder des captures.
+// Prouve : alerte d'espace (une sonnerie), perte puis retour du GPS, carburant lu aux jauges, reprise après rechargement, sortie protégée, bouton du résultat d'une vraie préparation, affichage de nuit rouge (aucun pixel clair ou d'une autre couleur, contrastes), avions du groupe (boîte simulée : rien ne part sans accord ni en vol à blanc), alertes parlées (synthèse simulée), terrains à portée de plané.
+// Usage : node tests/envol_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=vol,retour,libre,nuit,groupe,voix,plane,resultat,horsLigne ; SHOT=<préfixe> pour garder des captures.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -14,8 +14,8 @@ let pw; try { pw = await import('playwright'); } catch { pw = await import('play
 const rad = Math.PI / 180, NM = 60, zones = JSON.parse(await readFile(join(ROOT, 'data/live/zones.json'), 'utf8')).data;
 const Z = zones.find((z) => z.id === 'R 31 A1'), bord = Math.min(...Z.poly.map((p) => p[1])), la = Z.poly.reduce((s, p) => s + p[0], 0) / Z.poly.length, nmLon = NM * Math.cos(la * rad);
 // deux branches vers l'est à travers la R 31 A1, 100 kt prévus ; 15 L/h, réserve 8 L (30 min)
-const P = (nm) => [la, bord + nm / nmLon], leg = (from, to, a, b) => ({ et: 0, from, to, a: P(a), b: P(b), dist: b - a, tc: 90, gs: 100 });
-const ROUTE = [{ et: 0, dep: 'LFAA', arr: 'LFBB', t: Date.parse('2026-06-20T09:00:00Z'), ff: 15, bord: 60, montee: 6, res: 8, resMin: 30, deg: 5, degA: 'LFCC', wx: 0, vari: 1, sol: [[0, 100], [60, 100]], legs: [leg('LFAA', 'PT1', -12, 15), leg('PT1', 'LFBB', 15, 55)] }];
+const P = (nm) => [la, bord + nm / nmLon], leg = (from, to, a, b) => ({ et: 0, from, to, a: P(a), b: P(b), dist: b - a, tc: 90, gs: 100, vent: { dir: 270, spd: 10 }, mx: 250 });
+const ROUTE = [{ et: 0, dep: 'LFAA', arr: 'LFBB', t: Date.parse('2026-06-20T09:00:00Z'), ff: 15, bord: 60, montee: 6, res: 8, resMin: 30, fin: 9.3, vf: 86, deg: 5, degA: 'LFCC', wx: 0, vari: 1, sol: [[0, 100], [60, 100]], legs: [leg('LFAA', 'PT1', -12, 15), leg('PT1', 'LFBB', 15, 55)] }];
 const problems = [], b64 = (s) => Buffer.from(s).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 async function page0(br, o, clock) {
@@ -213,7 +213,7 @@ async function resultat(name, br) {   // vraie préparation Pau → Biarritz (m�
   if (!await pret()) { dit(false, 'pas de résultat'); await ctx.close(); return; }
   if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-resultat.png` });
   await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(400); dit(await p.evaluate(() => { const b = document.querySelector('.r-haut [data-a="vol"]'), r = b.getBoundingClientRect(); return b.scrollWidth <= b.clientWidth + 1 && r.right <= innerWidth && r.height >= 44; }), 'bouton « En vol » trop large sur iPhone'); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-resultat-390.png` }); await p.setViewportSize({ width: 1180, height: 820 });
-  const T = await p.evaluate(() => { const b = window.AWW_LASTTRIP[0], r = JSON.parse(localStorage.getItem('aww.envolRoute'))[0]; return { ok: r.res === b.resFuel && r.ff === b.f.ff && r.bord === b.loaded && r.legs.length === b.legs.length && r.legs.every((l, i) => l.ft > 0 && l.hm === (b.legs[i].wind ? b.legs[i].hm : null) && l.fq !== undefined) && r.legs.some((l) => l.fq), a: r.legs[0].a, tc: r.legs[0].tc, ko: JSON.stringify(r).length }; });
+  const T = await p.evaluate(() => { const b = window.AWW_LASTTRIP[0], r = JSON.parse(localStorage.getItem('aww.envolRoute'))[0]; return { ok: r.res === b.resFuel && r.ff === b.f.ff && r.bord === b.loaded && r.legs.length === b.legs.length && r.legs.every((l, i) => l.ft > 0 && l.hm === (b.legs[i].wind ? b.legs[i].hm : null) && l.fq !== undefined) && r.legs.some((l) => l.fq) && r.vf > 40 && r.legs.every((l, i) => l.mx === (b.legs[i].safe ? b.legs[i].safe.terrain : null)), a: r.legs[0].a, tc: r.legs[0].tc, ko: JSON.stringify(r).length }; });
   dit(T.ok && T.ko < 60000, `route gardée différente de la préparation : ${JSON.stringify(T)}`);
   await p.click('.r-haut [data-a="vol"]'); await attend(p, () => !!document.querySelector('#envol [data-a="route"]')); await p.click('#envol [data-a="route"]'); await attend(p, () => window.AWW.AIR);
   for (let i = 0; i < 3; i++) { await p.evaluate(([a, h, i]) => window.__fix(a[0] + .002 * i, a[1] - .12 - .003 * i, h, 104, 2500), [T.a, T.tc, i]); await p.waitForTimeout(300); }
@@ -252,6 +252,25 @@ async function voix(name, br) {   // alertes parlées : synthèse simulée, qui 
   nm = -3; await b.p.evaluate(([x, y]) => window.__fix(x, y, 90, 120, 2500), P(nm)); await b.p.clock.runFor(1000); const n0 = (await lit(b.p)).sons; await b.p.clock.runFor(12000); dit((await lit(b.p)).sons === n0 + 1 && !(await b.p.evaluate(() => window.__v.dit.length)), 'bip absent, ou phrase dite sans voix française'); b.errs.forEach((e) => problems.push(`[${name}] voix : ${e}`)); await b.ctx.close();
 }
 
+async function plane(name, br) {   // terrains à portée de plané : anneaux et texte selon l'altitude, données absentes dites, jamais de portée sans altitude sûre
+  const dit = (ok, m) => { if (!ok) problems.push(`[${name}] plané : ${m}`); }, { ctx, p, errs } = await page0(br, { viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'light' }, new Date(ROUTE[0].t));
+  await p.addInitScript((r) => { localStorage.setItem('aww.envolRoute', r); if (navigator.serviceWorker) navigator.serviceWorker.register = () => new Promise(() => {}); }, JSON.stringify(ROUTE));
+  const entre = async (a) => { await p.goto(`http://localhost:${PORT}/map.html?skin=redesign`); await attend(p, () => !!document.querySelector('#aww-envol-btn')); await p.click('#aww-envol-btn'); await attend(p, () => !!document.querySelector('#envol [data-a="route"]')); await p.click(`#envol [data-a="${a}"]`); await attend(p, () => !!window.AWW.AIR); };
+  const etat = () => p.evaluate(() => ({ t: document.querySelector('.v-planeur').innerText.replace(/\s+/g, ' ').trim(), oui: document.querySelectorAll('.v-plan.v-oui').length, doute: document.querySelectorAll('.v-plan.v-doute').length })), F = async (ft, gs = 120, prec) => { await p.evaluate(([a, h, k, f, pr]) => { if (pr != null) { window.__geo.ok({ coords: { latitude: a[0], longitude: a[1], heading: h, speed: k / 1.94384, altitude: f / 3.28084, accuracy: 8, altitudeAccuracy: pr } }); } else window.__fix(a[0], a[1], h, k, f); }, [L, 90, gs, ft, prec]); await p.clock.runFor(1000); };
+  // position sur la route, à 4 NM au plus d'un terrain (altitude connue)
+  await entre('route'); const L = await p.evaluate((B) => { const A = window.AWW; for (const q of B) { const a = A.APTS.find((x) => A.prep.distNm(q, [x.la, x.lo]) < 4 && A.prep.distNm(q, [x.la, x.lo]) > 1.5); if (a) return [...q, a.icao]; } return null; }, Array.from({ length: 60 }, (_, i) => P(-8 + i))); if (!L) { dit(false, 'aucun terrain près de la route d\'essai'); await ctx.close(); return; }
+  await F(6000); let e = await etat(); dit(/^À portée de plané : LF/.test(e.t) && e.oui >= 1, `6000 ft : ${JSON.stringify(e)}`); await p.click('#envol [data-a="terrains"]'); await p.clock.runFor(1000); let f = (await p.innerText('.v-feuille')).replace(/\s+/g, ' ');
+  dit(/finesse 9,3 \(manuel\), vent prévu 270° 10 kt, arrivée 500 ft au-dessus/.test(f) && f.includes(L[2]) && /À portée de plané/.test(f), `feuille : ${f}`); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-plane-feuille.png` }); await p.click('#envol .v-feuille [data-a="fermer"]'); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-plane.png` });
+  dit(await p.evaluate(() => document.querySelector('#envol .v-bas').getBoundingClientRect().top > 180), 'le panneau ne laisse plus de place à la carte');
+  await F(900); e = await etat(); dit(/^Aucun terrain à portée/.test(e.t) && !e.oui && !e.doute, `900 ft : ${JSON.stringify(e)}`);
+  await F(null); e = await etat(); dit(/non calculé : altitude GPS absente/.test(e.t) && !e.oui && !e.doute, `sans altitude : ${JSON.stringify(e)}`); await F(6000, 120, 400); e = await etat(); dit(/altitude GPS imprécise/.test(e.t) && !e.oui, `altitude à ± 400 m : ${JSON.stringify(e)}`);
+  await F(6000); await p.clock.runFor(15000); e = await etat(); dit(/non calculé : GPS perdu/.test(e.t) && !e.oui && !e.doute, `GPS perdu : ${JSON.stringify(e)}`); await F(6000, 0); e = await etat(); dit(!e.t && !e.oui, `au sol : ${JSON.stringify(e)}`);
+  await p.click('#envol [data-a="quitter"]'); await p.click('#envol [data-a="sortir"]'); dit(await p.evaluate(() => !document.querySelector('.v-plan')), 'anneaux restés sur la carte');
+  // sans route : ni avion, ni vent, ni relief connus : incertain, finesse à vérifier
+  await entre('libre'); await F(6000); e = await etat(); dit(/^Plané incertain : LF/.test(e.t) && !e.oui && e.doute >= 1, `sans route : ${JSON.stringify(e)}`); await p.click('#envol [data-a="terrains"]'); await p.clock.runFor(1000); f = (await p.innerText('.v-feuille')).replace(/\s+/g, ' '); dit(/finesse 9 à vérifier, vent inconnu/.test(f) && /Plané incertain : vent, relief à vérifier/.test(f), `sans route, feuille : ${f}`); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-plane-libre.png` });
+  errs.forEach((x) => problems.push(`[${name}] plané : ${x}`)); await ctx.close();
+}
+
 async function horsLigne(name, br0) {   // sans réseau : service worker installé, puis réseau coupé et page rouverte. Chromium seulement ; tout site extérieur est introuvable pour ce navigateur
   if (name !== 'chromium') return;
   const dit = (ok, m) => { if (!ok) problems.push(`[${name}] hors ligne : ${m}`); }, br = await pw.chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost'] });
@@ -268,9 +287,9 @@ async function horsLigne(name, br0) {   // sans réseau : service worker install
 
 for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
   const br = await pw[name].launch(process.env.CHROMIUM_PATH && name === 'chromium' ? { executablePath: process.env.CHROMIUM_PATH } : {});
-  await Promise.all([vol, retour, libre, nuit, groupe, voix, resultat, horsLigne].filter((f) => !process.env.SEUL || process.env.SEUL.split(",").includes(f.name)).map((f) => f(name, br).catch((e) => problems.push(`[${name}] ${f.name} : ${e.message.split('\n')[0]} ${[...new Set(e.message.split('\n').filter((l) => /intercepts|not (visible|stable|enabled)|waiting for/.test(l)).map((l) => l.trim().slice(0, 200)))].slice(-3).join(' ')} ${(e.stack.match(/envol_test.mjs:\d+/) || [''])[0]}`))));
+  await Promise.all([vol, retour, libre, nuit, groupe, voix, plane, resultat, horsLigne].filter((f) => !process.env.SEUL || process.env.SEUL.split(",").includes(f.name)).map((f) => f(name, br).catch((e) => problems.push(`[${name}] ${f.name} : ${e.message.split('\n')[0]} ${[...new Set(e.message.split('\n').filter((l) => /intercepts|not (visible|stable|enabled)|waiting for/.test(l)).map((l) => l.trim().slice(0, 200)))].slice(-3).join(' ')} ${(e.stack.match(/envol_test.mjs:\d+/) || [''])[0]}`))));
   await br.close();
 }
 server.close();
 if (problems.length) { console.log(`${problems.length} problème(s) :\n - ${problems.join('\n - ')}\nÉCHEC.`); process.exit(1); }
-console.log('OK : alerte d\'espace, perte et retour du GPS, jauges, reprise, sortie, résultat, affichage de nuit, avions du groupe et alertes parlées vérifiés (position simulée).');
+console.log('OK : alerte d\'espace, perte et retour du GPS, jauges, reprise, sortie, résultat, affichage de nuit, avions du groupe, alertes parlées et plané vérifiés (position simulée).');

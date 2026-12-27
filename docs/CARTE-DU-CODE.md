@@ -23,7 +23,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `redesign/carte.js` | ~190 | Nouveau graphisme : état des zones écrit sur la carte (`etatZone`), prévision terrain par terrain (`AWW_marques`), haut de la fiche d'un terrain (`AWW_fiche`). |
 | `redesign/depart.js` | ~140 | Écran « Je pars » : recalcul, changements depuis la préparation (`avis`, `tri`), contrôle « Prêt sans réseau » (`lignes`, `etatCopies`). Lu au premier appui. |
 | `redesign/veille.js`, `connector/veille.js` | ~45, ~100 | « Me prévenir, même site fermé » : inscription du vol, puis contrôle toutes les 30 min sur Cloudflare (Cron Trigger, KV) et notification (réception dans `sw.js`). Tests : `connector/test.mjs`. |
-| `redesign/guide.html` | ~190 | Guide du nouveau graphisme, lu chapitre par chapitre par `redesign/aide.js`. Images dans `redesign/guide/`, refaites par `node tests/guide_captures.mjs <site> <dossier>` (météo simulée). `guide.html` reste celui de l'ancien graphisme. |
+| `redesign/guide.html` | ~190 | Guide du site, lu chapitre par chapitre par `redesign/aide.js`. Images dans `redesign/guide/`, refaites par `node tests/guide_captures.mjs <site> <dossier>` (météo simulée). `guide.html` y renvoie (vieux liens). |
 | `redesign/guide/*.pdf` | | Livret de démarrage et guide complet, proposés dans Aide (« Guides à emporter »). Refaits par `tests/guide_pdf.mjs`, avec les textes de `tests/guide_pdf/` et les chapitres de `redesign/guide.html`. Nombre de pages et poids : constante `PDF` de `redesign/aide.js`, vérifiée par `tests/test_site.js`. |
 | `redesign/guide/videos/` | | Une vidéo muette par tuto (même nom que dans `TUTOS`), refaite par `tests/guide_tutos.mjs`. Ni les PDF ni les vidéos ne sont gardés hors ligne (`sw.js`). |
 | `prep-envol.js` | ~230 | Mode en vol : ancien affichage (`flightMode`) et calculs purs du nouveau (`AWW.prep.envol` : `volRoute`, `branche`, `estime`, `reste`, `essence`, `espaces`, `devant`, `alerte`). |
@@ -31,7 +31,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `prep-docs.js` | ~1000 | Documents : log Excel (modèle ACB), briefing PDF, carte de navigation, GPX, plan de vol FPL. |
 | `carnet.js`, `supabase-config.js` | ~150 | Carnet de vol **en ligne** (Supabase, pilotes invités) : bouton « Mon carnet » visible seulement si `supabase-config.js` est rempli ; `carnet.js` et `lib/supabase/` chargés au clic (`loadCarnet`, extras.js). Base : `supabase/migrations/`, tests `tests/test_supabase_rls.sh` et `tests/carnet_browser_test.mjs`, mise en place `docs/SUPABASE.md`. |
 | `log.js` | ~170 | Journal de fonctionnement, bandeau de chargement, bandeau de plantage, `omWeight` (poids des requêtes Open-Meteo). |
-| `theme.js` | ~35 | Thème clair/sombre (appliqué avant le reste) ; graphisme nouveau (par défaut, fichiers `redesign/`) ou ancien (`?skin=legacy`) ; `AWW_col` : couleurs du JS reprises du nouveau graphisme s'il les définit. Voir `docs/refonte/retour-arriere.md`. |
+| `theme.js` | ~35 | Thème clair/sombre (appliqué avant le reste) ; graphisme unique (fichiers `redesign/`, l'ancien est retiré depuis la v115) ; `AWW_col` : couleurs du JS reprises du nouveau graphisme s'il les définit. |
 | `config.js` | 11 | Réglages locaux (**ne pas lire**). |
 | `sw.js` | ~50 | Service worker : coquille hors ligne + fichiers `data/live` (liste `LIVE`). `VERSION` remplacée à la publication. |
 | `background.js`, `manifest.json` | — | Extension Chrome : un clic ouvre `map.html`. |

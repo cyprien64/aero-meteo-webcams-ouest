@@ -19,6 +19,7 @@ async function ouvre(hash) {
   const c = await br.newContext({ viewport: { width: W, height: HT }, deviceScaleFactor: 2, serviceWorkers: 'block', bypassCSP: true, hasTouch: true, isMobile: true, colorScheme: 'light', locale: 'fr-FR', timezoneId: 'Europe/Paris', permissions: ['geolocation'], geolocation: { latitude: 43.4, longitude: -.75 } });
   await c.addInitScript(() => { const s = (k, v) => localStorage.getItem('aww.' + k) == null && localStorage.setItem('aww.' + k, JSON.stringify(v)); s('favs', ['LFBP', 'LFBT', 'LFBZ']); s('tourDone', 1); s('newsSeen', 9999); });
   const p = await c.newPage(); await p.clock.install({ time: NOW }); p.setDefaultTimeout(20000); p.on('pageerror', (e) => err.push(e.message));
+  await p.route(/workers\.dev/, (r) => r.abort());   // sinon le relais donne les vrais METAR du jour, pas ceux de l'heure simulée
   await p.route(/open-meteo\.com/, (r) => { const b = meteo(new URL(r.request().url())); return b ? r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: b }) : r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true}' }); });
   await p.goto(`http://localhost:${PORT}/map.html?skin=redesign${hash ? `&p=1#vol=${Buffer.from(JSON.stringify(hash)).toString('base64url')}` : ''}`);
   for (let i = 0; i < 80 && !await p.evaluate(() => !!(window.AWW && window.AWW_marques && window.AWW.AIR && Object.keys(window.AWW.metars).length)); i++) await p.waitForTimeout(250);

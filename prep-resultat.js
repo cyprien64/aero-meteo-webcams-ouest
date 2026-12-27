@@ -816,7 +816,7 @@
   }
 
   Object.assign(PV, {
-    activeZones, adCheck, adCheckHtml, alertsOf, applyRes, arrivalPlan, bindWhatIf, drawRoute, finalRes, fuelLines, isNightFlight, kneeboard, localPrep,
+    activeZones, adCheck, adCheckHtml, alertsOf, applyRes, arrivalPlan, bindWhatIf, drawRoute, finalRes, freqTimeline, fuelLines, isNightFlight, kneeboard, localPrep,
     pdfAlerts, pdfVerdictAlerts, refuelHtml, routeMarks, sourcesOf, summaryHtml, turnBacks, verdict, verdictHtml, zoneCross,
   });
 })();

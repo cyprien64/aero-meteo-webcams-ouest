@@ -150,9 +150,12 @@
       && v({ arr: A0, t0: 9e5 }) === '' && v({ arr: A0, t0: 1 }) === 'sol'; })(), 'volee : étape finie');
 
   // ce que le mode en vol garde d'une préparation (localStorage) : assez pour voler après un rechargement, sans réseau ni nouveau calcul
-  const volRoute = (trip) => trip.map((b, et) => ({ et, dep: b.f.dep, arr: b.f.arr, t: +b.depT, ff: b.f.ff, bord: b.loaded, montee: b.climb ? b.climb.fuel : TAXI_L, res: b.resFuel, resMin: b.resMin || +b.f.res,
+  // première fréquence à utiliser sur la branche qui commence à `de` NM et finit à `a` NM, sinon la dernière d'avant : [qui, fréquence], null si inconnue
+  const freqBranche = (F, de, a) => { const x = F.find((y) => y.nm >= de - .1 && y.nm < a) || F.filter((y) => y.nm < de).pop(); return x && /\d{3}\.\d/.test(x.freq) && !/^A\/A 123\.500$/.test(x.freq) ? [x.where.replace(/ \([^)]*\)$/, ''), x.freq] : null; };   // « A/A 123.500 » seul : valeur par défaut d'un terrain sans fréquence connue
+  console.assert((() => { const F = [{ nm: 0, where: 'D', freq: '118.500' }, { nm: 20, where: 'SIV X (SIV)', freq: '120.575' }, { nm: 70, where: 'A', freq: 'A/A 123.500' }]; return freqBranche(F, 20, 40)[1] === '120.575' && freqBranche(F, 40, 60)[0] === 'SIV X' && freqBranche(F, 60, 80) === null && freqBranche([], 0, 9) === null; })(), 'freqBranche');
+  const volRoute = (trip) => trip.map((b, et) => { const F = PV.freqTimeline(b); let nm = 0; return { et, dep: b.f.dep, arr: b.f.arr, t: +b.depT, ff: b.f.ff, bord: b.loaded, montee: b.climb ? b.climb.fuel : TAXI_L, reg: b.f.ac.reg || '', pob: PV.pobOf(b.f), pobSur: !(b.f.m3 > 0), fin: b.f.T.glide || null, vf: +(b.f.T.speeds || {})['V finesse max'] || null, res: b.resFuel, resMin: b.resMin || +b.f.res,
     deg: b.altLeg ? b.altLeg.fuel : 0, degA: b.altLeg ? b.altLeg.to : '', wx: b.wxRes ? b.wxRes.L : 0, vari: b.varKnown === false ? null : b.varDeg, sol: b.vprofile ? b.vprofile.profile.map((q) => [Math.round(q.along * 10) / 10, Math.round(q.ft)]) : [],
-    legs: b.legs.map((l) => ({ et, from: l.from, to: l.to, a: l.a, b: l.b, dist: l.dist, tc: l.tc, gs: l.gs })) }));
+    legs: b.legs.map((l) => ({ et, from: l.from, to: l.to, a: l.a, b: l.b, dist: l.dist, tc: l.tc, gs: l.gs, hm: l.wind ? l.hm : null, ft: l.ft || b.f.ft, vent: l.wind ? { dir: l.wind.dir, spd: l.wind.spd } : null, mx: l.safe ? l.safe.terrain : null, fq: freqBranche(F, nm, nm += l.dist) })) }; });
 
   // position estimée sans GPS : dernière vitesse sol gardée, le long de la route si l'avion la suivait (moins de 2 NM et de 40°), sinon tout droit
   function estime(legs, f, min) {
@@ -239,5 +242,31 @@
     const c = alerte([{ e: e('R 31 A1', 'R 31'), min: 0, dedans: true }, { e: e('R 31 A2', 'R 31'), min: 2 }], vu, 12e4), d = alerte([{ e: e('R 31 A1', 'R 31'), min: 2 }], vu, 20 * 6e4), z = {}, f = alerte([{ e: e('CTR', '1'), min: 0, dedans: true }], z, 0, true);
     return a.son && a.une && !b.son && b.une && !c.son && c.une.e.nom === 'R 31 A2' && d.son && !f.son && !f.une && !alerte([{ e: e('X', 'x'), min: 4 }], {}, 0).une; })(), 'alerte : une seule sonnerie par espace, de nouveau après 15 min loin de lui');
 
-  Object.assign(PV, { flightMode, envol: { branche, volee, volRoute, estime, reste, essence, espaces, devant, alerte } });
+  // direction en toutes lettres, pour situer l'avion par rapport à un terrain : 0 → « au nord »
+  const vers8 = (deg) => ['au nord', 'au nord-est', 'à l\'est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\'ouest', 'au nord-ouest'][Math.round((((deg % 360) + 360) % 360) / 45) % 8];
+  console.assert(vers8(0) === 'au nord' && vers8(350) === 'au nord' && vers8(-90) === 'à l\'ouest' && vers8(130) === 'au sud-est', 'vers8');
+  // ---------- terrains à portée de plané autour de l'avion : même formule et même marge que glideGaps (prep-securite.js).
+  // q : { p, alt } ; T : [{ a, p, el }] (el : altitude du terrain, null si inconnue) ; o : { fin, vf (vitesse de plané, kt), vent ({ dir, spd }), legs (mx : relief maximal à ±5 NM) }, null = inconnu.
+  // etat : « oui » seulement si tout est connu ; « doute » : à portée avec ce qui est connu, manque dit quoi ; « non »
+  function relief(legs, p, z) {   // plus haut relief connu entre deux points, null si une partie du trajet sort de la bande étudiée à la préparation
+    const d = distNm(p, z), c = bearing(p, z), n = Math.max(1, Math.ceil(d)); let m = 0;
+    for (let i = 0; i <= n; i++) { const x = destPt(p, c, d * i / n), V = legs.filter((l) => { if (l.mx == null) return false; const r = routeDist(x, [l.a, l.b]); return r.d < .5 || (r.d <= 5 && r.along > 0 && r.along < l.dist - .01); }).map((l) => l.mx); if (!V.length) return null; m = Math.max(m, Math.min(...V)); }
+    return m;
+  }
+  function finesseSol(fin, vf, vent, cap) {   // finesse par rapport au sol face au vent ; un vent arrière n'est pas compté
+    const x = (vent.dir - cap) * Math.PI / 180, t = vent.spd * Math.sin(x); return Math.abs(t) >= vf ? 0 : fin * Math.max(0, Math.min(1, (Math.sqrt(vf * vf - t * t) - vent.spd * Math.cos(x)) / vf));
+  }
+  function plane(q, T, o) {
+    return T.map((t) => {
+      const d = distNm(q.p, t.p), cap = bearing(q.p, t.p), r = relief(o.legs, q.p, t.p), manque = [], fin = o.vent && o.vf ? finesseSol(o.fin, o.vf, o.vent, cap) : o.fin;
+      if (!o.vent) manque.push('vent'); else if (!o.vf) manque.push('vitesse de plané'); if (r == null) manque.push('relief'); if (t.el == null) manque.push('altitude du terrain');
+      const x = fin > 0 ? PV.planeVers(q.alt, Math.max(t.el ?? 0, r ?? 0), d, fin) : { ok: false, n: Infinity };
+      return { a: t.a, d, cap, n: x.n, manque, etat: !x.ok ? 'non' : manque.length ? 'doute' : 'oui' };
+    });
+  }
+  console.assert((() => { const legs = [{ a: [44, 0], b: [45, 0], dist: 60, mx: 300 }], q = { p: [44.5, 0], alt: 3500 }, T = (la, lo = 0, el = 100) => [{ a: {}, p: [la, lo], el }], o = { fin: 9, vf: 80, vent: { dir: 0, spd: 0 }, legs }, e = (t, p) => plane(q, t, { ...o, ...p })[0].etat;
+    return e(T(44.565)) === 'oui' && e(T(44.575)) === 'non' && e(T(44.565), { vent: { dir: 0, spd: 20 } }) === 'non' && e(T(44.565), { vent: { dir: 180, spd: 20 } }) === 'oui' && e(T(44.575), { vent: { dir: 180, spd: 40 } }) === 'non' && e(T(44.565), { vent: null }) === 'doute' && e(T(44.565), { vf: null }) === 'doute'
+      && e(T(44.565, 0, null)) === 'doute' && e(T(44.565, 0, 1000)) === 'non' && e(T(44.565), { legs: [{ ...legs[0], mx: 1500 }] }) === 'non' && e(T(44.565), { legs: [] }) === 'doute' && relief(legs, [44.5, 0], [44.5, .3]) === null && relief(legs, [44.99, 0], [45.05, 0]) === null; })(), 'plane : vent, relief et données absentes');
+
+  Object.assign(PV, { flightMode, envol: { branche, volee, volRoute, estime, reste, essence, espaces, devant, alerte, plane, vers8 } });
 })();

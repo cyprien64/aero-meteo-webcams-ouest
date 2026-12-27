@@ -102,7 +102,7 @@ async function lanceCas(browser, nom, options) {
     if (nom === 'inscription puis arrêt') {
       const demande = calls.find((x) => x.path === '/veille');
       dit(!!demande, 'aucune inscription envoyée');
-      dit(demande && Object.keys(demande.body || {}).sort().join(',') === 'avance,dep,endpoint,ids,matin,mins,pts', `champs envoyés : ${JSON.stringify(demande && demande.body)}`);
+      dit(demande && Object.keys(demande.body || {}).sort().join(',') === 'avance,dep,endpoint,etapes,ids,matin,mins,pts', `champs envoyés : ${JSON.stringify(demande && demande.body)}`);
       dit(demande && demande.body.endpoint === 'https://push.example/abonnement' && demande.body.dep === premier.dep && JSON.stringify(demande.body.ids) === '["LFBP","LFBZ"]' && demande.body.avance === 6 && demande.body.pts.length === 2 && Math.abs(demande.body.pts[0][0] - 43.38) < .05, `données envoyées incorrectes : ${JSON.stringify(demande && demande.body)}`);
       dit(premier.texte === 'Arrêter la surveillance', `bouton après inscription : ${premier.texte}`);
       dit(premier.garde && premier.garde.dep === Date.parse(premier.dep) && JSON.stringify(premier.garde.ids) === '["LFBP","LFBZ"]', `surveillance non gardée : ${JSON.stringify(premier.garde)}`);

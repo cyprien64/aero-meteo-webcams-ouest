@@ -22,10 +22,15 @@ self.addEventListener('activate', (e) => {
 });
 // surveillance d'un vol (redesign/veille.js, connector/veille.js) : le push est vide, le message se lit au serveur ; illisible, on le dit quand même (iOS exige une notification à chaque push)
 const VEILLE = 'https://aero-meteo-mcp.aero-meteo-ouest.workers.dev/veille';
+const lus = async (x) => { const c = await caches.open('aww-lus'); if (x) return c.put('lus', new Response(JSON.stringify(x))); const r = await c.match('lus'); return r ? r.json() : {}; };   // heure du dernier message montré, par sujet
 self.addEventListener('push', (e) => {
-  const lire = async () => { const s = await self.registration.pushManager.getSubscription(), r = await fetch(`${VEILLE}/lire`, { method: 'POST', body: JSON.stringify({ endpoint: s.endpoint }) }), d = await r.json();
-    if (r.ok && d.texte) return d.texte; if (!r.ok || !d.msg) throw new Error('sans message'); return `Vol ${d.ids[0]} de ${new Date(d.dep).toISOString().slice(11, 16)}Z : ${d.msg} Ouvre « Je pars » pour revoir le vol.`; };
-  e.waitUntil(lire().catch(() => 'Quelque chose a changé pour ton vol. Ouvre « Je pars » pour le revoir.').then((t) => self.registration.showNotification('Aéro Météo', { body: t, icon: 'icons/icon192.png', tag: 'aww-veille', renotify: true })));
+  const montre = (body, tag = 'aww-veille', renotify = true) => self.registration.showNotification('Aéro Météo', { body, icon: 'icons/icon192.png', tag, renotify }), secours = () => montre('Quelque chose a changé pour ton vol. Ouvre « Je pars » pour le revoir.');
+  const lire = async () => { const s = await self.registration.pushManager.getSubscription(), r = await fetch(`${VEILLE}/lire`, { method: 'POST', body: JSON.stringify({ endpoint: s.endpoint }) }), d = await r.json(), l = (r.ok && d.l) || [];
+    if (!l.length) { if (r.ok && d.texte) return montre(d.texte); if (!r.ok || !d.msg) throw new Error('sans message'); return montre(`Vol ${d.ids[0]} de ${new Date(d.dep).toISOString().slice(11, 16)}Z : ${d.msg} Ouvre « Je pars » pour revoir le vol.`); }
+    const vu = await lus().catch(() => ({})), neufs = l.filter((m) => !(m.t <= vu[m.s])), der = l[l.length - 1];
+    if (!neufs.length) return Date.now() - der.t < 12e4 ? montre(der.x, `aww-${der.s}-${der.t}`, false) : secours();   // deux réveils du même passage : tout est déjà montré ; sinon le texte n'est pas encore arrivé
+    for (const m of neufs) { await montre(m.x, `aww-${m.s}-${m.t}`); vu[m.s] = m.t; } return lus(vu).catch(() => {}); };   // une étiquette par message : aucun n'en remplace un autre
+  e.waitUntil(lire().catch(secours));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

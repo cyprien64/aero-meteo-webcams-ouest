@@ -174,7 +174,7 @@
     if (sim || !box) return; const ici = box, voulu = () => box === ici && S.on && A.store.get('envolTrafic', true);
     if (tra) tra.fin(); tra = null; $('.v-trafic').hidden = false; traTxt(''); if (!voulu()) return;
     traTxt('Trafic : lecture'); try { if (!window.AWW_avions) await K.lire('script', 'src', 'redesign/trafic.js'); } catch (e) { console.warn('trafic', e); if (voulu()) traTxt('Trafic non lu'); return; }
-    if (tra || !voulu()) return; tra = window.AWW_avions({ map, vol: true, moi: R.length ? R[0].reg : '', ou: () => vue && vue.p, dit: (n, t, s) => { if (box === ici) traTxt(t, s); } });
+    if (tra || !voulu()) return; tra = window.AWW_avions({ map, vol: true, moi: R.length ? R[0].reg : '', ou: () => vue && vue.p, dit: (n, t, s) => { if (box === ici) { traTxt(t, s); groupe(); } } });   // groupe() : l'avertissement « pas un anticollision » vient avec les avions, pas une seconde après
   }
 
   // ---------- urgence : deux appuis ; tout vient de l'appareil (aucun réseau). Une valeur inconnue est une case vide à dire soi-même

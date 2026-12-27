@@ -22,7 +22,7 @@
   console.assert((() => { const L = [{ r: 'F-TEST', la: 43, lo: 0 }, { r: '', la: 43.001, lo: 0 }, { r: 'F-ABCD', la: 43.001, lo: 0 }], t = trie(L, [43, 0], 'FTEST'); return t.length === 2 && t[0].toi && !t[1].toi && trie(L, [43, 0], '').length === 3 && manque({ adsb: 'x', flarm: true }) === '' && /FLARM/.test(manque({ adsb: 'x', flarm: false })) && /en partie/.test(manque({ adsb: null, flarm: true })); })(), 'trafic : avion du pilote et sources');
   window.AWW_avions = (o) => {
     if (!document.querySelector('link[href$="redesign/trafic.css"]')) window.AWW_kit.lire('link', 'href', 'redesign/trafic.css').catch((e) => console.warn('trafic', e.message));
-    const g = A.L.layerGroup().addTo(o.map); let L = [], t0 = 0, suite = 0, mort = false, etat = 'Lecture', src = '';
+    const g = A.L.layerGroup().addTo(o.map); let L = [], haut = 0, t0 = 0, suite = 0, mort = false, etat = 'Lecture', src = '';
     const age = (p) => p.age + Math.round((Date.now() - t0) / 1000);
     const dessine = () => {
       if (mort) return; g.clearLayers(); const V = L.filter((p) => age(p) <= VIEUX);   // plus d'une minute : retiré, jamais laissé à une place fausse
@@ -30,11 +30,11 @@
         const txt = `<b>${esc(p.toi ? 'Peut-être toi' : p.r || p.ty || 'Inconnu')}</b>${alt(p)}<br>${age(p)} s`, m = A.L.marker([p.la, p.lo], { interactive: !o.vol, keyboard: false, zIndexOffset: o.vol ? -2000 : 2500, icon: A.L.divIcon({ className: `t-avion${o.vol ? ' t-vol' : ''}`, iconSize: [26, 26], iconAnchor: [13, 13], html: `${p.trk == null ? '<svg viewBox="-17 -17 34 34" aria-hidden="true"><circle r="8"/></svg>' : `<svg viewBox="-17 -17 34 34" aria-hidden="true" style="transform:rotate(${Math.round(p.trk)}deg)"><path d="${DESSIN}"/></svg>`}${o.vol && i < 6 ? `<span>${txt}</span>` : ''}` }) });
         if (!o.vol) m.bindPopup(`<b>${esc(nom(p))}</b>${p.ty ? ` ${esc(p.ty)}` : ''}<br>${alt(p)}${p.gs != null ? `, ${Math.round(p.gs)} kt` : ''}, il y a ${age(p)} s<br>Trafic partiel : pas un anticollision.`); m.addTo(g);
       });
-      o.dit(V.length, etat || `Trafic partiel : ${V.length}`, src);
+      o.dit(V.length, etat || `Trafic partiel : ${V.length}${haut && Date.now() - t0 < VIEUX * 1000 ? `, ${haut} plus haut` : ''}`, src);   // au-dessus de 10 000 ft : pas dessinés, mais dits
     };
     const lis = async () => {
       clearTimeout(suite); if (mort) return; const c = document.hidden ? null : o.ou();
-      if (c) try { const d = await lit(c[0].toFixed(1), c[1].toFixed(1)); if (mort) return; const ici = o.vol ? o.ou() : null, C = ici || c; L = trie(d.l, ici, o.moi).filter((p) => !o.vol || (!p.sol && place({ la: C[0], lo: C[1] }, p).d <= R)); t0 = d.t > Date.now() || Date.now() - d.t > 9e4 ? Date.now() : d.t; etat = ''; src = manque(d.src); } catch (e) { console.warn('trafic', e.message); etat = 'Trafic non lu'; src = ''; }
+      if (c) try { const d = await lit(c[0].toFixed(1), c[1].toFixed(1)); if (mort) return; const ici = o.vol ? o.ou() : null, C = ici || c; L = trie(d.l, ici, o.moi).filter((p) => !o.vol || (!p.sol && place({ la: C[0], lo: C[1] }, p).d <= R)); haut = +d.haut || 0; t0 = d.t > Date.now() || Date.now() - d.t > 9e4 ? Date.now() : d.t; etat = ''; src = manque(d.src); } catch (e) { console.warn('trafic', e.message); etat = 'Trafic non lu'; src = ''; }
       if (mort) return; dessine(); suite = setTimeout(lis, PAS);
     };
     const m = setInterval(dessine, 5000); dessine(); lis();

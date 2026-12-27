@@ -42,7 +42,8 @@ async function worker(options = {}) {
     if (!r.ok) throw new Error(`Lecture locale de sw.js : HTTP ${r.status}`);
     return r.text();
   });
-  vm.runInNewContext(code, { self, fetch: fauxFetch }, { filename: 'sw.js' });
+  const garde = options.garde || new Map(), caches = { open: async () => ({ put: async (k, r) => { garde.set(k, await r.text()); }, match: async (k) => (garde.has(k) ? new Response(garde.get(k)) : undefined) }) };
+  vm.runInNewContext(code, { self, fetch: fauxFetch, caches, Response }, { filename: 'sw.js' });
   return { evenements, affichages, appels, fenetres };
 }
 
@@ -93,6 +94,13 @@ try {
   await new Promise((ok, ko) => serveur.once('listening', ok).once('error', ko));
   portLocal = serveur.address().port;
   await push('réponse du serveur', {}, { success: true, texte: 'Vent fort signalé.' });
+  {   // plusieurs messages en attente : un par notification, aucun n'en remplace un autre, et un deuxième réveil ne refait pas sonner
+    const garde = new Map(), t = Date.now(), l = [{ s: 'vol', t: t - 1000, x: 'nouveau NOTAM' }, { s: 'pannes', t, x: 'Panne : METAR direct' }], fetch = async () => ({ ok: true, json: async () => ({ l, texte: 'x' }) });
+    const reveil = async () => { const w = await worker({ fetch, garde }), P = []; w.evenements.get('push')({ waitUntil: (p) => P.push(p) }); await P[0]; return w.affichages; };
+    const a = await reveil(), b = await reveil(); l.push({ s: 'vol', t: t + 1, x: 'METAR sous tes minimums' }); const c = await reveil();
+    dit(a.length === 2 && a[0][1].body === 'nouveau NOTAM' && a[0][1].tag !== a[1][1].tag, `deux messages : ${JSON.stringify(a)}`); dit(b.length === 1 && b[0][1].tag === a[1][1].tag && b[0][1].renotify === false, `deuxième réveil : ${JSON.stringify(b)}`);
+    dit(c.length === 1 && /METAR/.test(c[0][1].body) && c[0][1].tag !== a[0][1].tag, `message suivant : ${JSON.stringify(c)}`);
+  }
   await push('réseau coupé', { fetch: async () => { throw new Error('réseau coupé'); } });
   await push('réponse 404', { fetch: async () => ({ ok: false, json: async () => ({ msg: 'message ignoré' }) }) });
   await push('message vide', { fetch: async () => ({ ok: true, json: async () => ({ ids: ['LFBP'], dep: '2026-06-20T09:05:00Z', msg: '' }) }) });

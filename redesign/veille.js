@@ -24,8 +24,8 @@
     if (vieux) await vieux.unsubscribe(); const s = await pm.subscribe({ userVisibleOnly: true, applicationServerKey: octets(c.cle) }); return { endpoint: s.endpoint, pas: c.pas };
   }
   const alertes = () => PV.store && (A.store.get('volable', []).some((x) => x.a > Date.now()) || A.store.get('pannesPush', false));   // la même inscription sert à d'autres alertes : ne pas la retirer
-  const demande = (endpoint, dep, ids) => { const m = A.store.get('minima', {}), g = A.store.get('alertes', {}), P = ids.map((i) => A.aptByIcao[i]); return { endpoint, dep: new Date(dep).toISOString(), ids, avance: g.avance || 6, matin: g.matin ?? null, mins: { ceil: m.ceil, vis: m.vis, wind: m.wind }, ...(P.every(Boolean) ? { pts: P.map((a) => [+a.la, +a.lo]) } : {}) }; };
-  const reinscrit = async ({ dep, ids }) => { const s = await inscrit(); return poste('', demande(s.endpoint, dep, ids)); };
+  const demande = (endpoint, dep, ids, etapes) => { const m = A.store.get('minima', {}), g = A.store.get('alertes', {}), P = ids.map((i) => A.aptByIcao[i]); return { endpoint, dep: new Date(dep).toISOString(), ids, etapes, avance: g.avance || 6, matin: g.matin ?? null, mins: { ceil: m.ceil, vis: m.vis, wind: m.wind }, ...(P.every(Boolean) ? { pts: P.map((a) => [+a.la, +a.lo]) } : {}) }; };
+  const reinscrit = async ({ dep, ids, etapes }) => { const s = await inscrit(); return poste('', demande(s.endpoint, dep, ids, etapes)); };
   window.AWW_push = { poste, inscrit, reinscrit, empeche: (dep) => empeche({ push: pousse(), ios, installe: installe(), refuse: pousse() && Notification.permission === 'denied', dep }) };
 
   window.AWW_veille = async (bouton, dit) => {
@@ -38,9 +38,10 @@
       }
       const non = empeche({ push, ios, installe: installe(), refuse: push && Notification.permission === 'denied', dep: +dep }); if (non) { dit(non); return; }
       if (await Notification.requestPermission() !== 'granted') { dit('Sans ton autorisation, aucune notification ne peut arriver.'); return; }   // avant tout appel réseau : Safari l'exige juste après l'appui
-      const s = await inscrit(), ids = [...new Set(T.flatMap((b) => [b.f.dep, b.f.arr, b.f.alt]).filter(Boolean))];
-      const { sans = [] } = await poste('', demande(s.endpoint, +dep, ids));
-      PV.store.set('veille', { dep: +dep, ids }); bouton.textContent = 'Arrêter la surveillance';
+      const s = await inscrit(), ids = [...new Set(T.flatMap((b) => [b.f.dep, b.f.arr, b.f.alt]).filter(Boolean))], rang = (i) => ids.indexOf(i);
+      const etapes = T.flatMap((b) => [[b.f.dep, b.f.arr], ...(b.f.alt ? [[b.f.arr, b.f.alt]] : [])]).map((e) => e.map(rang)).slice(0, 16);
+      const { sans = [] } = await poste('', demande(s.endpoint, +dep, ids, etapes));
+      PV.store.set('veille', { dep: +dep, ids, etapes }); bouton.textContent = 'Arrêter la surveillance';
       dit(`${ids.join(', ')} surveillés jusqu'au départ, toutes les ${s.pas || 30} min : NOTAM nouveaux, TAF nouveaux dans les 12 h avant, METAR sous tes minimums et SIGMET près de la route dans les ${A.store.get('alertes', {}).avance || 6} h avant. ${sans.length ? `NOTAM de ${sans.join(', ')} non surveillés, car non collectés : lis-les sur SOFIA-Briefing. ` : ''}Un seul vol à la fois. Sans notification, vérifie quand même avec « Je pars ».`);
     } catch (e) { console.warn('veille', e); dit(`Surveillance impossible : ${e.message}.`); } finally { bouton.disabled = false; }
   };

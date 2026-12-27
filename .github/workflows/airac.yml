@@ -5,8 +5,6 @@ on:
   schedule:
     - cron: '37 4 * * *'
   workflow_dispatch:
-  push:
-    branches: [pilotage/airac]
 permissions:
   contents: read
 concurrency: airac
@@ -65,9 +63,3 @@ jobs:
         with:
           path: data/airac
           key: airac-chg-${{ steps.c.outputs.neuf }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'push' && steps.neuf.outputs.cache-matched-key
-        with:
-          name: airac
-          path: data/airac
-          retention-days: 3

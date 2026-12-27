@@ -30,6 +30,7 @@
     forme: { t: 'Suis-je en forme ?', css: 1, va: (z) => { window.AWW_forme(z); } },
     nuit: { t: 'Fiche nuit', style: ['suivi'], va: (z, trip) => { window.AWW_nuit(z, trip); } },
     sol: { t: 'Test au sol', css: 1, avant: ['prep', 'copies'], style: ['suivi'], va: (z, x) => window.AWW_sol(z, x) },
+    airac: { t: 'VAC modifiées', css: 1, style: ['suivi'], va: (z, x) => window.AWW_airac(z, x) },
     panne: { t: 'Pannes du site', style: ['suivi'], va: (z) => { window.AWW_panne(z); } },
     trafic: { t: 'Avions autour du terrain', css: 1, style: ['suivi'], va: (z, x) => { window.AWW_trafic(z, x); } },
     beau: { t: 'Comparer la webcam', css: 1, style: ['suivi'], va: (z, x) => { window.AWW_beau(z, x); } },

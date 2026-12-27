@@ -94,6 +94,12 @@ jobs:
             vac-pdf-${{ steps.cyc.outputs.c }}-
             vac-pdf-
 
+      # changements des VAC au cycle AIRAC (airac.yml) : lus seulement ; absents, le site le dit
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/airac
+          key: airac-chg-${{ steps.cyc.outputs.c }}
+
       - name: Collecte METAR/TAF, NOTAM (SOFIA), SUP AIP ; collecte complète la nuit et au push (zones, VAC, OSM, webcams)
         timeout-minutes: 30   # la collecte tourne toutes les 15 min : au-delà, la publication suivante prend le relais
         env:
@@ -110,7 +116,7 @@ jobs:
           cp -r index.html map.html guide.html suivi.html *.js *.css *.json app.webmanifest icons lib data redesign _site/
           sed -i "s/^const VERSION = .*/const VERSION = 'aww-v${{ steps.ver.outputs.v }}';/" _site/sw.js
           grep -q "aww-v${{ steps.ver.outputs.v }}'" _site/sw.js
-          (cd _site && zip -qr ../site.zip . -x 'data/vac/*' 'redesign/guide/videos/*' 'redesign/guide/*.pdf') && mv site.zip _site/
+          (cd _site && zip -qr ../site.zip . -x 'data/vac/*' 'data/airac/*' 'redesign/guide/videos/*' 'redesign/guide/*.pdf') && mv site.zip _site/
 
       # version du code actuellement en ligne : si elle diffère de celle de ce commit (un push dont le test a échoué n'a jamais été publié),
       # la collecte planifiée suivante ne doit pas mettre ce code en ligne sans le test navigateur. Site injoignable : on teste par prudence.

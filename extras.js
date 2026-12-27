@@ -539,6 +539,8 @@
     'Un seul site, avec le nouveau graphisme et les mêmes calculs. L\'ancien est retiré : rien à régler, tes données sont gardées.',
     'Vol de nuit : « Fiche nuit » dans le résultat (lune, horizon, nuages, terrains agréés). Pour emporter des passagers de nuit, un atterrissage de nuit dans les 90 jours est maintenant vérifié : note « Dont de nuit » dans ton carnet.',
     '« Tester l\'appareil et la batterie » dans « Je pars » : GPS, son, voix, écran, notifications, copies sans réseau, et autonomie de la batterie comparée au temps de vol.',
+    'Avant de partir : avions reçus autour du terrain (pas un anticollision), et cartes VAC modifiées au dernier cycle, différences entourées.',
+    'En vol : alertes parlées à régler, terrains à portée de plané, mode urgence avec le message prêt à lire, et autonomie de la batterie.',
     'Webcams : « Comparer » met l\'image d\'aujourd\'hui à côté de celle que tu as gardée un jour de beau temps, sur ton appareil.',
     'En vol : écran rouge de nuit, et avions de ton groupe s\'ils partagent leur position. Ce n\'est pas un anticollision.',
     'Entre pilotes, dans « Moi » : « Mon groupe » (observations), « Mes appareils » (les mêmes vols partout, chiffrés), relecture par un instructeur, « Préviens-moi quand c\'est volable », « Dis Siri ».',

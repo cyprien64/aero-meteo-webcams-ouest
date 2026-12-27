@@ -31,7 +31,7 @@
           <ul class="a-don">${d.rows.map((r) => `<li><b>${esc(r.nom)}</b><span>${Number.isFinite(r.age) ? `collecte réussie ${d.ago(r.age)}` : r.age === Infinity ? 'aucune collecte réussie' : 'âge inconnu'} · seuil ${lim(r.h)}</span><span>dernier essai : ${esc(r.relWhy)}</span><span class="a-q">${etat(r.fresh, `Fraîcheur : ${d.lbl[r.fresh]}`)}${etat(r.rel, `Fiabilité : ${d.lbl[r.rel]}`)}</span></li>`).join('')}</ul>
           <p class="i-note">Fraîcheur : comparée au seuil du site (pas réglementaire). Fiabilité : dernier essai et cycle AIRAC.</p>
           <div class="i-lg"><small>Cycle AIRAC en vigueur</small><b>du ${fr(d.cyc.debut)} au ${fr(d.cyc.fin)}</b></div><div class="i-lg"><small>Prochain</small><b>${fr(d.cyc.suivant)}</b></div>
-          <p class="i-note">Calcul des cycles de 28 jours ; le SIA fait foi.</p>
+          <p class="i-note">Calcul des cycles de 28 jours ; le SIA fait foi.</p>${bt('airac', 'Voir les VAC modifiées')}
           <p class="i-note">${esc(window.AWW_LOG.omText())}</p>${bt('journal', 'Ouvrir le journal technique')}`;
       } catch (e) { console.warn('état des données', e); return `<p>${etat('bad', 'état des données non chargé, à vérifier')}</p>${bt('relire', 'Réessayer')}`; }
     },
@@ -93,7 +93,7 @@
   const ouvre = (k) => { const d = corps.querySelector(`[data-ch="${k}"]`); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); d.firstChild.focus({ preventScroll: true }); } };
   const quitte = (f) => () => { montre(false); marque('carte'); f(); };
   const ACTES = {
-    journal: () => X.donnees().then(() => window.AWW_DASH.state()), points: () => X.points(), visite: quitte(() => X.visite()), signaler: () => $('#btn-log').click(), zip: () => $('#btn-zip').click(), panne: () => window.AWW_kit.ouvre('panne'), metar: () => window.AWW_kit.ouvre('metar'), tutos: () => window.AWW_kit.ouvre('tutos'), fiabilite: () => window.AWW_kit.ouvre('fiabilite'),
+    journal: () => X.donnees().then(() => window.AWW_DASH.state()), points: () => X.points(), visite: quitte(() => X.visite()), signaler: () => $('#btn-log').click(), zip: () => $('#btn-zip').click(), panne: () => window.AWW_kit.ouvre('panne'), airac: () => window.AWW_kit.ouvre('airac'), metar: () => window.AWW_kit.ouvre('metar'), tutos: () => window.AWW_kit.ouvre('tutos'), fiabilite: () => window.AWW_kit.ouvre('fiabilite'),
     lien: (b) => document.querySelectorAll('#tools button')[+b.dataset.n].click(), relire: (b) => remplit(b.closest('[data-c]').dataset.c), film,
   };
   S.addEventListener('click', (e) => {

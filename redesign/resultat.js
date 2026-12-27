@@ -9,7 +9,7 @@
   const SIGNE = [['✓', 'VFR favorable'], ['!', 'VFR marginal'], ['✕', 'VFR défavorable']];
 
   // alertes toujours écrites en entier sous le verdict, même sans ⛔ (arborescence 3.7) : vigilance orange ou rouge, orage, réserve relevée, donnée non disponible
-  const forte = (x) => !/^⛔/.test(x) && /vigilance[^:]*(orange|rouge)|\borages?\b|foudre|\bTS\b|\bCB\b|réserve finale relevée|non disponibles?|non chargé|indisponible/i.test(x);
+  const forte = (x) => !/^⛔/.test(x) && /vigilance[^:]*(orange|rouge)|\borages?\b|foudre|\bTS\b|\bCB\b|réserve finale relevée|non disponibles?|non chargé|indisponible|non collectés|non actualisée|ne couvre pas|connus seulement|collecte de plus de/i.test(x);
   console.assert(forte('Vigilance Météo-France ORANGE sur Landes pendant le vol : vent.') && forte('SIGMET non disponibles sur le site : les lire') && forte('Réserve finale relevée à 30 min (vol de jour)') && forte('TAF LFBP vers 16:00Z : TEMPO : TS CB.')
     && !forte('Zone de voltige 6660 SITE 1') && !forte('⛔ Zones P / R / D non chargées'), 'forte : alertes jamais repliées');
 
@@ -162,7 +162,7 @@
   function range(trip, out) {
     const V = trip.map(PV.verdict), al = trip.map(PV.alertsOf), lv = Math.max(...V.map((v) => v.lv)), et = (i) => (trip.length > 1 ? `étape ${i + 1} : ` : '');
     const rouges = V.flatMap((v, i) => v.all.slice(0, v.red).map((x) => et(i) + x)), autres = V.flatMap((v, i) => v.all.slice(v.red).map((x) => et(i) + x));
-    const vus = rouges.length ? [] : autres.slice(0, 3), reste = autres.slice(vus.length), forts = [...new Set(al.flatMap((a, i) => a.filter(forte).map((x) => (al.every((y) => y.includes(x)) ? '' : et(i)) + x)))], stop = al.flat().filter((x) => /^⛔/.test(x)).length, nAl = al.flat().length;
+    const vus = rouges.length ? [] : autres.slice(0, 3), reste = autres.slice(vus.length), forts = [...new Set(al.flatMap((a, i) => a.filter((x) => forte(x) && !V[i].all.includes(x)).map((x) => (al.every((y) => y.includes(x)) ? '' : et(i)) + x)))], rg = al.flat().map(PV.rang), nb = (n) => rg.filter((x) => x === n).length, stop = nb(2), sur = nb(1), info = nb(0);
     const vieux = out.querySelector('.verdict'), li = (c) => (x) => `<li class="${c}">${esc(x)}</li>`;
     const r = el('div', 'aww-r'), haut = el('div', 'r-haut'), ciel = window.AWW_sky.skyOf({ sources: sources(trip), night: trip.some((b) => b.night && (b.night.late || b.night.firstDark || b.night.early)), personalWind: +PV.store.get('minima', {}).wind || null });
     haut.innerHTML = `<section class="r-verdict" data-lv="${lv}"><span class="r-rond" aria-hidden="true">${['✓', '!', '✕'][lv]}</span><div><h2>${esc(vieux.querySelector('.vd-txt > b').textContent)}</h2>
@@ -170,11 +170,11 @@
         ${rouges.length + vus.length ? `<ul>${rouges.map(li('r-non')).join('')}${vus.map(li('r-att')).join('')}</ul>` : ''}${reste.length ? `<details><summary>+ ${reste.length} autre${reste.length > 1 ? 's' : ''} raison${reste.length > 1 ? 's' : ''}</summary><ul>${reste.map(li('r-att')).join('')}</ul></details>` : ''}
         <p class="r-note">Synthèse automatique : la décision reste celle du pilote (TEMSI, TAF, NOTAM du jour).</p></section>
       ${forts.length ? `<ul class="r-forts">${forts.map(li('r-att')).join('')}</ul>` : ''}
-      ${nAl ? `<button type="button" class="r-alertes">${stop ? `<b class="r-rouge">⛔ ${stop}</b>` : ''}<b class="r-orange">⚠${stop ? ` ${nAl - stop}` : ''}</b><span>${nAl} alerte${nAl > 1 ? 's' : ''}${stop ? ` dont ${stop} bloquante${stop > 1 ? 's' : ''}` : ''}</span><i aria-hidden="true">›</i></button>` : ''}
+      ${rg.length ? `<button type="button" class="r-alertes">${stop ? `<b class="r-rouge">⛔ ${stop}</b>` : ''}${sur ? `<b class="r-orange">⚠ ${sur}</b>` : ''}<span>${[stop && `${stop} à régler`, sur && `${sur} à surveiller`, info && `${info} bon${info > 1 ? 's' : ''} à savoir`].filter(Boolean).join(', ')}</span><i aria-hidden="true">›</i></button>` : ''}
       <button type="button" class="r-alertes" data-a="vol"><b>En vol</b><span>GPS, alertes d'espace, carburant</span><i aria-hidden="true">›</i></button>
       <button type="button" class="r-alertes" data-a="repeter"><b>Répéter ce vol</b><span>${trip[0].f.dep === trip[trip.length - 1].f.arr ? 'Survol 3D, vol à blanc, examinateur' : 'Survol 3D, vol à blanc, examinateur, retour'}</span><i aria-hidden="true">›</i></button>
       ${trip.some((b) => PV.isNightFlight(b.night)) ? '<button type="button" class="r-alertes" data-a="nuit"><b>Fiche nuit</b><span>Lune, nuages, terrains agréés, expérience</span><i aria-hidden="true">›</i></button>' : ''}
-      ${trip.length > 1 ? `<div class="r-etapes" role="group" aria-label="Étapes">${trip.map((b, i) => { const s = al[i].filter((x) => /^⛔/.test(x)).length; return `<button type="button" data-et="${i}">${esc(b.f.dep)} → ${esc(b.f.arr)}<small>${s ? `⛔ ${s} · ` : ''}⚠ ${al[i].length - s}</small></button>`; }).join('')}</div>` : ''}`;
+      ${trip.length > 1 ? `<div class="r-etapes" role="group" aria-label="Étapes">${trip.map((b, i) => { const n = (k) => al[i].filter((x) => PV.rang(x) === k).length, s = n(2); return `<button type="button" data-et="${i}">${esc(b.f.dep)} → ${esc(b.f.arr)}<small>${s ? `⛔ ${s} · ` : ''}⚠ ${n(1)}</small></button>`; }).join('')}</div>` : ''}`;
     r.append(haut);
     const blocs = trip.map((b, i) => {
       const c = b.changes, e = b.ens, dr = el('div', 'r-vue'), ga = el('div', 'r-onglets');

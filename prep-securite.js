@@ -500,9 +500,11 @@
       && !sigmetHits([s], [at([43.5, -0.5], 3000, 9000)]).length && !sigmetHits([s], [at([45, -0.5], 3000, 2000)]).length; })(), 'sigmetHits');
   function sigmetAlerts(b) {
     if (!ETAT.SIGMET || !ETAT.SIGMET.data) return ['SIGMET non disponibles sur le site : les lire sur aviation.meteo.fr avant le vol.'];
+    const vieux = !(Date.now() - Date.parse(ETAT.SIGMET.generated || '') <= 2 * 36e5);   // même limite que les NOTAM (sourcesOf) ; heure absente = trop vieux
     const smp = routeSamples(b, 2).map((x) => ({ ...x, ft: x.lg.ft || b.f.ft, t: PV.routePosAt(b, x.along).at / 1e3 })), t0 = b.depT / 1e3, t1 = b.eta / 1e3;
     const al = sigmetHits(ETAT.SIGMET.data.filter((s) => s.polys.length), smp).map((h) => `⛔ SIGMET ${h.s.fir} : ${what(h.s)} ${lvl(h.s)}, sur la route vers ${h.along.toFixed(0)} NM (passage ${utc(new Date(h.t * 1e3))}, valable jusqu'à ${utc(new Date(h.s.to * 1e3))}) — reporter ou changer de route. ${h.s.raw.replace(/\s+/g, ' ').slice(0, 220)}`);
     ETAT.SIGMET.data.filter((s) => !s.polys.length && /^LF/.test(s.fir || '') && s.from <= t1 && s.to >= t0).forEach((s) => al.push(`SIGMET ${s.fir} sans zone lisible : ${what(s)} — lire le texte. ${s.raw.replace(/\s+/g, ' ').slice(0, 220)}`));
+    if (vieux) al.push('SIGMET : collecte de plus de 2 h, à relire sur aviation.meteo.fr avant le vol.');
     return al;
   }
 

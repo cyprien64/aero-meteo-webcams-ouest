@@ -137,7 +137,7 @@
         let kind = x; if (/^PROB/.test(x) && toks[i + 1] === 'TEMPO') { kind += ' TEMPO'; i++; }
         const p = /^(\d\d)(\d\d)\/(\d\d)(\d\d)$/.exec(toks[i + 1] || ''); if (p) i++;
         groups.push(cur);
-        cur = { kind, from: p ? dt(+p[1], +p[2]) : v0.getTime(), to: kind === 'BECMG' ? vEnd : p ? dt(+p[3], +p[4]) : vEnd, toks: [] };   // BECMG : persiste après la transition
+        cur = { kind, from: p ? dt(+p[1], +p[2]) : v0.getTime(), to: kind === 'BECMG' ? vEnd : p ? dt(+p[3], +p[4]) : vEnd, fin: p ? dt(+p[3], +p[4]) : Infinity, toks: [] };   // BECMG : persiste après la transition
         continue;
       }
       cur.toks.push(x);
@@ -145,30 +145,42 @@
     groups.push(cur);
     return groups;
   }
+  // stop : un groupe interdit le VFR (orage, brouillard, givrage au sol, ou sous les minima du VFR spécial, SERA.5010 : 1500 m et 600 ft). PROB : possible, pas prévu, donc jamais stop
+  const TAF_CIEL = /^(CAVOK|NSC|SKC|(FEW|SCT|BKN|OVC|VV)(\d{3}|\/\/\/))/, TAF_TEMPS = /^[+-]?(VC)?(BC|PR|DR|BL|SH|RA|DZ)*(TS|FZ|FG|SN|GR|GS|SQ|FC|PL)|^\+/;
   function tafAt(taf, when) {
     const groups = tafGroups(taf); if (!groups) return null;
     const t = when.getTime();
     if (t < taf.validTimeFrom * 1000 - 1800e3 || t > taf.validTimeTo * 1000 + 1800e3) return { out: true };
-    const bad = [];
-    for (const g of groups.filter((g) => g.from <= t + 1800e3 && g.to >= t - 1800e3)) {
+    const bad = []; let stop = false;
+    const G = groups.filter((g) => g.from <= t + 1800e3 && g.to >= t - 1800e3);
+    for (const [i, g] of G.entries()) {
       let vis = null, ceil = null; const wx = [];
-      for (const x of g.toks) {
+      // BECMG terminé : il remplace ce qu'il redonne (visibilité, ciel, temps) dans les groupes d'avant ; un brouillard levé n'est plus prévu
+      const neuf = /^(TAF|FM|BECMG)$/.test(g.kind) ? G.slice(i + 1).filter((h) => h.kind === 'BECMG' && h.fin <= t - 1800e3).flatMap((h) => h.toks) : [];
+      const nVis = neuf.some((x) => /^(CAVOK|\d{4})$/.test(x)), nCiel = neuf.some((x) => TAF_CIEL.test(x)), nTemps = neuf.some((x) => /^(CAVOK|NSW)$/.test(x) || TAF_TEMPS.test(x)), nClair = neuf.some((x) => /^\d{4}$/.test(x) && +x >= 5000);   // 5 km sans NSW : le brouillard est levé, pas l'orage ni la pluie verglaçante
+      for (const x of g.toks.filter((x) => !(nVis && /^\d{4}$/.test(x)) && !(nCiel && TAF_CIEL.test(x)) && !(nTemps && TAF_TEMPS.test(x)) && !(nClair && /^(BC|PR)?FG$/.test(x)))) {
         let m;
         if (x === 'CAVOK') vis = 9999;
         else if (/^\d{4}$/.test(x)) vis = +x;
         else if ((m = /^(BKN|OVC|VV)(\d{3})/.exec(x))) ceil = Math.min(ceil ?? 1e9, +m[2] * 100);
         if (/^(FEW|SCT|BKN|OVC)\d{3}(CB|TCU)$/.test(x)) wx.push(x.slice(-3).replace(/^\d/, ''));
-        else if (/^[+-]?(VC)?(TS|FZ|FG|SN|GR|GS|SQ|FC|PL)|^\+/.test(x)) wx.push(x);
+        else if (x === 'VV///') wx.push('ciel invisible');
+        else if (TAF_TEMPS.test(x)) wx.push(x);
       }
       const why = [vis != null && vis < 5000 && `visibilité ${vis} m`, ceil != null && ceil < 1500 && `plafond ${ceil} ft`, wx.length && wx.join(' ')].filter(Boolean);
       if (why.length) bad.push(`${g.kind === 'TAF' ? 'prévision de base' : g.kind} : ${why.join(', ')}`);
+      if (!/^PROB/.test(g.kind) && ((vis != null && vis < 1500) || (ceil != null && ceil < 600) || wx.some((x) => /^[+-]?(TS|FZ|FG|SQ|FC)/.test(x)))) stop = true;
     }
-    return { bad };
+    return { bad, stop };
   }
   console.assert((() => { const r = tafAt({ rawTAF: 'TAF LFBO 121455Z 1214/1318 27010G20KT 9999 BKN020 PROB40 TEMPO 1214/1218 4000 -RADZ BKN007 BKN025CB BECMG 1300/1302 0800 FG', validTimeFrom: Date.UTC(2026, 10, 12, 14) / 1000, validTimeTo: Date.UTC(2026, 10, 13, 18) / 1000 }, new Date(Date.UTC(2026, 10, 12, 16)));
     return r.bad.length === 1 && /PROB40 TEMPO : visibilité 4000 m, plafond 700 ft, CB/.test(r.bad[0]); })(), 'tafAt TEMPO');
   console.assert(tafAt({ rawTAF: 'TAF LFBO 121455Z 1214/1318 27010KT 9999 BKN020 BECMG 1212/1214 0800 FG FM121800 9999 SCT030', validTimeFrom: Date.UTC(2026, 10, 12, 12) / 1000, validTimeTo: Date.UTC(2026, 10, 13, 18) / 1000 }, new Date(Date.UTC(2026, 10, 12, 20))).bad.length === 0, 'tafAt FM arrête le BECMG');
   console.assert(tafAt({ rawTAF: 'TAF LFBO 121455Z 1214/1318 27010KT 9999 BKN020 BECMG 1300/1302 0800 FG', validTimeFrom: Date.UTC(2026, 10, 12, 14) / 1000, validTimeTo: Date.UTC(2026, 10, 13, 18) / 1000 }, new Date(Date.UTC(2026, 10, 13, 10))).bad.length === 1, 'tafAt BECMG persistant');
+  console.assert((() => { const h = (x) => Date.UTC(2026, 10, 12, x), f = (s, x = 15) => { const r = tafAt({ rawTAF: `TAF LFBO 121100Z 1212/1312 ${s}`, validTimeFrom: h(12) / 1000, validTimeTo: h(36) / 1000 }, new Date(h(x))); return r.stop ? 2 : r.bad.length ? 1 : 0; };
+    return f('24020G40KT 1500 +TSRA BKN004CB') === 2 && f('00000KT 0300 FG VV001') === 2 && f('9999 SCT030 TEMPO 1214/1216 TSRA') === 2 && f('9999 SCT030 PROB30 TEMPO 1214/1216 TSRA') === 1 && f('4000 BR BKN012') === 1 && f('9999 VCTS SCT030') === 1 && f('9999 BKN020') === 0
+      && f('1500 BR BKN006') === 1 && f('1400 BR BKN006') === 2 && f('1500 BR BKN005') === 2 && f('0300 FG VV001 BECMG 1213/1214 9999 NSW SCT030') === 0 && f('0300 FG VV001 BECMG 1213/1215 9999 NSW SCT030') === 2 && f('0300 FG VV001 BECMG 1213/1214 25010KT') === 2 && f('9999 BKN020 BECMG 1213/1214 0800 FG') === 2
+      && f('9999 TSRA BKN030CB BECMG 1213/1214 9999 SCT040') === 2 && f('9999 -FZRA BKN030 BECMG 1213/1214 9999 SCT040') === 2 && f('0300 FG VV001 BECMG 1213/1214 9999 SCT030') === 0 && ['SHGR', 'SHSN', 'BCFG', 'VV///', 'RASN'].every((x) => f(`9999 ${x}`) === 1) && f('9999 -SHRA BKN020') === 0; })(), 'tafAt : rouge, orange ou rien');
 
   // ---------- NOTAM de fermeture (terrain QFALC, piste QMRLC, ou texte « AD/RWY … CLSD / FERME »)
   const { isClosure, notamAt, isSummer, atsHours, hoursCheck, outsideHours, adwxHourly, sigmetWhat: what, sigmetLvl: lvl } = window.AWW_outils;   // outils-vol.js, chargé juste avant : partagé avec la carte du nouveau graphisme
@@ -1492,7 +1504,7 @@
     // nuit aéronautique point par point (à l'endroit où l'on passe)
     const pts = b.legs.map((lg) => { const x = nightAt(lg.eto, lg.b[0], lg.b[1]); return { id: lg.to, eta: lg.eto, night: x ? x.night : null, dark: !!(x && x.dark) }; });
     const firstDark = pts.find((x) => x.dark);
-    return { set: s.set, night, day, latestDep: new Date(night.getTime() - b.totMin * 6e4), late: nE ? nE.dark : b.eta > night, early: day && b.depT < day, pts, firstDark };
+    return { set: s.set, night, day, latestDep: new Date(night.getTime() - b.totMin * 6e4), late: nE ? nE.dark : b.eta > night, early: day && b.depT < day, depDark: (nightAt(b.depT, ...b.legs[0].a) || {}).dark, pts, firstDark };
   }
   function tripHtml(trip) {
     const cgCell = (cg, m) => { const st = trip[0].mb.status(cg, m); return cg == null ? '<span style="color:#ff9f0a">non calculé</span>' : `<span style="color:${st === 'ok' ? '#2ecc40' : st === 'unknown' ? '#ff9f0a' : '#ff6b6b'}">${Math.round(m)} kg · ${cg.toFixed(3)}${st === 'unknown' ? ' (enveloppe inconnue)' : ''}</span>`; };
@@ -1689,7 +1701,7 @@
     if (f.alt && altPt) {
       const bpt = pts[pts.length - 1], d = distNm(bpt, altPt);
       const tc = bearing(bpt, altPt);
-      const min = Math.round(d / f.tas * 60) + 2;
+      const min = Math.round(legMinutes(d, tc, winds && winds[winds.length - 1], f.tas)) + 2;   // vent de la dernière branche : le plus proche de l'arrivée
       altLeg = { to: f.alt, dist: d, tc, tm: (tc - varDeg + 360) % 360, min, fuel: Math.round(min * f.ff / 60) + 2 };
     }
     const resFuel = Math.round(f.res / 60 * f.ff);
@@ -2078,11 +2090,11 @@
   console.assert((() => { const f = (s) => nuitTexte(`ATS :2 -${s}VFR de nuit / Night VFR :3`); return f('Agréé') === true && f('Non agréé') === false && f('Agréé a vec limita tions (réser vé)') === 'limite' && f('Réservé aux aéronefs basés.') === 'limite' && f('') === null && nuitTexte('') === null; })(), 'nuitTexte');
   const nuitAgreee = (id) => nuitTexte((vacAt(id) || {}).infos || '');
   function nightAlerts(b) {
-    if (!b.night || !(b.night.late || b.night.firstDark || b.night.early)) return [];
+    if (!b.night || !(b.night.late || b.night.firstDark || b.night.early || b.night.depDark)) return [];
     const al = [];
-    for (const id of [...(b.night.early ? [b.f.dep] : []), b.f.arr, b.f.alt].filter(Boolean)) {
+    for (const [id, quoi] of [(b.night.early || b.night.depDark) && [b.f.dep, 'départ'], [b.f.arr, 'arrivée'], [b.f.alt, 'arrivée']].filter((x) => x && x[0])) {
       const ok = nuitAgreee(id);
-      if (ok === false) al.push(`⛔ ${id} n'est pas agréé VFR de nuit (VAC) : arrivée de nuit impossible.`);
+      if (ok === false) al.push(`⛔ ${id} n'est pas agréé VFR de nuit (VAC) : ${quoi} de nuit impossible.`);
       else if (ok === 'limite') al.push(`${id} : agréé VFR de nuit avec limitations : lis la VAC, il est peut-être réservé à certains pilotes ou aéronefs.`);
       else if (ok === null) al.push(`${id} : agrément VFR de nuit non trouvé dans la VAC, à vérifier (balisage, horaires).`);
     }

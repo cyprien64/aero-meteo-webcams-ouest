@@ -134,7 +134,7 @@ RÉSULTAT d'un vol                                     [ ‹ Modifier ]  « LFBP
 | Verdict | Quand |
 |---|---|
 | **Ne pas partir en l'état** | Une alerte ⛔, **ou** carburant insuffisant, masse au-dessus du maximum, centrage hors limites, branche sans altitude possible, météo défavorable sur la route |
-| **À surveiller** | Météo marginale sur la route, vent traversier à signaler, piste juste au plus défavorable, centrage non vérifié, ou plus de 12 alertes |
+| **À surveiller** | Météo marginale sur la route, vent traversier à signaler, piste juste au plus défavorable, centrage non vérifié, TAF sous 5 km ou 1500 ft, donnée absente ou trop vieille (météo, TAF, NOTAM, SUP AIP, SIGMET), ou toute autre alerte « À surveiller ». Les alertes « Bon à savoir » n'y changent rien |
 | **On peut partir** | Rien de tout cela |
 
 **En attente de l'accord de l'utilisateur (#111).** Une zone interdite (P) encore traversée n'est aujourd'hui qu'une remarque : elle ne rend pas le verdict rouge. Si l'utilisateur est d'accord, elle rejoindra les causes de « Ne pas partir en l'état ». Le changement se fera dans la logique commune du site, pas dans le nouveau graphisme, qui n'aura rien à modifier.

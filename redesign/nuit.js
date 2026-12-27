@@ -22,7 +22,7 @@
   console.assert(lumieres({ consignes: 'PCL couplé aux PAPI sur FREQ A/A. Rien ici.', infos: 'Agréé (voir aides lumineuses).VFR de' }).join() === 'PCL couplé aux PAPI sur FREQ A/A.' && !lumieres(null).length, 'lumieres : phrases de la VAC');
 
   window.AWW_nuit = (z, trip) => {
-    const PV = A.prep, u = PV.utc, dirLune = (t, [la, lo]) => { const x = lune(t, la, lo), l = x.el < -0.8 && lever(t, la, lo); return phrase(x, l && u(l)); }, dit = (id) => ({ true: ['', 'agréé VFR de nuit'], false: ['p-rouge', 'non agréé VFR de nuit'], null: ['p-att', 'agrément de nuit non trouvé dans la VAC, à vérifier'] })[PV.nuitAgreee(id)];
+    const PV = A.prep, u = PV.utc, dirLune = (t, [la, lo]) => { const x = lune(t, la, lo), l = x.el < -0.8 && lever(t, la, lo); return phrase(x, l && u(l)); }, dit = (id) => ({ true: ['', 'agréé VFR de nuit'], limite: ['p-att', 'agréé VFR de nuit avec limitations, conditions dans la VAC'], false: ['p-rouge', 'non agréé VFR de nuit'], null: ['p-att', 'agrément de nuit non trouvé dans la VAC, à vérifier'] })[PV.nuitAgreee(id)];
     const carte = (t, h) => `<section class="p-carte"><h3>${t}</h3>${h}</section>`, L = (x) => `<ul class="u-l">${x.map((y) => `<li>${y}</li>`).join('')}</ul>`, li = (id, plus = '') => { const [c, t] = dit(id), n = (A.aptByIcao[id] || {}).name, v = PV.vacAt(id); return `<b>${esc(id)}</b>${n ? ` ${esc(n)}` : ''}${plus} : <span class="${c}">${t}</span>${lumieres(v).map((x) => `<br>VAC : « ${esc(x)} »`).join('')}${v && v.url ? ` <a href="${esc(v.url)}" target="_blank" rel="noopener">Carte VAC</a>` : ''}`; };
     z.innerHTML = trip.map((b) => {
       const f = b.f, fin = (b.legs[b.legs.length - 1] || {}).b, deb = (b.legs[0] || {}).a, s = fin && sunTimes(new Date(+b.eta), fin[0], fin[1]), n = b.night, lum = [];

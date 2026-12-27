@@ -145,7 +145,7 @@
           <label>Pilote <input name="nom" maxlength="60" required autocomplete="name"></label>
           <label>Date locale <input name="d" type="date" required></label>
           <label>Atterrissages <input name="n" type="number" min="0" max="99" step="1" required></label>
-          <label>Dont de nuit <input name="nu" type="number" min="0" max="99" step="1" required></label>
+          <label>Dont de nuit (décollage aussi) <input name="nu" type="number" min="0" max="99" step="1" required></label>
           <label class="ap-check"><input name="i" type="checkbox"> avec instructeur</label>
           <button type="submit" class="i-btn i-pri">Valider l’ajout au carnet</button>
           <button type="button" class="i-btn" data-a="annuler">Annuler</button>
@@ -233,7 +233,7 @@
         if (enregistre && enregistre.log) { statut('Ce vol a déjà été ajouté au carnet.'); return; }
         if (!window.AWW_PILOTE || typeof window.AWW_PILOTE.addLog !== 'function') { statut('Le carnet n’est pas chargé. Réessaie après l’ouverture de la préparation.'); return; }
         const f = $('.ap-form', racine); f.hidden = false;
-        f.elements.nom.value = piloteInitial(); f.elements.d.value = dateInitiale; f.elements.n.value = String(calc.landings.length); f.elements.nu.value = String(calc.landings.filter(deNuit).length); f.elements.i.checked = false; f.elements.nom.focus();
+        f.elements.nom.value = piloteInitial(); f.elements.d.value = dateInitiale; f.elements.n.value = String(calc.landings.length); f.elements.nu.value = String(calc.trips.filter((x) => deNuit(x.dep) && x.arr != null && deNuit(x.arr)).length); f.elements.i.checked = false; f.elements.nom.focus();
       } else if (b.dataset.a === 'annuler') $('.ap-form', racine).hidden = true;
       else if (b.dataset.a === 'gpx') exporte();
       else if (b.dataset.a === 'partager') await partage();

@@ -270,7 +270,7 @@ async function plane(name, br) {   // terrains à portée de plané : anneaux et
   await F(6000); await p.clock.runFor(15000); e = await etat(); dit(/non calculé : GPS perdu/.test(e.t) && !e.oui && !e.doute, `GPS perdu : ${JSON.stringify(e)}`); await F(6000, 0); e = await etat(); dit(!e.t && !e.oui, `au sol : ${JSON.stringify(e)}`);
   await p.click('#envol [data-a="quitter"]'); await p.click('#envol [data-a="sortir"]'); dit(await p.evaluate(() => !document.querySelector('.v-plan')), 'anneaux restés sur la carte');
   // sans route : ni avion, ni vent, ni relief connus : incertain, finesse à vérifier
-  await entre('libre'); await F(6000); e = await etat(); dit(/^Plané incertain : LF/.test(e.t) && !e.oui && e.doute >= 1, `sans route : ${JSON.stringify(e)}`); await p.click('#envol [data-a="terrains"]'); await p.clock.runFor(1000); f = (await p.innerText('.v-feuille')).replace(/\s+/g, ' '); dit(/finesse 9 à vérifier, vent inconnu/.test(f) && /Plané incertain : vent, relief à vérifier/.test(f), `sans route, feuille : ${f}`); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-plane-libre.png` });
+  await entre('libre'); await F(6000); e = await etat(); dit(/^Plané incertain : LF/.test(e.t) && !e.oui && e.doute >= 1, `sans route : ${JSON.stringify(e)}`); await p.click('#envol [data-a="terrains"]'); await p.clock.runFor(1000); f = (await p.innerText('.v-feuille')).replace(/\s+/g, ' '); dit(/finesse 9 à vérifier, vent inconnu/.test(f) && /Plané incertain : finesse, vent, relief à vérifier/.test(f), `sans route, feuille : ${f}`); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-plane-libre.png` });
   errs.forEach((x) => problems.push(`[${name}] plané : ${x}`)); await ctx.close();
 }
 

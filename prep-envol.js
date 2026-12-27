@@ -259,13 +259,13 @@
   function plane(q, T, o) {
     return T.map((t) => {
       const d = distNm(q.p, t.p), cap = bearing(q.p, t.p), r = relief(o.legs, q.p, t.p), manque = [], fin = o.vent && o.vf ? finesseSol(o.fin, o.vf, o.vent, cap) : o.fin;
-      if (!o.vent) manque.push('vent'); else if (!o.vf) manque.push('vitesse de plané'); if (r == null) manque.push('relief'); if (t.el == null) manque.push('altitude du terrain');
+      if (!o.finSur) manque.push('finesse'); if (!o.vent) manque.push('vent'); else if (!o.vf) manque.push('vitesse de plané'); if (r == null) manque.push('relief'); if (t.el == null) manque.push('altitude du terrain');
       const x = fin > 0 ? PV.planeVers(q.alt, Math.max(t.el ?? 0, r ?? 0), d, fin) : { ok: false, n: Infinity };
       return { a: t.a, d, cap, n: x.n, manque, etat: !x.ok ? 'non' : manque.length ? 'doute' : 'oui' };
     });
   }
-  console.assert((() => { const legs = [{ a: [44, 0], b: [45, 0], dist: 60, mx: 300 }], q = { p: [44.5, 0], alt: 3500 }, T = (la, lo = 0, el = 100) => [{ a: {}, p: [la, lo], el }], o = { fin: 9, vf: 80, vent: { dir: 0, spd: 0 }, legs }, e = (t, p) => plane(q, t, { ...o, ...p })[0].etat;
-    return e(T(44.565)) === 'oui' && e(T(44.575)) === 'non' && e(T(44.565), { vent: { dir: 0, spd: 20 } }) === 'non' && e(T(44.565), { vent: { dir: 180, spd: 20 } }) === 'oui' && e(T(44.575), { vent: { dir: 180, spd: 40 } }) === 'non' && e(T(44.565), { vent: null }) === 'doute' && e(T(44.565), { vf: null }) === 'doute'
+  console.assert((() => { const legs = [{ a: [44, 0], b: [45, 0], dist: 60, mx: 300 }], q = { p: [44.5, 0], alt: 3500 }, T = (la, lo = 0, el = 100) => [{ a: {}, p: [la, lo], el }], o = { fin: 9, finSur: true, vf: 80, vent: { dir: 0, spd: 0 }, legs }, e = (t, p) => plane(q, t, { ...o, ...p })[0].etat;
+    return e(T(44.565)) === 'oui' && e(T(44.575)) === 'non' && e(T(44.565), { vent: { dir: 0, spd: 20 } }) === 'non' && e(T(44.565), { vent: { dir: 180, spd: 20 } }) === 'oui' && e(T(44.575), { vent: { dir: 180, spd: 40 } }) === 'non' && e(T(44.565), { vent: null }) === 'doute' && e(T(44.565), { vf: null }) === 'doute' && e(T(44.565), { finSur: false }) === 'doute'
       && e(T(44.565, 0, null)) === 'doute' && e(T(44.565, 0, 1000)) === 'non' && e(T(44.565), { legs: [{ ...legs[0], mx: 1500 }] }) === 'non' && e(T(44.565), { legs: [] }) === 'doute' && relief(legs, [44.5, 0], [44.5, .3]) === null && relief(legs, [44.99, 0], [45.05, 0]) === null; })(), 'plane : vent, relief et données absentes');
 
   Object.assign(PV, { flightMode, envol: { branche, volee, volRoute, estime, reste, essence, espaces, devant, alerte, plane, vers8 } });

@@ -7,10 +7,10 @@
   // L'appareil arrondit : la baisse est comptée 1 point de plus, l'autonomie est donc plutôt courte
   function autonomie(L, now = Date.now()) {
     const l = L.filter((x) => now - x.t < 12 * 36e5).sort((a, b) => a.t - b.t); let i = l.length - 1; if (i < 0) return null; while (i > 0 && l[i - 1].p >= l[i].p) i--;
-    const a = l[i], b = l[l.length - 1], dt = (b.t - a.t) / MIN, dp = a.p - b.p; if (dt < 15 || dp < 2) return null;
-    return Math.max(0, (b.p - RESTE) / ((dp + 1) / dt) - (now - b.t) / MIN);
+    let v = 0; const b = l[l.length - 1]; for (; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const dt = (l[j].t - l[i].t) / MIN, dp = l[i].p - l[j].p; if (dt >= 15 && dp >= 2) v = Math.max(v, (dp + 1) / dt); }   // la baisse la plus rapide : un repos avant le vol ne la cache pas
+    return v ? Math.max(0, (b.p - RESTE) / v - (now - b.t) / MIN) : null;
   }
-  console.assert((() => { const f = (...l) => autonomie(l.map(([m, p]) => ({ t: m * MIN, p })), l[l.length - 1][0] * MIN); return f([0, 80]) === null && f([0, 80], [10, 75]) === null && f([0, 80], [30, 79]) === null && f([0, 80], [30, 71]) === 183 && f([0, 60], [5, 100], [35, 91]) === 243 && f([0, 20], [30, 9]) === 0 && autonomie([{ t: 0, p: 80 }, { t: 30 * MIN, p: 71 }], 60 * MIN) === 153 && autonomie([{ t: 0, p: 80 }, { t: 30 * MIN, p: 71 }], 900 * MIN) === null; })(), 'autonomie : batterie');
+  console.assert((() => { const f = (...l) => autonomie(l.map(([m, p]) => ({ t: m * MIN, p })), l[l.length - 1][0] * MIN); return f([0, 80]) === null && f([0, 80], [10, 75]) === null && f([0, 80], [30, 79]) === null && f([0, 80], [30, 71]) === 183 && f([0, 60], [5, 100], [35, 91]) === 243 && f([0, 20], [30, 9]) === 0 && f([0, 48], [150, 46], [180, 35]) === 62.5 && autonomie([{ t: 0, p: 80 }, { t: 30 * MIN, p: 71 }], 60 * MIN) === 153 && autonomie([{ t: 0, p: 80 }, { t: 30 * MIN, p: 71 }], 900 * MIN) === null; })(), 'autonomie : batterie');
   // batterie face au temps de vol restant : 0 suffit, 1 juste ou inconnu, 2 trop court
   function face(aut, vol) {
     if (vol == null) return { lv: 1, txt: aut == null ? 'autonomie pas encore connue' : `encore ${hm(aut)} environ. Prépare un vol pour comparer` };

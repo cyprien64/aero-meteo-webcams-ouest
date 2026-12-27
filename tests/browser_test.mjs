@@ -208,7 +208,7 @@ async function run(name) {
           for (const n of [1, 2, 3]) {
             q(`.steps [data-step="${n}"]`).click(); await wait(200);
             const p = q(n === 2 ? '.p-suite' : '#pf-calc'), r = p.getBoundingClientRect(); if (!vu(p) || r.height < 44 || r.bottom > innerHeight || r.right > innerWidth) out.push(`étape ${n} : bouton principal hors de l'écran`);
-            if (b.scrollWidth > b.clientWidth + 1) out.push(`étape ${n} : déborde en largeur, ${b.scrollWidth} px pour ${b.clientWidth}`);
+            if (b.scrollWidth > b.clientWidth + 1) out.push(`étape ${n} : déborde en largeur, ${b.scrollWidth} px pour ${b.clientWidth} : ${[...b.querySelectorAll('*')].filter((x) => vu(x) && x.getBoundingClientRect().right > b.getBoundingClientRect().left + b.clientWidth + 1).slice(-4).map((x) => `${x.tagName}#${x.id}.${x.className} « ${x.textContent.trim().slice(0, 60)} »`).join(', ')}`);
             [...b.querySelectorAll('input:not([type=checkbox]), select')].filter(vu).forEach((x) => { if (parseFloat(getComputedStyle(x).fontSize) < 16) out.push(`${x.id} : champ sous 16 px`); });
           }
           q('#pf-m1').value = '149'; q('#pf-m2').value = '149'; q('#pf-m3').value = '240'; q('#pf-m3').dispatchEvent(new Event('input', { bubbles: true })); await wait(200);

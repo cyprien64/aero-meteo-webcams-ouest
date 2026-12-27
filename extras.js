@@ -24,7 +24,7 @@
     return { rise: toD(Jt - w / 360), set: toD(Jt + w / 360) };
   }
   A.sunTimes = sunTimes;
-  // atterrissages de nuit notés au carnet (nu) dans les 90 jours avant t ; null : aucun noté, mais des vols récents ne disent pas s'ils étaient de nuit
+  // atterrissages de nuit précédés d'un décollage de nuit, notés au carnet (nu), dans les 90 jours avant t ; null : aucun noté, mais des vols récents ne disent pas s'ils étaient de nuit
   A.nuit90 = (log, t) => { const L = log.filter((e) => +t - Date.parse(e.d) <= 90 * 864e5 && Date.parse(e.d) <= +t), n = L.reduce((s, e) => s + (+e.nu || 0), 0); return n || (L.some((e) => +e.n > 0 && e.nu == null) ? null : 0); };
   console.assert((() => { const t = Date.UTC(2026, 11, 27), f = (...l) => A.nuit90(l, t); return f() === 0 && f({ d: '2026-12-01', n: 3 }) === null && f({ d: '2026-12-01', n: 3, nu: 0 }) === 0 && f({ d: '2026-12-01', n: 3 }, { d: '2026-12-02', n: 1, nu: 1 }) === 1 && f({ d: '2026-08-01', n: 3, nu: 3 }) === 0; })(), 'nuit90');
   console.assert((() => { const s = sunTimes(new Date(Date.UTC(2026, 5, 21)), 43.38, -0.42); return s && s.rise.getUTCHours() === 4 && s.set.getUTCHours() === 19; })(), 'sunTimes Pau 21 juin');

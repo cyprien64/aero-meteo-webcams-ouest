@@ -26,7 +26,7 @@ for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
     await p.click('.r-haut [data-a="nuit"]'); if (!await attend(p, () => /Lune à l'arrivée/.test((document.querySelector('.p-cadre') || {}).innerText), null, 8000)) { problems.push(`[${name} ${qui}] fiche nuit pas ouverte`); return ctx.close(); } const t = await T();
     for (const m of ['Coucher du soleil à LFBT', 'Nuit aéronautique', 'Lune au départ', 'LFBP', 'agréé VFR de nuit', 'Réserve finale de nuit']) dit(t.includes(m), `${qui} : « ${m} » absent : ${t.slice(0, 300)}`);
     dit(om ? /Nuages bas : 80 %/.test(t) && /12 km/.test(t) : !/Nuages bas : \d/.test(t) && /inconnus|non prévu/.test(t), `${qui} : nuages : ${t.slice(0, 700)}`);
-    dit(om ? /aucun atterrissage de nuit dans les 90 jours/.test(t) : /Expérience de nuit non vérifiée/.test(t), `${qui} : expérience de nuit : ${t.slice(-900)}`);
+    dit(om ? /aucun décollage et atterrissage de nuit dans les 90 jours/.test(t) : /Expérience de nuit non vérifiée/.test(t), `${qui} : expérience de nuit : ${t.slice(-900)}`);
     dit(await p.evaluate(() => { const c = document.querySelector('.p-corps'); return c.scrollWidth <= c.clientWidth + 1; }), `${qui} : fiche plus large que l'écran`);
     if (SHOT) { await p.screenshot({ path: `${SHOT}-${qui}.png` }); await p.evaluate(() => { const c = [...document.querySelectorAll('.p-corps .p-carte')].pop(); c.scrollIntoView({ block: 'end' }); }); await p.screenshot({ path: `${SHOT}-${qui}-bas.png` }); }
     // carnet : un atterrissage de nuit noté lève l'alerte, plus de nuit que de total est refusé

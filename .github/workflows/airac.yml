@@ -1,0 +1,73 @@
+# Ce qui a changé dans les VAC au dernier cycle AIRAC (scripts/airac.py). Le SIA efface l'ancien cycle : l'ancienne édition vient de la copie gardée par pages.yml, effacée par GitHub après 7 jours sans lecture.
+# Une seule comparaison par cycle : le résultat est gardé dans le cache « airac-chg-<cycle> », que pages.yml publie sous data/airac.
+name: Changements AIRAC
+on:
+  schedule:
+    - cron: '37 4 * * *'
+  workflow_dispatch:
+  push:
+    branches: [pilotage/airac]
+permissions:
+  contents: read
+concurrency: airac
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Cycles
+        id: c
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'P'
+          import sys, datetime
+          sys.path.insert(0, 'scripts')
+          import collect
+          c = collect.current_cycle()[1]
+          print('neuf=' + c)
+          print('vieux=' + (datetime.date.fromisoformat(c) - datetime.timedelta(days=28)).isoformat())
+          P
+      - name: Déjà fait pour ce cycle ?
+        id: fait
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/airac
+          key: airac-chg-${{ steps.c.outputs.neuf }}
+      - name: VAC du cycle précédent
+        if: steps.fait.outputs.cache-hit != 'true'
+        id: vieux
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/vac
+          key: vac-pdf-${{ steps.c.outputs.vieux }}-x
+          restore-keys: vac-pdf-${{ steps.c.outputs.vieux }}-
+      - name: Mise de côté
+        if: steps.vieux.outputs.cache-matched-key
+        run: test "$(cat data/vac/cycle.txt)" = "${{ steps.c.outputs.vieux }}" && mv data/vac "$RUNNER_TEMP/vieux"
+      - name: VAC du cycle en vigueur
+        if: steps.vieux.outputs.cache-matched-key
+        id: neuf
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/vac
+          key: vac-pdf-${{ steps.c.outputs.neuf }}-x
+          restore-keys: vac-pdf-${{ steps.c.outputs.neuf }}-
+      - name: Comparaison
+        if: steps.neuf.outputs.cache-matched-key
+        run: |
+          test "$(cat data/vac/cycle.txt)" = "${{ steps.c.outputs.neuf }}"
+          sudo apt-get update -q && sudo apt-get install -y -q poppler-utils
+          python3 -m pip install --quiet pillow==12.0.0
+          python3 scripts/airac.py "$RUNNER_TEMP/vieux" data/vac data/airac
+          du -sh data/airac
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.neuf.outputs.cache-matched-key
+        with:
+          path: data/airac
+          key: airac-chg-${{ steps.c.outputs.neuf }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push' && steps.neuf.outputs.cache-matched-key
+        with:
+          name: airac
+          path: data/airac
+          retention-days: 3

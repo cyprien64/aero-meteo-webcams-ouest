@@ -1211,7 +1211,6 @@
       b.mountain = mountainOf(b);
       b.altCmp = await PV.altitudeCompare(b, b.mids, b.depElev).catch((e) => { console.warn('altitudes', e); return null; });
       b.optAlt = await PV.optimalAltitudes(b).catch((e) => { console.warn('altitude optimale', e); return null; });
-      b.changes = PV.snapshotDiff(b);
       trip.push(b);
       time = new Date(b.eta.getTime() + f.turn * 6e4);
       const rem = Math.max(0, b.loaded - b.totFuel), d = f.T.fuel.density;
@@ -1225,7 +1224,7 @@
     trip.forEach((b) => { b.trip = trip; });
     say('Météo de la journée (terrains, route, déroutements)…');
     const dw = await PV.dayWx(trip).catch((e) => { console.warn('météo du jour', e); return null; });
-    trip.forEach((b) => { b.dayWx = dw; });
+    trip.forEach((b) => { b.dayWx = dw; b.changes = PV.snapshotDiff(b); });   // comparé après la météo du jour : sinon un brouillard nouveau n'est pas dit, et un ancien passe pour levé
     return trip;
   }
   let runSeq = 0, showNext = false;

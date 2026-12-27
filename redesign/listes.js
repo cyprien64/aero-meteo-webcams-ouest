@@ -92,7 +92,7 @@
     let contenu;
     if (bloque) contenu = `<p class="al-erreur" role="alert">${esc(bloque)}</p>`;
     else if (editeur) contenu = formulaire();
-    else if (!l) contenu = `<div class="al-carte"><h3>Mes check-lists</h3><p>Aucune liste pour l’instant. Recopie celle de ton manuel de vol ou de ton club.</p><button class="i-btn i-pri" type="button" data-a="nouveau">Créer une liste</button></div>`;
+    else if (!l) contenu = `<div class="al-carte"><h3>Aucune liste pour l’instant</h3><p>Recopie celle de ton manuel de vol ou de ton club.</p><button class="i-btn i-pri" type="button" data-a="nouveau">Créer une liste</button></div>`;
     else {
       const ph = l.phases[phaseActive] || l.phases[0], restePhase = reste(ph), coche = totalCoche(l), total = compte(l.phases);
       const phasesAnciennes = l.phases.flatMap((p, pi) => p.points.map((x, xi) => ({ p, pi, x, xi })))

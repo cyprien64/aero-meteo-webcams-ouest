@@ -136,16 +136,25 @@ async function minuit(name, br, o, fmt) {
   if (errs.length) problems.push(`[${name} ${fmt}] minuit, erreurs JS : ${[...new Set(errs)].join(' | ')}`); await ctx.close();
 }
 
+// dans le cadre commun : le titre une seule fois (sauf écran qui recouvre le cadre), et aucun texte sombre posé directement sur le ciel
+const ciel = (p, sel) => p.evaluate((s) => { const C = document.querySelector(s), T = C.querySelector('.p-tete h2'), q = T?.getBoundingClientRect(), t = T && document.elementFromPoint(q.x + 5, q.y + q.height / 2) === T ? T.textContent : '', R = [], rgb = (v) => (v.match(/[\d.]+/g) || []).map(Number), norme = (x) => x.trim().replace(/’/g, "'");
+  C.querySelectorAll('.p-corps *').forEach((e) => { const txt = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join('').trim(), b = e.getBoundingClientRect(); if (!txt || b.width < 2 || b.height < 2 || !e.checkVisibility({ visibilityProperty: true })) return;
+    if (/^H[1-3]$/.test(e.tagName) && t && norme(txt) === norme(t)) R.push(`titre en double « ${txt} »`);
+    for (let a = e; a !== C; a = a.parentElement) { const g = getComputedStyle(a), c = rgb(g.backgroundColor); if (g.backgroundImage !== 'none' || (c.length && (c[3] ?? 1) > .4)) return; }
+    const [r, v, u] = rgb(getComputedStyle(e).color); if (.2126 * r + .7152 * v + .0722 * u < 170) R.push(`sombre « ${txt.slice(0, 40)} »`); }); return [...new Set(R)].slice(0, 5).join(', '); }, sel);
+
 // chaque écran branché s'ouvre depuis son bouton, se lit, et se ferme : pas de bouton mort
 async function ecrans(name, br, o, fmt) {
   const dit = (ok, m) => { if (!ok) problems.push(`[${name} ${fmt}] écrans : ${m}`); }, { ctx, p, errs } = await prepare(br, o), D = '.p-cadre:last-of-type';
-  const vu = async (nom, sel, re) => { const ok = await attend(p, (s) => !!document.querySelector(s), 15000, 300, sel); await new Promise((r) => setTimeout(r, 300)); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-e-${nom}.png` }); const t = await T(p, await p.$(D) ? D : 'body'); dit(ok && re.test(t) && !/undefined|NaN/.test(t), `${nom} : ${t.slice(0, 250)}`); if (await p.$(D)) { const x = await tailles(p, D); dit(!x.length, `${nom}, boutons : ${x}`); } };
+  const vu = async (nom, sel, re) => { const ok = await attend(p, (s) => !!document.querySelector(s), 15000, 300, sel); await new Promise((r) => setTimeout(r, 300)); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-e-${nom}.png` }); const t = await T(p, await p.$(D) ? D : 'body'); dit(ok && re.test(t) && !/undefined|NaN/.test(t), `${nom} : ${t.slice(0, 250)}`); if (await p.$(D)) { const x = await tailles(p, D), y = await ciel(p, D); dit(!x.length, `${nom}, boutons : ${x}`); dit(!y.length, `${nom}, titre ou texte : ${y}`); } };
   await p.click('.r-haut [data-a="repeter"]'); await attend(p, () => !!document.querySelector('[data-va="reco"]'));
   const l = await p.getAttribute('.p-cadre a.p-choix', 'href'), m = JSON.parse(Buffer.from(l.split('#vol=')[1], 'base64url').toString()); dit(m.v === 1 && m.messages.length > 2 && m.messages.every((x) => x.phase && x.freq && x.texte && !/<|undefined/.test(x.texte)), `lien radio : ${JSON.stringify(m).slice(0, 300)}`);
   await p.click('[data-va="reco"]'); await vu('reco', '.reco canvas', /09|27/); await p.keyboard.press('Escape');
   await p.click('[data-va="ecoute"]'); await vu('ecoute', '.p-cadre:last-of-type .p-corps button', /Vol de/); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.evaluate(() => document.querySelectorAll('.p-cadre .p-fermer').forEach((b) => b.click()));
   const ouvre = (n, x) => p.evaluate(([a, b]) => window.AWW_kit.ouvre(a, b), [n, x]);
   await ouvre('modeles'); await vu('modeles', '.aww-modeles', /Pau.*Biarritz/); await p.keyboard.press('Escape');
+  await ouvre('listes'); await vu('listes', '.al-entete', /manuel de vol/); await p.keyboard.press('Escape');
+  await ouvre('metar'); await vu('metar', '.mj-score', /Message brut/i); await p.keyboard.press('Escape');
   await ouvre('fiabilite'); await vu('fiabilite', '.p-corps > *', /résultats|vérifi/); await p.keyboard.press('Escape');
   const t0 = Date.parse(CLOCK) - 5 * 36e5, trace = Array.from({ length: 60 }, (_, i) => [t0 + i * 60000, 43.38 + i * .001, -.42 - i * .018, i < 3 || i > 57 ? 600 : 2500, i < 3 || i > 57 ? 5 : 100]);
   await ouvre('apres', { trace, route: [{ dep: 'LFBP', arr: 'LFBZ', legs: [] }] }); await vu('apres', '.ap-stats', /Images du vol/);

@@ -9,6 +9,7 @@
   let sim = null, TR = [], suiv = null;   // sim : vol à blanc (redesign/blanc.js), ses positions et son heure remplacent celles de l'appareil, rien n'est gardé ; TR : trace du vol ; suiv : suivi par un proche
   let grp = null, ageTxt = null, avions = null, avionsK = '';   // grp : partage de position avec « Mon groupe » (redesign/groupe.js), s'il est coché ; avions : ceux des autres, sur la carte
   // X : voix (redesign/voix.js), null si le fichier manque
+  let bat = null, batM = 0, pct = 50;   // bat : { c : charge donnée par le navigateur ou null, lv, txt } ; pct : charge en cours de saisie
   const H = () => (sim ? sim.now() : Date.now());
   const $ = (s) => box.querySelector(s), fini = Number.isFinite, mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
   const sauve = (fort) => { if (sim) return; const n = H(); if (!fort && n - garde < 5000) return; garde = n; S.t = n; A.store.set('envol', S); if (fort || n - gardeT > 3e4) { gardeT = n; A.store.set('envolTrace', TR); } };
@@ -63,6 +64,18 @@
     const d = new Date(now), t0 = S.t0[es ? es.b.et : 0];
     parle('rappel', `Il est ${d.getUTCHours()} heures ${d.getUTCMinutes() || ''}, U T C.${t0 ? ` En vol depuis ${minutes((now - t0) / 6e4)}.` : ''} ${es ? `Carburant estimé ${Math.floor(es.la)} litres, ${es.avantRes >= 1 ? `${minutes(es.avantRes)} avant la réserve` : 'réserve atteinte'}. ${es.j ? `Jauges lues il y a ${minutes((now - es.j.t) / 6e4)}.` : 'Lis tes jauges.'}` : 'Carburant inconnu : lis tes jauges.'}`);
   }
+
+  // ---------- batterie de l'appareil (redesign/sol.js) face au temps de vol qui reste, étapes suivantes et dégagement compris. Rien pendant un vol à blanc
+  function litBatterie() {
+    const M = window.AWW_sol; if (!M || !M.bilan) return; const ici = box;
+    M.charge().then((c) => { if (!box || box !== ici || !S.on) return; if (c && !c.prise) M.note(c.p); bat = { ...(bat || {}), c }; juge(); affiche(); }).catch((e) => console.warn('batterie', e));
+  }
+  function juge() {
+    const M = window.AWW_sol, q = vue; if (!bat || !M) return; if (bat.c && bat.c.prise) { bat.lv = 0; bat.txt = 'en charge'; return; }
+    const et = legs.length ? legs[(q && q.k) ?? 0].et : 0, min = !legs.length ? null : (q ? C.reste(legs, q.k ?? 0, q.p, q.gs).minA : legs.filter((l) => l.et === et).reduce((s, l) => s + l.dist / l.gs * 60, 0)) + legs.filter((l) => l.et > et).reduce((s, l) => s + l.dist / l.gs * 60, 0) + Math.max(...R.filter((b) => b.et >= et).map((b) => b.deg / b.ff * 60));
+    Object.assign(bat, M.bilan(min)); if (bat.lv === 2 && !S.bat) { S.bat = 1; bip([660, 660]); parle('danger', 'Batterie de l\'appareil trop courte pour ce vol. Branche un chargeur.'); sauve(true); }   // une seule fois par vol
+  }
+  function batTxt() { const e = box && $('.v-bat'); if (!e) return; const d = A.store.get('batterie', []).pop(), h = !bat ? '<p><b>Batterie</b> non lue</p>' : `<p class="${bat.lv === 2 ? 'v-stop' : ''}"><b>Batterie${bat.c ? ` ${bat.c.p} %` : d ? ` ${d.p} % (${new Date(d.t).toISOString().slice(11, 16)}Z)` : ''}</b> ${esc(bat.txt || '')}</p>${bat.c ? '' : '<button type="button" data-a="batterie">Lire la batterie</button>'}`; if (e.innerHTML !== h) e.innerHTML = h; }
 
   // ---------- GPS
   function ecoute() {
@@ -184,11 +197,13 @@
     if (al.son) { bip([880, 1175, 880]); parle('danger', dits.join(' ')); sauve(true); }
     if (vol && l && q.k !== S.kDit) { const suit = S.kDit != null && q.k > S.kDit && l.et === legs[S.kDit].et; S.kDit = q.k; if (suit && X) ditPoint(q, v); }   // passage d'un point tournant ; ni au départ, ni après un retour en arrière
     if (!vol) S.rappel = 0; else if (!S.rappel) S.rappel = now; else if (now - S.rappel >= 9e5) { S.rappel = now; if (X) ditRappel(now, es); }
-    const e = al.une && !(ess && al.une.dedans) ? al.une.e : null;   // la réserve passe devant un espace où l'avion est déjà
-    Z.hidden = !e && !ess; Z.dataset.lv = e ? (e.stop ? 2 : 1) : 2; Z.dataset.k = e ? e.nom : ess ? 'essence' : '';
-    Z.dataset.mot = !e ? 'Carburant' : !e.stop ? 'Espace' : e.etat === 'interdite' ? 'Zone interdite' : 'Zone active';   // mot et symbole montrés en rouge (envol.css)
+    const bt = S.bat === 1 && !ess, e = al.une && !(ess && al.une.dedans) ? al.une.e : null;   // la réserve passe devant un espace où l'avion est déjà
+    Z.hidden = !e && !ess && !bt; Z.dataset.lv = e ? (e.stop ? 2 : 1) : ess ? 2 : 1; Z.dataset.k = e ? e.nom : ess ? 'essence' : bt ? 'batterie' : '';
+    Z.dataset.mot = !e ? (ess ? 'Carburant' : 'Batterie') : !e.stop ? 'Espace' : e.etat === 'interdite' ? 'Zone interdite' : 'Zone active';   // mot et symbole montrés en rouge (envol.css)
     if (e) pose('.v-alerte', `<b>${al.une.dedans ? `Dans ${esc(e.nom)}` : `${esc(e.nom)} dans ${dit(al.une)}`}</b><strong>${e.call ? esc(e.call) + ' ' : ''}${fr(e)}</strong><span>${esc(e.etat)} · ${esc(e.loS.slice(0, 40))} – ${esc(e.upS.slice(0, 40))}${q.alt == null ? ' · altitude inconnue' : ''}${q.est ? ' · position estimée' : ''}</span><em>${al.autres > 0 ? `+ ${al.autres} autre${al.autres > 1 ? 's' : ''} · ` : ''}Toucher : vu</em>`);
     else if (ess) pose('.v-alerte', `<b>Réserve non couverte</b><strong>${Math.floor(Math.max(0, es.arr))} L à l'arrivée, réserve ${es.b.res} L</strong><span>Autonomie avant réserve ${PV.hhmm(es.avantRes)}${es.j ? '' : ' (carburant prévu, jauges non lues)'}</span><em>Toucher : vu</em>`);
+    else if (bt) pose('.v-alerte', `<b>Batterie trop courte</b><strong>Branche un chargeur</strong><span>${esc((bat && bat.txt) || 'autonomie de l\'appareil plus courte que le vol')}</span><em>Toucher : vu</em>`);
+    batTxt();
     if (contour) { map.removeLayer(contour); contour = null; }
     if (e) contour = A.L.polygon(e.poly, { ...(rouge() ? { color: '#FFFFFF', weight: e.stop ? 9 : 5, dashArray: e.stop ? null : '12 9' } : { color: e.stop ? '#D3352E' : '#E07A00', weight: 4 }), fillOpacity: .15, interactive: false }).addTo(map);
     if (feuille === 'terrains') terrains(q, v, es);
@@ -216,7 +231,12 @@
     if (feuille === 'essence') {
       const q = vue, es = q && legs.length && carburant(q, H(), C.reste(legs, q.k ?? 0, q.p, q.gs).minA); litres = Math.floor(es ? es.la : S.jauge ? S.jauge.L : R[0].bord);
       F.innerHTML = `<h2>Lis tes jauges : total à bord</h2><output class="v-litres" aria-live="polite">${litres} L</output><div class="v-pas">${[-10, -1, 1, 10].map((n) => `<button type="button" data-pas="${n}" aria-label="${n > 0 ? 'Ajouter' : 'Enlever'} ${Math.abs(n)} litre${Math.abs(n) > 1 ? 's' : ''}">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}</div>
-        <p class="v-bilan"></p><button type="button" class="v-fort" data-a="lu">Enregistrer</button><button type="button" data-a="fermer">Annuler</button>`; bilan();
+        <p class="v-bilan"></p><button type="button" class="v-fort" data-a="lu">Enregistrer</button><button type="button" data-a="fermer">Annuler</button>${sim ? '' : '<div class="v-bat"></div>'}`; bilan(); juge(); batTxt();
+    }
+    if (feuille === 'batterie') {   // Safari ne donne pas la charge : le pilote la recopie
+      const d = A.store.get('batterie', []).pop(); pct = d ? d.p : 50;
+      F.innerHTML = `<h2>Charge de l'appareil</h2><p>Recopie le chiffre affiché en haut de l'écran.</p><output class="v-litres" aria-live="polite">${pct} %</output><div class="v-pas">${[-10, -1, 1, 10].map((n) => `<button type="button" data-pct="${n}" aria-label="${n > 0 ? 'Ajouter' : 'Enlever'} ${Math.abs(n)} %">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}</div>
+        <button type="button" class="v-fort" data-a="batlu">Enregistrer</button><button type="button" data-a="fermer">Annuler</button>`;
     }
     if (feuille === 'voix') { F.innerHTML = `<h2>Alertes parlées</h2><p>En plus du bip. « Son » coupe les deux.</p><p class="v-voix" role="status" hidden></p>${X ? `${Object.entries(VOIX).map(([k, [t, d]]) => `<button type="button" class="v-regle" data-voix="${k}"><span>${t}<small>${d}</small></span><i></i></button>`).join('')}<button type="button" data-a="essai">Essayer la voix</button>` : ''}<button type="button" data-a="fermer">Fermer</button>`; voixTxt(); }
     if (feuille === 'quitter') F.innerHTML = '<h2>Quitter le mode en vol ?</h2><p>La position, les alertes et le chrono s\'arrêtent.</p><button type="button" class="v-fort" data-a="fermer">Rester en vol</button><button type="button" data-a="sortir">Quitter</button>';
@@ -233,6 +253,7 @@
     const b = e.target.closest('button'), etait = ctx && ctx.state === 'running'; if (!etait && S.on) { debloque().then(sonTxt); if (X) X.debloque(); }   // après un rechargement, le premier toucher remet le son
     if (!b) return;
     if (b.dataset.pas) { litres = Math.max(0, Math.min(999, litres + +b.dataset.pas)); bilan(); return; }
+    if (b.dataset.pct) { pct = Math.max(1, Math.min(100, pct + +b.dataset.pct)); $('.v-litres').textContent = `${pct} %`; return; }
     if (b.dataset.voix) { X.bascule(b.dataset.voix); voixTxt(); return; }
     const a = b.dataset.a;
     if (a === 'route' || a === 'libre') partir(a === 'route' ? A.store.get('envolRoute', []) : null);
@@ -242,10 +263,11 @@
     else if (a === 'nuit') choisitNuit(!rouge());
     else if (a === 'rouge' || a === 'couleurs') choisitNuit(a === 'rouge');
     else if (a === 'garder') { S.ciel = ciel(); sauve(true); affiche(); }
-    else if (a === 'vu') { if (b.dataset.k === 'essence') { if (S.essence) S.essence.ok = true; } else if (S.vu[b.dataset.k]) S.vu[b.dataset.k].ok = true; sauve(true); affiche(); }
+    else if (a === 'vu') { if (b.dataset.k === 'essence') { if (S.essence) S.essence.ok = true; } else if (b.dataset.k === 'batterie') S.bat = 2; else if (S.vu[b.dataset.k]) S.vu[b.dataset.k].ok = true; sauve(true); affiche(); }
     else if (a === 'essai') X.essai();
     else if (a === 'son') { if (etait || S.muet) S.muet = !S.muet; if (S.muet && X) X.tais(); sauve(true); sonTxt(); if (!S.muet) debloque().then(() => { sonTxt(); bip([880]); }); }
     else if (a === 'lu') { S.jauge = { L: litres, t: H() }; S.essence = null; ouvre('essence'); sauve(true); affiche(); }
+    else if (a === 'batlu') { window.AWW_sol.note(pct); ouvre('essence'); affiche(); }
     else if (a === 'fermer') ouvre(feuille);
     else if (a === 'sortir') ferme();
     else if (a === 'centre') { suivi = true; b.hidden = true; if (vue) { map.setView(vue.p, Math.max(map.getZoom(), 10), { animate: false }); } }
@@ -271,13 +293,14 @@
     traits(); map.on('dragstart', glisse); document.addEventListener('visibilitychange', reveil); window.addEventListener('pagehide', reveil0);
     allume(); ecoute(); chargeEspaces().then(affiche); affiche(); sauve(true); minuteur = setInterval(affiche, 1000);
     if (!sim) K.ouvre('suivi', { discret: true }).then((x) => { suiv = x || null; }).catch(() => {});
+    if (!sim) { bat = null; (window.AWW_sol ? Promise.resolve() : K.lire('script', 'src', 'redesign/sol.js')).then(litBatterie).catch((e) => console.warn('batterie', e)); batM = setInterval(litBatterie, 3e5); }
     const ici = box; if (!sim) K.ouvre('groupe', { discret: true, donne: true }).then((g) => { if (g && box === ici && S.on) { ageTxt = g.age; grp = g.vol(); } }).catch(() => {});
   }
   const reveil0 = () => sauve(true);
   function ferme() {
     const vol = !sim && S.on && Object.keys(S.t0).length ? { route: R, trace: TR, jauges: S.jauge } : null, fini0 = sim, etat0 = { jauge: S.jauge, alertes: S.nAl || 0 };
     if (S.on) {
-      if (!sim) navigator.geolocation.clearWatch(gps); gps = null; if (suiv) suiv.fin(); suiv = null; if (grp) grp.fin(); grp = null; clearInterval(minuteur); if (veille) veille.release().catch(() => {}); veille = null;
+      if (!sim) navigator.geolocation.clearWatch(gps); gps = null; if (suiv) suiv.fin(); suiv = null; if (grp) grp.fin(); grp = null; clearInterval(minuteur); clearInterval(batM); bat = null; if (veille) veille.release().catch(() => {}); veille = null;
       [avion, trace, ligne, contour, avions].forEach((x) => x && map.removeLayer(x)); avion = trace = ligne = contour = avions = null; avionsK = '';
       map.off('dragstart', glisse); document.removeEventListener('visibilitychange', reveil); window.removeEventListener('pagehide', reveil0); if (taille) taille.disconnect();
       if (X) X.tais(); if (ctx) ctx.suspend().catch(() => {});

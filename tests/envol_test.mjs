@@ -1,6 +1,6 @@
 // Vol simulé du mode en vol (redesign/envol.js) : position GPS fabriquée, horloge avancée à la main, aucune requête extérieure (Open-Meteo répond 429).
 // Prouve : alerte d'espace (une sonnerie), perte puis retour du GPS, carburant lu aux jauges, reprise après rechargement, sortie protégée, bouton du résultat d'une vraie préparation, affichage de nuit rouge (aucun pixel clair ou d'une autre couleur, contrastes), avions du groupe (boîte simulée : rien ne part sans accord ni en vol à blanc), alertes parlées (synthèse simulée).
-// Usage : node tests/envol_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=vol,retour,libre,nuit,groupe,voix,resultat,horsLigne ; SHOT=<préfixe> pour garder des captures.
+// Usage : node tests/envol_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=vol,retour,libre,nuit,groupe,voix,batterie,resultat,horsLigne ; SHOT=<préfixe> pour garder des captures.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -252,6 +252,29 @@ async function voix(name, br) {   // alertes parlées : synthèse simulée, qui 
   nm = -3; await b.p.evaluate(([x, y]) => window.__fix(x, y, 90, 120, 2500), P(nm)); await b.p.clock.runFor(1000); const n0 = (await lit(b.p)).sons; await b.p.clock.runFor(12000); dit((await lit(b.p)).sons === n0 + 1 && !(await b.p.evaluate(() => window.__v.dit.length)), 'bip absent, ou phrase dite sans voix française'); b.errs.forEach((e) => problems.push(`[${name}] voix : ${e}`)); await b.ctx.close();
 }
 
+async function batterie(name, br) {   // charge de l'appareil : lue toute seule quand le navigateur la donne, saisie sinon ; une seule alerte quand elle est trop courte
+  const dit = (ok, m) => { if (!ok) problems.push(`[${name}] batterie : ${m}`); };
+  for (const seule of [true, false]) {
+    const { ctx, p, errs } = await page0(br, { viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'light' }, new Date(ROUTE[0].t));
+    await p.addInitScript(([r, seule]) => { localStorage.setItem('aww.envolRoute', r); if (navigator.serviceWorker) navigator.serviceWorker.register = () => new Promise(() => {}); window.__b = { level: .9, charging: false, n: 0 }; Object.defineProperty(navigator, 'getBattery', { configurable: true, value: seule ? async () => { window.__b.n++; return window.__b; } : undefined }); }, [JSON.stringify(ROUTE), seule]);
+    await p.goto(`http://localhost:${PORT}/map.html?skin=redesign`); await attend(p, () => !!document.querySelector('#aww-envol-btn')); await p.click('#aww-envol-btn'); await attend(p, () => !!document.querySelector('#envol [data-a="route"]')); await p.click('#envol [data-a="route"]'); await attend(p, () => !!window.AWW.AIR && !!window.AWW_sol);
+    const F = async (s = 1) => { await p.evaluate((a) => window.__fix(a[0], a[1], 90, 0, 300), P(-11.9)); await p.clock.runFor(s * 1000); await p.waitForTimeout(60); }, ligne = async () => (await p.innerText('.v-bat')).replace(/\s+/g, ' ').trim(), al = async () => { const v = await lit(p); return /Batterie/.test(v.al) ? v.al : ''; };
+    await F(); await p.click('#envol [data-a="essence"]'); await F(); let t = await ligne();
+    if (seule) {
+      dit(/^Batterie 90 % vol de 1 h \d\d : autonomie pas encore connue$/.test(t) && !await p.locator('[data-a="batterie"]').count(), `lecture seule : ${t}`); await p.click('#envol .v-feuille [data-a="fermer"]'); const n0 = await p.evaluate(() => window.__b.n);
+      const s0 = (await lit(p)).sons; for (let i = 0; i < 4; i++) { await p.evaluate((i) => { window.__b.level = .9 - .1 * (i + 1); }, i); for (let j = 0; j < 60; j++) { await p.evaluate((a) => window.__fix(a[0], a[1], 90, 0, 300), P(-11.9)); await p.clock.runFor(5000); } await p.waitForTimeout(80); } await F();
+      dit(await p.evaluate(() => window.__b.n) - n0 === 4, `lectures en 20 min : ${await p.evaluate(() => window.__b.n) - n0}, 4 attendues`); t = await al(); dit(/Batterie trop courte Branche un chargeur trop court : .* pour 1 h/.test(t) && (await lit(p)).sons === s0 + 1, `alerte : « ${t} », ${(await lit(p)).sons - s0} sonnerie(s)`); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-batterie.png` });
+      await p.click('#envol .v-alerte'); await p.evaluate(() => { window.__b.level = .4; }); for (let j = 0; j < 62; j++) { await p.evaluate((a) => window.__fix(a[0], a[1], 90, 0, 300), P(-11.9)); await p.clock.runFor(5000); } dit(!await al() && (await lit(p)).sons === s0 + 1, 'alerte répétée');
+      await p.evaluate(() => { window.__b.charging = true; }); for (let j = 0; j < 62; j++) { await p.evaluate((a) => window.__fix(a[0], a[1], 90, 0, 300), P(-11.9)); await p.clock.runFor(5000); } await p.click('#envol [data-a="essence"]'); dit(/en charge$/.test(await ligne()), `en charge : ${await ligne()}`);
+    } else {
+      dit(/^Batterie .*autonomie pas encore connue Lire la batterie$/.test(t), `saisie : ${t}`); await p.click('[data-a="batterie"]'); for (let i = 0; i < 3; i++) await p.click('[data-pct="10"]'); await p.click('[data-pct="-1"]'); dit(/^79 %$/.test(await p.innerText('.v-litres')), 'saisie du pourcentage'); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-batterie-saisie.png` });
+      await p.click('[data-a="batlu"]'); await F(); t = await ligne(); dit(/^Batterie 79 % \(09:\d\dZ\) .*Lire la batterie$/.test(t) && await p.evaluate(() => JSON.parse(localStorage.getItem('aww.batterie')).pop().p === 79), `après la saisie : ${t}`); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-batterie-jauges.png` });
+      dit(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.v-feuille button')].every((b) => b.offsetHeight >= 56)), 'panneau trop large ou bouton trop petit');
+    }
+    errs.forEach((x) => problems.push(`[${name}] batterie : ${x}`)); await ctx.close();
+  }
+}
+
 async function horsLigne(name, br0) {   // sans réseau : service worker installé, puis réseau coupé et page rouverte. Chromium seulement ; tout site extérieur est introuvable pour ce navigateur
   if (name !== 'chromium') return;
   const dit = (ok, m) => { if (!ok) problems.push(`[${name}] hors ligne : ${m}`); }, br = await pw.chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost'] });
@@ -268,9 +291,9 @@ async function horsLigne(name, br0) {   // sans réseau : service worker install
 
 for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
   const br = await pw[name].launch(process.env.CHROMIUM_PATH && name === 'chromium' ? { executablePath: process.env.CHROMIUM_PATH } : {});
-  await Promise.all([vol, retour, libre, nuit, groupe, voix, resultat, horsLigne].filter((f) => !process.env.SEUL || process.env.SEUL.split(",").includes(f.name)).map((f) => f(name, br).catch((e) => problems.push(`[${name}] ${f.name} : ${e.message.split('\n')[0]} ${[...new Set(e.message.split('\n').filter((l) => /intercepts|not (visible|stable|enabled)|waiting for/.test(l)).map((l) => l.trim().slice(0, 200)))].slice(-3).join(' ')} ${(e.stack.match(/envol_test.mjs:\d+/) || [''])[0]}`))));
+  await Promise.all([vol, retour, libre, nuit, groupe, voix, batterie, resultat, horsLigne].filter((f) => !process.env.SEUL || process.env.SEUL.split(",").includes(f.name)).map((f) => f(name, br).catch((e) => problems.push(`[${name}] ${f.name} : ${e.message.split('\n')[0]} ${[...new Set(e.message.split('\n').filter((l) => /intercepts|not (visible|stable|enabled)|waiting for/.test(l)).map((l) => l.trim().slice(0, 200)))].slice(-3).join(' ')} ${(e.stack.match(/envol_test.mjs:\d+/) || [''])[0]}`))));
   await br.close();
 }
 server.close();
 if (problems.length) { console.log(`${problems.length} problème(s) :\n - ${problems.join('\n - ')}\nÉCHEC.`); process.exit(1); }
-console.log('OK : alerte d\'espace, perte et retour du GPS, jauges, reprise, sortie, résultat, affichage de nuit, avions du groupe et alertes parlées vérifiés (position simulée).');
+console.log('OK : alerte d\'espace, perte et retour du GPS, jauges, reprise, sortie, résultat, affichage de nuit, avions du groupe, alertes parlées et batterie vérifiés (position simulée).');

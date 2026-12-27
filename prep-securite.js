@@ -503,7 +503,7 @@
     return al;
   }
 
-  Object.assign(PV, {
+  Object.assign(PV, { sunPos,
     airfieldPhoto, airQuality, borderAlerts, borderInfo, efatoPlan, firesNear, glideGaps, grametAt, icingAlerts, moreHtml, osmObstacles, paxBrief, PNP_CORE,
     rescueFields, routeCamsHtml, routeSamples, safetyAlerts, safetyHtml, sigmetAlerts, specialZones, vfrMinima, waterOf,
   });

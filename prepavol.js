@@ -1462,7 +1462,7 @@
     on('pf-share', () => PV.shareFlight(sfx));
     on('pf-logit', (e) => {
       const trip = b.trip || [b];
-      addLog(b.f.pil, { d: localInput(b.depT).slice(0, 10), n: trip.length, i: false, reg: b.f.ac.reg, r: [trip[0].f.dep, ...trip.map((x) => x.f.arr)].join('-') });
+      addLog(b.f.pil, { d: localInput(b.depT).slice(0, 10), n: trip.length, nu: trip.every((x) => x.night) ? trip.filter((x) => x.night.late).length : undefined, i: false, reg: b.f.ac.reg, r: [trip[0].f.dep, ...trip.map((x) => x.f.arr)].join('-') });
       e.target.textContent = '📓 Ajouté au carnet ✔'; e.target.disabled = true;
     });
     on('pf-icao-copy', (e) => { navigator.clipboard.writeText(icaoRoute(b)).then(() => { e.target.textContent = 'Copié ✔'; }, () => { e.target.textContent = 'Copie impossible : sélectionner le texte'; }); });
@@ -2060,6 +2060,12 @@
     const ldg = log.filter((e) => t - Date.parse(e.d) <= 90 * day && Date.parse(e.d) <= t).reduce((s, e) => s + (+e.n || 0), 0);
     if ((f.m2 > 0 || f.m3 > 0) && ldg < 3) al.unshift(`⛔ Expérience récente : ${ldg} atterrissage(s) dans les 90 jours d'après le carnet (3 décollages et 3 atterrissages requis pour emporter des passagers) — voler seul ou avec un instructeur avant.`);
     else if (!log.length) al.push('Expérience récente non vérifiée : carnet de vol vide sur cet appareil (3 atterrissages dans les 90 jours requis pour emporter des passagers).');
+    // de nuit, avec des passagers : 1 décollage, approche et atterrissage de nuit dans les 90 jours, sauf qualification IR (FCL.060 b 2)
+    if ((f.m2 > 0 || f.m3 > 0) && b.night && (b.night.late || b.night.firstDark || b.night.early) && !p.ir) {
+      const nu = A.nuit90(log, t);
+      if (nu === 0) al.unshift('⛔ Expérience de nuit : aucun atterrissage de nuit dans les 90 jours d\'après le carnet (1 décollage, 1 approche et 1 atterrissage de nuit requis pour emporter des passagers de nuit, sauf qualification IR).');
+      else if (nu == null) al.push('Expérience de nuit non vérifiée : aucun atterrissage de nuit noté au carnet dans les 90 jours (1 requis pour emporter des passagers de nuit, sauf qualification IR).');
+    }
     if (f.lic) {
       const end = Date.parse(f.lic + 'T23:59:59Z');
       if (end - t < 365 * day && !log.some((e) => e.i && Date.parse(e.d) > end - 365 * day)) al.push(`Prorogation SEP avant le ${f.lic.split('-').reverse().join('/')} : 12 h de vol dans les 12 derniers mois dont 1 h avec un instructeur — aucun vol avec instructeur noté au carnet dans cette période.`);
@@ -2067,12 +2073,13 @@
     if (b.night && (b.night.late || b.night.firstDark || b.night.early) && !p.nuit) al.unshift(`⛔ Vol de nuit prévu et qualification de nuit non indiquée dans le profil de ${f.pil}.`);
     return al;
   }
-  // VFR de nuit : terrain d'arrivée agréé (VAC) et avion apte
+  // VFR de nuit : terrain agréé d'après la VAC (true, false, null = non trouvé), et avion apte
+  const nuitAgreee = (id) => { const t = (vacAt(id) || {}).infos || '', s = (t.split(/ATS :2 -/)[1] || '').split(/VFR de nuit \/ Night VFR :3/)[0]; return /Non agréé|Not approved|\bNIL\b/i.test(s) ? false : /Agréé|Approved/i.test(s) ? true : null; };
   function nightAlerts(b) {
     if (!b.night || !(b.night.late || b.night.firstDark || b.night.early)) return [];
-    const al = [], nightOk = (id) => { const t = (vacAt(id) || {}).infos || '', s = (t.split(/ATS :2 -/)[1] || '').split(/VFR de nuit \/ Night VFR :3/)[0]; return /Non agréé|Not approved|\bNIL\b/i.test(s) ? false : /Agréé|Approved/i.test(s) ? true : null; };
+    const al = [];
     for (const id of [...(b.night.early ? [b.f.dep] : []), b.f.arr, b.f.alt].filter(Boolean)) {
-      const ok = nightOk(id);
+      const ok = nuitAgreee(id);
       if (ok === false) al.push(`⛔ ${id} n'est pas agréé VFR de nuit (VAC) : arrivée de nuit impossible.`);
       else if (ok === null) al.push(`${id} : agrément VFR de nuit non trouvé dans la VAC, à vérifier (balisage, horaires).`);
     }
@@ -2129,7 +2136,7 @@
   Object.assign(PV, {
     $, addLog, adH, adNear, adwxHourly, appFormat, APPS, atsHours, azbaHtml, bearing, buildTrip, clearHtml, climbExtra, CUSTOM, deg, destPt, distNm, esc,
     ETAT, FLEET, fplHtml, fuelAt, fuelAvail, hhmm, icaoRoute, inPoly, inPolyXY, isAgl, isClosure, isGrass, L, latin, legMinutes, loadAip, localInput, lvl,
-    massBalance, metnoAt, mountainHtml, mountainOf, needLibs, nightAlerts, nightAt, nightInfo, notamAt, OM_TTL, omCache, omFetch, omSeen, openForm,
+    massBalance, metnoAt, mountainHtml, mountainOf, needLibs, nightAlerts, nightAt, nightInfo, notamAt, nuitAgreee, OM_TTL, omCache, omFetch, omSeen, openForm,
     outsideHours, pad, parseAlt, perfDist, pobOf, polyRouteDist, r3, rad, readForm, recentAlerts, regFt, regimeFor, resolvePt, roundHour, routeDist,
     routeText, run, runwayFor, rwyLength, semiCircular, semiOk, showForm, slotOverlap, store, sunTimes, tafAt, tafGroups, TAXI_L, tokenOf, tripSummary,
     TYPES, tzMismatch, tzWarn, utc, vacAt, waveRisk, what, windsAloft, wxDays, zoneStatus,

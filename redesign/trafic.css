@@ -1,0 +1,3 @@
+/* Avions autour du terrain (redesign/trafic.js). */
+.f-plan { display: block; width: 100%; max-width: 420px; margin: 0 auto 12px; } .f-plan circle { fill: none; stroke: var(--aww-texte-2); stroke-opacity: .4; } .f-plan text { fill: var(--aww-texte-2); font-size: 10px; text-anchor: middle; } .f-plan .f-t { stroke: var(--aww-texte); stroke-width: 2.5; } .f-plan .f-a { fill: var(--aww-action); stroke: none; }
+.p-bt[data-k][aria-pressed="true"] { outline: 2px solid var(--aww-action); }

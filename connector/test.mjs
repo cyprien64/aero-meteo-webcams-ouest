@@ -202,4 +202,14 @@ assert.equal(big.status, 400, 'lot de plus de 10 requêtes refusé');
   await passageAlertes(env, 'https://s'); await passageAlertes(env, 'https://s'); assert.equal(push, 1, 'un seul message'); assert.match((await q('/lire', al))[1].texte, /favorable/); bon = false; await passageAlertes(env, 'https://s'); assert.equal(push, 2); assert.match((await q('/lire', al))[1].texte, /n'est plus/);
   await q('/volable/stop', al); assert.equal([...K.keys()].filter((k) => k.startsWith('w:')).length, 0); globalThis.fetch = vrai;
 }
+{   // trafic autour d'un terrain et pannes signalées
+  const { trie } = await import('./trafic.js'), { panne } = await import('./panne.js'), vrai = globalThis.fetch, ac = [{ r: 'F-TEST', t: 'DR40', alt_baro: 2500, gs: 100, track: 90, lat: 43.4, lon: -.4, seen_pos: 3 }, { alt_baro: 'ground', lat: 43.38, lon: -.42 }, { alt_baro: 35000, lat: 43.3, lon: -.6 }, { alt_baro: 900, lat: 43.3 }, { alt_baro: 900, lat: 43.3, lon: -.4, seen_pos: 90 }];
+  const v = trie({ ac }); assert.equal(v.l.length, 2); assert.equal(v.haut, 1); assert.equal(v.l[1].sol, true); assert.equal(v.l[1].alt, null); assert.throws(() => trie({}));
+  let n = 0; globalThis.fetch = async () => { n++; return Response.json({ ac }); }; const q = async (u) => { const r = await worker.fetch(new Request(`https://x/trafic${u}`), {}); return [r.status, await r.json()]; };
+  assert.equal((await q('?la=43.38&lo=-0.42'))[1].l.length, 2); await q('?la=43.38&lo=-0.42'); assert.equal(n, 1, 'une seule demande à la source en 10 s'); assert.equal((await q('?la=10&lo=0'))[0], 400); assert.equal((await q(''))[0], 400);
+  globalThis.fetch = async () => new Response('', { status: 500 }); assert.equal((await q('?la=44.38&lo=-0.42'))[0], 502, 'source en panne : dit, jamais « aucun avion »'); globalThis.fetch = vrai;
+  const M = new Map(), env = { BOITE: { idFromName: (x) => x, get: () => ({ fetch: async (u, i) => { if (!i) return Response.json({ l: [...M.values()], t: 1 }); const o = JSON.parse(i.body); if (o.quoi === 'retire') M.delete(o.a); else M.set(o.a, { a: o.a, d: o.d, t: M.size + 1 }); return Response.json({ ok: true }); } }) } };
+  const p = (o) => panne(new Request('https://x/panne', o ? { method: 'POST', body: JSON.stringify(o) } : {}), env, {}); assert.equal((await p({ m: '' })).status, 400); await p({ m: 'a <b>', f: 'x.js:1', v: '115', n: 'Mac' }); await p({ m: 'a <b>', f: 'x.js:1', v: '115', n: 'Mac' });
+  const l = (await (await p()).json()).l; assert.equal(l.length, 1); assert.equal(l[0].x, 2); assert.ok(!/[<>]/.test(l[0].m) && !('a' in l[0])); for (let i = 0; i < 50; i++) await p({ m: `panne ${i}`, f: 'y', v: '1', n: 'z' }); assert.equal(M.size, 38, 'liste bornée'); assert.equal((await panne(new Request('https://x/panne'), {}, {})).status, 503);
+}
 console.log('OK : connecteur (protocole MCP, 6 outils, /explain et relais /metar) vérifié sur les données d\'exemple.');

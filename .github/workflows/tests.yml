@@ -89,7 +89,7 @@ jobs:
 
       - name: Mode en vol, surveillance d'un vol, écrans partagés (simulés, Chrome et Safari / WebKit)
         if: matrix.skin == 'redesign'
-        run: docker run --rm --init --ipc=host -v "$PWD:/w" -w /w -e BROWSERS=chromium,webkit "mcr.microsoft.com/playwright:v$PW-noble" sh -c "node tests/envol_test.mjs _site && node tests/veille_test.mjs _site && node tests/partage_test.mjs _site && node tests/nuit_test.mjs _site && node tests/sol_test.mjs _site && node tests/beau_test.mjs _site"
+        run: docker run --rm --init --ipc=host -v "$PWD:/w" -w /w -e BROWSERS=chromium,webkit "mcr.microsoft.com/playwright:v$PW-noble" sh -c "node tests/envol_test.mjs _site && node tests/veille_test.mjs _site && node tests/partage_test.mjs _site && node tests/nuit_test.mjs _site && node tests/sol_test.mjs _site && node tests/beau_test.mjs _site && node tests/trafic_test.mjs _site"
 
   # Écrans ouverts à la demande de la refonte (répéter un vol, tutos, après le vol…), sur le même site préparé. Quatre parts en parallèle.
   ecrans:

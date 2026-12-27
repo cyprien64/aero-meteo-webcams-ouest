@@ -642,7 +642,7 @@
       <div class="row"><button class="btn primary" id="news-help">Comment ça marche ?</button></div>`);
     $('#news-help').addEventListener('click', showHelp);
   }
-  window.AWW_aideKit = { guide: GUIDE, nouveautes: () => newsHtml(NEWS.items), points: showHelp, visite: startTour, etapes: STEPS.length, donnees: loadDash };   // écran Aide du nouveau graphisme (redesign/aide.js)
+  window.AWW_aideKit = { version: NEWS.v, guide: GUIDE, nouveautes: () => newsHtml(NEWS.items), points: showHelp, visite: startTour, etapes: STEPS.length, donnees: loadDash };   // écran Aide du nouveau graphisme (redesign/aide.js)
   const firstVisit = !A.store.get('tourDone', 0);
   if (firstVisit) A.store.set('newsSeen', NEWS.v);   // un nouveau venu a la visite guidée, pas les nouveautés
   if (location.hash.startsWith('#vol=')) { /* lien partagé : on ouvre la préparation, rien d'autre */ }

@@ -6,6 +6,8 @@
 
 import { veille, passage, passageAlertes } from './veille.js';
 import { suivi } from './suivi.js';
+import { trafic } from './trafic.js';
+import { panne } from './panne.js';
 import { Boite, boite } from './boite.js';
 export { Boite };
 
@@ -296,6 +298,8 @@ export default {
     if (new URL(req.url).pathname === '/metar' && req.method === 'GET') return metarRelay(req, CORS);
     if (/^\/veille(\/|$)/.test(new URL(req.url).pathname)) return veille(req, env, CORS, SITE);
     if (/^\/boite(\/|$)/.test(new URL(req.url).pathname)) return boite(req, env, CORS);
+    if (new URL(req.url).pathname === '/trafic') return trafic(req, env, CORS);
+    if (new URL(req.url).pathname === '/panne') return panne(req, env, CORS);
     if (/^\/suivi(\/|$)/.test(new URL(req.url).pathname)) return suivi(req, env, CORS);
     if (req.method === 'GET') return new Response('Connecteur MCP Aéro Météo : à ajouter dans Claude (Réglages > Connecteurs) avec cette adresse.', { status: 405, headers: { ...CORS, Allow: 'POST', 'Content-Type': 'text/plain; charset=utf-8' } });
     if (req.method !== 'POST') return new Response(null, { status: 405, headers: CORS });

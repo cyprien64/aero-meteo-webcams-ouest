@@ -38,7 +38,9 @@
 
   // ---------- pendant le vol : ma position part toutes les minutes si je l'ai demandé, celles des autres reviennent en même temps
   function vol() {
-    const g = groupe(); if (!g || !g.position) return null; const jeton = B.sort(32); let b = null, moi = '', der = 0, occupe = false, autres = [], recu = 0, fini = false;
+    const g = groupe(); if (!g || !g.position) return null;
+    const v = store.get('groupeVol', null), jeton = v && v.code === g.code && Date.now() - v.t < 6 * 36e5 ? v.jeton : B.sort(32); store.set('groupeVol', { code: g.code, jeton, t: Date.now() });   // page rechargée en vol : même avion, pas un second
+    let b = null, moi = '', der = 0, occupe = false, autres = [], recu = 0, fini = false;
     const pret = B.ouvre(g.code, 'pos').then(async (x) => { b = x; moi = await x.moi(jeton); });
     return {
       async position(f, arr, reg) {
@@ -48,7 +50,7 @@
       },
       autres: () => autres.map((x) => position(x.o, x.age + Date.now() - recu)).filter(Boolean),
       recu: () => recu,
-      fin() { fini = true; pret.then(() => b.retire(jeton)).catch(() => {}); },
+      fin() { fini = true; store.set('groupeVol', null); pret.then(() => b.retire(jeton)).catch(() => {}); },
     };
   }
 

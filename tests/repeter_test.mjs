@@ -137,6 +137,10 @@ async function depart(name, br, o, fmt) {
     await p.evaluate(([l, a, r]) => { window.AWW.prep.verdict = () => ({ lv: l, all: a, red: r, reasons: a, n: a.length }); window.AWW_LASTTRIP.forEach((b) => { b.changes = null; b.dataAt = { ...b.dataAt, calc: Date.now() }; }); document.querySelector('.r-actions [data-a="depart"]').click(); }, [lv, all, red]);
     await attend(p, () => !!document.querySelector('#aww-depart .d-avis')); const [t, n, tout] = await p.evaluate(() => [document.querySelector('.d-avis h1').textContent, document.querySelector('.d-avis').dataset.lv, document.querySelector('.d-avis').textContent]);
     if (!re.test(t) || +n !== lv || !tout.includes(all[0] && lv === 1 ? all[0] : '')) problems.push(`[${name} ${fmt}] « Je pars », verdict ${lv} : niveau ${n}, « ${tout} »`);
+    if (lv === 2) {   // « Suis-je en forme ? » s'ouvre par-dessus, Échap ne ferme que lui
+      await p.click('#aww-depart [data-d="forme"]'); await attend(p, () => !!document.querySelector('.f-forme')); const dessus = await p.evaluate(() => !!document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest('.p-cadre')); await p.keyboard.press('Escape');
+      const [f, d] = await p.evaluate(() => [!!document.querySelector('.f-forme'), !!document.querySelector('#aww-depart')]); if (!dessus || f || !d) problems.push(`[${name} ${fmt}] « Suis-je en forme ? » : dessus ${dessus}, encore là ${f}, « Je pars » gardé ${d}`);
+    }
     await p.evaluate(() => document.querySelector('#aww-depart [data-d="fermer"]').click());
   }
   if (errs.length) problems.push(`[${name} ${fmt}] « Je pars », erreurs JS : ${[...new Set(errs)].join(' | ')}`); await ctx.close();

@@ -8,15 +8,15 @@
   window.AWW_theme = { choix: () => saved() || '', set(t) { try { if (t) localStorage.setItem('aww.theme', t); else localStorage.removeItem('aww.theme'); } catch (e) { /* stockage bloqué */ } apply(); if (t) root.dataset.theme = t; },   // '' = auto : suit l'appareil
     toggle() { const n = root.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('aww.theme', n); } catch (e) { /* stockage bloqué */ } root.dataset.theme = n; document.dispatchEvent(new Event('aww-theme')); } };
 })();
-/* Graphisme : l'ancien (legacy) par défaut, le nouveau (redesign, refonte #80) sur demande. ?skin=redesign|legacy le choisit et l'enregistre (aww.skin) ; html[data-skin] le dit au CSS. */
+/* Graphisme : le nouveau (redesign, refonte #80) par défaut, l'ancien (legacy) sur demande. ?skin=redesign|legacy le choisit et l'enregistre (aww.skin) ; html[data-skin] le dit au CSS. */
 (function () {
-  // choix : paramètre de l'adresse, sinon choix enregistré, sinon l'ancien graphisme
-  const skinOf = (search, saved) => { const m = /[?&]skin=(redesign|legacy)(?=&|$)/.exec(search || ''); return m ? m[1] : saved === 'redesign' ? 'redesign' : 'legacy'; };
+  // choix : paramètre de l'adresse, sinon choix enregistré, sinon le nouveau graphisme ; l'app Claude garde l'ancien (le nouveau n'y a pas été essayé)
+  const defaut = window.AWW_APP ? 'legacy' : 'redesign', skinOf = (search, saved, d = 'redesign') => { const m = /[?&]skin=(redesign|legacy)(?=&|$)/.exec(search || ''); return m ? m[1] : saved === 'redesign' || saved === 'legacy' ? saved : d; };
   console.assert(skinOf('?skin=redesign', null) === 'redesign' && skinOf('?p=1&skin=legacy', 'redesign') === 'legacy' && skinOf('', 'redesign') === 'redesign' && skinOf('?skin=autre', 'redesign') === 'redesign'
-    && skinOf('?skin=redesigned', null) === 'legacy' && skinOf('?xskin=redesign', null) === 'legacy' && skinOf(undefined, 'autre') === 'legacy', 'skinOf');
+    && skinOf('?skin=legacys', null) === 'redesign' && skinOf('?xskin=legacy', null) === 'redesign' && skinOf(undefined, 'autre') === 'redesign' && skinOf('', 'legacy') === 'legacy' && skinOf('', null, 'legacy') === 'legacy', 'skinOf');
   let saved = null; try { saved = localStorage.getItem('aww.skin'); } catch (e) { /* stockage bloqué */ }
-  const skin = skinOf(location.search, saved);
-  if (skin !== (saved || 'legacy')) try { localStorage.setItem('aww.skin', skin); } catch (e) { /* stockage bloqué : choix valable pour cette page */ }
+  const skin = skinOf(location.search, saved, defaut);
+  if (skin !== (saved || defaut)) try { localStorage.setItem('aww.skin', skin); } catch (e) { /* stockage bloqué : choix valable pour cette page */ }
   document.documentElement.dataset.skin = skin;
   // couleurs dessinées par le JS (calques de la carte, coupes) : variable CSS du nouveau graphisme si redesign/skin.css la définit, sinon la couleur d'origine.
   // L'ancien graphisme ne définit aucune de ces variables : il garde ses couleurs à l'identique. Valeurs relues après un changement de thème.

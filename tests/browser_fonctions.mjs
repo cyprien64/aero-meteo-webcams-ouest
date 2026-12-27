@@ -42,7 +42,7 @@ for (const name of (process.env.BROWSERS || 'chromium,webkit').split(',')) {
     });
     const page = await ctx.newPage(), errs = [], tag = mobile ? 'iPhone' : 'ordinateur';
     page.on('pageerror', (e) => errs.push(`erreur JavaScript : ${e.message}`));
-    await page.goto(`http://localhost:${PORT}/map.html`);
+    await page.goto(`http://localhost:${PORT}/map.html?skin=legacy`);
     await page.waitForFunction(() => window.AWW && window.AWW.metars.LFBP && /direct/.test(document.body.innerText), null, { timeout: 30000 }).catch(() => say(`${tag} : METAR simulés non chargés`));
     if (!hits.relay) say(`${tag} : relais METAR du Worker jamais appelé`);
     if (!mobile && hits.metno) say(`${tag} : met.no appelé alors que le relais a répondu`);

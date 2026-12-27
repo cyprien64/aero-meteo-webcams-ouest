@@ -130,7 +130,7 @@ jobs:
           PW=1.65.1   # même version pour le module npm et pour l'image, qui contient déjà les navigateurs (« playwright install --with-deps » restait parfois bloqué)
           (cd tests && npm i --silent --ignore-scripts --no-save --no-package-lock "playwright@$PW")
           python3 claude-app/build.py   # page de l'app Claude, testée avec le site (le site complet derrière le pont)
-          docker run --rm --init --ipc=host -v "$PWD:/w" -w /w "mcr.microsoft.com/playwright:v$PW-noble" node tests/browser_test.mjs _site
+          docker run --rm --init --ipc=host -v "$PWD:/w" -w /w -e SKIN=redesign "mcr.microsoft.com/playwright:v$PW-noble" node tests/browser_test.mjs _site
 
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

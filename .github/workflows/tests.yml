@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        skin: ['', redesign]   # '' : sans paramètre, comme un visiteur
+        skin: ['', redesign]   # '' : ancien graphisme (?skin=legacy)
     env:
       PW: 1.65.1   # même version pour le module npm et pour l'image
     steps:
@@ -85,7 +85,7 @@ jobs:
 
       - name: Test dans de vrais navigateurs (Chrome, Safari / WebKit)
         # LIVE_PARTIAL : data/live du dépôt, sans status.json ni vigilance.json (pas de collecte)
-        run: docker run --rm --init --ipc=host -v "$PWD:/w" -w /w -e LIVE_PARTIAL=1 -e "SKIN=${{ matrix.skin }}" "mcr.microsoft.com/playwright:v$PW-noble" node tests/browser_test.mjs _site
+        run: docker run --rm --init --ipc=host -v "$PWD:/w" -w /w -e LIVE_PARTIAL=1 -e "SKIN=${{ matrix.skin || 'legacy' }}" "mcr.microsoft.com/playwright:v$PW-noble" node tests/browser_test.mjs _site
 
       - name: Mode en vol, surveillance d'un vol, écrans partagés (simulés, Chrome et Safari / WebKit)
         if: matrix.skin == 'redesign'
@@ -123,7 +123,7 @@ jobs:
         run: docker run --rm --init --ipc=host -v "$PWD:/w" -w /w -e BROWSERS=chromium "mcr.microsoft.com/playwright:v$PW-noble" sh -c "$CMD"
 
   # Refonte (#80) : l'ancien graphisme doit rester identique, image par image. Référence = dernier commit de main contenu dans la branche testée.
-  # Séries comparées : la branche sans paramètre, avec ?skin=legacy, et le retour depuis le nouveau graphisme enregistré (retour…?skin=legacy).
+  # Séries comparées : la branche avec ?skin=legacy, et le retour depuis le nouveau graphisme enregistré (retour…?skin=legacy).
   legacy-captures:
     if: github.base_ref == 'redesign' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -153,7 +153,7 @@ jobs:
         env:
           CHROMIUM_ARGS: ${{ inputs.chromium_args }}
         # main2 : le site de main photographié une 2e fois ; s'il diffère de ref, c'est le rendu qui est instable, pas le graphisme
-        run: node tests/legacy_captures.mjs captures ref=../ref/_site main2=../ref/_site branche=_site 'legacy=_site?skin=legacy' 'retour=_site?skin=legacy'
+        run: node tests/legacy_captures.mjs captures 'ref=../ref/_site?skin=legacy' 'main2=../ref/_site?skin=legacy' 'legacy=_site?skin=legacy' 'retour=_site?skin=legacy'
 
       - name: Captures (pour regarder un écart)
         if: always()

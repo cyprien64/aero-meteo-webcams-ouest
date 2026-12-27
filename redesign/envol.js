@@ -15,12 +15,13 @@
 
   // ---------- affichage de nuit : tout en rouge (envol.css, body.aww-rouge), thème sombre dessous pour le fond de carte ; le thème enregistré ne change pas
   const racine = document.documentElement, rouge = () => document.body.classList.contains('aww-rouge');
-  let barre = '', attente = false;   // barre : couleur de la barre du navigateur avant le rouge ; attente : la fenêtre d'après le vol arrive
+  let barre = '', attente = false, voile = null;   // voile : noir à 70 % entre le fond de carte et les tracés ; barre : couleur de la barre du navigateur avant le rouge ; attente : la fenêtre d'après le vol arrive
   const theme = (t) => { if (racine.dataset.theme !== t) { racine.dataset.theme = t; document.dispatchEvent(new Event('aww-theme')); } };
   function rougit(on) {
     if (on === rouge()) return;
     const m = document.querySelector('meta[name="theme-color"]'); if (m) { if (on) barre = m.content; m.content = on ? '#000000' : barre; }
     document.body.classList.toggle('aww-rouge', on);
+    if (on) { if (!map.getPane('voile')) { const z = map.createPane('voile').style; z.zIndex = 397; z.pointerEvents = 'none'; } voile = A.L.rectangle([[-85, -180], [85, 180]], { pane: 'voile', renderer: A.L.svg({ pane: 'voile', padding: 1 }), stroke: false, fillColor: '#000', fillOpacity: .7, interactive: false }).addTo(map); } else if (voile) { map.removeLayer(voile); voile = null; }
     theme(on ? 'dark' : window.AWW_theme.choix() || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
   }
   document.addEventListener('aww-theme', () => { if (rouge()) theme('dark'); });   // l'appareil passe en clair ou en sombre pendant le vol

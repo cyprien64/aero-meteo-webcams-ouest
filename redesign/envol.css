@@ -82,10 +82,8 @@ body.aww-rouge :is(#envol, .p-cadre) { --aww-fond: #000; --aww-ciel: none; --aww
   --aww-action: #1E0000; --aww-action-barre: #F01800; --aww-action-texte: #F01800; --aww-bleu: #F01800; --aww-turquoise: #F01800; --aww-attention: #F01800; --aww-attention-texte: #000; --aww-stop: #F01800;
   --aww-ok-fond: #1E0000; --aww-ok-texte: #F01800; --aww-verifier-fond: #000; --aww-verifier-texte: #F01800; --aww-panne-fond: #000; --aww-panne-texte: #F01800;
   color-scheme: dark; accent-color: #C01400; caret-color: #F01800; scrollbar-color: #6A0A00 #000; }
-/* carte, et tout ce qui n'a pas ces couleurs (confirmations, photos) : une seule teinte, du noir au rouge. Un filtre par calque, plus sombre pour le fond : une opacité sous un filtre n'est pas toujours appliquée par WebKit */
-body.aww-rouge { --f-suite: sepia(1) saturate(4) hue-rotate(-45deg) saturate(3); }
-body.aww-rouge > :is(dialog, [role="alert"]), body.aww-rouge .p-cadre img, body.aww-rouge .leaflet-map-pane > .leaflet-pane, body.aww-rouge .leaflet-control-container > div { filter: grayscale(1) brightness(.24) var(--f-suite); }
-body.aww-rouge .leaflet-map-pane > :is(.leaflet-tile-pane, .leaflet-base-pane, .leaflet-radar-pane) { filter: grayscale(1) brightness(.07) var(--f-suite); }
+/* carte, et tout ce qui n'a pas ces couleurs (confirmations, photos) : une seule teinte, du noir au rouge. Le fond de carte est assombri par un voile dessiné (envol.js) : le WebKit des tests ignore l'opacité et les filtres posés sur les calques de Leaflet */
+body.aww-rouge > :is(#map, dialog, [role="alert"]), body.aww-rouge .p-cadre :is(.leaflet-container, img) { filter: grayscale(1) brightness(.24) sepia(1) saturate(4) hue-rotate(-45deg) saturate(3); }
 body.aww-rouge .leaflet-container { background: #000 !important; --aww-texte: #fff; --aww-fond: #000; }
 body.aww-rouge .v-avion path { fill: #fff; stroke: #000; } body.aww-rouge .v-avion .v-fant path { fill: #000; stroke: #fff; }
 body.aww-rouge :is(#envol, .p-cadre) { background: #000; } body.aww-rouge #envol { background: none; } body.aww-rouge #envol.v-accueil { background: #000; }

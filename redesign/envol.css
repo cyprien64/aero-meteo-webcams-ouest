@@ -76,6 +76,16 @@ html[data-skin="redesign"] body.aww-envol .leaflet-control-zoom a { width: 56px;
 
 .v-prop { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; font-weight: 650; } #envol .v-prop button { min-width: 64px; }
 
+/* avions du groupe : âge toujours écrit ; position ancienne : dessin estompé, cadre en tirets et le mot */
+.v-autre svg { width: 32px; height: 32px; } .v-autre :is(path, circle) { fill: var(--aww-texte); stroke: var(--aww-panneau); stroke-width: 2.4; }
+.v-autre span { position: absolute; left: 50%; top: 34px; transform: translateX(-50%); padding: 4px 9px; border: 2px solid transparent; border-radius: 11px; background: var(--aww-panneau); color: var(--aww-texte); font: 500 13px/1.3 var(--aww-ff); text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; } .v-autre b { display: block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.v-haut span { top: auto; bottom: 34px; }
+.v-vieux svg { opacity: .5; } .v-vieux span { border: 2px dashed var(--aww-ligne-forte); }
+#envol .v-retard { position: absolute; left: calc(12px + var(--v-cote, 0px)); bottom: calc(var(--v-bas, 0px) + 12px); max-width: calc(100% - 92px - var(--v-cote, 0px)); box-sizing: border-box; padding: 6px 12px; border-radius: 14px; background: var(--aww-panneau); font-size: 14px; font-weight: 650; pointer-events: none; }
+#envol.v-plusieurs .v-centre { bottom: calc(var(--v-bas, 0px) + 60px); }
+/* au-dessus des crédits de la carte */
+@media (min-width: 701px) { #envol .v-retard { bottom: 64px; } #envol.v-plusieurs .v-centre { bottom: 112px; } }
+
 /* affichage de nuit : noir et rouge seulement (envol.js, body.aww-rouge). Textes 4,5:1 au moins, traits 3:1. Orange et rouge ne se distinguent plus : chaque alerte a son mot, son symbole et son épaisseur. */
 html[data-skin] body.aww-rouge { background: #000 !important; }
 body.aww-rouge :is(#envol, .p-cadre) { --aww-fond: #000; --aww-ciel: none; --aww-panneau: #000; --aww-panneau-2: #1E0000; --aww-verre: #000; --aww-texte: #F01800; --aww-texte-2: #F01800; --aww-ligne: #6A0A00; --aww-ligne-forte: #C01400;
@@ -84,11 +94,11 @@ body.aww-rouge :is(#envol, .p-cadre) { --aww-fond: #000; --aww-ciel: none; --aww
   color-scheme: dark; accent-color: #C01400; caret-color: #F01800; scrollbar-color: #6A0A00 #000; }
 /* carte, et tout ce qui n'a pas ces couleurs (confirmations, photos) : une seule teinte, du noir au rouge */
 body.aww-rouge > :is(#map, dialog, [role="alert"]), body.aww-rouge .p-cadre :is(.leaflet-container, img) { filter: grayscale(1) brightness(.24) sepia(1) saturate(4) hue-rotate(-45deg) saturate(3); }
-body.aww-rouge .leaflet-container { background: #000 !important; --aww-texte: #fff; --aww-fond: #000; }
+body.aww-rouge .leaflet-container { background: #000 !important; --aww-texte: #fff; --aww-fond: #000; --aww-panneau: #000; }
 body.aww-rouge .leaflet-container :is(.leaflet-tile-pane, .leaflet-base-pane, .leaflet-radar-pane) { opacity: .3 !important; }
 body.aww-rouge .v-avion path { fill: #fff; stroke: #000; } body.aww-rouge .v-avion .v-fant path { fill: #000; stroke: #fff; }
 body.aww-rouge :is(#envol, .p-cadre) { background: #000; } body.aww-rouge #envol { background: none; } body.aww-rouge #envol.v-accueil { background: #000; }
-body.aww-rouge .v-bas { border-top: 2px solid #6A0A00; }
+body.aww-rouge #envol .v-retard { border: 1px solid #C01400; } body.aww-rouge .v-bas { border-top: 2px solid #6A0A00; }
 body.aww-rouge :is(#envol, .p-cadre) :is(.v-fort, .p-fort, .i-pri, [aria-expanded="true"], [aria-pressed="true"]:not([data-a="son"])) { box-shadow: inset 0 0 0 3px #F01800; }
 body.aww-rouge :is(#envol, .p-cadre) :is(button, input, select, textarea, summary, a):focus-visible { outline-color: #F01800 !important; }
 body.aww-rouge .p-cadre :is(.p-tete h2, .p-mot, .p-corps p) { color: #F01800; } body.aww-rouge .p-cadre :is(.p-carte, .p-choix, .al-carte, .al-form, .ap-stat, .ap-card, .p-fermer) { border: 1px solid #6A0A00; }

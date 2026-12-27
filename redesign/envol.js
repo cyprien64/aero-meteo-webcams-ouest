@@ -7,6 +7,7 @@
   let S = { ...VIDE }, PV = null, C = null, R = [], legs = [], E = null, manque = '', box = null, veille = null, gps = null, minuteur = 0, ref = null, hist = [], suivi = true, feuille = '', litres = 0, garde = 0, gardeT = 0, relance = 0, refus = false, flou = 0, ctx = null;
   let avion = null, trace = null, ligne = null, contour = null, vue = null;
   let sim = null, TR = [], suiv = null;   // sim : vol à blanc (redesign/blanc.js), ses positions et son heure remplacent celles de l'appareil, rien n'est gardé ; TR : trace du vol ; suiv : suivi par un proche
+  let grp = null, ageTxt = null, avions = null, avionsK = '';   // grp : partage de position avec « Mon groupe » (redesign/groupe.js), s'il est coché ; avions : ceux des autres, sur la carte
   const H = () => (sim ? sim.now() : Date.now());
   const $ = (s) => box.querySelector(s), fini = Number.isFinite, mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
   const sauve = (fort) => { if (sim) return; const n = H(); if (!fort && n - garde < 5000) return; garde = n; S.t = n; A.store.set('envol', S); if (fort || n - gardeT > 3e4) { gardeT = n; A.store.set('envolTrace', TR); } };
@@ -71,7 +72,7 @@
       const b = C.branche(legs, p, f.trk, f.gs, S.k, S.et ?? 0), et = b.lg.et; f.k = S.k = b.k;
       if (f.gs > 40 && !S.t0[et]) { S.t0[et] = t; if (et && S.jauge && S.jauge.t < S.pose && S.pose > (S.t0[et - 1] || 0) && t - S.jauge.t > 12e5) S.jauge = null; }   // décollage ; nouvelle étape après un arrêt : les jauges lues avant sont à relire
     } else if (f.gs > 40 && !S.t0[0]) S.t0[0] = t;
-    trace.addLatLng(p); note(t, p, alt, f.gs); if (suiv) suiv.position({ t, p, alt, gs: f.gs, trk: f.trk }, legs.length ? C.reste(legs, S.k ?? 0, p, f.gs).minA : null, legs.length ? R[legs[S.k ?? 0].et].arr : ''); affiche(); sauve();
+    trace.addLatLng(p); note(t, p, alt, f.gs); if (suiv) suiv.position({ t, p, alt, gs: f.gs, trk: f.trk }, legs.length ? C.reste(legs, S.k ?? 0, p, f.gs).minA : null, legs.length ? R[legs[S.k ?? 0].et].arr : ''); if (grp) grp.position({ p, alt, gs: f.gs, trk: f.trk }, legs.length ? R[legs[S.k ?? 0].et].arr : '', ''); affiche(); sauve();
   }
 
   // trace gardée pour « Après le vol » : un point toutes les 5 s, 5 h de vol au plus ; au-delà, un point sur deux est retiré
@@ -107,10 +108,19 @@
     manque = !s && !z ? 'Espaces et zones non chargés : aucune alerte' : !s ? 'Espaces non chargés : alertes pour les zones seulement' : !z ? 'Zones P, R, D non chargées : alertes pour les espaces seulement' : '';
   }
 
+  // ---------- avions du groupe : une position d'il y a une à plusieurs minutes, pour savoir où sont les autres. Jamais de distance, de cap ni d'alerte : ce n'est pas un anticollision. Les noms viennent d'autres appareils : toujours échappés
+  function groupe() {
+    const L = grp ? grp.autres() : [], Z = map.getSize(), bord = L.map((x) => { const c = map.latLngToContainerPoint(x.p); return { haut: c.y > Z.y - 150 && c.y > 110, dx: c.x < 0 || c.x > Z.x ? 0 : Math.round(Math.max(100, Math.min(Z.x - 100, c.x)) - c.x) }; });   // près d'un bord, l'étiquette se décale : l'âge reste lisible
+    const H0 = L.map((x, i) => `${fini(x.trk) ? `<svg viewBox="-17 -17 34 34" aria-hidden="true" style="transform:rotate(${x.trk}deg)"><path d="M0-15 L4-3 L14 3 L14 6 L3 3 L2 11 L6 14 L6 16 L0 14 L-6 16 L-6 14 L-2 11 L-3 3 L-14 6 L-14 3 L-4-3Z"/></svg>` : '<svg viewBox="-17 -17 34 34" aria-hidden="true"><circle r="8"/></svg>'}<span${bord[i].dx ? ` style="margin-left:${bord[i].dx}px"` : ''}><b>${esc(x.nom)}${x.reg ? ` ${esc(x.reg)}` : ''}</b>${x.alt == null ? 'altitude inconnue' : `${Math.round(x.alt / 10) * 10} ft`}<br>${x.vieux ? 'ancienne, ' : ''}${esc(ageTxt(x.age))}</span>`), k = JSON.stringify(L.map((x, i) => [x.p, H0[i], bord[i].haut]));
+    if (k === avionsK) return; avionsK = k; $('.v-retard').hidden = !L.length; box.classList.toggle('v-plusieurs', !!L.length);
+    if (!avions) avions = A.L.layerGroup().addTo(map); avions.clearLayers();
+    L.forEach((x, i) => A.L.marker(x.p, { interactive: false, keyboard: false, zIndexOffset: 3000, icon: A.L.divIcon({ className: `v-autre${x.vieux ? ' v-vieux' : ''}${bord[i].haut ? ' v-haut' : ''}`, iconSize: [32, 32], iconAnchor: [16, 16], html: H0[i] }) }).addTo(avions));
+  }
+
   // ---------- écran
   const val = (t, v, u, s, c = '') => `<div class="v-val${c}"><small>${t}</small><b>${v}${u ? `<i>${u}</i>` : ''}</b><span>${s}</span></div>`;
   function affiche() {
-    if (!S.on || !box) return;
+    if (!S.on || !box) return; groupe();
     const now = H(), q = vue = situation(now), G = $('.v-gps'), g = (cl, h) => { G.hidden = !h; G.dataset.lv = cl; if (h && G.innerHTML !== h) G.innerHTML = h; };
     if ((!q || q.perdu) && now - relance > 30000 && !refus) ecoute();   // Safari n'envoie parfois plus rien : on redemande la position
     if (refus) g('2', '<b>Position refusée</b> Autorise la position pour ce site dans les réglages, puis recharge la page.');
@@ -225,7 +235,7 @@
     if (!reprise) { S = { ...VIDE, t0: {}, vu: {}, on: true, route, ciel: S.ciel }; TR = []; ref = null; hist = []; debloque().then(() => { sonTxt(); bip([880]); }); }
     R = S.route || []; legs = R.flatMap((b) => b.legs); suivi = true; feuille = '';
     box.className = legs.length ? '' : 'v-libre';
-    box.innerHTML = `<button type="button" class="v-alerte" data-a="vu" role="alert" hidden></button><button type="button" class="v-centre" data-a="centre" hidden>Recentrer</button>
+    box.innerHTML = `<button type="button" class="v-alerte" data-a="vu" role="alert" hidden></button><button type="button" class="v-centre" data-a="centre" hidden>Recentrer</button><p class="v-retard" hidden>Position en retard, pas un anticollision</p>
       <section class="v-bas" aria-label="Mode en vol"><div class="v-gps" role="status" hidden></div><div class="v-prop" role="status" hidden></div><div class="v-titre"></div><div class="v-vals"></div><div class="v-esp"></div><div class="v-feuille" hidden></div>
       <div class="v-barre"><button type="button" data-a="terrains">${svg('terrains')}<span>Terrains</span></button>${legs.length ? `<button type="button" data-a="essence">${svg('essence')}<span>Jauges</span></button>` : ''}<button type="button" data-a="son"></button><button type="button" data-a="nuit">${svg('nuit')}<span>Nuit</span></button><button type="button" data-a="quitter">${svg('quitter')}<span>Quitter</span></button></div>
       <p class="v-note">Aide de secours : ne remplace ni la carte, ni l'estime, ni les instruments, ni la radio.</p></section>`;
@@ -235,13 +245,14 @@
     traits(); map.on('dragstart', glisse); document.addEventListener('visibilitychange', reveil); window.addEventListener('pagehide', reveil0);
     allume(); ecoute(); chargeEspaces().then(affiche); affiche(); sauve(true); minuteur = setInterval(affiche, 1000);
     if (!sim) K.ouvre('suivi', { discret: true }).then((x) => { suiv = x || null; }).catch(() => {});
+    const ici = box; if (!sim) K.ouvre('groupe', { discret: true, donne: true }).then((g) => { if (g && box === ici && S.on) { ageTxt = g.age; grp = g.vol(); } }).catch(() => {});
   }
   const reveil0 = () => sauve(true);
   function ferme() {
     const vol = !sim && S.on && Object.keys(S.t0).length ? { route: R, trace: TR, jauges: S.jauge } : null, fini0 = sim, etat0 = { jauge: S.jauge, alertes: S.nAl || 0 };
     if (S.on) {
-      if (!sim) navigator.geolocation.clearWatch(gps); gps = null; if (suiv) suiv.fin(); suiv = null; clearInterval(minuteur); if (veille) veille.release().catch(() => {}); veille = null;
-      [avion, trace, ligne, contour].forEach((x) => x && map.removeLayer(x)); avion = trace = ligne = contour = null;
+      if (!sim) navigator.geolocation.clearWatch(gps); gps = null; if (suiv) suiv.fin(); suiv = null; if (grp) grp.fin(); grp = null; clearInterval(minuteur); if (veille) veille.release().catch(() => {}); veille = null;
+      [avion, trace, ligne, contour, avions].forEach((x) => x && map.removeLayer(x)); avion = trace = ligne = contour = avions = null; avionsK = '';
       map.off('dragstart', glisse); document.removeEventListener('visibilitychange', reveil); window.removeEventListener('pagehide', reveil0); if (taille) taille.disconnect();
       if (ctx) ctx.suspend().catch(() => {});
       S = { ...VIDE }; TR = []; sauve(true);

@@ -1,8 +1,9 @@
 // Vol simulé du mode en vol (redesign/envol.js) : position GPS fabriquée, horloge avancée à la main, aucune requête extérieure (Open-Meteo répond 429).
-// Prouve : alerte d'espace (une sonnerie), perte puis retour du GPS, carburant lu aux jauges, reprise après rechargement, sortie protégée, bouton du résultat d'une vraie préparation, affichage de nuit rouge (aucun pixel clair ou d'une autre couleur, contrastes).
-// Usage : node tests/envol_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=vol,retour,libre,nuit,resultat,horsLigne ; SHOT=<préfixe> pour garder des captures.
+// Prouve : alerte d'espace (une sonnerie), perte puis retour du GPS, carburant lu aux jauges, reprise après rechargement, sortie protégée, bouton du résultat d'une vraie préparation, affichage de nuit rouge (aucun pixel clair ou d'une autre couleur, contrastes), avions du groupe (boîte simulée : rien ne part sans accord ni en vol à blanc).
+// Usage : node tests/envol_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=vol,retour,libre,nuit,groupe,resultat,horsLigne ; SHOT=<préfixe> pour garder des captures.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { extname, join, normalize } from 'node:path';
 const ROOT = process.argv[2] || '.', PORT = +(process.argv[3] || 8794), SHOT = process.env.SHOT;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -168,6 +169,39 @@ async function nuit(name, br) {   // vol de nuit, appareil en clair, fond de car
   console.log(`[${name}] contrastes les plus faibles en rouge : ${mesures.join(' ; ')}`); errs.forEach((x) => problems.push(`[${name}] nuit : ${x}`)); await m.context().close(); await ctx.close();
 }
 
+async function groupe(name, br) {   // vol à plusieurs : deux avions du groupe, un récent et un ancien ; service de partage simulé (le vrai est vérifié dans partage_test.mjs)
+  const dit = (ok, m) => { if (!ok) problems.push(`[${name}] groupe : ${m}`); }, h22 = (t) => createHash('sha256').update(t).digest('base64url').slice(0, 22), code = 'g'.repeat(22);
+  for (const accord of [true, false]) {
+    const { ctx, p, errs } = await page0(br, { viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'light' }, new Date(ROUTE[0].t)), M = new Map(), envois = [], retraits = [];
+    await ctx.route(/workers\.dev\/boite/, (r) => { const q = r.request(), u = q.url(), o = q.method() === 'POST' ? JSON.parse(q.postData()) : null, id = o ? h22(`boite:${o.secret}`) : u.split('/').pop(), a = o && h22(`auteur:${o.jeton}`), H = { 'Access-Control-Allow-Origin': '*' };
+      if (o && /retire$/.test(u)) { retraits.push(a); M.delete(id + a); } else if (o) { envois.push(a); M.set(id + a, { id, a, d: o.d, t: Date.now() }); }
+      return r.fulfill({ status: 200, headers: H, json: o ? { ok: true, t: Date.now() } : { t: Date.now(), l: [...M.values()].filter((x) => x.id === id).map(({ a, d, t }) => ({ a, d, t })) } }); });
+    await p.addInitScript(([r, g]) => { localStorage.setItem('aww.envolRoute', r); localStorage.setItem('aww.groupe', g); if (navigator.serviceWorker) navigator.serviceWorker.register = () => new Promise(() => {}); }, [JSON.stringify(ROUTE), JSON.stringify({ code, nom: 'Zoé', position: accord })]);
+    await p.goto(`http://localhost:${PORT}/map.html?skin=redesign`); await attend(p, () => !!document.querySelector('#aww-envol-btn') && !!(window.AWW && window.AWW_kit.envol));
+    // deux autres pilotes : Max à l'instant, avec un nom piégé ; Léa il y a 5 min, sans altitude ni route
+    await p.evaluate(async ([c, a, b]) => { await window.AWW_kit.ouvre('groupe', { discret: true, donne: true }); const B = await window.AWW_boite.ouvre(c, 'pos'); await B.ecris({ nom: 'Max <img src=x>', reg: 'F-AMI', p: a, alt: 2512, gs: 100, trk: 45, arr: 'LFBZ' }, { jeton: 'max', vie: 1800 }); await B.ecris({ nom: 'Léa', p: b }, { jeton: 'lea', vie: 1800 }); }, [code, [P(-8)[0] + .1, P(-8)[1]], [P(-8)[0] - .06, P(-8)[1]]]);
+    [...M.values()].find((x) => x.a === h22('auteur:lea')).t -= 5 * 6e4; envois.length = 0;
+    await p.click('#aww-envol-btn'); await attend(p, () => !!document.querySelector('#envol [data-a="route"]')); await p.click('#envol [data-a="route"]'); await p.waitForTimeout(500);
+    let nm = -11.5; const F = async (s = 5) => { nm += s / 30; await p.evaluate(([x, y]) => window.__fix(x, y, 90, 120, 2500), P(nm)); await p.clock.runFor(s * 1000); }, vus = () => p.evaluate(() => ({ n: [...document.querySelectorAll('.v-autre')].map((e) => ({ t: e.innerText.replace(/\s+/g, ' ').trim(), vieux: e.classList.contains('v-vieux'), op: +getComputedStyle(e.querySelector('svg')).opacity, trait: getComputedStyle(e.querySelector('span')).borderTopStyle })), img: !!document.querySelector('.v-autre img'), retard: (() => { const e = document.querySelector('.v-retard'); return e && e.getClientRects().length ? e.innerText : ''; })() }));
+    await F();
+    if (!accord) { for (let i = 0; i < 15; i++) await F(); await p.waitForTimeout(500); const v = await vus(); dit(!envois.length && !v.n.length && !v.retard, `sans accord : ${envois.length} envoi(s), ${JSON.stringify(v)}`); await p.click('#envol [data-a="quitter"]'); await p.click('#envol [data-a="sortir"]'); dit(!retraits.length, 'retrait sans envoi'); errs.forEach((e) => problems.push(`[${name}] groupe : ${e}`)); await ctx.close(); continue; }
+    await attend(p, () => document.querySelectorAll('.v-autre').length === 2); await F(); let v = await vus(); const max = v.n.find((x) => /^Max/.test(x.t)), lea = v.n.find((x) => /^Léa/.test(x.t));
+    dit(v.n.length === 2 && max && max.t === "Max <img src=x> F-AMI 2510 ft à l'instant" && !max.vieux && max.op === 1 && !v.img, `avion récent : ${JSON.stringify(v)}`); dit(lea && lea.t === 'Léa altitude inconnue ancienne, il y a 5 min' && lea.vieux && lea.op < 1 && lea.trait === 'dashed', `avion ancien : ${JSON.stringify(lea)}`);
+    dit(v.retard === 'Position en retard, pas un anticollision' && !v.n.some((x) => /NM|°|km/.test(x.t)), `texte fixe absent, ou distance : ${JSON.stringify(v)}`); dit(envois.length === 1, `${envois.length} envoi(s) au départ, 1 attendu`);
+    const place = () => p.evaluate(() => { const r = (s) => { const e = document.querySelector(s); return e && e.getClientRects().length ? e.getBoundingClientRect() : null; }, a = r('.v-retard'); return ['.v-bas', '.v-centre', '.leaflet-control-zoom', '.leaflet-control-attribution', '.v-vieux span'].filter((s) => { const b = r(s); return b && b.width && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1; }); });
+    await p.evaluate(() => { document.querySelector('.v-centre').hidden = false; }); for (const [w, h] of [[390, 844], [1024, 1366], [1440, 900]]) { await p.setViewportSize({ width: w, height: h }); await p.clock.runFor(1000); await p.waitForTimeout(300); dit(await p.evaluate(() => { const m = document.querySelector('#map').getBoundingClientRect(); return [...document.querySelectorAll('.v-autre span')].every((e) => { const b = e.getBoundingClientRect(); return b.left >= m.left - 1 && b.right <= m.right + 1 && b.top >= m.top && b.bottom <= m.bottom; }); }), `étiquette coupée à ${w} px`); dit(!(await place()).length, `texte fixe sur ${await place()} à ${w} px`); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-groupe-${w}.png` }); } await p.setViewportSize({ width: 390, height: 844 }); await p.evaluate(() => { document.querySelector('.v-centre').hidden = true; });
+    await p.click('#envol [data-a="nuit"]'); await p.waitForTimeout(300); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-groupe-rouge.png` }); await p.click('#envol [data-a="nuit"]');
+    for (let i = 0; i < 24; i++) await F(); await p.waitForTimeout(300); dit(envois.length >= 2 && envois.length <= 3 && new Set(envois).size === 1, `${envois.length} envois en 2 min, un par minute attendu`); dit((await vus()).n.length === 2, 'mon propre avion montré comme un autre');
+    // rechargement en vol : ce n'est pas la fin, rien n'est retiré ; vraie fin : retiré partout
+    await p.reload(); await attend(p, () => !!document.querySelector('#envol .v-vals')); await p.waitForTimeout(500); await F(); dit(await attend(p, () => [...document.querySelectorAll('.v-autre')].some((e) => /Max/.test(e.textContent)), 15000), 'avions perdus après un rechargement'); dit(!retraits.length, 'position retirée avant la fin du vol');
+    const moi = envois[envois.length - 1]; await p.click('#envol [data-a="quitter"]'); await p.click('#envol [data-a="sortir"]'); await p.waitForTimeout(400); dit(retraits.length === 1 && retraits[0] === moi, `retrait à la fin : ${retraits.length}`); dit(await p.evaluate(() => !document.querySelector('.v-autre, .v-retard')), 'avions du groupe restés sur la carte');
+    // vol à blanc : ni envoi, ni avion du groupe
+    const n = envois.length; await p.evaluate(async ([r, a]) => { let f; const s = { now: () => Date.now(), ecoute: (g) => { f = g; }, fin() {} }; window.__blanc = await window.AWW_envolBlanc(r, s); window.__pos = () => f({ coords: { latitude: a[0], longitude: a[1], heading: 90, speed: 60, altitude: 700, accuracy: 5 } }); window.__pos(); }, [ROUTE, P(0)]);
+    await p.waitForTimeout(400); for (let i = 0; i < 4; i++) { await p.clock.runFor(30000); await p.evaluate(() => window.__pos()); } await p.waitForTimeout(300); v = await vus(); dit(/kt/.test((await lit(p)).vals) && envois.length === n && !v.n.length && !v.retard, `vol à blanc : ${envois.length - n} envoi(s), ${JSON.stringify(v)}`); await p.evaluate(() => window.__blanc.ferme()); dit(retraits.length === 1, 'retrait pendant un vol à blanc');
+    errs.forEach((e) => problems.push(`[${name}] groupe : ${e}`)); await ctx.close();
+  }
+}
+
 async function resultat(name, br) {   // vraie préparation Pau → Biarritz (météo coupée) : bouton du résultat, route gardée, iPad en clair
   const dit = (ok, m) => { if (!ok) problems.push(`[${name}] résultat : ${m}`); }, { ctx, p, errs } = await page0(br, { viewport: { width: 1180, height: 820 }, colorScheme: 'light' }, new Date());
   await p.goto(`http://localhost:${PORT}/map.html?skin=redesign&p=1#vol=${b64(JSON.stringify({ dep: 'LFBP', arr: 'LFBZ', ft: 2500, m1: 75, m2: 70, m3: 0, fuel: 80, time: new Date(Date.now() + 36e5).toISOString() }))}`);
@@ -201,9 +235,9 @@ async function horsLigne(name, br0) {   // sans réseau : service worker install
 
 for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
   const br = await pw[name].launch(process.env.CHROMIUM_PATH && name === 'chromium' ? { executablePath: process.env.CHROMIUM_PATH } : {});
-  await Promise.all([vol, retour, libre, nuit, resultat, horsLigne].filter((f) => !process.env.SEUL || process.env.SEUL.split(",").includes(f.name)).map((f) => f(name, br).catch((e) => problems.push(`[${name}] ${f.name} : ${e.message.split('\n')[0]} ${[...new Set(e.message.split('\n').filter((l) => /intercepts|not (visible|stable|enabled)|waiting for/.test(l)).map((l) => l.trim().slice(0, 200)))].slice(-3).join(' ')} ${(e.stack.match(/envol_test.mjs:\d+/) || [''])[0]}`))));
+  await Promise.all([vol, retour, libre, nuit, groupe, resultat, horsLigne].filter((f) => !process.env.SEUL || process.env.SEUL.split(",").includes(f.name)).map((f) => f(name, br).catch((e) => problems.push(`[${name}] ${f.name} : ${e.message.split('\n')[0]} ${[...new Set(e.message.split('\n').filter((l) => /intercepts|not (visible|stable|enabled)|waiting for/.test(l)).map((l) => l.trim().slice(0, 200)))].slice(-3).join(' ')} ${(e.stack.match(/envol_test.mjs:\d+/) || [''])[0]}`))));
   await br.close();
 }
 server.close();
 if (problems.length) { console.log(`${problems.length} problème(s) :\n - ${problems.join('\n - ')}\nÉCHEC.`); process.exit(1); }
-console.log('OK : alerte d\'espace, perte et retour du GPS, jauges, reprise, sortie, résultat et affichage de nuit vérifiés (position simulée).');
+console.log('OK : alerte d\'espace, perte et retour du GPS, jauges, reprise, sortie, résultat, affichage de nuit et avions du groupe vérifiés (position simulée).');

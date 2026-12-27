@@ -92,10 +92,11 @@ body.aww-rouge :is(#envol, .p-cadre) { --aww-fond: #000; --aww-ciel: none; --aww
   --aww-action: #1E0000; --aww-action-barre: #F01800; --aww-action-texte: #F01800; --aww-bleu: #F01800; --aww-turquoise: #F01800; --aww-attention: #F01800; --aww-attention-texte: #000; --aww-stop: #F01800;
   --aww-ok-fond: #1E0000; --aww-ok-texte: #F01800; --aww-verifier-fond: #000; --aww-verifier-texte: #F01800; --aww-panne-fond: #000; --aww-panne-texte: #F01800;
   color-scheme: dark; accent-color: #C01400; caret-color: #F01800; scrollbar-color: #6A0A00 #000; }
-/* carte, et tout ce qui n'a pas ces couleurs (confirmations, photos) : une seule teinte, du noir au rouge */
-body.aww-rouge > :is(#map, dialog, [role="alert"]), body.aww-rouge .p-cadre :is(.leaflet-container, img) { filter: grayscale(1) brightness(.24) sepia(1) saturate(4) hue-rotate(-45deg) saturate(3); }
+/* carte, et tout ce qui n'a pas ces couleurs (confirmations, photos) : une seule teinte, du noir au rouge. Un filtre par calque, plus sombre pour le fond : une opacité sous un filtre n'est pas toujours appliquée par WebKit */
+body.aww-rouge { --f-suite: sepia(1) saturate(4) hue-rotate(-45deg) saturate(3); }
+body.aww-rouge > :is(dialog, [role="alert"]), body.aww-rouge .p-cadre img, body.aww-rouge .leaflet-map-pane > .leaflet-pane, body.aww-rouge .leaflet-control-container > div { filter: grayscale(1) brightness(.24) var(--f-suite); }
+body.aww-rouge .leaflet-map-pane > :is(.leaflet-tile-pane, .leaflet-base-pane, .leaflet-radar-pane) { filter: grayscale(1) brightness(.07) var(--f-suite); }
 body.aww-rouge .leaflet-container { background: #000 !important; --aww-texte: #fff; --aww-fond: #000; --aww-panneau: #000; }
-body.aww-rouge .leaflet-container :is(.leaflet-tile-pane, .leaflet-base-pane, .leaflet-radar-pane) { opacity: .3 !important; }
 body.aww-rouge .v-avion path { fill: #fff; stroke: #000; } body.aww-rouge .v-avion .v-fant path { fill: #000; stroke: #fff; }
 body.aww-rouge :is(#envol, .p-cadre) { background: #000; } body.aww-rouge #envol { background: none; } body.aww-rouge #envol.v-accueil { background: #000; }
 body.aww-rouge #envol .v-retard { border: 1px solid #C01400; } body.aww-rouge .v-bas { border-top: 2px solid #6A0A00; }
@@ -106,6 +107,7 @@ body.aww-rouge .p-cadre ::placeholder { color: #C01400; opacity: 1; }
 body.aww-rouge .p-cadre :is(button, input):disabled { opacity: 1; border: 1px dashed #C01400; }
 body.aww-rouge .p-cadre input[type="checkbox"] { appearance: none; border: 2px solid #C01400; border-radius: 6px; background: #000; } body.aww-rouge .p-cadre input[type="checkbox"]:checked { background: #C01400; box-shadow: inset 0 0 0 4px #000; }
 body.aww-rouge .p-cadre input[type="checkbox"]:is(*, :checked)::after { content: none; }
+body.aww-rouge .p-cadre select { appearance: none; -webkit-appearance: none; padding-right: 36px; background: #1E0000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23F01800' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") right 12px center / 16px no-repeat; }   /* Safari dessine sinon une flèche blanche */
 body.aww-rouge .p-cadre .al-priorite label { box-shadow: inset 4px 0 #F01800; }
 body.aww-rouge .v-est .v-val b { opacity: 1; text-decoration: underline dashed 2px; text-underline-offset: 6px; }
 

@@ -145,7 +145,7 @@
     const planifie = () => { clearTimeout(minuteur); minuteur = setTimeout(plan, 60); };
     function plan() {
       const z = map.getZoom(), o = mapEl.getBoundingClientRect(), favs = A.favs(), M = [], murs = [], noms = [];
-      const vus = (g, f) => { if (g && map.hasLayer(g)) g.eachLayer((l) => { if (!l._icon || !l._map) return; const p = map.latLngToContainerPoint(l.getLatLng()); if (p.x > 0 && p.y > 0 && p.x < o.width && p.y < o.height) f(l, p); }); };
+      const vus = (g, f) => { if (g && map.hasLayer(g)) g.eachLayer((l) => { if (!l._icon || !l._map) return; const p = map.latLngToContainerPoint(l.getLatLng()); if (p.x > -14 && p.y > -14 && p.x < o.width + 14 && p.y < o.height + 14) f(l, p); }); };
       const ui = ['#panel', '#detail', '#aww-nav', '#aww-etat', '.aww-ctl', '.leaflet-control-zoom', '.aww-credit-btn', '.leaflet-control-attribution'].map($).filter((e) => e && e.offsetWidth).map((e) => { const r = e.getBoundingClientRect(); return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height }; })
         .concat([[-1e4, -1e4, 1e4, 3e4], [o.width, -1e4, 1e4, 3e4], [-1e4, -1e4, 3e4, 1e4], [-1e4, o.height, 3e4, 1e4]].map(([x, y, w, h]) => ({ x, y, w, h })));   // et les bords de l'écran
       const T0 = hOff > 0 ? mes : A.layers.metar;   // au futur, mêmes règles d'étiquettes pour les terrains prévus
@@ -161,7 +161,7 @@
       const nus = M.filter((i) => !avec.has(i.l)), bout = nus.filter((i) => i.t.dataset.d).map((i) => ({ x: i.x + 17 * Math.sin(i.t.dataset.d * Math.PI / 180) - 4, y: i.y - 17 * Math.cos(i.t.dataset.d * Math.PI / 180) - 4, w: 8, h: 8 }));   // bout des traits de vent
       const C = z < 8 ? [] : placer(nus.map((i) => ({ ...i, w: 36, h: 14 })), pris.concat(T.map((i) => i.r), bout), 99), code = new Set(C.map((i) => i.l));
       const pose = (e, i) => { e.style.left = `${Math.round(i.r.x - i.x + 22)}px`; e.style.top = `${Math.round(i.r.y - i.y + 22)}px`; };
-      vus(T0, (l) => { l._icon.classList.toggle('aww-avec', avec.has(l)); l._icon.classList.toggle('aww-nom', code.has(l)); });
+      if (T0 && map.hasLayer(T0)) T0.eachLayer((l) => { if (!l._icon) return; l._icon.classList.toggle('aww-avec', avec.has(l)); l._icon.classList.toggle('aww-nom', code.has(l)); });   // tous, même sortis de l'écran : leur ancienne étiquette dépassait dans l'image
       T.forEach((i) => { pose(i.t, i); i.l.setZIndexOffset(2000); }); C.forEach((i) => pose(i.l._icon.querySelector('.aww-code'), i));
       const plein = T.map((i) => i.r);   // balise, webcam ou observation sous une étiquette : effacée tant qu'elles se touchent
       ['wind', 'cam', 'camAero', 'obs'].forEach((k) => vus(A.layers[k], (l, p) => { l._icon.style.visibility = plein.some((r) => touche(r, { x: p.x - 9, y: p.y - 9, w: 18, h: 18 })) ? 'hidden' : ''; }));
@@ -255,7 +255,7 @@
     const mapEl = $('#map');
     ['#panel', '#detail'].forEach((s) => { const x = $(s); if (x) mapEl.before(x); });
 
-    // barre des 5 rubriques : en bas sur téléphone, en haut sur iPad et Mac. Chaque entrée ouvre une fonction qui existe déjà.
+    // barre des 5 rubriques et du bouton « En vol » : en bas sur téléphone, en haut sur iPad et Mac. Chaque entrée ouvre une fonction qui existe déjà.
     const detailOpen = () => { const d = $('#detail'); return d && !d.hidden; };
     const carte = () => { if (detailOpen()) $('#detail-close').click(); const p = $('#panel'); if (p && p.classList.contains('collapsed')) $('#btn-layers').click(); };
     const R = [
@@ -274,6 +274,8 @@
       it.addEventListener('click', () => { nav.querySelectorAll('[aria-current]').forEach((x) => x.removeAttribute('aria-current')); it.setAttribute('aria-current', 'page'); go(); });
       nav.append(it);
     });
+    // « En vol » : dans la barre, visible partout. Pas de data-rub : ce n'est pas une rubrique, la page en cours ne change pas dessous
+    const vb = el('button', 'aww-nav__item', `${ico('avion')}<span>En vol</span>`); vb.type = 'button'; vb.id = 'aww-envol-btn'; vb.addEventListener('click', envol); nav.children[2].after(vb);
     nav.firstChild.setAttribute('aria-current', 'page');
     mapEl.before(nav);
 
@@ -296,8 +298,7 @@
     fb.type = 'button'; fb.id = 'aww-fond-btn'; fb.setAttribute('aria-label', 'Fond de carte'); fb.setAttribute('aria-expanded', 'false'); fm.id = 'aww-fond'; fm.hidden = true;
     deroule(fb, fm, () => { fm.innerHTML = Object.keys(FONDS).filter((k) => liste.querySelector(`option[value=${k}]`)).map((k) => `<button type="button" data-fond="${k}" aria-pressed="${k === liste.value}">${FONDS[k]}</button>`).join(''); });
     fm.addEventListener('click', (e) => { const x = e.target.closest('[data-fond]'); if (x) { liste.value = x.dataset.fond; liste.dispatchEvent(new Event('change', { bubbles: true })); fb.focus(); } });
-    const vb = el('button', 'aww-rond', '<b>En vol</b>'); vb.type = 'button'; vb.id = 'aww-envol-btn'; vb.style.cssText = 'position:absolute;top:0;right:calc(100% + 8px);width:auto;padding:0 18px;border-radius:22px;font-size:15px;white-space:nowrap'; vb.addEventListener('click', envol);
-    if (liste) ctl.append(fb, fm); ctl.append(tb, menu, vb); mapEl.before(ctl);
+    if (liste) ctl.append(fb, fm); ctl.append(tb, menu); mapEl.before(ctl);
     try { const v = JSON.parse(localStorage.getItem('aww.envol')); if ((v && v.on && Date.now() - v.t < 216e5) || localStorage.getItem('aww.envolOuvre') === '1') setTimeout(envol); } catch (e) { /* stockage bloqué */ }   // page rechargée en vol : le mode reprend seul
 
     // vues Météo / Navigation / Tout : en tête des couches, dans le panneau (arborescence 6.1)

@@ -430,8 +430,9 @@ async function run(name) {
           const M = R(document.querySelector('#map')), tl = [...document.querySelectorAll('#map .aww-tl')].filter((e) => vu(e) && hit(R(e), M)), sym = [...document.querySelectorAll('#map .aww-sym')], fav = tl.find((e) => e.dataset.i === 'LFBP'), li = document.querySelector('.aww-terrains__liste button'), p = R(document.querySelector('#panel'));
           return { ronds: [...document.querySelectorAll('#map .clu b')].filter((b) => /webcam|observation|balise|terrain/.test(b.title)).length, tl: tl.length, fav: fav ? fav.textContent : '', lettres: sym.length > 0 && sym.every((e) => /^[VMIL?]$/.test(e.querySelector('text').textContent)),
             touche: tl.some((a, i) => tl.some((b, j) => j > i && hit(R(a), R(b))) || sym.some((b) => hit(R(a), R(b)))), chiffres: li ? li.querySelectorAll('.aww-nbs b').length : 0, ligne: !!li && R(li).bottom <= p.bottom,
+            perdue: tl.filter((e) => { const q = R(e.closest('.leaflet-marker-icon')), x = q.left + q.width / 2, y = q.top + q.height / 2; return x < M.left || x > M.right || y < M.top || y > M.bottom; }).map((e) => e.dataset.i).join(),   // étiquette d'un terrain sorti de l'écran
             zones: document.querySelector('.aww-zones').open, zoneTxt: document.querySelector('.aww-zones summary').textContent }; }); };
-      const carteOk = (w, c, max) => { if (c.ronds || !c.lettres || !/(kt|calme|non indiqué)/.test(c.fav) || c.tl > max || c.touche || c.chiffres !== 3 || !c.ligne || c.zones || !/^(Zones|État des zones)/.test(c.zoneTxt)) say(`écran Carte (${w}) : ${JSON.stringify(c)}`); };
+      const carteOk = (w, c, max) => { if (c.ronds || !c.lettres || !/(kt|calme|non indiqué)/.test(c.fav) || c.tl > max || c.touche || c.perdue || c.chiffres !== 3 || !c.ligne || c.zones || !/^(Zones|État des zones)/.test(c.zoneTxt)) say(`écran Carte (${w}) : ${JSON.stringify(c)}`); };
       carteOk('grand écran', await carte(43.5), 12);
       await page.evaluate((v) => { window.AWW.map.setView([v[0], v[1]], v[2], { animate: false }); }, v0);
       await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(800);

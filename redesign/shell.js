@@ -277,19 +277,27 @@
     nav.firstChild.setAttribute('aria-current', 'page');
     mapEl.before(nav);
 
-    // colonne de boutons de carte, en haut à droite : Couches, Outils (Mesurer, Effacer, Mon carnet, Thème), puis le zoom de Leaflet
+    // colonne de boutons de carte, en haut à droite : Couches, Fond de carte, Outils (Mesurer, Effacer, Mon carnet, Thème), puis le zoom de Leaflet
     const ctl = el('div', 'aww-ctl'), lay = $('#btn-layers');
     if (lay) { lay.classList.add('aww-rond'); lay.setAttribute('aria-label', 'Couches'); ctl.append(lay); }
     const tb = el('button', 'aww-rond', ico('outils')), menu = el('div', 'aww-outils aww-verre-carte');
     tb.type = 'button'; tb.id = 'aww-outils-btn'; tb.setAttribute('aria-label', 'Outils de carte'); tb.setAttribute('aria-expanded', 'false'); menu.id = 'aww-outils'; menu.hidden = true;
     ['#btn-measure', '#btn-clear', '#btn-carnet', '#btn-theme'].forEach((s) => { const x = $(s); if (x) menu.append(x); });   // Mon carnet et Thème sont aussi dans Moi
-    const showMenu = (o) => { menu.hidden = !o; tb.setAttribute('aria-expanded', String(o)); };
-    tb.addEventListener('click', (e) => { e.stopPropagation(); showMenu(menu.hidden); });
-    menu.addEventListener('click', (e) => { if (e.target.closest('button')) showMenu(false); });
-    document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target)) showMenu(false); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { showMenu(false); tb.focus(); } });
+    const deroule = (b, m, avant) => {   // bouton rond et son menu : un seul ouvert à la fois
+      const montre = (o) => { if (o && avant) avant(); m.hidden = !o; b.setAttribute('aria-expanded', String(o)); };
+      b.addEventListener('click', () => montre(m.hidden)); m.addEventListener('click', (e) => { if (e.target.closest('button')) montre(false); });
+      document.addEventListener('click', (e) => { if (!m.hidden && !m.contains(e.target) && !b.contains(e.target)) montre(false); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !m.hidden) { montre(false); b.focus(); } });
+    };
+    deroule(tb, menu);
+    // fond de carte : les mêmes choix que la liste du panneau, gardés au même endroit (map.js, setBase)
+    const FONDS = { relief: 'Relief doux', oaci: 'Carte OACI', sat: 'Photos aériennes', scanreg: 'Carte régionale IGN', scan1000: 'Carte de France IGN', topo: 'Relief détaillé', carto: 'Carte sombre', schema: 'Schéma, sans réseau' };
+    const fb = el('button', 'aww-rond', '<svg class="aww-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg>'), fm = el('div', 'aww-outils aww-verre-carte'), liste = $('#basemap');
+    fb.type = 'button'; fb.id = 'aww-fond-btn'; fb.setAttribute('aria-label', 'Fond de carte'); fb.setAttribute('aria-expanded', 'false'); fm.id = 'aww-fond'; fm.hidden = true;
+    deroule(fb, fm, () => { fm.innerHTML = Object.keys(FONDS).filter((k) => liste.querySelector(`option[value=${k}]`)).map((k) => `<button type="button" data-fond="${k}" aria-pressed="${k === liste.value}">${FONDS[k]}</button>`).join(''); });
+    fm.addEventListener('click', (e) => { const x = e.target.closest('[data-fond]'); if (x) { liste.value = x.dataset.fond; liste.dispatchEvent(new Event('change', { bubbles: true })); fb.focus(); } });
     const vb = el('button', 'aww-rond', '<b>En vol</b>'); vb.type = 'button'; vb.id = 'aww-envol-btn'; vb.style.cssText = 'position:absolute;top:0;right:calc(100% + 8px);width:auto;padding:0 18px;border-radius:22px;font-size:15px;white-space:nowrap'; vb.addEventListener('click', envol);
-    ctl.append(tb, menu, vb); mapEl.before(ctl);
+    if (liste) ctl.append(fb, fm); ctl.append(tb, menu, vb); mapEl.before(ctl);
     try { const v = JSON.parse(localStorage.getItem('aww.envol')); if ((v && v.on && Date.now() - v.t < 216e5) || localStorage.getItem('aww.envolOuvre') === '1') setTimeout(envol); } catch (e) { /* stockage bloqué */ }   // page rechargée en vol : le mode reprend seul
 
     // vues Météo / Navigation / Tout : en tête des couches, dans le panneau (arborescence 6.1)

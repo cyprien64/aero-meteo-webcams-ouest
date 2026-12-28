@@ -364,11 +364,14 @@ html[data-skin="redesign"] .nbadge.nnew { background: var(--aww-attention) !impo
 html[data-skin="redesign"] .aww-ctl { gap: 8px; }
 html[data-skin="redesign"] .aww-rond { width: 44px; height: 44px; color: var(--aww-action-barre); }
 html[data-skin="redesign"] .aww-rond .ico, html[data-skin="redesign"] .aww-rond .aww-ico { width: 20px; height: 20px; }
-html[data-skin="redesign"] .leaflet-control-zoom { border-radius: 22px; top: calc(168px + env(safe-area-inset-top, 0px)); }
+html[data-skin="redesign"] .leaflet-control-zoom { border-radius: 22px; top: calc(220px + env(safe-area-inset-top, 0px)); }
 html[data-skin="redesign"] .leaflet-control-zoom a { width: 44px; color: var(--aww-action-barre); }
 html[data-skin="redesign"] .leaflet-control-zoom a + a { border-top: 1px solid color-mix(in srgb, var(--aww-texte) 12%, transparent); }
 html[data-skin="redesign"]:not([data-theme="light"]) :is(#aww-nav, .aww-rond, .aww-pastille, .aww-outils, #panel, #detail, .leaflet-control-zoom) { background: rgba(16,24,52,.78); box-shadow: none; }
-@media (min-width: 701px) { html[data-skin="redesign"] .leaflet-control-zoom { top: 128px; } }
+@media (min-width: 701px) { html[data-skin="redesign"] .leaflet-control-zoom { top: 180px; } }
+/* menus des boutons ronds : en face de leur bouton (Couches, Fond de carte, Outils) */
+html[data-skin="redesign"] #aww-fond { top: 52px; max-height: calc(100dvh - 190px); overflow-y: auto; } html[data-skin="redesign"] #aww-outils { top: 104px; }
+html[data-skin="redesign"] #aww-fond [aria-pressed="true"] { font-weight: 700; color: var(--aww-action-barre); background: color-mix(in srgb, var(--aww-action-barre) 14%, transparent); }
 /* bandeau du téléphone au-dessus de la feuille : opaque, 12 px, boutons de 44 px */
 @media (max-width: 700px) {
   html[data-skin="redesign"] :is(#update-bar, #remind-bar, #loadbar) { background: var(--aww-panneau) !important; -webkit-backdrop-filter: none; backdrop-filter: none; font-size: 12px; }

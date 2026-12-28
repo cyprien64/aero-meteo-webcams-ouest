@@ -77,31 +77,31 @@ def choisit(G, long, nom, nom2):
     return G[ok[0][1]]
 
 
+def paliers(z):
+    """vrai si le profil est en escalier : l'IGN dégrade les altitudes des grosses demandes"""
+    return max(z) - min(z) > 1 and sum(abs(a - b) < .005 for a, b in zip(z, z[1:])) > len(z) * .3
+
+
 def altitudes(pts):
-    out = []
-    for i in range(0, len(pts), 1000):
-        L = pts[i:i + 1000]
-        q = json.dumps({'lon': '|'.join(f'{p[1]:.6f}' for p in L), 'lat': '|'.join(f'{p[0]:.6f}' for p in L), 'resource': 'ign_rge_alti_wld', 'delimiter': '|', 'zonly': 'true', 'indent': 'false'}).encode()
-        for essai in range(4):
-            try:
-                with urllib.request.urlopen(urllib.request.Request(IGN, q, {'Content-Type': 'application/json'}), timeout=30) as r:
-                    z = json.load(r)['elevations']
-                if len(z) != len(L):
-                    raise ValueError('réponse incomplète')
-                out += z
-                break
-            except Exception:
-                if essai == 3:
-                    raise
-                time.sleep(2 * essai + 1)
-    return out
+    """Altitudes d'une seule piste par demande ; None si l'IGN ne répond pas, sort de sa zone, ou rend un profil en escalier."""
+    q = json.dumps({'lon': '|'.join(f'{p[1]:.6f}' for p in pts), 'lat': '|'.join(f'{p[0]:.6f}' for p in pts), 'resource': 'ign_rge_alti_wld', 'delimiter': '|', 'zonly': 'true', 'indent': 'false'}).encode()
+    for essai in range(6):
+        time.sleep(.3)   # l'IGN refuse plus de 5 demandes par seconde
+        try:
+            with urllib.request.urlopen(urllib.request.Request(IGN, q, {'Content-Type': 'application/json'}), timeout=30) as r:
+                z = json.load(r)['elevations']
+            if len(z) == len(pts) and min(z) > -50 and not paliers(z):
+                return [round(x, 2) for x in z]
+        except (OSError, ValueError, KeyError) as e:
+            time.sleep(20 if getattr(e, 'code', 0) == 429 else 2)
+    return None
 
 
 def main(fvac, fosm, sortie):
     V = json.load(open(fvac, encoding='utf8'))
     V = V.get('data', V)
     W = [w for w in json.load(open(fosm, encoding='utf8'))['elements'] if w.get('geometry')]
-    res, pts, sans = {}, [], []
+    res, sans = {}, []
     for ic, v in sorted(V.items()):
         if v.get('la') is None:
             continue
@@ -112,21 +112,24 @@ def main(fvac, fosm, sortie):
             if abs(g['lat'] - v['la']) < .05 and abs(g['lon'] - v['lo']) < .07:
                 m = re.match(r'[\d.]+', w['tags'].get('width', ''))
                 pres.append({'P': [vers(p['lat'], p['lon']) for p in w['geometry']], 'ref': w['tags'].get('ref'), 'w': float(m[0]) if m else None})
+        vues = {}
         for nom, nom2, axe, long in paires(v):
             G, (ux, uy) = axes(pres, axe)
             g = choisit(G, long, nom, nom2)
             if not g:
                 sans.append(f'{ic} {nom}')
                 continue
+            if vues.setdefault(tuple(g[:4]), nom) != nom:   # deux pistes de la VAC pour un seul tracé : aucune n'est sûre
+                res[ic] = [x for x in res[ic] if x['n'][0] != vues[tuple(g[:4])]]
+                sans += [f'{ic} {nom}', f'{ic} {vues[tuple(g[:4])]}']
+                continue
             a, b = [(s * ux + t * uy, s * uy - t * ux) for s, t in ((g[0], g[2]), (g[1], g[3]))]
             res.setdefault(ic, []).append({'n': [nom, nom2], 'a': [round(x, 6) for x in retour(*a)], 'b': [round(x, 6) for x in retour(*b)], 'l': round(math.dist(a, b)), 'w': g[5]})
-            pts += [retour(a[0] + (b[0] - a[0]) * k / (N - 1), a[1] + (b[1] - a[1]) * k / (N - 1)) for k in range(N)]
-    Z, i = altitudes(pts), 0
-    for L in res.values():
-        for r in L:
-            z = Z[i:i + N]
-            i += N
-            r['z'] = [round(x, 1) for x in z] if all(x > -50 for x in z) else None
+    L = [r for x in res.values() for r in x]
+    ligne = [[[r['a'][i] + (r['b'][i] - r['a'][i]) * k / (N - 1) for i in (0, 1)] for k in range(N)] for r in L]
+    for r, l in zip(L, ligne):
+        r['z'] = altitudes(l)
+    print('sans profil :', sum(not r['z'] for r in L), ' '.join(f"{ic} {r['n'][0]}" for ic, x in res.items() for r in x if not r['z']))
     json.dump({'source': 'Pistes : OpenStreetMap (ODbL). Altitudes : IGN RGE ALTI (Licence Ouverte).', 'data': res}, open(sortie, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
     print(sum(map(len, res.values())), 'pistes,', len(res), 'terrains ; sans correspondance :', len(sans), ' '.join(sans[:400]))
 

@@ -830,7 +830,8 @@
     return a.toda === 511 && a.lda === null && b.len === 800 && b.nom === '04' && c.len === 700 && c.doute && c.lda === undefined; })(), 'pisteDe : sens sans distance publiée, parallèles, sens illisible');
   console.assert((() => { const v = { dist: [['14', 143, 1481, 1372, 1475, 1248, 0], ['32', 323, 1481, 1481, 1481, 1124, 0]], nuit: { 14: [1248, 1248, 1248], 32: [1124, 1124, 1124] } }, j = pisteDe(v, 323, []), n = pisteDe(v, 323, [], true); return j.toda === 1481 && !j.nuit && n.toda === 1124 && n.lda === 1124 && n.nuit; })(), 'pisteDe : distances de nuit');
   // plus grandes distances utilisables du terrain, tous sens confondus (listes de terrains, avant de connaître la piste)
-  const pisteMax = (v) => { const D = (v && v.dist) || [], l = rwyLength(v); const mx = (L) => { const k = L.filter((x) => x != null); return k.length ? Math.max(...k) : l; }; return { toda: mx(D.map((x) => distMin(x[2], x[3], x[4]))), lda: mx(D.map((x) => distMin(x[2], x[5]))) }; };
+  // L : profils du terrain, si lus : chaque sens est ramené à ce qu'il vaudrait à plat
+  const pisteMax = (v, L) => { const plat = (d, k, m) => (m == null || !L ? m : Math.round(m / A.facteurPente(A.pente(L, d[0], d[2]), k))); const D = (v && v.dist) || [], l = rwyLength(v); const mx = (L) => { const k = L.filter((x) => x != null); return k.length ? Math.max(...k) : l; }; return { toda: mx(D.map((x) => plat(x, 'tod', distMin(x[2], x[3], x[4])))), lda: mx(D.map((x) => plat(x, 'ldg', distMin(x[2], x[5])))) }; };
   console.assert(pisteMax({ dist: [['08', 77, 962, 962, 962, 700, 1], ['26', 257, 962, 900, 962, 778, 1]] }).lda === 778 && pisteMax({ rwy: ['900 x 30'] }).toda === 900 && pisteMax({}).lda === null, 'pisteMax');
 
   // ================================================================== formulaire
@@ -1036,7 +1037,7 @@
       const x = e.target.closest('[data-goto]'); if (!x) return; $('#pf-arr').value = x.dataset.goto; $('#pf-wps').value = ''; $('#pf-stages').value = ''; $('#pf-alt').value = ''; showNext = true; run(false); });
     $('#pf-out').addEventListener('change', (e) => { if (e.target.id === 'where-hour' && /^\d\d:\d\d$/.test(e.target.value)) { $('#pf-time').value = `${$('#pf-time').value.slice(0, 10)}T${e.target.value}`; $('#pf-where').click(); } });   // l'heure choisie dans « Où voler ? » relance la recherche
     ['#pf-dep', '#pf-arr', '#pf-alt', '#pf-stages', '#pf-wps', '#pf-reg'].forEach((x) => $(x) && $(x).addEventListener('change', PV.adCheckHtml));
-    const aip = loadAip().then(PV.adCheckHtml).catch(() => {});
+    const aip = Promise.all([loadAip(), A.profils()]).then(PV.adCheckHtml).catch(() => {});
     // navs enregistrées (sur cet appareil) : tout le formulaire sauf l'heure
     $('#pf-fav-save').addEventListener('click', async () => {
       const f = readForm(), name = await window.AWW_ask('Nom de la nav :', [f.dep, f.arr, ...(f.stages || '').split(/\s+/).filter(Boolean)].join(' → ') + (f.rt ? ' (A/R)' : ''));
@@ -1992,7 +1993,7 @@
       // vent : rien si VRB ; vent de face compté seulement avec le METAR d'un vol dans les 2 h (prévision : seule la pénalité de vent arrière reste)
       const head0 = wdir != null && rw ? rw.best.head || 0 : 0;
       const pc = { elev: zp, temp, grass, head: soon && !useFc ? head0 : Math.min(0, head0), mass: role === 'DÉPART' ? mb.mass : landMass };
-      const pente = A.pente(profils[id], nom), enPente = (d, k) => (d ? Math.round(d * A.facteurPente(pente, k) / 10) * 10 : d);   // inconnue : null, dite dans le résultat
+      const pente = A.pente(profils[id], nom, len), enPente = (d, k) => (d ? Math.round(d * A.facteurPente(pente, k) / 10) * 10 : d);   // inconnue : null, dite dans le résultat
       const tod = enPente(f.T.takeoff && f.T.takeoff.table ? perfDist(f.T.takeoff.table, pc) : base ? Math.round(base * factor / 10) * 10 : null, 'tod');
       const ldg = enPente(f.T.landing && f.T.landing.table ? perfDist(f.T.landing.table, pc) : null, 'ldg');
       const cons = classifyConsignes(v);

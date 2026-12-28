@@ -114,7 +114,7 @@
     return r.lines.map((l) => l.t + (l.stop ? '!' : '')).join() === 'R1!,carburant insuffisant!,masse > MTOW!,vent traversier' && r.more === 2; })(), 'pdfVerdictAlerts : rouges du verdict d\'abord, jamais coupées');
   // rang d'une alerte : 2 à régler avant de partir, 1 à surveiller, 0 bon à savoir (sans effet sur le verdict). Un texte inconnu d'ici est « à surveiller »
   const ZONE = /^(P|R|D|ZRT)\b/, REGLER = /^(⛔|Carburant insuffisant|Masse au décollage|Centrage hors limites|Météo en route : VFR défavorable)/;
-  const SAVOIR = /^(\d* ?zones? de (parachutage|voltige) |Hors de portée de plané|QNH de \d|Soleil bas|Turbulence thermique|Givrage carburateur fort probable en descente|Route modifiée pour contourner|Pas de TAF pour |\w{4} : longueur de (la )?piste (\d+° )?non confirmée|(Licence|Certificat médical).* valable jusqu'au|[^:]+ \(RMZ, )/i;
+  const SAVOIR = /^(\d* ?zones? de (parachutage|voltige) |Hors de portée de plané|QNH de \d|Soleil bas|Turbulence thermique|Givrage carburateur fort probable en descente|Route modifiée pour contourner|Pas de TAF pour |\w{4} : longueur de (la )?piste (\d+° )?non confirmée|\w{4} : pente de la piste inconnue|(Licence|Certificat médical).* valable jusqu'au|[^:]+ \(RMZ, )/i;
   function rang(x) {
     if (REGLER.test(x)) return 2;
     if (/^Zone de parachutage .* à 0\.\d NM de la route/.test(x)) return 1;   // à moins de 1 NM : des parachutistes peuvent tomber sur la route
@@ -196,6 +196,7 @@
     [b.depInfo, b.arrInfo, b.altInfo].filter(Boolean).forEach((t) => { if (!t.len) al.push(`${t.id} : longueur de piste inconnue (pas de VAC lue) — performances non vérifiées, voir la VAC.`); else if (t.doute) al.push(`${t.id} : longueur de la piste ${t.rw ? `${t.rw.best.qfu}° ` : ''}non confirmée, ${t.len} m retenus (le plus court) — la lire sur la VAC.`); });
     // au-delà de 4 % : hors du domaine de la règle (altiports, altisurfaces)
     [b.depInfo, b.arrInfo, b.altInfo].forEach((t) => { if (t && t.pente && Math.max(Math.abs(t.pente.haut), Math.abs(t.pente.bas)) > 4) al.push(`${t.id} piste ${t.nom} : ${A.penteTxt(t.pente)} — trop forte pour la correction du site, distances affichées non valables. Sens de piste, autorisation et performances : VAC et manuel de vol.`); });
+    [b.depInfo, b.arrInfo, b.altInfo].forEach((t) => { if (t && t.len && !t.pente) al.push(`${t.id} : pente de la piste inconnue, non comptée dans les distances — à lire sur la VAC.`); });
     [[b.depInfo, 'haut', 1, 'décollage en montée'], [b.arrInfo, 'bas', -1, 'atterrissage en descente'], [b.altInfo, 'bas', -1, 'atterrissage en descente']].forEach(([t, k, s, l]) => { if (t && t.pente && s * t.pente[k] >= 2 && Math.max(t.pente.haut, -t.pente.bas) <= 4) al.push(`${t.id} piste ${t.nom} : ${l} (${A.penteTxt(t.pente)}) — le vent désigne cette piste, mais l'autre sens est plus favorable à la pente : QFU préférentiel à lire sur la VAC.`); });
     [[b.depInfo, 'tod', 'le décollage (TODA)'], [b.arrInfo, 'ldg', 'l\'atterrissage (LDA)'], [b.altInfo, 'ldg', 'l\'atterrissage (LDA)']].forEach(([t, k, l]) => { if (t && t.decl && dispo(t, k) == null) al.push(`${t.id} piste ${t.nom} : pas de distance publiée, ou illisible, pour ${l} dans ce sens — sens peut-être interdit, à lire sur la VAC.`); });
     if (b.depInfo && b.depInfo.tod == null) al.push(`Distances de décollage et d'atterrissage non calculables pour ${b.f.ac.reg || 'cet avion'} (pas de tableau de performances) — voir le manuel de vol.`);
@@ -452,7 +453,7 @@
   // ---------- terrains à éviter pour l'avion (46) : piste trop courte (distance du manuel à la masse max, ISA + 15 °C, avec marge), dès la saisie
   function adCheck(id, T) {
     const v = vacAt(id), a = A.aptByIcao[id]; if (!v || !a) return null;
-    const len = rwyLength(v), P = pisteMax(v), grass = isGrass(v), elev = v.alt != null ? +v.alt : +a.elev || 0, pc = { elev, temp: 30, grass, head: 0, mass: T.mtow };
+    const len = rwyLength(v), P = pisteMax(v, (A.profilsLus || {})[id]), grass = isGrass(v), elev = v.alt != null ? +v.alt : +a.elev || 0, pc = { elev, temp: 30, grass, head: 0, mass: T.mtow };
     const to = T.takeoff && T.takeoff.table ? perfDist(T.takeoff.table, pc) : null, ld = T.landing && T.landing.table ? perfDist(T.landing.table, pc) : null;
     const nT = to ? to * 1.33 : 0, nL = ld ? ld * 1.43 : 0, need = Math.max(nT, nL), manque = (m) => (P.toda && nT * m > P.toda) || (P.lda && nL * m > P.lda), why = [];
     if (manque(1)) why.push(`piste ${len} m${P.lda < len ? ` (${P.lda} m au mieux à l'atterrissage)` : ''}${grass ? ' (herbe)' : ''} : il faut ~${Math.round(need / 10) * 10} m à la masse max par 30 °C avec la marge recommandée`);

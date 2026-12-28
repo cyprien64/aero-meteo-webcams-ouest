@@ -1,26 +1,28 @@
 /* « Prêt pour la montagne » : note de difficulté du vol, équipement à emporter, et ce qu'il faut faire après un posé d'urgence. Marche sans réseau et sans vol préparé.
    Sources : guide DGAC « Le vol en montagne » (janvier 2026), AIP GEN 3.6 (191, balises, signaux). La note et ses seuils sont ceux du site : aucune échelle officielle n'existe. */
 (function () {
-  // F : { relief (ft), vent (kt ou null), vallee (NM), demi (demi-tour impossible), court (montée trop courte), nuit, chaud (après-midi d'avril à septembre), alti (altiports), mont (qualification), mois (depuis le dernier vol en montagne, ou null) }
+  // F : { relief (ft), vent (kt ou null), nonLu (relief non lu, sous la route ou de chaque côté), vallee (NM), demi (demi-tour impossible), court (montée trop courte), nuit, chaud (après-midi d'avril à septembre), alti (altiports), mont (qualification), mois (depuis le dernier vol en montagne, ou null) }
   function note(F) {
     const L = [], plus = (n, t) => { L.push(t); return n; }, nb = (x) => Math.round(x).toLocaleString('fr-FR'); let n = 1;
     if (F.relief >= 9000) n += plus(2, `relief jusqu'à ${nb(F.relief)} ft`); else if (F.relief >= 6000) n += plus(1, `relief jusqu'à ${nb(F.relief)} ft`);
     if (F.vent == null) n += plus(1, 'vent sur les crêtes inconnu'); else if (F.vent > 25) n += plus(3, `vent de ${Math.round(F.vent)} kt sur les crêtes : renonce au-delà de 25 kt`); else if (F.vent >= 20) n += plus(2, `vent de ${Math.round(F.vent)} kt sur les crêtes`);
+    if (F.nonLu) n += plus(2, `${F.nonLu} : vérifie la carte, ou relance le calcul avec du réseau`);
     if (F.vallee >= 1) n += plus(1, `${Math.round(F.vallee)} NM entre deux versants`);
     if (F.chaud) n += plus(1, 'passage l\'après-midi, à la saison chaude');
     if (F.alti.length) n = Math.max(n + 1, plus(4, `terrain de montagne : ${F.alti.join(', ')}`));
     if (F.nuit) n = plus(5, 'relief passé de nuit');
     if (F.demi) n = plus(5, 'demi-tour impossible par endroits'); if (F.court) n = plus(5, 'montée trop courte avant le relief');
     n = Math.min(5, n); const neuf = !F.mont && F.mois == null, loin = !F.mont && F.mois != null && F.mois > 12;
-    return { n, L, avis: F.demi || F.court ? 'En l\'état, ne fais pas ce vol : change d\'altitude ou de route.' : F.vent > 25 ? 'Renonce ou change d\'heure : trop de vent sur les crêtes.' : n >= 4 ? 'À faire avec un instructeur montagne.' : neuf ? 'Aucun vol en montagne dans ton profil : fais celui-ci avec un instructeur.' : loin && n >= 2 ? 'Ton dernier vol en montagne date de plus d\'un an : reprends avec un instructeur.' : 'Garde des marges, et renonce au moindre doute.' };
+    return { n, L, avis: F.demi || F.court ? 'En l\'état, ne fais pas ce vol : change d\'altitude ou de route.' : F.vent > 25 ? 'Renonce ou change d\'heure : trop de vent sur les crêtes.' : F.nonLu ? 'Note incomplète : ne décide pas avec elle.' : n >= 4 ? 'À faire avec un instructeur montagne.' : neuf ? 'Aucun vol en montagne dans ton profil : fais celui-ci avec un instructeur.' : loin && n >= 2 ? 'Ton dernier vol en montagne date de plus d\'un an : reprends avec un instructeur.' : 'Garde des marges, et renonce au moindre doute.' };
   }
   console.assert((() => { const f = (o) => note({ relief: 5000, vent: 10, vallee: 0, demi: false, court: false, nuit: false, chaud: false, alti: [], mont: true, mois: 2, ...o });
-    return f().n === 1 && f({ relief: 7000, vallee: 4 }).n === 3 && f({ vent: null }).n === 2 && f({ vent: 30 }).n === 4 && /Renonce/.test(f({ vent: 30 }).avis) && f({ demi: true }).n === 5 && /ne fais pas/.test(f({ court: true }).avis) && f({ alti: ['LFLJ'] }).n === 4 && f({ nuit: true }).n === 5 && f({ relief: 9500, vent: 22, vallee: 3, chaud: true }).n === 5 && /instructeur/.test(f({ mont: false, mois: null }).avis) && /plus d'un an/.test(f({ mont: false, mois: 14, vent: null }).avis) && !/instructeur/.test(f().avis); })(), 'pret : note de difficulté');
+    return f().n === 1 && f({ relief: 7000, vallee: 4 }).n === 3 && f({ vent: null }).n === 2 && f({ vent: 30 }).n === 4 && /Renonce/.test(f({ vent: 30 }).avis) && f({ demi: true }).n === 5 && /ne fais pas/.test(f({ court: true }).avis) && f({ alti: ['LFLJ'] }).n === 4 && f({ nonLu: 'x' }).n === 3 && /incomplète/.test(f({ nonLu: 'x' }).avis) && f({ nuit: true }).n === 5 && f({ relief: 9500, vent: 22, vallee: 3, chaud: true }).n === 5 && /instructeur/.test(f({ mont: false, mois: null }).avis) && /plus d'un an/.test(f({ mont: false, mois: 14, vent: null }).avis) && !/instructeur/.test(f().avis); })(), 'pret : note de difficulté');
 
   const mois = (d) => { const t = Date.parse(d || ''); return Number.isFinite(t) && t <= Date.now() ? (Date.now() - t) / 2629800000 : null; };
   function faits(b, PV, p) {
     const M = (b.mountain && b.mountain.legs) || [], v = b.vallee, V = M.map((m) => m.wind && m.wind.spd), h = M.map((m) => { const t = PV.routePosAt(b, m.hi.along).at, x = t && new Date(t); return x && !Number.isNaN(+x) && x.getMonth() >= 3 && x.getMonth() <= 8 && +x.toLocaleString('fr-FR', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Europe/Paris' }).slice(0, 2) >= 13; });
-    return { relief: b.vprofile ? b.vprofile.maxTer : 0, vent: V.length && V.every((x) => x != null) ? Math.max(...V) : M.length ? null : 0, vallee: v && !v.err ? v.vallee : 0, demi: !!(v && v.ko.some((k) => !k.col)), court: M.some((m) => PV.altiPrevue(b, m.hi.along) < m.minAlt - 50), nuit: b.legs.some((l) => l.safe && l.safe.nuit), chaud: h.some(Boolean),
+    const W = M.length ? V : b.legs.map((l) => (l.wind ? l.wind.spd : null));   // vallée sans crête à passer : vent prévu de la route
+    return { relief: b.vprofile ? b.vprofile.maxTer : 0, nonLu: !b.vprofile ? 'relief de la route non lu' : v && v.err ? 'relief de chaque côté de la route non lu, demi-tour non vérifié' : '', vent: W.every((x) => x != null) ? Math.max(...W) : null, vallee: v && !v.err ? v.vallee : 0, demi: !!(v && v.ko.some((k) => !k.col)), court: M.some((m) => PV.altiPrevue(b, m.hi.along) < m.minAlt - 50), nuit: b.legs.some((l) => l.safe && l.safe.nuit), chaud: h.some(Boolean),
       alti: [b.f.dep, b.f.arr].filter((i) => PV.ALTIPORTS[i] || PV.ACCES[i]), mont: !!p.mont, mois: mois(p.montD) };
   }
   // équipement : toujours, puis selon la saison et le relief

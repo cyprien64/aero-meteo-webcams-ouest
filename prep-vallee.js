@@ -43,6 +43,11 @@
     }
     return null;
   }
+  // col : passage court franchi avec sa marge ; des cols qui s'enchaînent sont une vallée étroite. L : [{ from, to }] dans l'ordre, reçoit `col`
+  function cols(L, marge) {
+    L.forEach((k) => { k.col = k.to - k.from <= 1.5 && marge(k); });
+    for (let i = 0; i < L.length;) { let j = i; while (L[j + 1] && L[j + 1].from - L[j].to <= 1) j++; if (L[j].to - L[i].from > 1.5) for (let n = i; n <= j; n++) L[n].col = false; i = j + 1; }
+  }
   function juge(P, R, marge = 2000) {
     const X = P.map((p) => { const t = demiTour(R.vit || p.tas, R.incl, p.w), l = libre(p.S, p.alt); return { ...p, ...l, L: l.g + l.d, besoin: t.besoin, devant: (t.r + (R.vit || p.tas) * .5144 * 5) / NM }; });   // devant : place pour réagir (5 s) et tourner
     X.forEach((x, i) => { let m = x.L; for (let j = i + 1; j < X.length && X[j].along <= x.along + x.devant && X[j].along - X[j - 1].along < 1; j++) m = Math.min(m, X[j].L); x.mini = m; x.ok = m >= x.besoin; });
@@ -55,8 +60,7 @@
       if (cur !== av && av && cur.dernier != null && cur.dernier < av.from && cur.dernier > av.from - PAS - v30) cur.dernier = av.dernier;   // à moins de 30 s du passage d'avant : c'est le même dernier demi-tour   // 30 s de vol pour décider
       cur.to = x.along; cur.L = Math.min(cur.L, x.mini); cur.besoin = Math.max(cur.besoin, x.besoin); cur.alt = Math.min(cur.alt, x.alt); cur.bloque = cur.bloque || x.bloque; cur.sousPied = Math.min(cur.sousPied, x.alt - x.S[(x.S.length - 1) / 2]);
     }
-    ko.forEach((k) => { k.col = !k.bloque && k.to - k.from <= 1.5 && k.sousPied >= marge; });
-    for (let i = 0; i < ko.length;) { let j = i; while (ko[j + 1] && ko[j + 1].from - ko[j].to <= 1) j++; if (ko[j].to - ko[i].from > 1.5) for (let n = i; n <= j; n++) ko[n].col = false; i = j + 1; }   // des cols qui s'enchaînent sont une vallée étroite
+    cols(ko, (k) => !k.bloque && k.sousPied >= marge);
     return { P: X, ko, vallee: X.filter((x) => x.mur === 2).length * PAS };
   }
   console.assert((() => {
@@ -158,5 +162,5 @@
   let couches = [];
   const redessine = () => couches.slice().forEach((x) => { x.couche.removeLayer(x.C); dessineVallee(x.b, x.couche); });
 
-  Object.assign(PV, { placeLibre: libre, recule, margeVallee: (b) => PV.margeCrete(ventMax(b)), dessineVallee, redessine, altiPrevue, chercheBis, demiTour, gardeBis, rejuge, reglageVallee: reglage, valleyRoute, resumeBis, vallee, valleeAlerts });
+  Object.assign(PV, { placeLibre: libre, recule, cols, margeVallee: (b) => PV.margeCrete(ventMax(b)), dessineVallee, redessine, altiPrevue, chercheBis, demiTour, gardeBis, rejuge, reglageVallee: reglage, valleyRoute, resumeBis, vallee, valleeAlerts });
 })();

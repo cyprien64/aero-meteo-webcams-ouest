@@ -18,6 +18,11 @@ def existe(nom):
     return os.path.exists(os.path.join(tmp, nom))
 
 
+# longueur de piste collée à la distance déclarée (La Réole, L'Aigle, Bagnoles, grandes pistes) ; le reste ne bouge pas
+for brut, lu in (('962\n962962 x 60', '962\n962 962 x 60'), ('682900 x 74 m', '682 900 x 74 m'), ('10361036 x 30', '1036 1036 x 30'), ('9621036 x 30', '962 1036 x 30'),
+                 ('1200900 x 30', '1200 900 x 30'), ('2500 x 45', '2500 x 45'), ('0900 x 100', '0900 x 100')):
+    assert collect.decolle(brut) == lu, (brut, collect.decolle(brut))
+
 # 1. site publié injoignable : la copie de git (non écrite pendant ce passage) est retirée, pas publiée
 def panne(*a, **k):
     raise OSError('réseau coupé')

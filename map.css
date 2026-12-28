@@ -719,7 +719,7 @@ body:has(#detail:not([hidden])) #btn-layers.on, body:has(#detail:not([hidden])) 
 /* frise TAF heure par heure et alerte des favoris */
 .taf-bar { display: flex; align-items: flex-start; gap: 1px; margin: 6px 0 0; padding-bottom: 13px; }
 .taf-bar > div { position: relative; flex: 1 1 0; height: 22px; border-radius: 3px; }
-.taf-bar > div.past { opacity: .35; }
+.taf-bar > div.past { background-image: linear-gradient(rgba(128,128,128,.7), rgba(128,128,128,.7)); } .taf-bar > div.past i { opacity: .35; }   /* heure passée : case grisée, chiffre toujours lisible */
 .taf-bar i { position: absolute; left: 0; right: 0; top: 0; height: 7px; border-radius: 3px 3px 0 0; box-shadow: 0 1px 0 rgba(0,0,0,.45); }
 .taf-bar small { position: absolute; top: 24px; left: 0; font-size: 11px; color: var(--muted); }
 .taf-leg { margin: 2px 0 4px; font-size: 11px; } .taf-leg .lg { display: inline-block; width: 9px; height: 9px; border-radius: 2px; vertical-align: -1px; }

@@ -149,7 +149,7 @@
       const ui = ['#panel', '#detail', '#aww-nav', '#aww-etat', '.aww-ctl', '.leaflet-control-zoom', '.aww-credit-btn', '.leaflet-control-attribution'].map($).filter((e) => e && e.offsetWidth).map((e) => { const r = e.getBoundingClientRect(); return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height }; })
         .concat([[-1e4, -1e4, 1e4, 3e4], [o.width, -1e4, 1e4, 3e4], [-1e4, -1e4, 3e4, 1e4], [-1e4, o.height, 3e4, 1e4]].map(([x, y, w, h]) => ({ x, y, w, h })));   // et les bords de l'écran
       const T0 = hOff > 0 ? mes : A.layers.metar;   // au futur, mêmes règles d'étiquettes pour les terrains prévus
-      vus(T0, (l, p) => { const t = l._icon.querySelector('.aww-tl'); if (!t) return; murs.push({ x: p.x - 12, y: p.y - 12, w: 24, h: 24 });
+      vus(T0, (l, p) => { const t = l._icon.querySelector('.aww-tl'); if (!t) return; murs.push({ x: p.x - 14, y: p.y - 14, w: 28, h: 28 });
         if (!ui.some((r) => touche(r, { x: p.x, y: p.y, w: 1, h: 1 }))) M.push({ l, t, x: p.x, y: p.y, w: t.offsetWidth, h: t.offsetHeight, f: favs.indexOf(t.dataset.i), c: RANG[t.dataset.cat] }); });
       vus(A.layers.apt, (l, p) => { const n = l._icon.querySelector('.apt-label'); murs.push({ x: p.x - 7, y: p.y - 7, w: 14, h: 14 }); if (n) noms.push({ x: p.x + 2, y: p.y - 14, w: n.offsetWidth, h: n.offsetHeight }); });
       if (!hOff) vus(mes, (l, p) => murs.push({ x: p.x - 18, y: p.y - 14, w: 36, h: 44 }));   // favoris sans METAR : symbole et code

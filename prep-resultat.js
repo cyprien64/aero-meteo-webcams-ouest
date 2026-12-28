@@ -114,7 +114,7 @@
     return r.lines.map((l) => l.t + (l.stop ? '!' : '')).join() === 'R1!,carburant insuffisant!,masse > MTOW!,vent traversier' && r.more === 2; })(), 'pdfVerdictAlerts : rouges du verdict d\'abord, jamais coupées');
   // rang d'une alerte : 2 à régler avant de partir, 1 à surveiller, 0 bon à savoir (sans effet sur le verdict). Un texte inconnu d'ici est « à surveiller »
   const ZONE = /^(P|R|D|ZRT)\b/, REGLER = /^(⛔|Carburant insuffisant|Masse au décollage|Centrage hors limites|Météo en route : VFR défavorable)/;
-  const SAVOIR = /^(\d* ?zones? de (parachutage|voltige) |Hors de portée de plané|QNH de \d|Soleil bas|Turbulence thermique|Givrage carburateur fort probable en descente|Route modifiée pour contourner|Pas de TAF pour |(Licence|Certificat médical).* valable jusqu'au|[^:]+ \(RMZ, )/i;
+  const SAVOIR = /^(\d* ?zones? de (parachutage|voltige) |Hors de portée de plané|QNH de \d|Soleil bas|Turbulence thermique|Givrage carburateur fort probable en descente|Route modifiée pour contourner|Pas de TAF pour |\w{4} : longueur de (la )?piste (\d+° )?non confirmée|(Licence|Certificat médical).* valable jusqu'au|[^:]+ \(RMZ, )/i;
   function rang(x) {
     if (REGLER.test(x)) return 2;
     if (/^Zone de parachutage .* à 0\.\d NM de la route/.test(x)) return 1;   // à moins de 1 NM : des parachutistes peuvent tomber sur la route
@@ -150,7 +150,7 @@
     PV.sigmetAlerts(b).forEach((x) => (x.startsWith('⛔') ? al.unshift(x) : al.push(x)));
     PV.dayAlerts(b).forEach((x) => (x.startsWith('⛔') ? al.unshift(x) : al.push(x)));
     { const F = fuelLines(b); if (F.short) al.push(resRaisedTxt(F.R, b.f.res)); }
-    perfWorst(b).filter((x) => !x.ok).forEach((x) => al.push(`${x.t.id} : ${x.k === 'tod' ? 'décollage' : 'atterrissage'} au plus défavorable ${x.worst} m, ${x.need} m avec la marge recommandée, pour ${x.t.len} m de piste — vérifier les performances.`));
+    perfWorst(b).filter((x) => !x.ok).forEach((x) => al.push(`${x.t.id} : ${x.k === 'tod' ? 'décollage' : 'atterrissage'} au plus défavorable ${x.worst} m, ${x.need} m avec la marge recommandée, pour ${x.t.len} m de piste${x.t.rw ? ` (${x.t.rw.best.qfu}°)` : ''} — vérifier les performances.${x.k === 'ldg' ? ' Seuil décalé non déduit : lire la LDA sur la VAC.' : ''}`));
     perfWorst(b).filter((x) => x.da - x.t.elev >= 2000).forEach((x) => al.push(`${x.t.id} : altitude-densité ${x.da} ft au plus chaud (terrain à ${x.t.elev} ft) — performances nettement réduites (décollage plus long, montée plus faible).`));
     recentAlerts(b).forEach((x) => (x.startsWith('⛔') ? al.unshift(x) : al.push(x)));
     semiCircular(b).forEach((x) => al.push(`Règle semi-circulaire : ${x.lg.from}→${x.lg.to} (Rm ${r3(x.lg.tm)}°, vers l'${x.east ? 'est' : 'ouest'}) à ${b.f.ft} ft, à plus de 3000 ft sol — prendre ${x.east ? 'un millier impair' : 'un millier pair'} + 500 ft${x.sug ? `, par exemple ${x.sug} ft` : ''}.`));
@@ -192,11 +192,11 @@
     for (const t of [b.depInfo, b.arrInfo]) {
       if (t.len && t.tod && t.tod > t.len * 0.85) al.push(`${t.id} : distance de décollage estimée ${t.tod} m pour une piste de ${t.len} m — vérifier les performances.`);
     }
-    [b.depInfo, b.arrInfo, b.altInfo].filter(Boolean).forEach((t) => { if (!t.len) al.push(`${t.id} : longueur de piste inconnue (pas de VAC lue) — performances non vérifiées, voir la VAC.`); });
+    [b.depInfo, b.arrInfo, b.altInfo].filter(Boolean).forEach((t) => { if (!t.len) al.push(`${t.id} : longueur de piste inconnue (pas de VAC lue) — performances non vérifiées, voir la VAC.`); else if (t.doute) al.push(`${t.id} : longueur de la piste ${t.rw ? `${t.rw.best.qfu}° ` : ''}non confirmée, ${t.len} m retenus (le plus court) — la lire sur la VAC.`); });
     if (b.depInfo && b.depInfo.tod == null) al.push(`Distances de décollage et d'atterrissage non calculables pour ${b.f.ac.reg || 'cet avion'} (pas de tableau de performances) — voir le manuel de vol.`);
     const slow = b.legs.filter((lg) => lg.gs != null && lg.gs <= 0.5 * b.f.tas);
     if (slow.length) al.push(`Vitesse sol très faible (${slow.map((lg) => `${lg.from}→${lg.to} ${Math.round(lg.gs)} kt`).join(', ')}) : vent de face très fort annoncé, vérifier le vent et la durée.`);
-    for (const t of [b.arrInfo, b.altInfo].filter(Boolean)) if (t.len && t.ldg && t.ldg > t.len * 0.85) al.push(`${t.id} : distance d'atterrissage ${t.ldg} m pour une piste de ${t.len} m — vérifier les performances.`);
+    for (const t of [b.arrInfo, b.altInfo].filter(Boolean)) if (t.len && t.ldg && t.ldg > t.len * 0.85) al.push(`${t.id} : distance d'atterrissage ${t.ldg} m pour une piste de ${t.len} m — vérifier les performances. Seuil décalé non déduit : lire la LDA sur la VAC.`);
     atsAlerts(b).forEach((x) => al.push(x));
     b.rtba.filter((r) => r.conflict && r.below && r.crossed).forEach((r) => al.push(`AZBA : ${r.z.id} ${r.z.name} active pendant le vol (${r.slots.join(', ')} UTC).`));
     if (b.rtba.length && !b.azbaKnown) al.push('Créneaux AZBA non publiés pour cette date : consulter l\'AZBA la veille / le jour même.');
@@ -230,7 +230,7 @@
     const s = [it(b.depInfo, 'tod', 'Décollage'), it(b.arrInfo, 'ldg', 'Atterrissage'), it(b.altInfo, 'ldg', 'Dégagement')].filter(Boolean);
     if (!s.length) return '';
     const tab = b.f.T.takeoff && b.f.T.takeoff.table;
-    return `<p class="meta">🛫 ${s.join(' · ')} — ${tab ? 'tableaux du manuel de vol (altitude, température, masse, herbe ; vent de face compté seulement avec le METAR d\'un vol dans les 2 h)' : 'estimation'}, passage 15 m. Montée : ${esc(b.climb.src)}.</p>
+    return `<p class="meta">🛫 ${s.join(' · ')} — ${tab ? 'tableaux du manuel de vol (altitude, température, masse, herbe ; vent de face compté seulement avec le METAR d\'un vol dans les 2 h)' : 'estimation'}, passage 15 m. Piste : longueur totale, seuil décalé non déduit (LDA sur la VAC). Montée : ${esc(b.climb.src)}.</p>
       <p class="meta">📝 Route plan de vol (case 15) : <code id="pf-icao${sfx}">${esc(icaoRoute(b))}</code> <button class="btn" id="pf-icao-copy${sfx}">Copier</button></p>`;
   }
   // ---------- réserve finale comptée (#123) : la plus grande entre le choix du pilote (pf-res) et le minimum réglementaire
@@ -280,7 +280,7 @@
       ${P.length ? `<details><summary><b>Performances au plus défavorable et altitude-densité</b></summary>
       <table class="legs"><tr><th>Terrain</th><th>Prévu</th><th>Défavorable</th><th>Avec marge</th><th>Piste</th><th>Alt.-densité</th></tr>
       ${P.map((x) => `<tr${x.ok ? '' : ' style="color:#ff6b6b;font-weight:bold"'}><td>${esc(x.t.id)} ${x.k === 'tod' ? 'décollage' : 'atterrissage'}</td>${x.normal ? `<td>${x.normal} m</td><td>${x.worst} m <small>(${x.tMax} °C${x.wet ? ', herbe mouillée' : ''}, sans vent de face)</small></td><td>${x.need} m <small>(×${String(x.fac).replace('.', ',')})</small></td>` : '<td colspan="3">pas de tableau dans le manuel saisi : voir le manuel de vol</td>'}<td>${x.t.len ?? '?'} m</td><td>${x.daNow ?? '–'} ft <small>(${x.da} ft au plus chaud)</small></td></tr>`).join('')}</table>
-      <p class="meta">Défavorable : température maximale du jour au terrain, pas de vent de face, herbe mouillée s'il pleut dans les 6 h (+10 % au décollage, +15 % à l'atterrissage). Marges recommandées par l'UK CAA (Safety Sense 7). Pente de piste non comptée : voir la VAC.
+      <p class="meta">Défavorable : température maximale du jour au terrain, pas de vent de face, herbe mouillée s'il pleut dans les 6 h (+10 % au décollage, +15 % à l'atterrissage). Marges recommandées par l'UK CAA (Safety Sense 7). Pente de piste et seuil décalé (LDA) non comptés : voir la VAC.
       Altitude utilisée pour les distances : ${[...new Set(P.map((x) => x.t))].filter((t) => t.zp != null).map((t) => `${esc(t.id)} ${t.zp} ft`).join(', ')} (la plus haute entre l'altitude du terrain et l'altitude-pression ; tableaux du manuel à vérifier).</p></details>` : ''}`;
   }
 

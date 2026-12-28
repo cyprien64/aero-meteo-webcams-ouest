@@ -255,17 +255,21 @@ html[data-skin="redesign"] #aww-nav .aww-nav__item { min-height: var(--aww-cible
 html[data-skin="redesign"] #aww-nav .aww-nav__item::before { display: none; }
 html[data-skin="redesign"] #aww-nav .aww-nav__item--principal .aww-ico { width: 30px; height: 30px; padding: 4px; border-radius: 50%; background: var(--aww-action); color: var(--aww-action-texte); margin-top: -6px; }   /* Préparer : plein et surélevé, jamais orange */
 @media (min-width: 701px) {
-  html[data-skin="redesign"] #aww-nav { display: flex; gap: 2px; top: 24px; bottom: auto; left: 444px; right: 82px; width: max-content; max-width: calc(100% - 526px); margin: 0 auto;
+  html[data-skin="redesign"] #aww-nav { display: flex; gap: 2px; top: 24px; bottom: auto; left: 444px; right: 182px; width: max-content; max-width: calc(100% - 626px); margin: 0 auto;
     height: 52px; padding: 0 4px 0 4px; border-radius: 26px; }
   html[data-skin="redesign"] #aww-nav #aww-etat { position: static; margin-left: 6px; min-height: 40px; box-shadow: none; }
   html[data-skin="redesign"] #aww-nav .aww-nav__item { font-size: 14px; padding: 0 16px; }
   html[data-skin="redesign"] #aww-nav .aww-nav__item[aria-current="page"] { background: color-mix(in srgb, var(--aww-action-barre) 14%, transparent); color: var(--aww-action-barre); }
   html[data-skin="redesign"] #aww-nav .aww-nav__item--principal .aww-ico { width: 24px; height: 24px; padding: 3px; margin: 0; }
 }
-@media (min-width: 701px) and (max-width: 1180px) {   /* iPad : la barre prend toute la largeur en haut, le panneau et la fiche passent dessous */
-  html[data-skin="redesign"] #aww-nav { left: 24px; max-width: calc(100% - 106px); }
+@media (min-width: 701px) and (max-width: 1340px) {   /* iPad et petit PC : la barre prend toute la largeur en haut, le panneau et la fiche passent dessous */
+  html[data-skin="redesign"] #aww-nav { left: 24px; max-width: calc(100% - 206px); }
   html[data-skin="redesign"] #aww-nav .aww-nav__item { padding: 0 10px; font-size: 13px; }
   html[data-skin="redesign"] #panel, html[data-skin="redesign"] #detail { top: 88px !important; max-height: calc(100% - 112px) !important; }
+}
+@media (min-width: 701px) and (max-width: 860px) {   /* iPad debout : « En vol » passe sous la barre, à côté de la règle */
+  html[data-skin="redesign"] #aww-nav { max-width: calc(100% - 106px); }
+  html[data-skin="redesign"] #aww-envol-btn { top: 52px !important; }
 }
 
 html[data-skin="redesign"] :is(.aww-rond, .aww-pastille, #aww-nav button, #aww-outils button):focus-visible { outline: 3px solid var(--aww-action); outline-offset: 2px; }
@@ -340,6 +344,7 @@ html[data-skin="redesign"] .aww-plus { margin-left: 6px; padding: 2px 8px; borde
 }
 @media (min-width: 701px) {
   html[data-skin="redesign"] :is(#update-bar, #remind-bar, #loadbar) { left: calc(50% + 210px); bottom: 40px; transform: translateX(-50%); max-width: min(560px, calc(100% - 470px)); width: max-content; }
+  html[data-skin="redesign"] body:has(#tslider):not(:is(.aww-aide, .aww-moi, .aww-meteo)) :is(#update-bar, #remind-bar, #loadbar) { bottom: 180px; }   /* au-dessus du « Départ simulé », jamais sur ses boutons */
 }
 
 /* ===== B3 : écran Carte (shell.js carteEcran) — arborescence 3.7, écarts du Graphisme sur B2 ===== */
@@ -645,6 +650,6 @@ html[data-skin="redesign"] .r-dessin .r-nr { fill: var(--aww-stop); }
   html[data-skin="redesign"] body.aww-preparer:has(#pick-banner) #detail { visibility: hidden; } html[data-skin="redesign"] body.aww-preparer:has(#pick-banner) #pf-prog:not(:empty) { visibility: visible; position: fixed; left: 12px; right: 12px; top: calc(64px + env(safe-area-inset-top, 0px)); }
   html[data-skin="redesign"] #pick-banner { bottom: calc(var(--aww-bas) + 8px); } html[data-skin="redesign"] #pick-banner button { min-height: 44px; padding: 0 14px; }
 }
-@media (min-width: 1181px) { html[data-skin="redesign"] body.aww-preparer #aww-nav { left: 500px; max-width: calc(100% - 582px); } }   /* panneau plus large que celui de la carte */
-@media (min-width: 1181px) and (max-width: 1400px) { html[data-skin="redesign"] body.aww-preparer #aww-nav .aww-nav__item { padding: 0 11px; } }
+@media (min-width: 1341px) { html[data-skin="redesign"] body.aww-preparer #aww-nav { left: 500px; max-width: calc(100% - 682px); } }   /* panneau plus large que celui de la carte */
+@media (min-width: 1341px) and (max-width: 1400px) { html[data-skin="redesign"] body.aww-preparer #aww-nav .aww-nav__item { padding: 0 10px; font-size: 13px; } }
 html[data-skin="redesign"] body:is(.aww-aide, .aww-moi, .aww-meteo) #tslider { display: none; }   /* il parle de la carte : jamais par-dessus Aide, Moi ou Météo */

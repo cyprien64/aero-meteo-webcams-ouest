@@ -9,7 +9,7 @@
 
   // rubriques du futur guide (plan, partie 4) → chapitres de redesign/guide.html, par leur ancre
   const PLAN = [['Démarrer', ['debut', 'tutos', 'ecran']], ['Carte', ['reglette', 'couches', 'zones', 'vues', 'recherche', 'clicdroit', 'mesurer']], ['Météo', ['terrains', 'radar', 'comparer', 'fiche']],
-    ['Préparer', ['prep', 'verdict', 'onglets', 'pdf', 'relecture', 'envoyer', 'carte-route', 'depart', 'nuit', 'repeter', 'volable', 'sejour', 'envol', 'proche', 'apres', 'actions', 'options']], ['Moi', ['historique', 'mesoutils', 'carnet', 'appareils', 'groupe', 'siri', 'donnees']], ['Aide et données', ['etat', 'aide', 'progresser', 'outils', 'probleme']]];
+    ['Préparer', ['prep', 'verdict', 'onglets', 'pdf', 'relecture', 'envoyer', 'carte-route', 'depart', 'nuit', 'repeter', 'volable', 'sejour', 'envol', 'proche', 'apres', 'actions', 'options']], ['Moi', ['historique', 'mesoutils', 'carnet', 'appareils', 'groupe', 'siri', 'donnees']], ['Aide et données', ['etat', 'vieprivee', 'aide', 'progresser', 'outils', 'probleme']]];
   function chapitres(doc) {
     const C = {}; let c = null;
     [...doc.querySelectorAll('main > *')].forEach((x) => { if (x.matches('h2[id]')) c = C[x.id] = { titre: x.textContent.replace(/^\d+\.\s*/, '').trim(), corps: [] }; else if (x.matches('footer, h2')) c = null; else if (c) c.corps.push(x); });
@@ -20,7 +20,7 @@
   const rang = (a, t, s) => `<button type="button" class="a-rang" data-a="${a}"><b>${t}</b><span>${s}</span><i aria-hidden="true">›</i></button>`;
   const ETAT = { ok: 'ok', mid: 'verifier', bad: 'panne' }, etat = (k, t) => `<span class="aww-etat" data-etat="${ETAT[k]}">${ico(ETAT[k])}${t}</span>`;
   // PDF fabriqués par tests/guide_pdf.mjs : pages et poids contrôlés par tests/test_site.js
-  const PDF = [['aero-meteo-demarrage', 'Livret de démarrage', 19, '2,5'], ['aero-meteo-guide', 'Guide complet', 63, '11,0']];
+  const PDF = [['aero-meteo-demarrage', 'Livret de démarrage', 19, '2,5'], ['aero-meteo-guide', 'Guide complet', 65, '11,3']];
   const CARTES = {
     async etat() {
       try {
@@ -47,6 +47,7 @@
           const d = el('details', 'a-ch', `<summary>${esc(C[k].titre)}</summary><div class="a-txt"></div>`), z = d.lastChild; d.dataset.ch = k; z.append(...C[k].corps);
           z.querySelectorAll('.steps').forEach((x) => x.classList.remove('steps'));   // sur la carte, .steps est la barre des 3 étapes
           z.querySelectorAll('img').forEach((x) => { x.src = new URL(x.getAttribute('src'), new URL('redesign/guide.html', location.href)).href; });   // adresses écrites pour redesign/guide.html
+          z.querySelectorAll('a[href^="#"]').forEach((x) => { x.href = new URL('redesign/guide.html' + x.getAttribute('href'), location.href).href; x.target = '_blank'; x.rel = 'noopener'; });   // un autre chapitre : dans la page du guide, pas sur la carte
           z.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'));
           f.append(d);
         });
@@ -64,7 +65,7 @@
       return un.map(l).join('') + (reste.length ? `<details><summary>Les ${reste.length} autres sites</summary>${reste.map(l).join('')}</details>` : '');
     },
     probleme: () => `<p>Copie le rapport et envoie-le avec deux mots sur ce que tu faisais.</p>${bt('signaler', 'Signaler un problème')}${bt('panne', 'Signaler les pannes tout seul')}${bt('services', 'État des services')}`,
-    propos: () => `<p><b>Outil d'aide</b> : la préparation réglementaire reste SOFIA-Briefing, le SIA et aviation.meteo.fr.</p><p class="i-note">Conçu et réalisé par Cyprien Agulhon.</p>${$('#btn-zip') ? bt('zip', 'Télécharger le site') : ''}`,
+    propos: () => `<p><b>Outil d'aide</b> : la préparation réglementaire reste SOFIA-Briefing, le SIA et aviation.meteo.fr.</p><p><a href="redesign/guide.html#vieprivee" target="_blank" rel="noopener">Vie privée et sources</a></p><p class="i-note">Conçu et réalisé par Cyprien Agulhon.</p>${$('#btn-zip') ? bt('zip', 'Télécharger le site') : ''}`,
   };
   // vidéos des tutos : la liste vient de redesign/tutos.js, une vidéo n'est lue qu'au moment où on la choisit
   async function films(d) {

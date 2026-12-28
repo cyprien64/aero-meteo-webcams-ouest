@@ -11,7 +11,7 @@ const NOTAM = { generated: date(0), horizon: 72, ok: ['LFBT', 'LFBP', 'LFCB'], s
 async function vol(br, dit, donnees = {}, v = {}, o = {}) {
   const c = await br.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', locale: 'fr-FR', timezoneId: 'Europe/Paris', ...o });
   await c.addInitScript(() => { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.newsSeen', '9999'); });
-  await c.route((u) => u.hostname !== 'localhost', (r) => { if (/elevation-tiles-prod/.test(r.request().url())) return r.fulfill({ contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: TUILE }); const b = /open-meteo\.com/.test(r.request().url()) && meteo(new URL(r.request().url())); return b ? r.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: b }) : r.abort(); });
+  await c.route((u) => u.hostname !== 'localhost', (r) => { if (/elevation-tiles-prod/.test(r.request().url())) return r.fulfill({ contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: TUILE }); const b = !donnees.sature && /open-meteo\.com/.test(r.request().url()) && meteo(new URL(r.request().url())); return b ? r.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: b }) : r.abort(); });
   for (const [k, d] of Object.entries({ ...BON, ...donnees })) await c.route(new RegExp(`data/live/${k}\\.json`), (r) => (d ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(d) }) : r.fulfill({ status: 404, body: '' })));
   const p = await c.newPage(); p.on('pageerror', (e) => dit(false, `erreur de page : ${e.message}`)); await p.clock.install({ time: NOW });
   await p.goto(`http://localhost:${PORT}/map.html?p=1#vol=${Buffer.from(JSON.stringify({ dep: 'LFBT', arr: 'LFBP', ft: 3500, m1: 75, m2: 0, m3: 0, fuel: 100, time: '2026-12-26T13:00:00.000Z', ...v })).toString('base64url')}`);
@@ -41,6 +41,7 @@ for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
   const essais = [() => base(br, dit),
     () => un(br, dit, 'SUP AIP et SIGMET absents', { supaip: null, sigmet: null }, {}, 1, /(?=.*SUP AIP : non chargés)(?=.*SIGMET non disponibles)/),
     () => un(br, dit, 'SIGMET de 3 h', { sigmet: { generated: date(3), data: [] } }, {}, 1, /SIGMET : collecte de plus de 2 h/),
+    async () => { const t = Date.now(); await un(br, dit, 'Open-Meteo saturé', { sature: true }, {}, 1, /Météo de route non chargée/); dit(Date.now() - t < 40e3, `Open-Meteo saturé : ${Math.round((Date.now() - t) / 1000)} s d'attente (160 s avant la correction)`); },
     () => un(br, dit, 'vol dans 5 jours', {}, { time: '2026-12-31T13:00:00.000Z' }, 1, /(?=.*TAF LFBP : ne couvre pas)(?=.*NOTAM connus seulement jusqu'au 29 décembre)/),
     () => un(br, dit, 'départ de nuit d\'un terrain non agréé', {}, { dep: 'LFCB', arr: 'LFBT', time: '2026-12-26T19:00:00.000Z' }, 2, /LFCB n'est pas agréé VFR de nuit \(VAC\) : départ de nuit impossible/)];
   await Promise.all(essais.map((f) => f().catch((e) => dit(false, e.message.split('\n')[0])))); await br.close();

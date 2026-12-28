@@ -255,7 +255,7 @@
 
   // ---------- OpenStreetMap (Overpass) : serveurs publics souvent chargés, on essaie les suivants
   async function osmQuery(q) {
-    for (const ep of ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
+    for (const ep of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
       try { const r = await fetch(ep, { method: 'POST', body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(20000) }); if (r.ok) return await r.json(); } catch (e) { /* serveur suivant */ }
     }
     throw new Error('serveurs OpenStreetMap indisponibles, réessayer plus tard');

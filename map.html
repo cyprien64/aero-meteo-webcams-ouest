@@ -3,8 +3,12 @@
 <head>
   <meta charset="utf-8">
   <!-- scripts du site seulement : un texte piégé (NOTAM, issue, sauvegarde) ne peut pas lancer de script, même s'il passait l'échappement ; polices du site seulement (refonte #80 : hébergées sous redesign/) -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self'; font-src 'self'; base-uri 'self'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self'; font-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'">
   <title>Aéro Météo — France</title>
+  <meta name="description" content="Préparer un vol VFR en France : METAR, TAF, webcams, NOTAM, espaces aériens, route et briefing PDF. Outil d'aide gratuit, à vérifier sur SOFIA-Briefing, le SIA et aviation.meteo.fr.">
+  <meta property="og:title" content="Aéro Météo">
+  <meta property="og:description" content="Préparer un vol VFR en France. Outil d'aide gratuit : la préparation officielle reste SOFIA-Briefing, le SIA et aviation.meteo.fr.">
+  <meta property="og:image" content="https://cyprien64.github.io/aero-meteo-webcams-ouest/icons/icon512.png">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <link rel="icon" href="icons/icon48.png">
   <link rel="manifest" href="app.webmanifest">
@@ -23,7 +27,7 @@
   <link rel="stylesheet" href="map.css">
 </head>
 <body>
-  <div id="map"></div>
+  <div id="map" role="main" aria-label="Carte"></div>
 
   <nav id="topbar" class="glass">
     <button id="btn-prep" class="tb-main" title="Préparer un vol : briefing PDF et log Excel"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0v5l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z"/></svg><span>Préparer un vol</span></button>
@@ -41,7 +45,7 @@
     <div id="clock" title="Heure UTC">--:--:-- UTC</div>
   </nav>
 
-  <aside id="panel" class="box glass">
+  <aside id="panel" class="box glass sh-mid">
     <div class="grab" id="panel-grab" role="button" tabindex="0" aria-label="Agrandir ou réduire le panneau" title="Glisser pour agrandir ou réduire"></div>
     <header class="brand">
       <div class="logo"><img src="icons/icon48.png" alt="" width="30" height="30"></div>

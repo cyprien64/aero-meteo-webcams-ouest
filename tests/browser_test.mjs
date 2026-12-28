@@ -234,7 +234,7 @@ async function run(name) {
             cles.forEach(([k]) => localStorage.removeItem(k));
             q('#aww-nav [data-rub=moi]').click(); for (let i = 0; i < 40 && (q('#aww-moi') || { hidden: true }).hidden; i++) await wait(250);
             if (!q('#i-corps > *')) return ['écran absent'];
-            taille('vide'); ok(/Aucune sauvegarde/.test(tx('alerte')), 'absence de sauvegarde non signalée'); ok((tx('profil').match(/non indiqu/g) || []).length === 4 && /non vérifiée : carnet vide/.test(tx('profil')), 'profil vide : valeurs absentes non écrites'); ok((tx('mins').match(/non réglé/g) || []).length === 4, 'minimums vides non écrits');
+            taille('vide'); ok(/Aucune sauvegarde/.test(tx('alerte')), 'absence de sauvegarde non signalée'); ok((tx('profil').match(/non indiqu/g) || []).length === 5 && /non vérifiée : carnet vide/.test(tx('profil')), 'profil vide : valeurs absentes non écrites'); ok((tx('mins').match(/non réglé/g) || []).length === 4, 'minimums vides non écrits');
             await clic('[data-a=profil]'); taille('saisie'); const f = q('#aww-moi form'); f.nom.value = 'Pilote Exemple'; f.med.value = '2020-01-31'; f.requestSubmit(); await wait(150);
             ok((lit('prep2.pilots', '{}')['Pilote Exemple'] || {}).med === '2020-01-31' && lit('prep2.form', '{}').pil === 'Pilote Exemple', 'profil non enregistré'); ok(/expirée depuis le 31\/01\/2020/.test(tx('profil')), 'certificat médical expiré non signalé');
             await clic('[data-a=carnet]'); const c = q('#aww-moi form'); c.n.value = '2'; c.requestSubmit(); await wait(150); ok(/2 atterrissages[^.]*3 décollages, approches et atterrissages requis/.test(tx('profil')), 'carnet : 2 atterrissages non comptés ou manque non dit');

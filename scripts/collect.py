@@ -816,6 +816,122 @@ def lire_distances(icao, data):
     return [d for d in lu.values() if d[2] or d[0] not in connus]
 
 
+def ordre_tdp(paires):
+    """Altitudes de tour de piste [(altitude, hauteur)] : celle des avions d'abord. Les VAC donnent aussi, plus bas, celle des hélicoptères et des ULM (Aix : 900 ft et 1500 ft)."""
+    h = [int(b) for _, b in paires]
+    avion = max([x for x in h if x <= 1100] or h) if any(1000 <= x <= 1100 for x in h) else max([x for x in h if x <= 1500] or h)
+    return sorted(paires, key=lambda p: int(p[1]) != avion)
+
+
+CHEMIN_RE, ATTR_RE = re.compile(r'<path ([^>]*?)/?>'), re.compile(r'([\w-]+)="([^"]*)"')
+
+
+def traits_svg(svg):
+    """Tracés noirs d'une page : (points, trait plein, épaisseur, rempli) ; y vers le haut, courbes et droites découpées."""
+    def noir(c):
+        m = re.findall(r'([\d.]+)%', c or '')
+        return len(m) == 3 and max(map(float, m)) < 30
+    out = []
+    for m in CHEMIN_RE.finditer(svg):
+        a = dict(ATTR_RE.findall(m.group(1)))
+        trait, plein = noir(a.get('stroke')), noir(a.get('fill'))
+        if not (trait or plein):
+            continue
+        k = [float(x) for x in re.findall(r'-?[\d.]+', a.get('transform', ''))]
+        k = k if len(k) == 6 else [1, 0, 0, 1, 0, 0]
+        ep = float(a.get('stroke-width', 1)) * math.sqrt(abs(k[0] * k[3] - k[1] * k[2]))
+        P, B = [], []
+        for c, n in re.findall(r'([MLC])([^MLCZHV]*)', a.get('d', '')):
+            v = [float(x) for x in re.findall(r'-?[\d.]+', n)]
+            q = [(k[0] * x + k[2] * y + k[4], -(k[1] * x + k[3] * y + k[5])) for x, y in zip(v[::2], v[1::2])]
+            if c == 'M':
+                B.append(P)
+                P = q[:]
+            elif c == 'L':
+                for z in q:
+                    p, nb = P[-1], max(1, int(math.dist(P[-1], z) / 2))
+                    P += [(p[0] + (z[0] - p[0]) * i / nb, p[1] + (z[1] - p[1]) * i / nb) for i in range(1, nb + 1)]
+            else:
+                for i in range(0, len(q) - 2, 3):
+                    p0, p1, p2, p3 = P[-1], *q[i:i + 3]
+                    P += [tuple((1 - t) ** 3 * p0[j] + 3 * (1 - t) ** 2 * t * p1[j] + 3 * (1 - t) * t * t * p2[j] + t ** 3 * p3[j] for j in (0, 1)) for t in [n / 12 for n in range(1, 13)]]
+        for P in [*B, P]:
+            P = [p for i, p in enumerate(P) if not i or math.dist(p, P[i - 1]) > .05]
+            if len(P) > 1:
+                out.append((P, trait and a.get('stroke-dasharray', 'none') in ('none', ''), ep, plein and not trait))
+    return out
+
+
+def sens_circuit(traits, sens, haut):
+    """Côté du circuit avion : {piste: 'G', 'D' ou 'DG'}, avec « ? » si un trait dans l'axe n'a pas pu être compris. Un circuit est un trait noir plein terminé par une flèche dans l'axe de la piste ; il vient de la gauche ou de la droite.
+    sens : [(piste, cap)] ; haut : hauteur de la page (le cartouche du haut et les tableaux du bas sont ignorés)."""
+    T, res, autre = [], {}, {}
+    for P, _, _, plein in traits:
+        Q = P[:-1] if P[0] == P[-1] else P
+        xs, ys = [p[0] for p in Q], [p[1] for p in Q]
+        if plein and len(Q) >= 3 and 2.5 <= max(max(xs) - min(xs), max(ys) - min(ys)) <= 13:   # tête de flèche : petit triangle plein, pointe = sommet le plus loin du centre
+            c = (sum(xs) / len(Q), sum(ys) / len(Q))
+            p = max(Q, key=lambda q: math.dist(q, c))
+            T.append((c, (p[0] - c[0], p[1] - c[1])))
+    for P, trait, ep, plein in traits:
+        xs, ys = [p[0] for p in P], [p[1] for p in P]
+        tirets = not trait and not plein   # souvent les planeurs ; à côté d'une piste parallèle, parfois les avions (Romorantin 04R)
+        if not (trait or tirets) or not 1.2 <= ep <= 1.7 or len(P) < 4 or max(max(xs) - min(xs), max(ys) - min(ys)) < 14 or not .15 < -(min(ys) + max(ys)) / 2 / haut < .8:
+            continue
+        vers = 0
+        for c, d in T:
+            i = min(range(len(P)), key=lambda i: math.dist(P[i], c))
+            if math.dist(P[i], c) < (6 if i in (0, len(P) - 1) else 2.5):
+                a, b = P[max(0, i - 1)], P[min(len(P) - 1, i + 1)]
+                k = ((b[0] - a[0]) * d[0] + (b[1] - a[1]) * d[1]) / (math.dist(a, b) * math.hypot(*d) or 1)
+                vers += (k > .8) - (k < -.8)
+        cap = lambda a, b: math.degrees(math.atan2(b[0] - a[0], b[1] - a[1]))
+        ecart = lambda a, b: (a - b + 180) % 360 - 180
+        if not vers and tirets:
+            continue
+        if not vers:   # sans tête de flèche : un circuit mal lu, peut-être
+            for nom, axe in sens:
+                if min(abs(ecart(cap(P[-2], P[-1]), axe)), abs(ecart(cap(P[1], P[0]), axe))) <= 9:
+                    res.setdefault(nom, set()).add('?')
+            continue
+        Q = P if vers > 0 else P[::-1]
+        bx, by = Q[-1]
+        vire = sum(ecart(cap(b, c), cap(a, b)) for a, b, c in zip(Q, Q[1:], Q[2:]))   # degrés, positif à droite
+        for nom, axe in sens:
+            if abs(ecart(cap(Q[-2], Q[-1]), axe)) > 9:
+                continue
+            ux, uy = math.sin(math.radians(axe)), math.cos(math.radians(axe))
+            C = [ux * (y - by) - uy * (x - bx) for x, y in Q]
+            net = max(max(C), -min(C)) > 8 and min(max(C), -min(C)) < 3
+            cote = ('G' if net and max(C) > -min(C) else 'D' if net else '?' if not 30 < abs(vire) < 150 else 'D' if vire > 0 else 'G')
+            if tirets:
+                autre.setdefault(nom, set()).add(cote)
+            else:
+                res.setdefault(nom, set()).add(cote)
+    axe_de = dict(sens)
+    for k, v in autre.items():
+        if k in res and v - res[k] and any(n != k and abs((x - axe_de[k] + 180) % 360 - 180) <= 9 for n, x in sens):
+            res[k].add('?')
+    return {k: ''.join(sorted(v)) for k, v in res.items() if v != {'?'}}
+
+
+def circuits(icao, data, dist, var):
+    """Côté du tour de piste lu sur la carte « Atterrissage à vue ». Pistes parallèles : elles partagent les flèches de même cap, donc « DG » si leurs côtés diffèrent. « ? » devant : lecture incomplète. Absent : non lu, le site demande au pilote."""
+    sens, lu = [(d[0], (d[1] + var) % 360) for d in dist], {}
+    for p, txt in enumerate(texte_pdf(icao, data, '-layout').split('\f')[:5], 1):
+        if 'Visual landing' not in txt:
+            continue
+        try:
+            svg = subprocess.run(['pdftocairo', '-svg', '-f', str(p), '-l', str(p), '-', '-'], input=data, capture_output=True, timeout=60, check=True).stdout.decode('utf-8', 'replace')
+            haut = float(re.search(r'viewBox="0 0 [\d.]+ ([\d.]+)"', svg).group(1))
+        except (OSError, subprocess.SubprocessError, AttributeError) as e:
+            print('  circuit', icao, ': non lu', type(e).__name__)
+            return {}
+        for k, v in sens_circuit(traits_svg(svg), sens, haut).items():
+            lu[k] = ''.join(sorted(set(lu.get(k, '') + v)))
+    return lu
+
+
 def parse_vac(icao, data):
     import io
     import pypdf
@@ -880,6 +996,9 @@ def parse_vac(icao, data):
         nuit = distances_nuit(texte_pdf(icao, data, '-layout')) if any('TORA' in p and 'VFR de nuit' in p for p in pages) else {}
         if nuit:
             info['nuit'] = nuit
+        cotes = circuits(icao, data, dist, info.get('var') or 0)
+        if cotes:
+            info['circuit'] = cotes
         qfus = [f'{d[1]:03d}' for d in dist]   # le tableau des pistes fait foi : le texte seul donnait des QFU inventés (Nantes 279)
     info['qfu'] = list(dict.fromkeys(qfus))[:8]
     info['rwy'] = list(dict.fromkeys(dims))[:4]
@@ -887,7 +1006,7 @@ def parse_vac(icao, data):
         info['surface'] = list(dict.fromkeys(surf))[:2]
     tdp = re.findall(r'\b(\d{3,4})\((\d{3,4})\)', chart)
     if tdp:
-        info['tdp'] = [f'{a} ft ({b} ft AAL)' for a, b in dict.fromkeys(tdp)][:3]
+        info['tdp'] = [f'{a} ft ({b} ft AAL)' for a, b in ordre_tdp(list(dict.fromkeys(tdp)))][:3]
     spaces = []
     for i, l in enumerate(lines):
         if re.match(r'^(CTR|TMA|CTA|SIV|RMZ|TMZ|LF-?[RDP] ?\d|[RDP] ?\d{1,3}[A-Z]?\b|ZRT|ZIT)', l) and len(l) < 60:
@@ -946,7 +1065,7 @@ def parse_vac(icao, data):
 
 OPENAIR_URL = 'https://planeur-net.github.io/airspace/france.txt'
 FUEL_SEASON_RE = re.compile(r"(?:pas d.avitaillement|no fuel)[^.]{0,80}?(?:\d{1,2}[/.]\d{1,2}|janv|f[ée]v|mars|avr|mai|juin|juil|ao[uû]t|sept|oct|nov|d[ée]c|jan\b|feb|apr|jun|jul|aug|sep|dec)", re.I)
-VAC_PARSER = 8   # à incrémenter quand l'analyse des VAC change (force une nouvelle analyse)
+VAC_PARSER = 9   # à incrémenter quand l'analyse des VAC change (force une nouvelle analyse)
 
 
 def _oa_coord(s):

@@ -171,4 +171,14 @@ assert [d[:3] for d in collect.distances(entete + [m for m in p1 if m[2] != 'x']
 mise = 'VFR de nuit                                 Night VFR\nDistances déclarées :                       declared distances :\n      Piste / RWY               TORA                       TODA                  ASDA                   LDA\n           14                    1248                      1248                  1248                  1248\n           32                    1124                      1124                  1124                  1124\nItinéraires VFR de nuit : ENR 3.3.5\n'
 assert collect.distances_nuit(mise) == {'14': [1248, 1248, 1248], '32': [1124, 1124, 1124]}
 assert collect.distances_nuit(mise.replace('VFR de nuit', 'VFR de jour')) == {} and collect.distances_nuit('VFR de nuit : agréé\n' + 'Autre consigne\n' * 5 + mise.split('\n', 2)[2]) == {}   # tableau de jour, ou trop loin du titre : rien
-print('OK : distances déclarées')
+assert [collect.ordre_tdp(x)[0][0] for x in ([('900', '500'), ('1500', '1100')], [('1000', '700'), ('600', '300')], [('800', '500'), ('1300', '1000'), ('1800', '1500')], [('2200', '600'), ('3100', '1500')], [('300', '300')])] == ['1500', '1000', '1300', '3100', '300']
+# circuit : piste 09/27, flèche pleine qui vient du nord et finit cap à l'est (main gauche), et la même en pointillés (planeurs), ignorée
+fleche = '<path fill="none" stroke-width="1.417" stroke="rgb(13%, 12%, 12%)" d="M 100 300 L 100 340 C 100 350 100 350 110 350 L 150 350 "{}/>'
+tete = '<path fill="rgb(13%, 12%, 12%)" d="M 156 350 L 148 346 L 148 354 Z M 156 350 "/>'
+assert collect.sens_circuit(collect.traits_svg(fleche.format('') + tete), [('09', 90), ('27', 270)], 800) == {'09': 'G'}
+assert collect.sens_circuit(collect.traits_svg(fleche.format(' stroke-dasharray="4 2"') + tete), [('09', 90)], 800) == {} and collect.sens_circuit(collect.traits_svg(fleche.format('')), [('09', 90)], 800) == {}   # pointillés, ou sans tête de flèche : non lu
+# pistes parallèles : un circuit en pointillés de l'autre côté rend la lecture douteuse (Romorantin 04R), le pilote est interrogé ; même côté ou piste seule : rien ne change
+droite = fleche.format(' stroke-dasharray="4 2"').replace('L 100 340 C 100 350 100 350 110 350', 'L 100 360 C 100 350 100 350 110 350').replace('M 100 300', 'M 100 400')
+assert collect.sens_circuit(collect.traits_svg(fleche.format('') + tete + droite), [('09L', 90), ('09R', 90)], 800) == {'09L': '?G', '09R': '?G'}
+assert collect.sens_circuit(collect.traits_svg(fleche.format('') + tete + droite), [('09', 90)], 800) == {'09': 'G'}
+print('OK : distances déclarées, tour de piste')

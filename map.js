@@ -918,7 +918,7 @@
   // icônes des boutons de la fiche (même trait que la barre d'outils)
   const ico = (d) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const ICO = { dep: ico('M3 20h18M6 16 18 6M11 6h7v7'), arr: ico('M3 20h18M6 6l12 10M18 9v7h-7'), cmp: ico('M4 7h15M15 3l4 4-4 4M20 17H5M9 13l-4 4 4 4'),
-    vac: ico('M6 3h8l5 5v13H6zM14 3v5h5'), ia: ico('M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z') };
+    vac: ico('M6 3h8l5 5v13H6zM14 3v5h5'), tdp: ico('M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5'), ia: ico('M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z') };
   // ---------- Fiche terrain : l'essentiel d'abord (conditions en clair, pistes, fréquences), puis les rubriques dans l'ordre d'usage ----------
   const CAT_TXT = {   // seuils de parseMetar ci-dessus
     VFR: ['Bonnes conditions', 'plafond au-dessus de 3000 ft et visibilité de plus de 8 km'],
@@ -1156,7 +1156,7 @@
       <div class="ad-hero${hero ? '' : ' noimg'}"${hero ? ` style="background-image:url('${esc(hero)}')"` : ''}>
         <div class="ad-hero-txt"><h3><span class="icao">${icao}</span> ${esc(a.name)} <button class="fav-star${favs().includes(icao) ? ' on' : ''}" id="fav-star" title="Ajouter / retirer des favoris">${favs().includes(icao) ? '★' : '☆'}</button></h3>
         <p>${a.elev !== '' && a.elev != null ? `Altitude ${esc(a.elev)} ft · ` : ''}${lat} ${lon}</p></div></div>
-      <div class="ad-acts"><button class="btn" data-prep="dep">${ICO.dep}Partir d'ici</button><button class="btn" data-prep="arr">${ICO.arr}Y aller</button><button class="btn" id="ad-cmp">${ICO.cmp}Comparer</button>${VACD[icao] ? `<button class="btn" data-doc="data/vac/${esc(icao)}.pdf">${ICO.vac}Carte VAC</button>` : ''}${iaOk && /^[A-Z]{4}$/.test(icao) ? `<button class="btn" id="ad-ia">${ICO.ia}Expliquer (IA)</button>` : ''}</div>
+      <div class="ad-acts"><button class="btn" data-prep="dep">${ICO.dep}Partir d'ici</button><button class="btn" data-prep="arr">${ICO.arr}Y aller</button><button class="btn" id="ad-cmp">${ICO.cmp}Comparer</button>${VACD[icao] ? `<button class="btn" data-doc="data/vac/${esc(icao)}.pdf">${ICO.vac}Carte VAC</button>` : ''}${window.AWW_kit ? `<button class="btn" id="ad-3d">${ICO.tdp}Tour de piste 3D</button>` : ''}${iaOk && /^[A-Z]{4}$/.test(icao) ? `<button class="btn" id="ad-ia">${ICO.ia}Expliquer (IA)</button>` : ''}</div>
       <div id="ad-ia-out" hidden><p class="meta">Aide IA, pas une source officielle : vérifie les messages d'origine ci-dessous</p><div style="white-space:pre-line"></div></div>
       ${sunHtml(a.la, a.lo)}
       ${m ? nowHead(icao, m) + nowTiles(m, a.elev) + trendHtml(metarTrend([...(metHist[icao] || []), m])) + minsHtml(m, icao) + rwyWindHtml(icao, m) : `<p class="meta">Pas de METAR pour cet aérodrome : voir les stations les plus proches.</p>${minsHtml(null, icao)}${nearestMetarHtml(a)}`}
@@ -1187,6 +1187,7 @@
     if (tafBox) detailBody.querySelectorAll('#taf-mode button').forEach((b) => b.addEventListener('click', () => { tafBox.dataset.m = b.dataset.m; store.set('tafMode', b.dataset.m); }));
     $('#ad-stack').addEventListener('click', () => showStack(a.la, a.lo, `Espaces au-dessus de ${icao}`));
     $('#ad-cmp').addEventListener('click', () => showCompare([icao, ...favs().filter((x) => x !== icao)]));   // ce terrain + les favoris
+    const b3 = $('#ad-3d', detailBody); if (b3) b3.addEventListener('click', () => window.AWW_kit.ouvre('tdp', icao));
     const iaB = $('#ad-ia', detailBody);
     if (iaB) iaB.addEventListener('click', async () => {   // réponse du modèle affichée en texte brut (textContent), jamais en HTML
       const box = $('#ad-ia-out', detailBody), out = box.lastElementChild;

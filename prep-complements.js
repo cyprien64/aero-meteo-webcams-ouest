@@ -35,14 +35,14 @@
     const groundIn = (poly) => Math.max(0, ...prof.filter((p) => inPoly(p.p, poly)).map((p) => p.ft));
     const lowGround = prof.length ? Math.min(...prof.map((p) => p.ft)) : 0;
     const band = (lo, up, why, hard, w, ph) => ck.push((a) => (a >= lo && a <= up ? { why, hard, w, ph } : null));
-    if (lg.safe) band(-1e9, lg.safe.alt - 1, `relief ${lg.safe.terrain} ft (+1000 ft)`, true, 1e5);   // le relief passe avant tout le reste
+    if (lg.safe) band(-1e9, lg.safe.alt - 1, `relief ${lg.safe.terrain} ft (+${lg.safe.marge} ft${lg.safe.nuit ? ' de nuit' : ''}${lg.safe.perte ? `, +${lg.safe.perte} ft altimètre` : ''})`, true, 1e5);   // le relief passe avant tout le reste
     // montée (~400 ft/NM depuis le départ) et descente (~300 ft/NM, 3°, jusqu'à l'arrivée) ; 1500-2000 ft (intégration) toujours possibles
     const arr = b.legs[b.legs.length - 1].to, ae = A.aptByIcao[arr] ? +A.aptByIcao[arr].elev || 0 : 0;
     band(Math.max(2000, (b.depElev || 0) + 1000 + 400 * end) + 1, 1e9, `montée trop courte depuis ${b.legs[0].from}`, true, 0, true);
     band(Math.max(2000, ae + 1000 + 300 * (total - acc)) + 1, 1e9, `descente trop courte vers ${arr}`, true, 0, true);
     const mt = b.mountain && b.mountain.legs.find((x) => x.lg === lg);
     if (mt) band(-1e9, mt.minAlt - 1, `crêtes ${mt.hi.ft} ft${mt.wind && mt.wind.spd >= 20 ? ` avec vent ${Math.round(mt.wind.spd)} kt (+2000 ft)` : ''}`, true, 1e5);
-    if (smp.some((x) => inPoly(x.p, PV.PNP_CORE))) { const g = groundIn(PV.PNP_CORE); band(-1e9, g + 3299, `cœur du Parc national (1000 m au-dessus de ${g} ft)`, true); }
+    for (const z of PV.parcsDe(b, lg)) if (!z.flou && z.need != null) band(-1e9, z.need - 1, `${z.n} (${z.ft} ft au-dessus du sol)`, true);
     for (const z of S.zsm || []) if (smp.some((x) => inPoly(x.p, z.poly))) band(-1e9, z.ft - 1, `ZSM gypaète ${z.name} (survol au-dessus de ${z.ft} ft)`, true);
     for (const a of S.act || []) if (Math.min(...smp.filter((x) => x.along > 8 && x.along < total - 8).map((x) => distNm(x.p, [a.la, a.lo]))) <= 3) { const up = /^FL/.test(a.upper) ? +a.upper.replace(/\D/g, '') * 100 : parseInt(a.upper, 10) + (/ASFC|AGL/i.test(a.upper) ? groundIn([[a.la - .05, a.lo - .07], [a.la + .05, a.lo - .07], [a.la + .05, a.lo + .07], [a.la - .05, a.lo + .07]]) : 0); if (up) band(0, up + 500, `${a.kind} ${a.name} (jusqu'à ${a.upper})`, false); }
     // espaces contrôlés (classe A interdite au VFR, C / D / CTR sur clairance), hors 8 NM autour du départ et de l'arrivée de l'étape

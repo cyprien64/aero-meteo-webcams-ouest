@@ -146,7 +146,7 @@
     if (b.dataAt && b.dataAt.calc && Date.now() - b.dataAt.calc > 3 * 36e5) al.push('Météo de route non actualisée : obtenue il y a plus de 3 h, relancer la préparation avec du réseau.');
     { const N = A.NOTAM || {}, fin = Date.parse(N.generated || '') + (N.horizon || 24) * 36e5; if (+b.eta > fin) al.push(`NOTAM connus seulement jusqu'au ${new Date(fin).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' })} à ${utc(new Date(fin))} : à relire sur SOFIA-Briefing avant le vol.`); }
     { const m = (A.NOTAM || {}).generated ? [...new Set([b.f.dep, b.f.arr, b.f.alt].filter((id) => id && !A.notamAsked(id)))] : []; if (m.length) al.push(`NOTAM de ${m.join(', ')} non collectés : à lire sur SOFIA-Briefing avant le vol.`); }
-    al.push(...PV.vfrMinima(b), ...PV.icingAlerts(b), ...PV.specialZones(b), ...PV.borderAlerts(b), ...nightAlerts(b), ...PV.safetyAlerts(b));
+    al.push(...PV.vfrMinima(b), ...PV.icingAlerts(b), ...PV.specialZones(b), ...PV.borderAlerts(b), ...nightAlerts(b), ...PV.montagneAlerts(b), ...PV.safetyAlerts(b));
     PV.sigmetAlerts(b).forEach((x) => (x.startsWith('⛔') ? al.unshift(x) : al.push(x)));
     PV.dayAlerts(b).forEach((x) => (x.startsWith('⛔') ? al.unshift(x) : al.push(x)));
     { const F = fuelLines(b); if (F.short) al.push(resRaisedTxt(F.R, b.f.res)); }
@@ -227,7 +227,7 @@
     if (b.mountain) b.mountain.warn.forEach((w) => al.push('Montagne : ' + w));
     { const A1 = ((b.vprofile && b.vprofile.conflicts) || []).filter((c) => /\(A\)$/.test(c.name)); if (A1.length) al.unshift(`⛔ Espace de classe A, interdit au VFR : à ${b.f.ft} ft la route pénètre ${[...new Set(A1.map((c) => c.name))].join(', ')} — changer d'altitude ou contourner.`); }
     if (b.vprofile && b.vprofile.conflicts.length) al.push(`Coupe verticale : à ${b.f.ft} ft la route pénètre ${[...b.vprofile.conflicts].sort((x, y) => ZONE.test(y.name) - ZONE.test(x.name)).map((c) => c.name).slice(0, 4).join(', ')} — clairance ou changement d'altitude.`);
-    if (b.legs.some((l) => l.safe && l.safe.alt > b.f.ft)) al.push(`Altitude de croisière ${b.f.ft} ft inférieure à l'alti sécu de ${b.legs.filter((l) => l.safe && l.safe.alt > b.f.ft).map((l) => `${l.from}-${l.to} (${l.safe.alt} ft)`).join(', ')}.`);
+    if (b.legs.some((l) => l.safe && l.safe.alt > b.f.ft)) al.push(`Altitude de croisière ${b.f.ft} ft inférieure à l'alti sécu de ${b.legs.filter((l) => l.safe && l.safe.alt > b.f.ft).map((l) => `${l.from}-${l.to} (${l.safe.alt} ft)`).join(', ')}. Elle passe au-dessus de tous les sommets à 5 NM de chaque côté.`);
     return al;
   }
 
@@ -440,6 +440,7 @@
       const nm = Math.max(0, sg.from - (conf.has(sg) ? 5 : 1));
       out.push({ nm, at: PV.routePosAt(b, nm).at, where: sg.name, freq: sg.freq, what: conf.has(sg) ? 'traversé à l\'altitude prévue : demander le transit 5 NM avant' : 'au-dessus / en dessous : écoute ou contact recommandé' });
     });
+    if (b.mountain) { const nm = Math.max(0, b.mountain.legs[0].along0); out.push({ nm, at: PV.routePosAt(b, nm).at, where: 'Montagne', freq: PV.FREQ_MONTAGNE, what: 'fréquence montagne : si l\'information de vol ne répond pas ; sur la 2e radio sinon', mont: true }); }
     const ap = typeof arrivalPlan === 'function' ? arrivalPlan(b) : null;
     out.push({ nm: ap ? ap.todAlong : b.totDist - 10, at: ap ? ap.tod.at : PV.routePosAt(b, b.totDist - 10).at, where: `${b.f.arr} (arrivée)`, freq: fq(b.f.arr).join(' · ') || 'A/A 123.500', what: 'ATIS / information, puis tour ou AFIS ou auto-information avant le début de descente' });
     return out.sort((x, y) => x.nm - y.nm);

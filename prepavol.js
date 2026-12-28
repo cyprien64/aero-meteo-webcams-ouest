@@ -12,7 +12,7 @@
   const A = window.AWW;
   if (!A) return;
   const { map, L, esc } = A;
-  const ETAT = { ZONES: null, VAC: null, ASP: null, SPECIAL: null, LANDM: null, FIRES: null, ADWX: null, SIGMET: null, lastTrip: null, lastForm: null, watch: null };   // données lues et dernier calcul, partagés entre les fichiers prep-*.js
+  const ETAT = { ZONES: null, VAC: null, ASP: null, SPECIAL: null, LANDM: null, FIRES: null, ADWX: null, SIGMET: null, PARCS: null, lastTrip: null, lastForm: null, watch: null };   // données lues et dernier calcul, partagés entre les fichiers prep-*.js
   const PV = A.prep = {};   // partagé avec prep-docs.js (documents : Excel, PDF, GPX)
   const $ = (s, el = document) => el.querySelector(s);
   const rad = (d) => d * Math.PI / 180, deg = (r) => r * 180 / Math.PI;
@@ -325,6 +325,8 @@
     if (!ETAT.ASP || ETAT.ASP.failed) ETAT.ASP = await A.getLive('airspaces.json').catch(() => ({ data: [], failed: true }));
     if (!ETAT.SPECIAL) ETAT.SPECIAL = await A.getLive('special.json').catch(() => ({ act: [], zsm: [] }));
     if (!ETAT.LANDM) ETAT.LANDM = await A.getJSON('data/landmarks.json', 'default').catch(() => ({ towns: [], mw: {}, rv: {}, lk: [] }));
+    if (!ETAT.PARCS || ETAT.PARCS.failed) ETAT.PARCS = await A.getJSON('data/parcs.json', 'default').catch(() => ({ data: [], failed: true }));
+    for (const [id, x] of Object.entries(PV.ALTIPORTS)) if (ETAT.VAC.data[id] && ETAT.VAC.data[id].alt == null) ETAT.VAC.data[id].alt = x.ft;   // altitude absente du texte de leur VAC
     if (!ETAT.FIRES) ETAT.FIRES = await A.getLive('fires.json').catch(() => ({ data: [] }));
     if (!ETAT.ADWX) ETAT.ADWX = await A.getLive('adwx.json').catch(() => ({ data: {} }));
     ETAT.SIGMET = await A.getLive('sigmet.json').catch(() => null);   // relu à chaque calcul : valables quelques heures
@@ -1278,7 +1280,7 @@
         const sp = []; b.legs.forEach((lg) => { const n = Math.max(1, Math.ceil(lg.dist / 5)); for (let i = 0; i <= n; i++) sp.push(destPt(lg.a, lg.tc, lg.dist * i / n)); });
         b.vigil = A.vigOnRoute(sp, b.depT.getTime(), b.eta.getTime());
       } catch (e) { console.warn('vigilance', e); }
-      b.mountain = mountainOf(b);
+      b.mountain = mountainOf(b); await PV.complete(b);
       b.altCmp = await PV.altitudeCompare(b, b.mids, b.depElev).catch((e) => { console.warn('altitudes', e); return null; });
       b.optAlt = await PV.optimalAltitudes(b).catch((e) => { console.warn('altitude optimale', e); return null; });
       trip.push(b);
@@ -2042,7 +2044,7 @@
       vprofile: PV.verticalProfile(profile, (ETAT.ASP && ETAT.ASP.data) || [], zones, f.ft),
       generated: new Date(), notamGenerated: N.generated, vacCycle: ETAT.VAC && ETAT.VAC.cycle, aspSource: ETAT.ASP && ETAT.ASP.source,
     };
-    PV.applyRes(res);
+    PV.applyRes(res); PV.ajusteSecu(res);
     // route facile en montagne : si la base des nuages passe sous l'altitude de sécurité, on cherche un passage plus bas par les vallées
     const lowWx = !f._valley && f.avoid === 'easy' && wxRoute && wxRoute.pts
       ? wxRoute.pts.filter((x) => x.low >= 50 && x.baseAmsl != null && legs[x.leg] && legs[x.leg].safe && legs[x.leg].safe.terrain >= 1500 && legs[x.leg].safe.alt > x.baseAmsl) : [];
@@ -2108,11 +2110,11 @@
         if (lvl && lvl.ws != null) wind = { dir: lvl.wd, spd: lvl.ws, src: `~${Math.round(lvl.z / 100) * 100} ft (${lvl.l} hPa)` };
         iso0 = c.iso0;
       }
-      const valley = A.APTS.filter((a) => a.elev !== '' && a.elev != null && +a.elev < 1500)
-        .map((a) => ({ a, d: distNm(hi.p, [a.la, a.lo]), brg: bearing(hi.p, [a.la, a.lo]) })).filter((x) => x.d <= 30).sort((x, y) => x.d - y.d).slice(0, 3);
+      const cand = A.APTS.filter((a) => a.elev !== '' && a.elev != null && +a.elev <= hi.ft - 1500 && !PV.ALTIPORTS[a.icao])   // tri par le relief : PV.replis
+        .map((a) => ({ a, d: distNm(hi.p, [a.la, a.lo]), brg: bearing(hi.p, [a.la, a.lo]) })).filter((x) => x.d <= 30).sort((x, y) => x.d - y.d).slice(0, 10), valley = cand.slice(0, 3);
       const cols = COLS.map(([n, m, la, lo]) => ({ n, ft: Math.round(m * 3.281), d: routeDist([la, lo], [lg.a, lg.b]).d })).filter((x) => x.d <= 8).sort((x, y) => x.d - y.d);
-      const minAlt = Math.ceil((hi.ft + margeCrete(wind ? wind.spd : null)) / 100) * 100;
-      return { lg, hi, along0, wind, iso0, valley, cols, minAlt };
+      const mini = hi.ft + margeCrete(wind ? wind.spd : null), perte = PV.perteDe(b, mini), minAlt = Math.ceil((mini + perte) / 100) * 100;   // perte : air froid, pression basse
+      return { lg, hi, along0, wind, iso0, valley, cand, cols, perte, minAlt };
     }).filter(Boolean);
     if (!legs.length) return null;
     const warn = [];
@@ -2130,12 +2132,12 @@
   // onde de relief et rotors : composante du vent perpendiculaire à la chaîne (Pyrénées : axe ~110°/290°) à hauteur des crêtes
   function waveRisk(m) {
     if (!m.wind || m.wind.spd < 15 || m.hi.ft < 4000) return null;
-    const pyr = m.hi.p[0] < 43.4, perp = pyr ? Math.abs(m.wind.spd * Math.sin(rad(m.wind.dir - 110))) : m.wind.spd;
+    const pyr = m.hi.p[0] < 43.4 && m.hi.p[1] < 3.3, perp = pyr ? Math.abs(m.wind.spd * Math.sin(rad(m.wind.dir - 110))) : m.wind.spd;
     if (perp < 20) return null;
     const lee = pyr ? (Math.cos(rad(m.wind.dir - 200)) > 0 ? 'côté français (nord, effet de foehn)' : 'côté espagnol (sud)') : 'sous le vent des crêtes';
     return `${perp >= 30 ? 'onde de relief forte probable' : 'onde de relief possible'} — vent ${r3(m.wind.dir)}°/${Math.round(m.wind.spd)} kt, ${Math.round(perp)} kt perpendiculaire à la chaîne : rotors et descendances (jusqu'à 1000-2000 ft/min) ${lee}, turbulence sévère près du relief.${perp >= 30 ? ' Vol déconseillé à proximité des crêtes.' : ' Passer bien plus haut que les crêtes (≥ 3000 ft) ou éviter.'}`;
   }
-  console.assert(/forte/.test(waveRisk({ wind: { dir: 200, spd: 35 }, hi: { ft: 8000, p: [42.8, 0] } }) || '') && /nord/.test(waveRisk({ wind: { dir: 200, spd: 35 }, hi: { ft: 8000, p: [42.8, 0] } })) && !waveRisk({ wind: { dir: 110, spd: 35 }, hi: { ft: 8000, p: [42.8, 0] } }), 'waveRisk');
+  console.assert(/forte/.test(waveRisk({ wind: { dir: 200, spd: 35 }, hi: { ft: 8000, p: [42.8, 0] } }) || '') && /nord/.test(waveRisk({ wind: { dir: 200, spd: 35 }, hi: { ft: 8000, p: [42.8, 0] } })) && !waveRisk({ wind: { dir: 110, spd: 35 }, hi: { ft: 8000, p: [42.8, 0] } }) && /sous le vent des crêtes/.test(waveRisk({ wind: { dir: 200, spd: 35 }, hi: { ft: 8000, p: [42.3, 9] } })), 'waveRisk : Pyrénées, et Corse sans axe connu');
   // au point haut d'une branche, heure par heure le jour du vol (5 h à 21 h UTC) : vent, nuages, température ; null : non prévu, jamais supposé bon
   function creteHeures(b, m, passe = +b.depT) {   // passe : heure prévue du passage ; après 21 h UTC, la journée s'allonge jusqu'à elle
     const j = Date.UTC(b.depT.getUTCFullYear(), b.depT.getUTCMonth(), b.depT.getUTCDate()), g = b.gramet && !b.gramet.err && b.gramet.lis ? b.gramet : null, vise = m.hi.ft + 1000, haut = Math.max(m.hi.ft + 2500, b.f.ft + 500), hp = Math.round((passe - j) / 36e5), avant = omFallback, out = [];
@@ -2158,6 +2160,9 @@
     'Toujours garder une échappatoire vers la vallée ; ne pas s\'engager dans une vallée qui se rétrécit et monte plus vite que l\'avion.',
     'Côté au vent : ascendances ; côté sous le vent : descendances et rotors. Au-delà de 20 kt sur les crêtes : 2 000 ft de marge ; au-delà de 25 kt : renoncer.',
     'Nuages accrochés aux crêtes ou base qui baisse : demi-tour. Brises de vallée l\'après-midi, de montagne le matin.',
+    'Circuler à droite dans les vallées, sauf dans la vallée de Chamonix et le massif du Mont-Blanc (à gauche). Voler plutôt le matin.',
+    'Par temps froid, l\'avion est plus bas que l\'altitude affichée. Régler souvent le QNH.',
+    'Fréquence montagne 123.065 MHz : obligatoire autour des altiports et altisurfaces sans fréquence propre, recommandée si l\'information de vol ne répond pas.',
     'Performances réduites en altitude (densité) : surveiller la vitesse de montée et prévoir la montée avant d\'entrer dans la vallée.',
   ];
   function mountainHtml(b) {
@@ -2167,10 +2172,10 @@
       <table class="legs"><tr><th>Branche</th><th>Relief max</th><th>Franchir à</th><th>Vent crêtes</th><th>0 °C</th></tr>
       ${m.legs.map((x) => `<tr><td>${esc(x.lg.from)}→${esc(x.lg.to)}</td><td>${x.hi.ft} ft (${Math.round(x.hi.along - x.along0)} NM)</td><td><b>${x.minAlt} ft</b></td><td>${x.wind ? `${r3(x.wind.dir)}/${Math.round(x.wind.spd)} kt` : '–'}</td><td>${x.iso0 != null ? Math.round(x.iso0 / 100) * 100 + ' ft' : '–'}</td></tr>`).join('')}</table>
       ${m.legs.map((x) => `${x.cols.length ? `<p class="meta"><b>Cols près de ${esc(x.lg.from)}→${esc(x.lg.to)}</b> : ${x.cols.map((c) => `${esc(c.n)} ${c.ft} ft`).join(' · ')}</p>` : ''}
-        <p class="meta"><b>Dégagements en vallée</b> depuis le point haut : ${x.valley.map((v) => `${esc(v.a.icao)} ${esc(v.a.name)} (${v.a.elev} ft) ${r3(v.brg)}° ${v.d.toFixed(0)} NM`).join(' · ') || 'aucun terrain bas à moins de 30 NM'}</p>`).join('')}
+        <p class="meta"><b>Dégagements en vallée</b> depuis le point haut${x.verifie ? ', sans traverser de crête' : ' (en ligne droite, relief non vérifié)'} : ${x.valley.map((v) => `${esc(v.a.icao)} ${esc(v.a.name)} (${v.a.elev} ft) ${r3(v.brg)}° ${v.d.toFixed(0)} NM`).join(' · ') || (x.verifie ? 'aucun à moins de 30 NM' : 'aucun terrain bas à moins de 30 NM')}</p>`).join('')}
       <details><summary class="meta">Règles de base du vol en montagne</summary><ul class="meta">${MOUNTAIN_RULES.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></details>
       <div class="row"><button type="button" class="btn" data-montagne>Voir le passage du relief, heure par heure</button></div>
-      <p class="meta small-print">Cols : OpenStreetMap et IGN, à vérifier sur la carte OACI. Le vol en montagne hors qualification se limite aux itinéraires de transit.</p>`;
+      <p class="meta small-print">Cols : OpenStreetMap et IGN, à vérifier sur la carte OACI. Fréquence montagne : ${PV.FREQ_MONTAGNE} MHz si l'information de vol ne répond pas. Une formation montagne est fortement recommandée (DGAC) ; la qualification est obligatoire pour les altisurfaces, et pour les altiports sans autorisation d'accès.</p>`;
   }
 
   // ---------- carnet de vol (profil pilote, sur l'appareil) et expérience récente
@@ -2254,6 +2259,7 @@
   A.prepCalc = { legsPlan, climbExtra, massBalance, fuelLines: (...a) => PV.fuelLines(...a), outsideHours, fuelAt, whereOublie: () => PV.wherePts.clear() };   // pour le vol de référence de tests/test_site.js
   // outils repris par prep-coupes.js, prep-envol.js et prep-docs.js (chargés juste après) ; VAC est chargé plus tard, d'où une fonction
   Object.assign(PV, {
+    tuilesAlt, pilotOf,   // prep-montagne.js
     avecAvion, avionOptions, pisteDe, massBalance, nightAt, recentAlerts, rwyLength, pisteMax, localInput, shiftDay,   // redesign/preparer.js, redesign/ou.js
     $, bearing, destPt, distNm, esc, hhmm, icaoRoute, inPoly, isGrass, latin, MOUNTAIN_RULES, omFetch, parseAlt, polyRouteDist, r3, rad, resolvePt, routeDist, semiCircular, store, sunTimes, tafGroups, TAXI_L, utc, vacAt, vfrOf, 
     vac: () => ETAT.VAC, offlineTiles, saveOfflineMap, saveVac,   // offlineTiles… : redesign/depart.js

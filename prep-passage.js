@@ -1,0 +1,108 @@
+/* Mode en vol — montagne : le passage qui vient, le dernier demi-tour, la montée réelle face à la montée prévue, le message radio et la descente vers la vallée.
+ * Préparé au sol (montVol, descentes), gardé avec la route du mode en vol, jugé en vol sur l'altitude du GPS. Chargé après prep-reel.js ; écran : redesign/envol.js. */
+(() => {
+  'use strict';
+  const A = window.AWW, PV = A && A.prep;
+  if (!PV) return;
+  const { distNm, bearing, tuilesAlt } = PV, nb = (x) => Math.round(x).toLocaleString('fr-FR'), r1 = (x) => Math.round(x * 10) / 10, cent = (x) => Math.ceil(x / 100) * 100;
+  const SOL = 500, GPS = 200, RAYON = 25;   // GPS : ft enlevés à l'altitude reçue, au moins (certains appareils donnent la hauteur sur l'ellipsoïde, environ 160 ft de trop dans les Pyrénées)
+
+  // ---------- au sol
+  // terrains rejoints tout droit depuis la route, et le relief le plus haut sur le chemin : un point par NM, là où le relief compte
+  async function descentes(b, lit = tuilesAlt) {
+    b.descentes = null; const V = b.vprofile && b.vprofile.profile; if (!V || !(b.mountain || b.vallee)) return;
+    const Q = [];
+    for (const x of PV.routeSamples(b, 1)) {
+      const haut = V.reduce((m, q) => (Math.abs(q.along - x.along) <= 5 ? Math.max(m, q.ft) : m), 0); if (haut < 2500) continue;
+      const T = (A.APTS || []).filter((a) => a.la != null && a.elev !== '' && a.elev != null && +a.elev <= haut - 1000 && !PV.ALTIPORTS[a.icao]).map((a) => ({ a, d: distNm(x.p, [+a.la, +a.lo]) })).filter((t) => t.d <= RAYON).sort((s, t) => s.d - t.d).slice(0, 5);
+      if (T.length) Q.push({ nm: x.along, T: T.map((t) => ({ a: t.a, L: PV.ligneRelief(x.p, [+t.a.la, +t.a.lo]) })) });
+    }
+    try {
+      const el = await lit(Q.flatMap((q) => q.T.flatMap((t) => t.L.map((x) => x.p))), 1); let j = 0;
+      b.descentes = Q.map((q) => [r1(q.nm), q.T.map((t) => { const c = t.L.reduce((s) => Math.max(s, el[j++]), +t.a.elev / 3.281) * 3.281 + SOL; return [t.a.icao, +t.a.la, +t.a.lo, cent(c + PV.perteDe(b, c))]; })]);
+    } catch (e) { console.warn('relief vers la vallée', e); }   // non lu : l'écran le dit
+  }
+  // altitude la plus basse où le demi-tour passe, à chaque point de la vallée et jusqu'à la place qu'il faut pour réagir et tourner
+  function planchers(brut, R) {
+    const lib = (S, x) => { const c = S[(S.length - 1) / 2]; for (let a = cent(c + SOL); a <= 16000; a += 100) { const l = PV.placeLibre(S, a); if (l.g + l.d >= x) return a; } return 99999; };
+    return brut.map((p, i) => {
+      const v = R.vit || p.tas, t = PV.demiTour(v, R.incl, p.w), loin = p.along + (t.r + v * .5144 * 5) / 1852; let a = 0;
+      for (let j = i; j < brut.length && brut[j].along <= loin + (j === i ? 1 : 0) && (j === i || brut[j].along - brut[j - 1].along < 1); j++) a = Math.max(a, lib(brut[j].S, t.besoin));
+      return [Math.round(p.along * 100) / 100, a, p.S[(p.S.length - 1) / 2]];
+    });
+  }
+  // ce que le mode en vol garde : P points hauts, T planchers de demi-tour, Z altitude prévue, V descentes ; null : pas de montagne
+  function montVol(b) {
+    if (!b.mountain && !b.vallee) return null;
+    const M = ((b.mountain && b.mountain.legs) || []).map((m) => ({ nm: r1(m.hi.along), ft: Math.round(m.hi.ft), min: m.minAlt })), v = b.vallee;
+    return { P: M.filter((x, i) => !M.some((y, j) => j !== i && Math.abs(y.nm - x.nm) < 1 && (y.min > x.min || (y.min === x.min && j < i)))),
+      T: v && v.brut ? planchers(v.brut, v.reglage) : [], err: !!(v && v.err), incl: v && v.reglage ? v.reglage.incl : 30, marge: PV.margeVallee(b),
+      Z: PV.flightPath(b, b.legs.map((l) => l.ft || b.f.ft)).map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y)]), V: b.descentes || null };
+  }
+
+  // ---------- en vol. x : NM depuis le départ de l'étape ; o : { alt (GPS, ft ou null), vs (ft/min), gs (kt), prec (ft) }
+  const prevue = (Z, x) => { for (let i = 1; i < Z.length; i++) if (x <= Z[i][0]) { const [a, y] = Z[i - 1], [c, w] = Z[i]; return c > a ? y + (w - y) * Math.max(0, x - a) / (c - a) : w; } return Z.length ? Z[Z.length - 1][1] : null; };
+  const duree = (m) => (m < 1 ? 'moins d\'une minute' : `${Math.round(m)} min`), pieds = (n) => `${nb(Math.round(n / 50) * 50)} ft`;
+  function juge(M, x, o) {
+    const c = o.alt == null ? null : o.alt - Math.max(GPS, o.prec || 0), gs = Math.max(o.gs, 40), dans = (nm) => (nm - x) / gs * 60, plafond = Math.max(c ?? 0, ...M.Z.map((z) => z[1])), al = [], r = { c, al, passage: null, tour: null, sous: null };
+    const a = (nm) => (c == null ? null : Math.min(plafond, c + (o.vs || 0) * Math.max(0, dans(nm))));   // la montée en cours est comptée, jamais au-dessus de l'altitude prévue
+    // le point haut qui vient
+    const p = M.P.find((q) => q.nm > x - .1);
+    if (p) {
+      const min = Math.max(0, dans(p.nm)), y = a(p.nm), lv = y == null ? 1 : y < p.min ? 2 : 1;
+      r.passage = { ...p, dans: min, y, faut: c == null || c >= p.min ? 0 : min > 0 ? (p.min - c) / min : Infinity, lv };
+      if (min <= 5) al.push({ k: 'passage', nm: p.nm, lv, mot: 'Relief', t: lv === 2 ? `Trop bas pour le relief dans ${duree(min)}` : `Relief dans ${duree(min)}`,
+        f: `Il faut ${nb(p.min)} ft`, d: `Relief ${nb(p.ft)} ft · ${y == null ? 'altitude GPS inconnue : lis ton altimètre' : `tu y serais vers ${pieds(y)} au GPS`}`,
+        dit: `Relief ${nb(p.ft)} pieds dans ${duree(min).replace('min', 'minutes')}. Il faut ${nb(p.min)} pieds. ${y == null ? 'Altitude inconnue.' : lv === 2 ? 'Tu es trop bas.' : 'Altitude suffisante.'}` });
+    }
+    // le demi-tour : première partie de la vallée, devant, où il ne passe pas à ton altitude
+    let s = null, bon = null;
+    for (const [nm, plan, sol] of M.T) {
+      if (nm < x - .2) continue; if (s && nm - s.to > 1) break;
+      const y = a(nm) ?? prevue(M.Z, nm); if (y >= plan) { if (s) break; bon = nm; continue; }
+      if (!s) s = { from: nm, to: nm, sous: Infinity, faut: 0, dernier: bon != null && nm - bon <= 1 ? bon - gs / 120 : null };   // 30 s de vol pour décider
+      s.to = nm; s.sous = Math.min(s.sous, y - sol); s.faut = Math.max(s.faut, plan);
+    }
+    if (s) {
+      s.col = s.to - s.from <= 1.5 && s.sous >= M.marge; s.dedans = s.from <= x + .15; r.tour = s;   // un col franchi avec sa marge : on décide avant, ce n'est pas un piège
+      const lv = s.col ? 1 : 2, m = s.dernier == null ? null : dans(s.dernier), reste = s.faut > 16000 ? 'aucune altitude utile ne le permet' : `il passe à partir de ${nb(s.faut)} ft`, base = { k: 'tour', nm: s.from, lv, mot: 'Demi-tour', d: `Demi-tour impossible de ${r1(Math.max(0, s.from - x))} à ${r1(s.to - x)} NM devant · ${reste}` };
+      if (s.dedans) { if (!s.col) al.push({ ...base, t: 'Demi-tour impossible ici', f: `Encore ${r1(s.to - x)} NM`, dit: 'Demi-tour impossible ici.' }); }
+      else if (m != null && m > 0 && m <= 2) al.push({ ...base, t: `Dernier demi-tour dans ${duree(m)}`, f: 'Décide maintenant', dit: `Dernier demi-tour dans ${duree(m).replace(/min$/, 'minutes')}. Décide maintenant.` });
+      else if ((m != null && m <= 0) || (m == null && dans(s.from) <= 3)) al.push({ ...base, t: m == null ? 'Vallée sans demi-tour devant' : 'Dernier demi-tour : maintenant', f: `Dans ${r1(s.from - x)} NM, il ne passe plus`, dit: 'Dernier demi-tour, maintenant.' });
+    }
+    // sous l'altitude prévue : la préparation n'a regardé la vallée qu'à cette altitude
+    const z = prevue(M.Z, x), loin = x + gs / 6, devant = M.P.some((q) => q.nm > x && q.nm <= loin) || M.T.some((q) => q[0] > x && q[0] <= loin); r.prevue = z;
+    if (o.alt != null && z != null && z - o.alt > 400) { r.sous = z - o.alt; if (devant) al.push({ k: 'retard', nm: 0, lv: 1, mot: 'Montée', t: `${pieds(r.sous)} sous l'altitude prévue`, f: 'Relief devant', d: `Prévu ici : ${pieds(z)}. La préparation n'a vérifié la vallée qu'à cette altitude`, dit: `Tu es ${nb(Math.round(r.sous / 100) * 100)} pieds sous l'altitude prévue, relief devant.` }); }
+    const y1 = prevue(M.Z, x + gs / 60); r.vsPrevu = z == null ? null : Math.round((y1 - z) / 10) * 10;
+    return r;
+  }
+  // ce qui doit sonner et ce qui s'affiche ; E : alertes déjà données [{ k, nm, lv, ok }], modifié ici. Une alerte plus grave sonne de nouveau
+  function alerte(al, E) {
+    const neuves = [];
+    for (const x of al) { let e = E.find((y) => y.k === x.k && Math.abs(y.nm - x.nm) < 2); if (!e) E.push(e = { k: x.k, nm: x.nm, lv: 0, ok: false }); if (x.lv > e.lv) { e.lv = x.lv; e.ok = false; neuves.push(x); } x.e = e; }
+    return { neuves, une: al.filter((x) => !x.e.ok).sort((x, y) => y.lv - x.lv || x.nm - y.nm)[0] || null };
+  }
+  // terrains de la vallée qu'on rejoint tout droit au-dessus du relief : libres depuis les deux points de la route qui encadrent l'avion. null : non calculé ici
+  function vallee(M, x, ecart, c, p) {
+    if (!M.V || c == null || ecart > .5) return null;
+    const i = M.V.findIndex((v) => v[0] >= x), a = M.V[i - 1], b = M.V[i]; if (!a || !b || b[0] - a[0] > 1.6) return null;
+    return a[1].map((t) => { const u = b[1].find((y) => y[0] === t[0]); return u && { i: t[0], d: distNm(p, [t[1], t[2]]), cap: bearing(p, [t[1], t[2]]), plancher: Math.max(t[3], u[3]) }; }).filter((t) => t && t.plancher <= c).sort((s, t) => s.d - t.d).slice(0, 3);
+  }
+  const ROSE = ['au nord', 'au nord-est', 'à l\'est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\'ouest', 'au nord-ouest'];
+  // message d'auto-information proposé ; L : repères [{ nom, p }]. L'altitude n'est jamais remplie : celle du GPS n'est pas celle de l'altimètre
+  function message(p, reg, L, suite) {
+    const q = L.map((x) => ({ ...x, d: distNm(p, x.p) })).sort((x, y) => x.d - y.d)[0], ou = !q ? '[ta position]' : q.d < 1 ? `verticale ${q.nom}` : `${Math.round(q.d)} NM ${ROSE[Math.round(bearing(q.p, p) / 45) % 8]} de ${q.nom}`, qui = reg || '[ton immatriculation]';
+    return `Trafic montagne, ${qui}, ${ou}, altitude [lis ton altimètre], ${suite}, ${qui}.`;
+  }
+
+  console.assert((() => {
+    const M = { P: [{ nm: 30, ft: 7000, min: 8000 }], T: Array.from({ length: 41 }, (_, i) => [20 + i * .25, i >= 20 && i < 32 ? 9000 : 5000, 3000]), Z: [[0, 1000], [10, 8500], [50, 8500]], marge: 1000, incl: 30 }, o = { alt: 8700, vs: 0, gs: 120, prec: 30 };
+    const k = (x, q) => juge(M, x, { ...o, ...q }).al.map((y) => y.k + y.lv).join(), E = [], un = juge(M, 12, o), bas = juge(M, 22, { ...o, alt: 7000 });
+    return k(12) === '' && k(21) === 'passage1,tour2' && k(21, { alt: 7900 }) === 'passage2,tour2,retard1' && k(21, { alt: 7500, vs: 300 }) === 'passage1,tour2,retard1' && k(21, { alt: null }) === 'passage1,tour2' && k(23) === 'passage1,tour2' && k(26) === 'passage1,tour2' && /impossible ici/.test(juge(M, 26, o).al[1].t) && k(34) === '' && Math.round(un.passage.dans) === 9 && un.sous === null && Math.round(bas.passage.faut) === 300
+      && alerte(juge(M, 21, o).al, E).neuves.length === 2 && !alerte(juge(M, 21.1, o).al, E).neuves.length && alerte(juge(M, 21.2, { ...o, alt: 7900 }).al, E).neuves[0].lv === 2 && un.vsPrevu === 0 && juge(M, 5, { ...o, alt: 4800 }).vsPrevu === 1500;
+  })(), 'juge : passage, dernier demi-tour, altitude inconnue, montée comptée');
+  console.assert((() => { const M = { V: [[10, [['LFAA', 44, 0, 5000], ['LFBB', 44.2, 0, 7000]]], [11, [['LFAA', 44, 0, 5500]]]] }, p = [43.9, 0]; return vallee(M, 10.5, 0, 6000, p).map((x) => `${x.i}${x.plancher}`).join() === 'LFAA5500' && !vallee(M, 10.5, 0, 5400, p).length && vallee(M, 10.5, 1, 9000, p) === null && vallee(M, 14, 0, 9000, p) === null && vallee(M, 10.5, 0, null, p) === null; })(), 'vallee : libre des deux côtés de l\'avion');
+  console.assert(/^Trafic montagne, F-TEST, 6 NM au sud de Luchon, altitude \[lis ton altimètre\], vers l'Espagne, F-TEST\.$/.test(message([42.7, .6], 'F-TEST', [{ nom: 'Luchon', p: [42.8, .6] }], 'vers l\'Espagne')) && /\[ton immatriculation\]/.test(message([42, 0], '', [], 'x')), 'message');
+
+  Object.assign(PV, { descentes, montVol, passage: { juge, alerte, vallee, message, planchers } });
+})();

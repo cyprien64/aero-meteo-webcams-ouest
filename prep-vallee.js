@@ -142,5 +142,5 @@
   let couches = [];
   const redessine = () => couches.slice().forEach((x) => { x.couche.removeLayer(x.C); dessineVallee(x.b, x.couche); });
 
-  Object.assign(PV, { dessineVallee, redessine, altiPrevue, chercheBis, demiTour, gardeBis, rejuge, reglageVallee: reglage, valleyRoute, resumeBis, vallee, valleeAlerts });
+  Object.assign(PV, { placeLibre: libre, margeVallee: (b) => PV.margeCrete(ventMax(b)), dessineVallee, redessine, altiPrevue, chercheBis, demiTour, gardeBis, rejuge, reglageVallee: reglage, valleyRoute, resumeBis, vallee, valleeAlerts });
 })();

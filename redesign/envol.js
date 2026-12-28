@@ -3,7 +3,7 @@
    Aide de secours : une valeur inconnue ou ancienne est écrite comme telle, jamais complétée. */
 (function () {
   const A = window.AWW, K = window.AWW_kit, { el } = K, map = A.map, esc = A.esc, H6 = 6 * 36e5;
-  const VIDE = { on: false, t: 0, route: null, k: null, t0: {}, jauge: null, muet: false, vu: {}, fix: null, essence: null, et: null, pres: null, pose: 0, ciel: null };   // et : dernière étape permise ; pres : étape dont l'arrivée a été approchée en vol ; pose : dernier arrêt au bout d'une étape ; ciel : nuit (true) ou jour (false) pour lequel l'affichage a déjà été choisi
+  const VIDE = { on: false, t: 0, route: null, k: null, t0: {}, jauge: null, muet: false, vu: {}, fix: null, essence: null, mont: [], et: null, pres: null, pose: 0, ciel: null };   // et : dernière étape permise ; pres : étape dont l'arrivée a été approchée en vol ; pose : dernier arrêt au bout d'une étape ; ciel : nuit (true) ou jour (false) pour lequel l'affichage a déjà été choisi
   let S = { ...VIDE }, PV = null, X = null, C = null, R = [], legs = [], E = null, manque = '', box = null, veille = null, gps = null, minuteur = 0, ref = null, hist = [], suivi = true, feuille = '', litres = 0, garde = 0, gardeT = 0, relance = 0, refus = false, flou = 0, ctx = null;
   let avion = null, trace = null, ligne = null, contour = null, vue = null;
   let sim = null, TR = [], suiv = null;   // sim : vol à blanc (redesign/blanc.js), ses positions et son heure remplacent celles de l'appareil, rien n'est gardé ; TR : trace du vol ; suiv : suivi par un proche
@@ -13,7 +13,7 @@
   const H = () => (sim ? sim.now() : Date.now());
   const $ = (s) => box.querySelector(s), fini = Number.isFinite, mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
   const sauve = (fort) => { if (sim) return; const n = H(); if (!fort && n - garde < 5000) return; garde = n; S.t = n; A.store.set('envol', S); if (fort || n - gardeT > 3e4) { gardeT = n; A.store.set('envolTrace', TR); } };
-  const IC = { terrains: 'M3 20h18M12 3v11m-5-4 5 5 5-5', essence: 'M5 21V4h9v17M3 21h13M14 9h3l2 2v7a1.5 1.5 0 0 0 3 0v-8l-3-3M8 8h3', son: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11', muet: 'M4 9v6h4l5 4V5L8 9zM17 9.5l5 5m0-5-5 5', voix: 'M4 4h16v12h-9l-5 4v-4H4zM8 8.5h8M8 12h5', quitter: 'M6 6l12 12M18 6 6 18', nuit: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z' };
+  const IC = { mont: 'M2 20 9 7l4 7 3-5 6 11z', terrains: 'M3 20h18M12 3v11m-5-4 5 5 5-5', essence: 'M5 21V4h9v17M3 21h13M14 9h3l2 2v7a1.5 1.5 0 0 0 3 0v-8l-3-3M8 8h3', son: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11', muet: 'M4 9v6h4l5 4V5L8 9zM17 9.5l5 5m0-5-5 5', voix: 'M4 4h16v12h-9l-5 4v-4H4zM8 8.5h8M8 12h5', quitter: 'M6 6l12 12M18 6 6 18', nuit: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z' };
   const svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg>`;
 
   // ---------- affichage de nuit : tout en rouge (envol.css, body.aww-rouge), thème sombre dessous pour le fond de carte ; le thème enregistré ne change pas
@@ -63,6 +63,33 @@
   function ditRappel(now, es) {
     const d = new Date(now), t0 = S.t0[es ? es.b.et : 0];
     parle('rappel', `Il est ${d.getUTCHours()} heures ${d.getUTCMinutes() || ''}, U T C.${t0 ? ` En vol depuis ${minutes((now - t0) / 6e4)}.` : ''} ${es ? `Carburant estimé ${Math.floor(es.la)} litres, ${es.avantRes >= 1 ? `${minutes(es.avantRes)} avant la réserve` : 'réserve atteinte'}. ${es.j ? `Jauges lues il y a ${minutes((now - es.j.t) / 6e4)}.` : 'Lis tes jauges.'}` : 'Carburant inconnu : lis tes jauges.'}`);
+  }
+
+  // ---------- montagne (prep-passage.js) : seulement si la préparation a trouvé du relief sur l'étape
+  const RADIO = '123.065';
+  function montagne(q) {
+    const l = legs.length ? legs[q.k ?? 0] : null, b = l && R[l.et], M = b && b.mont; if (!M) return null;
+    const r = PV.routeDist(q.p, [l.a, l.b]), x = b.legs.slice(0, b.legs.indexOf(l)).reduce((s, y) => s + y.dist, 0) + Math.min(l.dist, Math.max(0, r.along)), loin = r.d > 2 || (fini(q.trk) && Math.abs(((q.trk - l.tc + 540) % 360) - 180) > 100);
+    const j = q.gs > 30 && !loin ? PV.passage.juge(M, x, q) : null, c = q.alt == null ? null : q.alt - Math.max(200, q.prec || 0);
+    return { M, b, x, loin, j, al: j ? j.al.map((y) => ({ ...y, k: y.k + l.et })) : [], V: PV.passage.vallee(M, x, r.d, c, q.p) };
+  }
+  const milliers = (x) => Math.round(x).toLocaleString('fr-FR');
+  function montLigne(m) {   // une ligne sous les espaces, dans les 15 minutes avant un passage
+    if (!m || (!m.j && !m.loin)) return ''; if (m.loin) return '<span class="v-att">Montagne : hors de ta route, relief et demi-tour non surveillés</span>';
+    const p = m.j.passage; if (!p || p.dans > 15) return '';
+    return `<span>Relief ${milliers(p.ft)} ft dans ${Math.round(p.dans)} min : <b class="${p.lv === 2 ? 'v-att' : ''}">il faut ${milliers(p.min)} ft${p.faut ? `, ${p.faut > 3000 ? 'montée impossible d\'ici là' : `monte à ${Math.ceil(p.faut / 10) * 10} ft/min`}` : ''}</b></span>`;
+  }
+  function montFeuille(q, m, v) {
+    const j = m.j, p = j && j.passage, t = j && j.tour, L = [];
+    if (m.loin) L.push('Tu n\'es pas sur ta route : relief et demi-tour ne sont pas surveillés.');
+    if (m.M.err) L.push('Relief de chaque côté de la route non lu à la préparation : demi-tour non surveillé.');
+    if (p) L.push(`<b>Relief ${milliers(p.ft)} ft</b> dans ${Math.round(p.dans)} min : il faut ${milliers(p.min)} ft${p.y == null ? '. Altitude GPS inconnue.' : `, tu y serais vers ${milliers(Math.round(p.y / 50) * 50)} ft.`}`); else if (j) L.push('Plus de point haut devant sur cette étape.');
+    if (j && (q.vs > 0 || j.vsPrevu > 0)) L.push(`<b>Montée</b> ${milliers(Math.round(q.vs / 10) * 10)} ft/min au GPS, ${milliers(j.vsPrevu)} prévue${p && p.faut ? `, ${p.faut > 3000 ? 'impossible à temps' : `${milliers(Math.ceil(p.faut / 10) * 10)} nécessaire`}` : ''}.`);
+    if (j && j.sous) L.push(`<b>${milliers(Math.round(j.sous / 50) * 50)} ft sous l'altitude prévue</b> : la vallée n'a été vérifiée qu'à cette altitude.`);
+    if (j && !m.M.err) L.push(!t ? 'Demi-tour : passe partout sur la partie lue devant toi.' : t.dedans ? '<b>Demi-tour impossible ici.</b>' : t.dernier == null ? '<b>Vallée sans demi-tour devant.</b>' : `<b>Dernier demi-tour</b> dans ${Math.max(0, t.dernier - m.x).toFixed(1)} NM, à ${m.M.incl}° d'inclinaison.`);
+    const suite = p ? `vers le relief dans ${Math.max(1, Math.round(p.dans))} minutes, route ${esc(m.b.arr)}` : `route ${esc(m.b.arr)}`, rep = [...m.b.legs.flatMap((l) => [{ nom: l.from, p: l.a }, { nom: l.to, p: l.b }]), ...proches(q.p, 2).map((x) => ({ nom: x.a.name, p: [x.a.la, x.a.lo] }))].map((x) => ({ ...x, nom: esc(x.nom) }));
+    return `${L.map((x) => `<p>${x}</p>`).join('')}<h3>Descendre vers la vallée</h3>${!m.V ? '<p>Non calculé ici : relief non lu, altitude inconnue ou avion à plus de 0,5 NM de la route.</p>' : m.V.length ? `<ul class="v-liste">${m.V.map((t) => `<li><b>${esc(t.i)}</b><strong>${cap(t.cap, v)} · ${t.d.toFixed(t.d < 10 ? 1 : 0)} NM</strong><span>Tout droit, sans crête à passer au-dessus de ${milliers(t.plancher)} ft : garde cette altitude jusqu'à voir le terrain.</span></li>`).join('')}</ul>` : '<p>Aucun terrain rejoint tout droit au-dessus du relief à cette altitude : suis la vallée ou monte.</p>'}
+      <h3>Message sur ${RADIO}</h3><p class="v-msg">${PV.passage.message(q.p, esc(m.b.reg), rep, suite)}</p><p>Fréquence montagne, si l'information de vol ne répond pas. Texte proposé par le site, à adapter.</p>`;
   }
 
   // ---------- batterie de l'appareil (redesign/sol.js) face au temps de vol qui reste, étapes suivantes et dégagement compris. Rien pendant un vol à blanc
@@ -243,20 +270,25 @@
     const ess = es && S.essence && !S.essence.ok && (now - S.essence.t > 6e4 || (es.j && now - es.j.t < 6e4));
     const dits = al.son && X ? [ditEspaces(D.filter((x) => !x.e.info && x.min <= 3 && !su.has(x.e.nom)), q)] : [];
     if (ess && !S.essence.son) { S.essence.son = true; al.son = true; dits.unshift(`Carburant. Réserve non couverte. ${Math.floor(Math.max(0, es.arr))} litres prévus à l'arrivée, réserve ${es.b.res} litres.${es.j ? '' : ' Jauges non lues.'}`); }
+    const m = montagne(q), mt = m && vol ? PV.passage.alerte(m.al, S.mont) : { neuves: [], une: null }; pose('.v-mont', montLigne(m));
+    if (mt.neuves.length) { al.son = true; dits.unshift(...mt.neuves.sort((x, y) => y.lv - x.lv).map((x) => x.dit)); S.nAl = (S.nAl || 0) + 1; }
     if (al.une && S.derAl !== al.une.e.nom) { S.derAl = al.une.e.nom; S.nAl = (S.nAl || 0) + 1; }
     if (al.son) { bip([880, 1175, 880]); parle('danger', dits.join(' ')); sauve(true); }
     if (vol && l && q.k !== S.kDit) { const suit = S.kDit != null && q.k > S.kDit && l.et === legs[S.kDit].et; S.kDit = q.k; if (suit && X) ditPoint(q, v); }   // passage d'un point tournant ; ni au départ, ni après un retour en arrière
     if (!vol) S.rappel = 0; else if (!S.rappel) S.rappel = now; else if (now - S.rappel >= 9e5) { S.rappel = now; if (X) ditRappel(now, es); }
-    const bt = S.bat === 1 && !ess, e = al.une && !(ess && al.une.dedans) ? al.une.e : null;   // la réserve passe devant un espace où l'avion est déjà
+    const mo = mt.une && (mt.une.lv === 2 || (!al.une && !ess)) ? mt.une : null;   // le relief trop haut et le dernier demi-tour passent devant tout ; le reste de la montagne, après les espaces et la réserve
+    const bt = S.bat === 1 && !ess && !mo, e = al.une && !mo && !(ess && al.une.dedans) ? al.une.e : null;   // la réserve passe devant un espace où l'avion est déjà
     Z.hidden = !e && !ess && !bt; Z.dataset.lv = e ? (e.stop ? 2 : 1) : ess ? 2 : 1; Z.dataset.k = e ? e.nom : ess ? 'essence' : bt ? 'batterie' : '';
     Z.dataset.mot = !e ? (ess ? 'Carburant' : 'Batterie') : !e.stop ? 'Espace' : e.etat === 'interdite' ? 'Zone interdite' : 'Zone active';   // mot et symbole montrés en rouge (envol.css)
-    if (e) pose('.v-alerte', `<b>${al.une.dedans ? `Dans ${esc(e.nom)}` : `${esc(e.nom)} dans ${dit(al.une)}`}</b><strong>${e.call ? esc(e.call) + ' ' : ''}${fr(e)}</strong><span>${esc(e.etat)} · ${esc(e.loS.slice(0, 40))} – ${esc(e.upS.slice(0, 40))}${q.alt == null ? ' · altitude inconnue' : ''}${q.est ? ' · position estimée' : ''}</span><em>${al.autres > 0 ? `+ ${al.autres} autre${al.autres > 1 ? 's' : ''} · ` : ''}Toucher : vu</em>`);
+    if (mo) { Z.hidden = false; Z.dataset.lv = mo.lv; Z.dataset.k = 'mont'; Z.dataset.mot = mo.mot; pose('.v-alerte', `<b>${mo.t}</b><strong>${mo.f}</strong><span>${mo.d}${q.est ? ' · position estimée' : ''}</span><em>Toucher : vu</em>`); }
+    else if (e) pose('.v-alerte', `<b>${al.une.dedans ? `Dans ${esc(e.nom)}` : `${esc(e.nom)} dans ${dit(al.une)}`}</b><strong>${e.call ? esc(e.call) + ' ' : ''}${fr(e)}</strong><span>${esc(e.etat)} · ${esc(e.loS.slice(0, 40))} – ${esc(e.upS.slice(0, 40))}${q.alt == null ? ' · altitude inconnue' : ''}${q.est ? ' · position estimée' : ''}</span><em>${al.autres > 0 ? `+ ${al.autres} autre${al.autres > 1 ? 's' : ''} · ` : ''}Toucher : vu</em>`);
     else if (ess) pose('.v-alerte', `<b>Réserve non couverte</b><strong>${Math.floor(Math.max(0, es.arr))} L à l'arrivée, réserve ${es.b.res} L</strong><span>Autonomie avant réserve ${PV.hhmm(es.avantRes)}${es.j ? '' : ' (carburant prévu, jauges non lues)'}</span><em>Toucher : vu</em>`);
     else if (bt) pose('.v-alerte', `<b>Batterie trop courte</b><strong>Branche un chargeur</strong><span>${esc((bat && bat.txt) || 'autonomie de l\'appareil plus courte que le vol')}</span><em>Toucher : vu</em>`);
     batTxt();
     if (contour) { map.removeLayer(contour); contour = null; }
     if (e) contour = A.L.polygon(e.poly, { ...(rouge() ? { color: '#FFFFFF', weight: e.stop ? 9 : 5, dashArray: e.stop ? null : '12 9' } : { color: e.stop ? '#D3352E' : '#E07A00', weight: 4 }), fillOpacity: .15, interactive: false }).addTo(map);
     if (feuille === 'terrains') terrains(q, v, es, pl);
+    if (feuille === 'montagne') pose('.v-mt', m ? montFeuille(q, m, v) : '<p>Pas de montagne sur cette étape.</p>');
     dessine(q);
   }
   function dessine(q) {
@@ -279,6 +311,7 @@
     feuille = feuille === f ? '' : f; const F = $('.v-feuille'); F.hidden = !feuille; box.classList.toggle('v-ouvert', !!feuille);
     box.querySelectorAll('.v-barre [data-a]').forEach((b) => b.setAttribute('aria-expanded', String(b.dataset.a === feuille)));
     if (feuille === 'terrains') { F.innerHTML = `<h2>Terrains les plus proches</h2><p>Ouverture, piste et NOTAM à vérifier.</p><p class="v-hyp"></p><ul class="v-liste"></ul><button type="button" data-a="fermer">Fermer</button>`; affiche(); }
+    if (feuille === 'montagne') { F.innerHTML = '<h2>Montagne</h2><p>Altitudes du GPS, comptées 200 ft plus bas. Ton altimètre fait foi.</p><div class="v-mt"></div><button type="button" data-a="fermer">Fermer</button>'; affiche(); }
     if (feuille === 'essence') {
       const q = vue, es = q && legs.length && carburant(q, H(), C.reste(legs, q.k ?? 0, q.p, q.gs).minA); litres = Math.floor(es ? es.la : S.jauge ? S.jauge.L : R[0].bord);
       F.innerHTML = `<h2>Lis tes jauges : total à bord</h2><output class="v-litres" aria-live="polite">${litres} L</output><div class="v-pas">${[-10, -1, 1, 10].map((n) => `<button type="button" data-pas="${n}" aria-label="${n > 0 ? 'Ajouter' : 'Enlever'} ${Math.abs(n)} litre${Math.abs(n) > 1 ? 's' : ''}">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}</div>
@@ -314,7 +347,7 @@
     else if (a === 'nuit') choisitNuit(!rouge());
     else if (a === 'rouge' || a === 'couleurs') choisitNuit(a === 'rouge');
     else if (a === 'garder') { S.ciel = ciel(); sauve(true); affiche(); }
-    else if (a === 'vu') { if (b.dataset.k === 'essence') { if (S.essence) S.essence.ok = true; } else if (b.dataset.k === 'batterie') S.bat = 2; else if (S.vu[b.dataset.k]) S.vu[b.dataset.k].ok = true; sauve(true); affiche(); }
+    else if (a === 'vu') { if (b.dataset.k === 'essence') { if (S.essence) S.essence.ok = true; } else if (b.dataset.k === 'batterie') S.bat = 2; else if (b.dataset.k === 'mont') { const m = vue && montagne(vue), x = m && PV.passage.alerte(m.al, S.mont).une; if (x) x.e.ok = true; } else if (S.vu[b.dataset.k]) S.vu[b.dataset.k].ok = true; sauve(true); affiche(); }
     else if (a === 'trafic') { A.store.set('envolTrafic', !A.store.get('envolTrafic', true)); trafic(); affiche(); }
     else if (a === 'sos') sos();
     else if (a === 'finurg') finUrgence();
@@ -334,12 +367,12 @@
 
   function partir(route, reprise) {
     if (!sim && !navigator.geolocation) { alert('Position non disponible sur cet appareil.'); return; }
-    if (!reprise) { S = { ...VIDE, t0: {}, vu: {}, on: true, route, ciel: S.ciel }; TR = []; ref = null; hist = []; if (X) X.debloque(); debloque().then(() => { sonTxt(); bip([880]); }); }
+    if (!reprise) { S = { ...VIDE, t0: {}, vu: {}, mont: [], on: true, route, ciel: S.ciel }; TR = []; ref = null; hist = []; if (X) X.debloque(); debloque().then(() => { sonTxt(); bip([880]); }); }
     R = S.route || []; legs = R.flatMap((b) => b.legs); suivi = true; feuille = '';
     box.className = legs.length ? '' : 'v-libre';
     box.innerHTML = `<button type="button" class="v-trafic" data-a="trafic" hidden></button><button type="button" class="v-alerte" data-a="vu" role="alert" hidden></button><button type="button" class="v-centre" data-a="centre" hidden>Recentrer</button><p class="v-retard" hidden>Position en retard, pas un anticollision</p>
-      <section class="v-bas" aria-label="Mode en vol"><div class="v-gps" role="status" hidden></div><div class="v-prop" role="status" hidden></div><div class="v-titre"></div><div class="v-vals"></div><div class="v-esp"></div><div class="v-planeur v-esp"></div><div class="v-feuille" hidden></div>
-      <div class="v-barre"><button type="button" data-a="terrains">${svg('terrains')}<span>Terrains</span></button>${legs.length ? `<button type="button" data-a="essence">${svg('essence')}<span>Jauges</span></button>` : ''}<button type="button" data-a="son"></button><button type="button" data-a="voix">${svg('voix')}<span>Voix</span></button><button type="button" data-a="nuit">${svg('nuit')}<span>Nuit</span></button><button type="button" data-a="quitter">${svg('quitter')}<span>Quitter</span></button></div>
+      <section class="v-bas" aria-label="Mode en vol"><div class="v-gps" role="status" hidden></div><div class="v-prop" role="status" hidden></div><div class="v-titre"></div><div class="v-vals"></div><div class="v-esp"></div><div class="v-planeur v-esp"></div><div class="v-mont v-esp"></div><div class="v-feuille" hidden></div>
+      <div class="v-barre"><button type="button" data-a="terrains">${svg('terrains')}<span>Terrains</span></button>${legs.length ? `<button type="button" data-a="essence">${svg('essence')}<span>Jauges</span></button>` : ''}${R.some((b) => b.mont) ? `<button type="button" data-a="montagne">${svg('mont')}<span>Montagne</span></button>` : ''}<button type="button" data-a="son"></button><button type="button" data-a="voix">${svg('voix')}<span>Voix</span></button><button type="button" data-a="nuit">${svg('nuit')}<span>Nuit</span></button><button type="button" data-a="quitter">${svg('quitter')}<span>Quitter</span></button></div>
       <p class="v-note">Aide de secours : ne remplace ni la carte, ni l'estime, ni les instruments, ni la radio.</p></section><button type="button" class="v-sos" data-a="sos" aria-live="polite">Urgence</button><section class="v-urg" role="dialog" aria-modal="true" aria-label="Urgence" hidden></section>`;
     document.body.classList.add('aww-envol'); document.dispatchEvent(new Event('aww-envol')); trafic(); sonTxt(); nuitTxt(); if (taille) taille.observe($('.v-bas'));
     trace = A.L.polyline(TR.length ? TR.map((x) => [x[1], x[2]]) : S.fix ? [S.fix.p] : [], { color: '#1F6FEB', weight: 4, opacity: .8, interactive: false }).addTo(map);
@@ -388,6 +421,6 @@
     if (box) return;
     PV = A.prep; C = PV.envol; box = el('div'); box.id = 'envol'; box.addEventListener('click', clic); document.body.append(box); rougit(A.store.get('envolNuit', false)); A.store.set('envolOuvre', 0);
     const g = A.store.get('envol', {});
-    if (g.on && H() - g.t < H6) { S = { ...VIDE, ...g }; TR = A.store.get('envolTrace', []); partir(S.route, true); } else { S = { ...VIDE }; accueil(); }
+    if (g.on && H() - g.t < H6) { S = { ...VIDE, mont: [], ...g }; TR = A.store.get('envolTrace', []); partir(S.route, true); } else { S = { ...VIDE }; accueil(); }
   };
 })();

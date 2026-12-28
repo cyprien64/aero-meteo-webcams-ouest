@@ -42,7 +42,8 @@ html[data-skin="redesign"] body.aww-envol .leaflet-control-zoom a { width: 56px;
 .v-liste { padding: 0; list-style: none; display: grid; gap: 10px; }
 .v-liste li { display: grid; grid-template-columns: auto 1fr; gap: 0 12px; align-items: baseline; font-variant-numeric: tabular-nums; }
 .v-liste b { font-size: 22px; } .v-liste strong { font-size: 18px; } .v-liste span { grid-column: 1 / -1; font-size: 14px; color: var(--aww-texte-2); }
-.v-liste em { grid-column: 1 / -1; font-style: normal; font-size: 14px; font-weight: 650; } .v-hyp { font-size: 14px; } .v-hyp:empty, .v-planeur:empty { display: none; }
+.v-liste em { grid-column: 1 / -1; font-style: normal; font-size: 14px; font-weight: 650; } .v-hyp { font-size: 14px; } .v-hyp:empty, .v-planeur:empty, .v-mont:empty { display: none; }
+.v-mont span { white-space: normal; } .v-mt { display: grid; gap: 8px; } .v-mt h3 { margin: 8px 0 0; font-size: 16px; } .v-msg { font-size: 18px; font-weight: 600; user-select: text; -webkit-user-select: text; }
 .v-litres { font: 750 64px/1 var(--aww-ff); text-align: center; font-variant-numeric: tabular-nums; }
 .v-pas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 #envol .v-pas button { min-height: 64px; font-size: 24px; }

@@ -367,11 +367,12 @@
   }
   window.AWW_VFR = { loadVfr, vfrOf };
   // Open-Meteo : chaque point demandé compte comme un appel (limites par connexion : 600 / min, 5 000 / h, 10 000 / jour).
-  // Réponses gardées 30 min sur l'appareil (recalcul, retour, PDF : aucun nouvel appel) ; limite minute : nouvel essai après 6 puis 20 s ;
+  // Réponses gardées 30 min sur l'appareil (recalcul, retour, PDF : aucun nouvel appel) ; limite minute : un seul nouvel essai après 6 s, puis secours pour tout le calcul (défaut 10 de l'audit : 160 s d'attente) ;
   // limite heure / jour : pas d'essai inutile, ancienne copie si elle existe, sinon message clair.
   const omCache = new Map(), OM_TTL = 30 * 60e3;
   const omLimit = (reason) => (/daily/i.test(reason || '') ? 'jour' : /hourly/i.test(reason || '') ? 'heure' : /minutely/i.test(reason || '') ? 'minute' : null);
   console.assert(omLimit('Daily API request limit exceeded. Please try again tomorrow.') === 'jour' && omLimit('Hourly API request limit exceeded') === 'heure' && omLimit('') === null, 'omLimit');
+  const omSat = new Map();   // service saturé (429 sans limite horaire) → fin de sa pause ; un service saturé n'arrête pas les autres
   let omPause = 0, omPauseMsg = '';   // après un refus « limite heure / jour » : plus d'appel pendant 30 min (secours tout de suite)
   // réponses resservies depuis le cache pendant un calcul : la plus ancienne est affichée (« Données »), jamais en silence ;
   // omStale : servie après une erreur ou pendant une pause (son âge n'est plus borné à 30 min). Relief (elevation) : ne change pas, non compté
@@ -384,9 +385,10 @@
     const hit = store ? await store.match(url).catch(() => null) : null;
     const hitT = hit ? +(hit.headers.get('x-aww-t') || 0) : 0;
     if (hit && Date.now() - hitT < OM_TTL) { const j = await hit.json(); omCache.set(url, { j, t: hitT }); return omSeen(url, j, hitT, false); }
-    if (Date.now() < omPause) { if (hit) { const j = await hit.json(); omCache.set(url, { j, t: hitT }); return omSeen(url, j, hitT, true); } throw new Error(omPauseMsg); }
+    const serv = url.split('?')[0], sat = Date.now() < (omSat.get(serv) || 0);
+    if (sat || Date.now() < omPause) { if (hit) { const j = await hit.json(); omCache.set(url, { j, t: hitT }); return omSeen(url, j, hitT, true); } throw new Error(sat ? 'serveur météo saturé, réessayer dans une minute' : omPauseMsg); }
     let r, lim = null;
-    for (const wait of [0, 6000, 20000]) {
+    for (const wait of [0, 6000]) {
       if (wait) { const p = document.getElementById('pf-prog'); if (p && !/patiente/.test(p.textContent)) p.textContent += ' (serveur météo saturé, patiente…)'; await new Promise((ok) => setTimeout(ok, wait)); }
       r = await fetch(url);
       const oc = document.getElementById('pf-omcount'); if (oc) oc.textContent = window.AWW_LOG.omText();
@@ -396,6 +398,7 @@
     }
     if (!r.ok) {
       if (lim === 'jour' || lim === 'heure') { omPause = Date.now() + 30 * 60e3; omPauseMsg = `limite ${lim === 'jour' ? 'quotidienne' : 'horaire'} du service météo (Open-Meteo) atteinte pour cette connexion`; }
+      else if (r.status === 429) omSat.set(serv, Date.now() + 60e3);
       if (hit) { console.warn('Open-Meteo', r.status, ': copie locale du', new Date(hitT).toLocaleTimeString('fr-FR')); const j = await hit.json(); omCache.set(url, { j, t: hitT }); return omSeen(url, j, hitT, true); }
       throw new Error(lim === 'jour' ? 'limite quotidienne du service météo (Open-Meteo) atteinte pour cette connexion : réessayer demain, ou depuis une autre connexion (4G du téléphone)'
         : lim === 'heure' ? 'limite horaire du service météo (Open-Meteo) atteinte pour cette connexion : réessayer dans une heure, ou depuis une autre connexion'
@@ -788,11 +791,25 @@
   }
   console.assert((() => { const r = runwayFor({ qfu: [270, 90] }, null, 15), d = runwayFor({ qfu: [270, 90] }, 270, 15);
     return r.best.head === 0 && r.best.cross === 15 && Math.round(d.best.head) === 15 && runwayFor({ qfu: [270] }, null, null).best.head === null; })(), 'runwayFor : vent variable sans vent de face');
-  function rwyLength(v) {
-    const m = ((v && v.rwy) || []).map((s) => +String(s).split(/\s*x\s*/)[0]).filter(Boolean);
-    return m.length ? Math.max(...m) : null;
-  }
+  const longueurs = (v) => ((v && v.rwy) || []).map((s) => +String(s).split(/\s*x\s*/)[0]).filter(Boolean);
+  const rwyLength = (v) => { const m = longueurs(v); return m.length ? Math.max(...m) : null; };
   const isGrass = (v) => { const s = (v && v.surface) || []; return s.length > 0 && !s.some((x) => /^(Revêtue|Paved)$/i.test(x)); };
+  // longueur et revêtement de la piste d'axe qfu (défaut 7 de l'audit) : la VAC ne dit pas quelle longueur va avec quel axe, OurAirports (oa) fait le lien.
+  // Deux pistes parallèles : la plus longue. Axe non relié alors que le terrain en a plusieurs : la plus courte, et doute = true
+  function pisteDe(v, qfu, oa) {
+    const L = longueurs(v), herbe = isGrass(v), S = (v && v.surface) || [], mixte = !herbe && S.some((x) => /^(Non revêtue|Unpaved)$/i.test(x)), ecart = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+    if (qfu == null || L.length < 2) return { len: rwyLength(v), grass: herbe, doute: false };
+    const cap = (r, i) => (r.h || [])[i] ?? (parseInt(String(r.id).split('/')[i], 10) * 10 || null);
+    const r = (oa || []).filter((x) => !x.closed && x.l && [0, 1].some((i) => cap(x, i) != null && ecart(qfu, cap(x, i)) <= 12)).sort((a, b) => b.l - a.l)[0];
+    if (r) {
+      const m = L.reduce((a, b) => (Math.abs(b - r.l) < Math.abs(a - r.l) ? b : a)), ok = Math.abs(m - r.l) <= 0.1 * r.l;
+      return { len: ok ? m : Math.min(m, r.l), grass: herbe || (mixte && !/^(asp|con|pav|pem|mac|hard)/i.test(r.s || '')), doute: !ok };
+    }
+    const unAxe = (v.qfu || []).every((q) => ecart(2 * qfu, 2 * q) <= 24);
+    return { len: unAxe ? Math.max(...L) : Math.min(...L), grass: herbe || (mixte && !unAxe), doute: !unAxe };
+  }
+  console.assert((() => { const v = { qfu: [21, 201, 132, 312], rwy: ['1250 x 23', '900 x 100', '570 x 80'], surface: ['Revêtue', 'Non revêtue'] }, oa = [{ id: '02/20', h: [22, 202], l: 1250, s: 'CON' }, { id: '02L/20R', h: [24, 204], l: 899, s: 'Grass' }, { id: '13/31', h: [null, null], l: 573, s: 'Grass' }], f = (...x) => { const p = pisteDe(...x); return `${p.len}${p.grass ? 'h' : ''}${p.doute ? '?' : ''}`; };
+    return f(v, 201, oa) === '1250' && f(v, 312, oa) === '570h' && f(v, 312, []) === '570h?' && f({ ...v, qfu: [21, 201] }, 21, []) === '1250' && f({ qfu: [90], rwy: ['800 x 30'], surface: ['Non revêtue'] }, 90, null) === '800h' && f(v, 21, [{ id: '02/20', h: [22, 202], l: 1500, s: 'ASP' }]) === '1250?' && f({}, null, null) === 'null'; })(), 'pisteDe : longueur de l\'axe retenu');
 
   // ================================================================== formulaire
   const aptOptions = () => A.APTS.map((a) => `<option value="${a.icao}">${esc(a.name)}</option>`).join('');
@@ -846,7 +863,7 @@
         <details class="full more"><summary>Escales, vol local, options</summary><div class="prep-form">
         <label class="full">Escales suivantes (aller-retour, voyage : ex. « LFCH LFBP »)<input id="pf-stages" value="${esc(f.stages || '')}" placeholder="vide = vol simple ; LFBP pour revenir au départ" autocomplete="off"></label>
         <label><input id="pf-local" type="checkbox" ${f.local ? 'checked' : ''}> Vol local (pas d'arrivée ailleurs)</label>
-        <label>Vol local : durée (min) / rayon (NM)<span class="row"><input id="pf-ldur" type="number" min="10" max="300" step="10" value="${esc(f.ldur || 60)}" style="width:70px"><input id="pf-lrad" type="number" min="3" max="40" value="${esc(f.lrad || 15)}" style="width:60px"></span></label>
+        <label>Vol local : durée (min) / rayon (NM)<span class="row"><input id="pf-ldur" type="number" min="10" max="300" step="10" value="${esc(f.ldur || 60)}" style="width:70px"><input id="pf-lrad" aria-label="Rayon du vol local, en milles nautiques" type="number" min="3" max="40" value="${esc(f.lrad || 15)}" style="width:60px"></span></label>
         <label>Prix du carburant aux escales (€/L, option)<input id="pf-fuelprice" type="number" min="0" max="10" step="0.01" value="${esc(f.fuelPrice || '')}"></label>
         <label class="full" title="Pour chaque escale : passager avant / passagers arrière / bagages (kg) au départ de cette escale. Ex. « LFCH:0/0/15 » = on dépose le passager à Arcachon">Charges différentes au départ des escales (option)<input id="pf-stload" value="${esc(f.stload || '')}" placeholder="ex. LFCH:0/0/15 LFBP:75/0/10"></label>
         <label>Temps d'escale (min)<input id="pf-turn" type="number" min="0" max="600" step="5" value="${esc(f.turn ?? 45)}"></label>
@@ -1920,6 +1937,7 @@
     mb.ldgCg = mb.cg == null ? null : (mb.mom - totFuel * f.T.fuel.density * f.T.fuel.tanks[0].arm) / landMass;
     const fcList = [[f.dep, depT], [f.arr, eta], ...(f.alt ? [[f.alt, eta]] : [])];
     const fc = await surfaceForecast(fcList).catch((e) => { console.warn('prévision au sol', e); return []; });
+    const pistesOA = await A.pistes().catch(() => null);
     const terrain = (id, role) => {
       const v = vacOf(id), a = A.aptByIcao[id];
       const w = wx.find((x) => x.id === id);
@@ -1929,7 +1947,9 @@
       const p = fc[{ 'DÉPART': 0, 'ARRIVÉE': 1, 'DÉGAGEMENT': 2 }[role]], useFc = !!p && (!soon || !m);
       const wdir = useFc ? p.wdir : m && m.wdir !== 'VRB' ? +m.wdir : null, wspd = useFc ? p.wspd : m ? m.wspd : null;
       const rw = runwayFor(v, wdir, wspd);
-      const len = rwyLength(v), grass = isGrass(v);
+      const oa = (pistesOA || {})[id], lon = (q) => pisteDe(v, q, oa).len || 0;
+      if (rw && wdir == null) rw.best = rw.all.reduce((x, y) => (lon(y.qfu) > lon(x.qfu) ? y : x));   // vent sans direction : la piste la plus longue
+      const { len, grass, doute } = pisteDe(v, rw && rw.best.qfu, oa);
       const elev = elevOf(id);
       const tIsa = 15 - 2 * elev / 1000, temp = useFc && p.temp != null ? p.temp : m && m.temp != null ? m.temp : tIsa;
       const pa = elev + (!useFc && m && m.altim ? (1013.25 - m.altim) * 27 : 0), da = Math.round((pa + 118.8 * (temp - (15 - 2 * pa / 1000))) / 100) * 100;
@@ -1943,7 +1963,7 @@
       const tod = f.T.takeoff && f.T.takeoff.table ? perfDist(f.T.takeoff.table, pc) : base ? Math.round(base * factor / 10) * 10 : null;
       const ldg = f.T.landing && f.T.landing.table ? perfDist(f.T.landing.table, pc) : null;
       const cons = classifyConsignes(v);
-      return { id, role, a, v, m, rw, len, grass, elev, zp, temp, da, wdir, wspd, gust: useFc ? p.gust : m ? m.wgst : null, wxSrc: useFc ? 'prévision' : 'METAR', when, tod, ldg, factor, cons, infos: infosVac(v), notams: (adNotams.find((x) => x.id === id) || {}).list || [] };
+      return { id, role, a, v, m, rw, len, grass, doute, elev, zp, temp, da, wdir, wspd, gust: useFc ? p.gust : m ? m.wgst : null, wxSrc: useFc ? 'prévision' : 'METAR', when, tod, ldg, factor, cons, infos: infosVac(v), notams: (adNotams.find((x) => x.id === id) || {}).list || [] };
     };
     const depInfo = terrain(f.dep, 'DÉPART'), arrInfo = terrain(f.arr, 'ARRIVÉE'), altInfo = f.alt ? terrain(f.alt, 'DÉGAGEMENT') : null;
 
@@ -2069,8 +2089,8 @@
     if (!f.pil) return al;
     const day = 864e5, t = b.depT.getTime();
     const ldg = log.filter((e) => t - Date.parse(e.d) <= 90 * day && Date.parse(e.d) <= t).reduce((s, e) => s + (+e.n || 0), 0);
-    if ((f.m2 > 0 || f.m3 > 0) && ldg < 3) al.unshift(`⛔ Expérience récente : ${ldg} atterrissage(s) dans les 90 jours d'après le carnet (3 décollages et 3 atterrissages requis pour emporter des passagers) — voler seul ou avec un instructeur avant.`);
-    else if (!log.length) al.push('Expérience récente non vérifiée : carnet de vol vide sur cet appareil (3 atterrissages dans les 90 jours requis pour emporter des passagers).');
+    if ((f.m2 > 0 || f.m3 > 0) && ldg < 3) al.unshift(`⛔ Expérience récente : ${ldg} atterrissage(s) dans les 90 jours d'après le carnet (3 décollages, approches et atterrissages aux commandes, sur un avion du même type ou de la même classe, requis pour emporter des passagers) — voler seul ou avec un instructeur avant.`);
+    else if (!log.length) al.push('Expérience récente non vérifiée : carnet de vol vide sur cet appareil (3 décollages, approches et atterrissages dans les 90 jours, sur un avion du même type ou de la même classe, requis pour emporter des passagers).');
     // de nuit, avec des passagers : 1 décollage, approche et atterrissage de nuit dans les 90 jours, sauf qualification IR (FCL.060 b 2)
     if ((f.m2 > 0 || f.m3 > 0) && b.night && (b.night.late || b.night.firstDark || b.night.early) && !p.ir) {
       const nu = A.nuit90(log, t);
@@ -2079,7 +2099,7 @@
     }
     if (f.lic) {
       const end = Date.parse(f.lic + 'T23:59:59Z');
-      if (end - t < 365 * day && !log.some((e) => e.i && Date.parse(e.d) > end - 365 * day)) al.push(`Prorogation SEP avant le ${f.lic.split('-').reverse().join('/')} : 12 h de vol dans les 12 derniers mois dont 1 h avec un instructeur — aucun vol avec instructeur noté au carnet dans cette période.`);
+      if (end - t < 365 * day && !log.some((e) => e.i && Date.parse(e.d) > end - 365 * day)) al.push(`Prorogation SEP avant le ${f.lic.split('-').reverse().join('/')} : dans les 12 mois avant cette date, 12 h de vol dont 6 h comme commandant de bord, 12 décollages, 12 atterrissages et 1 h avec un instructeur ; ou un contrôle avec un examinateur dans les 3 derniers mois. Aucun vol avec instructeur noté au carnet dans cette période.`);
     }
     if (b.night && (b.night.late || b.night.firstDark || b.night.early) && !p.nuit) al.unshift(`⛔ Vol de nuit prévu et qualification de nuit non indiquée dans le profil de ${f.pil}.`);
     return al;
@@ -2142,7 +2162,7 @@
   A.prepCalc = { legsPlan, climbExtra, massBalance, fuelLines: (...a) => PV.fuelLines(...a), outsideHours, fuelAt, whereOublie: () => PV.wherePts.clear() };   // pour le vol de référence de tests/test_site.js
   // outils repris par prep-coupes.js, prep-envol.js et prep-docs.js (chargés juste après) ; VAC est chargé plus tard, d'où une fonction
   Object.assign(PV, {
-    avecAvion, massBalance, nightAt, recentAlerts, rwyLength, localInput, shiftDay,   // redesign/preparer.js, redesign/ou.js
+    avecAvion, pisteDe, massBalance, nightAt, recentAlerts, rwyLength, localInput, shiftDay,   // redesign/preparer.js, redesign/ou.js
     $, bearing, destPt, distNm, esc, hhmm, icaoRoute, inPoly, isGrass, latin, MOUNTAIN_RULES, omFetch, parseAlt, polyRouteDist, r3, rad, resolvePt, routeDist, semiCircular, store, sunTimes, tafGroups, TAXI_L, utc, vacAt, vfrOf, 
     vac: () => ETAT.VAC, offlineTiles, saveOfflineMap, saveVac,   // offlineTiles… : redesign/depart.js
   });

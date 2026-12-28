@@ -235,6 +235,7 @@
   let pickOff = false;   // désactivé pendant les modes coupe / mesure / choix d'un terrain
   function bindPick(mk, label, action) {
     mk._pick = { label, action };
+    mk.on('add', () => { const e = mk.getElement && mk.getElement(); if (e && e.getAttribute('role') === 'button') e.setAttribute('aria-label', label); });   // repère dessiné : sans ce nom, un lecteur d'écran ne dit que « bouton »
     mk.on('click', (e) => {
       L.DomEvent.stop(e);
       if (pickOff || window.AWW_PICKING) { map.fire('click', { latlng: e.latlng, layerPoint: e.layerPoint, containerPoint: e.containerPoint, originalEvent: e.originalEvent }); return; }
@@ -1229,7 +1230,7 @@
   // ---------- Analyse des pistes : VAC du SIA (font foi) croisées avec OurAirports (domaine public, collecte de nuit), vent du METAR
   let RWYS = null, rwysP = null, rwysErr = false;
   const loadRunways = () => rwysP || (rwysP = getLive('runways.json').then((d) => { RWYS = (d && d.data) || {}; }).catch((e) => { RWYS = {}; rwysErr = true; console.warn('pistes OurAirports', e); })
-    .then(() => { if (openedIcao) showAerodrome(openedIcao, false); }));
+    .then(() => { if (openedIcao) showAerodrome(openedIcao, false); return RWYS; }));
   // qualité : vert = pistes de la VAC et d'OurAirports qui se correspondent (orientation, longueur) ; orange = une seule source ou désaccord ; rouge = rien
   // oaSt : 'ok' (fichier lu), 'wait' (en chargement), 'err' (indisponible)
   function rwyQuality(qfus, dims, oa, oaSt = 'ok') {
@@ -2091,7 +2092,7 @@
     get camStatus() { return camSt; },
     get vigilance() { return VIG; }, depOf: (la, lo) => (depAt(la, lo) || { properties: {} }).properties.n,
     showStack: (la, lo, t) => showStack(la, lo, t),
-    get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, loadNotamAd, rtbaToday, vacOf: (icao) => VACD[icao] || null, loadMetarTaf, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,
+    get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, loadNotamAd, rtbaToday, vacOf: (icao) => VACD[icao] || null, pistes: () => loadRunways(), loadMetarTaf, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,
     showPanel(title, html) { showList(title, html); },
     detailBody, detail, store, highlight,
     setPickOff(v) { pickOff = v; },

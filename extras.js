@@ -420,7 +420,7 @@
   const guideLink = (txt, cls = '') => `<a${cls ? ` class="${cls}"` : ''} href="${esc(GUIDE)}" target="_blank" rel="noopener">${txt}</a>`;
   // visite courte (3 étapes) : l'essentiel d'abord, le reste est dans l'aide (bouton ?)
   const STEPS = [
-    ['#hello', 'Bienvenue', 'Carte de préparation des vols pour toute la France métropolitaine : webcams, METAR / TAF en direct, NOTAM, vigilance, espaces aériens, briefing PDF et log de nav. <b>C\'est un outil d\'aide</b> : il ne remplace pas la préparation réglementaire sur SOFIA-Briefing, le site du SIA et aviation.meteo.fr.'],
+    ['#hello', 'Bienvenue', 'Carte de préparation des vols pour toute la France métropolitaine : webcams, METAR / TAF en direct, NOTAM, vigilance, espaces aériens, briefing PDF et log de nav. <b>C\'est un outil d\'aide</b> : il ne remplace pas la préparation réglementaire sur SOFIA-Briefing, le site du SIA et aviation.meteo.fr. Les avions proposés sont ceux de l\'aéroclub du Béarn. <a href="redesign/guide.html#vieprivee" target="_blank" rel="noopener">Vie privée et sources</a>'],
     ['#aww-nav [data-rub=preparer]', 'Préparer un vol', 'Départ, arrivée, avion : la route est calculée avec le vent, le relief, les zones, les NOTAM et la nuit. Tu obtiens un briefing PDF, le log de nav Excel du club et l\'envoi de la route vers ton appli de vol. Le bouton 📍 permet de choisir les terrains sur la carte.'],
     ['#aww-nav', 'Les rubriques', '<b>Carte</b> : les couches et tes terrains. <b>Météo</b> : terrains, webcams, radar et comparaison. <b>Préparer</b> : la préparation du vol. <b>Moi</b> : préparations, profil, minimums, avions et carnet. <b>Aide</b> : état des données, guide et liens utiles.'],
     ['#map', 'Sur la carte', '<b>Clic</b> sur un point : sa fiche (METAR, webcams, NOTAM, carburant…). <b>Clic droit</b> (ou appui long) : les espaces aériens au-dessus et leurs règles. Les <b>pastilles numérotées</b> regroupent des points : clique ou zoome. <b>Météo / Navigation / Tout</b> changent l\'affichage, la recherche trouve un terrain (LFCP) ou une ville. Un souci ? <b>Signaler un problème</b> prépare le journal ; ' + 'la rubrique <b>Aide</b>' + ' relance cette visite. Chaque fonction est expliquée pas à pas, avec des images, dans le ' + guideLink('<b>guide d\'utilisation</b>') + '.'],
@@ -535,7 +535,11 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 117, items: [
+  const NEWS = { v: 118, items: [
+    'Pistes : décollage et atterrissage sont calculés avec la longueur de la piste face au vent, et non plus avec la plus longue du terrain. En cas de doute, la plus courte est prise et le site le dit.',
+    'Expérience récente : la règle affichée est complète (3 décollages, approches et atterrissages en 90 jours, même type ou même classe).',
+    'Serveur météo saturé : le site le dit en quelques secondes au lieu de faire attendre.',
+    'Guide et PDF refaits, avec un chapitre « Vie privée et sources » : ce qui reste sur ton appareil, ce qui en sort.',
     'Avis du résultat plus sûr : orage, brouillard, moins de 1500 m ou plafond sous 600 ft au TAF du départ ou de l\'arrivée donnent « Ne pas partir ». Sans météo, ou avec des NOTAM, SUP AIP ou SIGMET absents ou trop vieux, l\'avis n\'est plus jamais vert.',
     'Alertes rangées en trois listes dans « Sécurité » : à régler avant de partir, à surveiller, bon à savoir. La dernière (zones de parachutage, plané, QNH…) ne change plus l\'avis.',
     'Le carburant du dégagement compte le vent, et un départ de nuit vérifie que le terrain est agréé.',

@@ -5,6 +5,7 @@
 import { volable, passageVolable } from './volable.js';
 import { matin, meteo, reglages } from './alertes.js';
 import { etat, passageEtat, prevenir } from './etat.js';
+import { trop } from './boite.js';
 const PAS = 30, MAX = 16;   // shortcut: 16 vols surveillés par passage (offre gratuite : 50 appels sortants, partagés avec volable.js et etat.js), à passer à une file Queues au-delà
 const HOTES = /^https:\/\/([\w-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)\//;   // jamais d'appel vers une autre adresse
 const b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), txt = (s) => new TextEncoder().encode(s);
@@ -79,6 +80,7 @@ export async function passage(env, site, now = Date.now()) {
 export async function veille(req, env, H, site) {
   const out = (o, status = 200) => Response.json(o, { status, headers: H }), quoi = new URL(req.url).pathname.replace(/^\/veille\/?/, '');
   if (!env || !env.VEILLE) return out({ error: 'Surveillance non installée.' }, 503);
+  if (await trop(env, req)) return out({ error: 'Trop de demandes : réessaie dans une minute.' }, 429);
   if (quoi === 'cle' && req.method === 'GET') { const k = await cles(env, false); return k ? out({ cle: k.pub, pas: PAS }) : out({ error: 'Surveillance pas encore prête (30 min au plus après la mise en ligne).' }, 503); }
   if (quoi === 'etat' && req.method === 'GET') return out(await etat(env, site));
   if (req.method !== 'POST') return out({ error: 'POST attendu' }, 405);

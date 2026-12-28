@@ -167,22 +167,15 @@ jobs:
 
   # GitHub suspend les tâches planifiées d'un dépôt public sans activité depuis 60 jours :
   # un commit vide est poussé si le dernier commit date de plus de 45 jours.
+  # GitHub suspend une tâche planifiée après 60 jours sans activité : la réactiver chaque jour remet le compteur à zéro, sans rien écrire dans main (protégée)
   keepalive:
     if: github.event.schedule == '7 3 * * *'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      actions: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Commit de maintien si nécessaire
-        run: |
-          last=$(git log -1 --format=%ct)
-          now=$(date +%s)
-          if [ $(( (now - last) / 86400 )) -ge 45 ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit --allow-empty -m "Maintien de la collecte automatique (keepalive)"
-            git push
-          else
-            echo "Dernier commit récent : rien à faire."
-          fi
+      - name: Garder les tâches planifiées actives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPOT: ${{ github.repository }}
+        run: for f in pages.yml airac.yml; do gh api -X PUT "repos/$DEPOT/actions/workflows/$f/enable"; done

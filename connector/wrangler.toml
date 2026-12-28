@@ -23,7 +23,7 @@ class_name = "Boite"
 tag = "v1"
 new_sqlite_classes = ["Boite"]
 
-# au plus 60 demandes par minute et par connexion sur /boite et /suivi
+# au plus 60 demandes par minute et par connexion sur /boite, /suivi, /veille, /trafic et /panne
 [[ratelimits]]
 name = "LIMITE"
 namespace_id = "1001"

@@ -1303,7 +1303,7 @@ def collect_osm(cycle):
     q = ('[out:json][timeout:180];(nwr["amenity"~"^(taxi|car_rental|bicycle_rental)$"]({b});nwr["railway"~"^(station|halt)$"]({b}););out center tags;'
          .format(b='41.3,-5.6,51.2,9.7'))
     els = None
-    for ep in ('https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter') * 2:   # serveurs publics souvent chargés
+    for ep in ('https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter') * 2:   # serveurs publics souvent chargés
         try:
             els = json.loads(get(ep, {'data': q}, timeout=240, headers={'User-Agent': 'aero-meteo-webcams-ouest (carte de club, GitHub Pages)'}))['elements']
             break

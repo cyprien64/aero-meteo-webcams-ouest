@@ -18,7 +18,7 @@
   function recence(log, now = Date.now()) {
     if (!log.length) return ['verifier', 'non vérifiée : carnet vide sur cet appareil'];
     const n = log.filter((e) => now - Date.parse(e.d) <= 90 * JOUR && Date.parse(e.d) <= now).reduce((s, e) => s + (+e.n || 0), 0);
-    return [n < 3 ? 'verifier' : '', `${n} atterrissage${n > 1 ? 's' : ''} dans les 90 derniers jours${n < 3 ? ' (3 requis pour emporter des passagers)' : ''}`];
+    return [n < 3 ? 'verifier' : '', `${n} atterrissage${n > 1 ? 's' : ''} dans les 90 derniers jours${n < 3 ? ' (3 décollages, approches et atterrissages requis pour emporter des passagers, sur un avion du même type ou de la même classe)' : ''}`];
   }
   console.assert((() => { const T = Date.UTC(2026, 11, 24, 12), f = (l) => recence(l, T).join('|'); return f([]).startsWith('verifier|non vérifiée') && f([{ d: '2026-12-01', n: 3 }]) === '|3 atterrissages dans les 90 derniers jours' && /^verifier\|0 att/.test(f([{ d: '2026-08-01', n: 5 }, { d: '2027-01-01', n: 5 }])); })(), 'recence : carnet vide, assez, trop ancien ou futur');
 

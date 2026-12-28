@@ -23,7 +23,7 @@
     examen: { t: 'L\'examinateur', css: 1, va: (z, trip) => window.AWW_examen(z, trip) },
     ecoute: { t: 'Écouter le briefing', css: 1, avant: ['prep', 'briefing'], va: (z, trip) => { const b = el('div'), C = window.AWW_briefing(trip); z.append(b); return window.AWW_ecoute(b, C[0].P, C); } },
     rex: { t: 'Retours d\'expérience', css: 1, avant: ['boite', 'groupe'], style: ['suivi', 'groupe'], va: (z, x) => { window.AWW_rex(z, x); } },
-    reco: { t: 'Reconnaître le terrain', css: 1, va: (z, trip) => reco(z, trip[trip.length - 1].f.arr) },
+    reco: { t: 'Reconnaître le terrain', fichier: 'tdp', css: 1, large: true, avant: ['prep', 'survol', 'decor3d', 'piste3d'], style: ['survol'], va: (z, trip) => window.AWW_tdp(z, trip, butDe(trip)) },
     modeles: { t: 'Vols modèles', css: 1, va: (z) => { const f = A.store.get('prep2.form', {}); window.AWW_modeles(z, { actuel: f.dep && f.arr ? f : null, ouvrir: K.prepare }); } },
     souvenir: { t: 'Souvenir du vol', css: 1, va: (z, d) => { window.AWW_souvenir(z, d); } },
     fiabilite: { t: 'La prévision disait vrai ?', css: 1, va: (z) => fiabilite(z) },
@@ -79,12 +79,6 @@
   const nom = (id) => (A.aptByIcao[id] || {}).name || id;
 
   // résumé lu à voix haute : seulement des valeurs déjà calculées ; ce qui manque est dit
-  async function reco(z, id) {
-    const a = A.aptByIcao[id], v = (A.prep && A.prep.vacAt(id)) || {}, box = el('div'); z.append(box); let R = [], O = [];
-    try { R = ((await A.getLive('runways.json')).data || {})[id] || []; } catch (e) { console.warn('pistes', e); }
-    O = (v.obst || []).map((o) => { const m = String(o).match(/^(\d+) ft au (\d+)° ([\d.]+) NM/); if (!m) return null; const [la, lo] = A.prep.destPt([+a.la, +a.lo], +m[2], +m[3]); return { la, lo, ft: +m[1], nom: `au ${m[2]}°, ${m[3]} NM` }; }).filter(Boolean);   // écrits dans vac.json : « 545 ft au 039° 3.0 NM »
-    window.AWW_reco(box, { icao: id, nom: a.name, la: +a.la, lo: +a.lo, alt: +v.alt || +a.elev || 0, pistes: R.filter((r) => !r.closed).map((r) => ({ ...r, h: r.h })), obstacles: O });
-  }
   async function fiabilite(z) {
     let d = null; try { d = await A.getLive('fiabilite.json'); } catch (e) { console.warn('fiabilité', e); }
     if (!d || !d.jours) { z.innerHTML = '<p class="p-vide" role="alert">Pas encore de résultats : le site compare les TAF aux METAR à chaque collecte, reviens dans quelques jours.</p>'; return; }
@@ -121,10 +115,13 @@
     return M.length ? `https://cyprien64.github.io/phraseo/#vol=${btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}` : '';
   }
 
+  // dernier terrain du voyage qui n'est pas celui du départ : pas la maison au retour
+  const butDe = (trip) => trip.map((b) => b.f.arr).reverse().find((i) => i !== trip[0].f.dep) || trip[0].f.arr;
+  console.assert(butDe([{ f: { dep: 'A', arr: 'B' } }, { f: { dep: 'B', arr: 'A' } }]) === 'B' && butDe([{ f: { dep: 'A', arr: 'A' } }]) === 'A', 'terrain à reconnaître');
   const carte = (id, titre, txt) => `<button type="button" class="p-choix" data-va="${id}"><b>${titre}</b><span>${txt}</span></button>`;
   function repeter(z, trip) {
-    const autre = trip[0].f.dep !== trip[trip.length - 1].f.arr, radio = lienRadio(trip), arr = trip[trip.length - 1].f.arr;
-    z.innerHTML = `<div class="p-liste">${carte('survol', 'Survoler la route', 'Le relief, les espaces et tes points, vus du ciel')}${carte('tdp', 'Tour de piste en 3D', `L'arrivée, le circuit et les champs autour de ${[...new Set(trip.flatMap((b) => [b.f.dep, b.f.arr]))].map(A.esc).join(', ')}`)}${trip.some((b) => b.mountain) ? carte('montagne', 'Vol en montagne', 'Le passage du relief heure par heure, le vent et les cols') : ''}${trip.some((b) => b.vallee || b.mountain) ? carte('vallee', 'Vallée et demi-tour', 'La place pour faire demi-tour, la montée et la route de mauvais temps') + carte('reel', 'Conditions réelles', 'Vent mesuré, webcams, soleil, câbles et NOTAM de montagne') + carte('pret', 'Prêt pour la montagne', 'Difficulté du vol, équipement à emporter, et que faire après un posé d\'urgence') : ''}${carte('blanc', 'Vol à blanc', 'Joue le vol avec des imprévus, avant de le faire')}${carte('examen', 'L\'examinateur', 'Dix questions sur ta propre préparation')}${radio ? `<a class="p-choix" href="${A.esc(radio)}" target="_blank" rel="noopener"><b>Parler à la radio</b><span>Tes messages, fréquence par fréquence, sur le site de phraséologie</span></a>` : ''}${carte('reco', `Reconnaître ${A.esc(arr)}`, 'Le relief autour du terrain et l\'axe des pistes')}${carte('ecoute', 'Écouter le briefing', 'Le résumé du vol, lu à voix haute')}${autre ? carte('sejour', 'Rentrer un autre jour', 'Le risque de rester bloqué sur place') : ''}</div>`;
+    const autre = trip[0].f.dep !== trip[trip.length - 1].f.arr, radio = lienRadio(trip);
+    z.innerHTML = `<div class="p-liste">${carte('survol', 'Survoler la route', 'Le relief, les espaces et tes points, vus du ciel')}${carte('tdp', 'Tour de piste en 3D', `L'arrivée, le circuit et les champs autour de ${[...new Set(trip.flatMap((b) => [b.f.dep, b.f.arr]))].map(A.esc).join(', ')}`)}${trip.some((b) => b.mountain) ? carte('montagne', 'Vol en montagne', 'Le passage du relief heure par heure, le vent et les cols') : ''}${trip.some((b) => b.vallee || b.mountain) ? carte('vallee', 'Vallée et demi-tour', 'La place pour faire demi-tour, la montée et la route de mauvais temps') + carte('reel', 'Conditions réelles', 'Vent mesuré, webcams, soleil, câbles et NOTAM de montagne') + carte('pret', 'Prêt pour la montagne', 'Difficulté du vol, équipement à emporter, et que faire après un posé d\'urgence') : ''}${carte('blanc', 'Vol à blanc', 'Joue le vol avec des imprévus, avant de le faire')}${carte('examen', 'L\'examinateur', 'Dix questions sur ta propre préparation')}${radio ? `<a class="p-choix" href="${A.esc(radio)}" target="_blank" rel="noopener"><b>Parler à la radio</b><span>Tes messages, fréquence par fréquence, sur le site de phraséologie</span></a>` : ''}${carte('reco', `Reconnaître ${A.esc(butDe(trip))}`, 'Le terrain en 3D avec sa photo, et chaque piste vue en finale')}${carte('ecoute', 'Écouter le briefing', 'Le résumé du vol, lu à voix haute')}${autre ? carte('sejour', 'Rentrer un autre jour', 'Le risque de rester bloqué sur place') : ''}</div>`;
     z.addEventListener('click', (e) => { const b = e.target.closest('[data-va]'); if (b) K.ouvre(b.dataset.va, trip); });
   }
   function mesVols(z) {

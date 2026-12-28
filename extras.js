@@ -535,7 +535,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 133, items: [
+  const NEWS = { v: 134, items: [
+    'Reconnaître le terrain : refait en 3D avec la photo de l\'IGN et chaque piste vue en finale, même là où le cap des pistes manquait.',
     'Carte : un bouton pour changer de fond en deux appuis (relief, OACI, photos, cartes IGN…), en haut à droite.',
     'Survoler la route : le nom, la classe et les limites de chaque espace aérien, et celui où tu te trouves.',
     'Montagne : 1 760 cols des Alpes, de Corse, du Massif central, du Jura et des Vosges, à l\'altitude confirmée par l\'IGN. Dans « Vol en montagne », la masse à ne pas dépasser pour garder le taux de montée que tu choisis.',

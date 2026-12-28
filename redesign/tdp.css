@@ -5,3 +5,5 @@
 .s-noms .t3-p { background: rgba(118, 14, 86, .92); color: #fff; } .s-noms .t3-o { background: rgba(176, 24, 14, .92); color: #fff; font-size: 12px; } .s-noms .t3-d { background: rgba(92, 45, 145, .92); color: #fff; font-size: 12px; } .s-noms .t3-c { background: #0B7A32; color: #fff; font-size: 15px; }
 .t3-q { position: absolute; inset: 12px; margin: auto; max-width: 720px; max-height: 640px; overflow: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 24px; background: var(--aww-panneau); color: var(--aww-texte); touch-action: auto; z-index: 2; cursor: auto; } .t3-q[hidden] { display: none; }
 .t3-q :is(h3, p) { margin: 0; } .t3-q h3 { font-size: 20px; } .t3-q p { font-size: 15px; } .t3-q small { font-size: 13px; color: var(--aww-texte-2); } .t3-q iframe { width: 100%; flex: 1 1 420px; min-height: 160px; border: 0; border-radius: 16px; background: #fff; }
+/* reconnaître le terrain : le même écran sans le circuit */
+.t3-reco :is([data-s="lire"], [data-s="vitesse"], [data-s="cote"], [data-s="panne"], [data-v="poste"], [data-v="suite"], [data-k="genre"], [data-k="piste"], [data-k="d0"]) { display: none; }

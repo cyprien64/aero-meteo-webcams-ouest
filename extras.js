@@ -78,7 +78,7 @@
     }
   }
   // préparation de vol : fichiers lus dans cet ordre (chacun reprend les outils du premier) ; téléchargés ensemble (preload), exécutés l'un après l'autre ; un fichier absent arrête la suite
-  const PREP = ['data/aircraft.js', 'mes-avions.js', 'outils-vol.js', 'prepavol.js', 'prep-meteo.js', 'prep-resultat.js', 'prep-securite.js', 'prep-ou.js', 'prep-complements.js', 'prep-suivi.js', 'prep-coupes.js', 'prep-envol.js', 'prep-docs.js'];
+  const PREP = ['data/aircraft.js', 'mes-avions.js', 'outils-vol.js', 'prepavol.js', 'prep-meteo.js', 'prep-resultat.js', 'prep-securite.js', 'prep-montagne.js', 'prep-ou.js', 'prep-complements.js', 'prep-suivi.js', 'prep-coupes.js', 'prep-envol.js', 'prep-docs.js'];
   const lirePrep = () => { PREP.forEach((h) => { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = h; document.head.appendChild(l); }); return PREP.reduce((p, f) => p.then(() => addScript(f)), Promise.resolve()); };
   const loadPrep = window.AWW_loadPrep = () => window.AWW_PREP ? prepP || Promise.resolve() : swNew ? Promise.reject(new Error('nouvelle version : recharger la page')) : prepP || (prepP = window.AWW_LOG.task('Préparation de vol', () => lirePrep()
     .then(() => document.documentElement.dataset.skin === 'redesign' && addScript('redesign/sky.js').then(() => addScript('redesign/resultat.js')).then(() => addScript('redesign/preparer.js')).then(() => addScript('redesign/ou.js')).catch((e) => console.warn(e))))
@@ -535,7 +535,12 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 125, items: [
+  const NEWS = { v: 126, items: [
+    'Vol de nuit : le site vérifie maintenant la hauteur réglementaire, 2000 ft au-dessus du relief à moins de 8 km en région accidentée ou montagneuse, 1500 ft ailleurs. Une altitude trop basse donne un verdict rouge.',
+    'Parcs nationaux et réserves : 95 zones de l\'AIP avec leur hauteur minimale de survol. Si ta route passe trop bas, le site le dit et donne l\'altitude à tenir.',
+    'Altiports : verdict rouge si ton profil n\'indique ni la qualification montagne, ni l\'autorisation d\'accès. À remplir dans « Moi », « Mon profil pilote ».',
+    'Montagne : oxygène au-dessus de 10 000 ft, altimètre corrigé quand l\'air est froid ou la pression basse, fréquence montagne 123.065 MHz.',
+    'Panne et repli en montagne : un terrain caché derrière une crête n\'est plus compté comme à portée. Les terrains de vallée, comme Luchon, sont maintenant proposés.',
     'Sortie à plusieurs avions : pose la route, l\'heure et les avions, puis envoie à chaque pilote son lien. Chacun prépare son vol, corrige sa ligne et envoie son résultat. Tu vois qui est prêt, l\'ordre d\'arrivée et qui en double un autre. Dans « Moi », « Sortie à plusieurs ».',
     'Retours d\'expérience : après un vol, note en une phrase ce que tu aurais aimé savoir sur ce terrain. Un point d\'attention revient à chaque préparation. Tout reste privé, et tu peux partager une note avec « Mon groupe ».',
     'Briefing à écouter : l\'essentiel en deux minutes environ, puis un chapitre par sujet : météo, NOTAM, terrains, carburant, relief… Les caps et les pistes sont lus chiffre par chiffre, et l\'écran reste allumé.',

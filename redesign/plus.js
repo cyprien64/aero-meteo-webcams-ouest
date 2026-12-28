@@ -64,7 +64,6 @@
     if (f.length && (i < 0 || (ev.shiftKey ? i === 0 : i === f.length - 1))) { ev.preventDefault(); f[ev.shiftKey ? f.length - 1 : 0].focus(); }
   }, true);
 
-  document.addEventListener('click', (e) => { if (e.target.closest('[data-montagne]') && window.AWW_LASTTRIP) K.ouvre('montagne', window.AWW_LASTTRIP); });   // bouton de la rubrique montagne du résultat
   K.fermeTout = () => pile.slice().reverse().forEach((x) => x.ferme());
   // ouvre l'écran Préparer avec un trajet donné (vol modèle, retour d'un séjour)
   K.prepare = async (form) => {

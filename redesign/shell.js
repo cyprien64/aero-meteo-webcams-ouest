@@ -231,6 +231,7 @@
   window.AWW_kit.style = (f) => (window.AWW_loadStyle ? window.AWW_loadStyle(f) : lire('link', 'href', f));
   // petits écrans des autres menus (check-lists, bilan, survol…) : redesign/plus.js, lu au premier appui
   window.AWW_kit.ouvre = (nom, x) => (window.AWW_plus ? Promise.resolve() : Promise.all([lire('script', 'src', 'redesign/plus.js'), window.AWW_kit.style('redesign/plus.css')])).then(() => window.AWW_plus(nom, x)).catch((e) => { console.error(`écran ${nom}`, e); if (!(x && x.discret)) alert('Cet écran n\'a pas pu se charger. Vérifie le réseau, puis réessaie.'); });
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-montagne]') && window.AWW_LASTTRIP) window.AWW_kit.ouvre('montagne', window.AWW_LASTTRIP); });   // bouton posé par le résultat
   let ancienMoi = false, ancienneAide = false;   // repli : l'historique d'origine, sans repasser par l'écran Moi
   const meteo = ecran('meteo', () => { const q = $('#q-dash'); if (q) q.click(); }), moi = ecran('moi', () => { ancienMoi = true; $('#btn-hist').click(); }), aide = ecran('aide', () => { ancienneAide = true; $('#btn-tour').click(); });
 

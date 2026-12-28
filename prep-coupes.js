@@ -17,7 +17,7 @@
   console.assert(document.documentElement.dataset.skin === 'redesign' || aspCol('D') === '#1e88e5' && aspCol('UNC') === '#9e9e9e', 'aspCol : couleurs d\'origine sans nouveau graphisme');
   function verticalProfile(profile, asp, zones, cruiseFt) {
     if (!profile.length) return null;
-    const segs = [];
+    const segs = [], ligne = profile.map((x) => x.p);
     const add = (name, kind, lower, upper, color, cls = null) => {
       let cur = null;
       profile.forEach((pp, i) => {
@@ -31,7 +31,7 @@
       if (s.kind === 'SIV') continue;
       const lo = parseAlt(s.lower), up = parseAlt(s.upper);
       if (lo === null || lo > 12000) continue;
-      if (polyRouteDist(s.poly, profile.map((x) => x.p)) > 0) continue;
+      if (polyRouteDist(s.poly, ligne) > 0) continue;
       add(`${s.name} (${s.cls})`, { poly: s.poly, lowerS: s.lower, upperS: s.upper, freq: s.freq }, lo, Math.min(up ?? 12000, 12000), ASP_COL[s.cls] || '#9e9e9e', ASP_COL[s.cls] ? s.cls : null);
     }
     for (const x of zones) {
@@ -251,13 +251,16 @@
       d = await omFetch(url); if (!Array.isArray(d)) d = [d];
       grametCache.set(url, d);
     }
-    cols.forEach((c, i) => {
-      const h = d[i].hourly, key = new Date(Math.round(c.at / 36e5) * 36e5).toISOString().slice(0, 13) + ':00';
-      const idx = Math.max(0, h.time.indexOf(key)), g = (k) => (h[k] ? h[k][idx] : null);
+    // prévision au point i de la route, à l'heure t ; null hors des jours demandés
+    const lis = (i, t) => {
+      const h = d[i].hourly, idx = h.time.indexOf(new Date(Math.round(t / 36e5) * 36e5).toISOString().slice(0, 13) + ':00'); return idx < 0 ? null : lisIdx(i, idx);
+    };
+    const lisIdx = (i, idx) => {
+      const h = d[i].hourly, c = {}, g = (k) => (h[k] ? h[k][idx] : null);
       c.lv = GLV.map((l) => {
         const rh = g(`relative_humidity_${l}hPa`); let cc = g(`cloud_cover_${l}hPa`);
         if (cc == null && rh != null) cc = Math.max(0, Math.min(100, (rh - 75) / 25 * 100));
-        return { l, z: g(`geopotential_height_${l}hPa`) != null ? g(`geopotential_height_${l}hPa`) * 3.281 : null, T: g(`temperature_${l}hPa`), rh, cc: cc ?? 0, ws: g(`wind_speed_${l}hPa`), wd: g(`wind_direction_${l}hPa`) };
+        return { l, z: g(`geopotential_height_${l}hPa`) != null ? g(`geopotential_height_${l}hPa`) * 3.281 : null, T: g(`temperature_${l}hPa`), rh, cc: cc ?? 0, ccLu: cc, ws: g(`wind_speed_${l}hPa`), wd: g(`wind_direction_${l}hPa`) };
       }).filter((x) => x.z != null && !isNaN(x.z) && x.T != null);
       c.frz = g('freezing_level_height') != null ? g('freezing_level_height') * 3.281 : null;
       c.rr = g('precipitation'); c.cape = g('cape'); c.wc = g('weather_code');
@@ -265,9 +268,11 @@
       const iso = (t) => { for (let k = 0; k < c.lv.length - 1; k++) { const a = c.lv[k], z = c.lv[k + 1]; if (a.T >= t && z.T < t) return a.z + (z.z - a.z) * (a.T - t) / (a.T - z.T); } return c.lv.length && c.lv[0].T < t ? 0 : null; };
       c.iso0 = iso(0) ?? c.frz; c.iso10 = iso(-10);
       c.icing = c.lv.some((x) => x.T <= 0 && x.T >= -15 && (x.cc >= 50 || x.rh >= 90) && Math.abs(x.z - b.f.ft) < 1500);
-    });
+      return c;
+    };
+    cols.forEach((c, i) => Object.assign(c, lis(i, c.at) || lisIdx(i, 0)));
     const ex = cols.flatMap((c) => c.lv.filter((x) => Math.abs(x.z - b.f.ft) < 1200)).map((x) => x.cc);
-    return { cols, total, maxCcCruise: ex.length ? Math.max(...ex) : 0, icing: cols.some((c) => c.icing), storm: cols.some((c) => (c.wc ?? 0) >= 95 || (c.cape ?? 0) >= 800), minIso0: Math.min(...cols.map((c) => c.iso0 ?? 99999)) };
+    return { cols, total, lis, maxCcCruise: ex.length ? Math.max(...ex) : 0, icing: cols.some((c) => c.icing), storm: cols.some((c) => (c.wc ?? 0) >= 95 || (c.cape ?? 0) >= 800), minIso0: Math.min(...cols.map((c) => c.iso0 ?? 99999)) };
   }
   function ogimetUrl(b) {
     const ids = b.ids.filter((x) => /^[A-Z]{4}$/.test(x) && A.aptByIcao[x]);

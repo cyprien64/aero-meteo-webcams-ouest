@@ -30,6 +30,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `redesign/envol.js`, `redesign/envol.css` | ~230 | Mode en vol du nouveau graphisme : GPS, écran, son, état gardé (`aww.envol`, `aww.envolRoute`). Lu au premier appui sur « En vol » (`AWW_kit.envol`, shell.js). Test : `tests/envol_test.mjs`. |
 | `redesign/nuit.js`, `sol.js`, `forme.js`, `airac.js` | | Fiche nuit, test au sol et batterie, « Suis-je en forme ? », VAC modifiées à ce cycle. |
 | `redesign/tdp.js`, `piste3d.js` | | Tour de piste et arrivée en 3D, panne autour du terrain : `piste3d.js` calcule (trajectoires, relief IGN, champs, plané), `tdp.js` affiche ; le côté du circuit vient de `circuits()` dans `collect.py`. |
+| `redesign/montagne.js` | `prepavol.js` (`mountainOf`, `creteHeures`, `reliefFin`, `COLS`) | Vol en montagne : coupe, vent et nuages heure par heure, cols. |
 | `redesign/survol.js`, `relief.js`, `relief-worker.js`, `reco.js`, `blanc.js`, `examen.js`, `ecoute.js`, `voix.js` | | « Répéter ce vol » : relief 3D, reconnaissance, vol à blanc, examinateur, briefing lu. |
 | `redesign/trafic.js`, `connector/trafic.js`, `ogn.js`, `alertes.js`, `etat.js`, `volable.js`, `boite.js`, `suivi.js`, `panne.js` | | Service Cloudflare et ses écrans : avions reçus (ADS-B, FLARM), alertes site fermé, état des services, créneau volable, boîtes chiffrées, suivi d'un proche, pannes. Redéployé à la main (`wrangler deploy`). |
 | `prep-docs.js` | ~1130 | Documents : log Excel (modèle ACB), briefing PDF, carte de navigation, GPX, plan de vol FPL. |

@@ -530,16 +530,18 @@
     if (elevTiles.size > 300) elevTiles.delete(elevTiles.keys().next().value);
     return elevTiles.get(k);
   }
-  async function elevations(points) {
-    try {
+  // plus haut des pixels à moins de r pixels de chaque point (r = 1 : ~225 m de côté ; r = 3 : ~525 m)
+  async function tuilesAlt(points, r = 1) {
       const n = 2 ** ELEV_Z;
       const px = points.map(([la, lo]) => { const x = (lo + 180) / 360 * n, s2 = Math.log(Math.tan(Math.PI / 4 + rad(la) / 2)), y = (1 - s2 / Math.PI) / 2 * n; return [Math.floor(x), Math.floor(y), Math.min(255, Math.floor((x % 1) * 256)), Math.min(255, Math.floor((y % 1) * 256))]; });
       const tiles = await Promise.all(px.map(([x, y]) => elevTile(x, y)));
-      // plus haut des 3 × 3 pixels autour du point (~225 m) : les sommets pointus ne sont pas sous-estimés (marge de sécurité)
+      // le plus haut autour du point : les sommets pointus ne sont pas sous-estimés (marge de sécurité)
       return px.map(([, , i, j], k) => { const { data: d, width: w, height: h } = tiles[k]; let m = -1e9;
-        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const x = Math.min(w - 1, Math.max(0, i + di)), y = Math.min(h - 1, Math.max(0, j + dj)), o = (y * w + x) * 4; m = Math.max(m, terrarium(d[o], d[o + 1], d[o + 2])); }
+        for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { const x = Math.min(w - 1, Math.max(0, i + di)), y = Math.min(h - 1, Math.max(0, j + dj)), o = (y * w + x) * 4; m = Math.max(m, terrarium(d[o], d[o + 1], d[o + 2])); }
         return Math.max(0, m); });
-    } catch (e) {
+  }
+  async function elevations(points) {
+    try { return await tuilesAlt(points); } catch (e) {
       console.warn('tuiles d\'altitude indisponibles, Open-Meteo en secours', e);
       const out = [];
       for (let i = 0; i < points.length; i += 100) {
@@ -551,6 +553,25 @@
     }
   }
   window.AWW_elevations = elevations;
+  /* relief de la route : plus haut point du couloir de ± 5 NM de chaque branche, et 5 NM autour de ses deux bouts, tous les 0,2 NM (370 m) avec 390 m au moins lus autour de chaque point ;
+     profil sous la route tous les 1 NM, chaque point gardant le plus haut des 0,5 NM autour de lui. lit : points → altitudes (m) */
+  async function reliefFin(pts, lit = tuilesAlt) {
+    const S = [], C = [], F = []; let acc = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const dst = distNm(pts[i], pts[i + 1]), tc = bearing(pts[i], pts[i + 1]), n = Math.max(2, Math.ceil(dst / .2)), N = Math.max(2, Math.ceil(dst));
+      for (let k = 0; k <= n; k++) { const c = destPt(pts[i], tc, dst * k / n); for (let q = -25; q <= 25; q++) { S.push(q ? destPt(c, tc + 90, q / 5) : c); F.push(i); } C.push({ i, x: dst * k / n, j: S.length - 26 }); }
+      for (let k = 1; k <= 25; k++) for (let q = -25; q <= 25; q++) if (k * k + q * q <= 625) { S.push(destPt(destPt(pts[i], tc + 180, k / 5), tc + 90, q / 5), destPt(destPt(pts[i + 1], tc, k / 5), tc + 90, q / 5)); F.push(i, i); }   // demi-cercles des deux bouts
+      for (let k = 0; k <= N; k++) C.push({ i, bac: true, x: dst * k / N, demi: dst / N / 2 + .001, along: acc + dst * k / N, p: destPt(pts[i], tc, dst * k / N) });
+      acc += dst;
+    }
+    const el = await lit(S, 3), max = pts.slice(1).map(() => 0); el.forEach((m, j) => { max[F[j]] = Math.max(max[F[j]], m * 3.281); });
+    const profile = C.filter((c) => c.bac).map((c) => ({ along: c.along, p: c.p, ft: Math.round(Math.max(0, ...C.filter((q) => !q.bac && q.i === c.i && Math.abs(q.x - c.x) <= c.demi).map((q) => el[q.j])) * 3.281) }));
+    return { max, profile };
+  }
+  // un pic de 500 m de large entre deux anciens points (à 1,4 NM du départ, 3,7 NM à droite) est vu ; sous la route, son altitude n'entre pas dans le profil
+  reliefFin([[43, 0], [43.1, 0]], async (P) => P.map((p) => (distNm(p, destPt([43, 3.7 / 60 / Math.cos(rad(43))], 0, 1.4)) < .2 ? 2000 : distNm(p, [43.05, 0]) < .2 ? 1000 : 100)))
+    .then((r) => console.assert(Math.round(r.max[0]) === 6562 && Math.max(...r.profile.map((p) => p.ft)) === 3281 && r.profile[0].ft === 328 && r.profile.length === 8, 'reliefFin', r.max, r.profile.map((p) => p.ft)));
+  reliefFin([[43, 0], [43.1, 0]], async (P) => P.map((p) => (distNm(p, destPt([43.1, 0], 30, 4)) < .2 ? 2000 : 100))).then((r) => console.assert(Math.round(r.max[0]) === 6562, 'reliefFin : au-delà du bout de la branche'));
   const parseAlt = A.altFt;   // -> ft ; ASFC / AGL : valeur brute, le sol est ajouté par l'appelant
   console.assert(parseAlt('3300ft ASFC') === 3300 && parseAlt('( LFRJ ARP ) 500ft ASFC') === 500 && parseAlt('SFC') === 0 && parseAlt('FL 65') === 6500 && parseAlt('UNL') === 99999, 'parseAlt ASFC');
   const isAgl = (s) => /ASFC|AGL|SFC\b(?! *-)/i.test(s || '') && !/^SFC$|^GND$/i.test((s || '').trim());
@@ -1856,7 +1877,7 @@
       } catch (e) { windErr = 'Vent en altitude indisponible (' + e.message + ').'; } }
 
     // --- Relief : altitude de sécurité par branche (relief max ±5 NM + 1000 ft)
-    let safe = null, elevErr = null, profile = [];
+    let safe = null, elevErr = null, profile = [], reliefGros = false;
     try {
       const samples = [], owner = [], centre = [];
       let accNm = 0;
@@ -1869,11 +1890,16 @@
         }
         accNm += dst;
       }
-      const el = await elevations(samples);
-      profile = centre.map((c) => ({ along: c.along, p: c.p, ft: Math.round((el[c.j] || 0) * 3.281) }));
-      safe = pts.slice(1).map(() => 0);
-      el.forEach((m, j) => { if (m != null) safe[owner[j]] = Math.max(safe[owner[j]], m * 3.281); });
+      const fin = await reliefFin(pts).catch((e) => { console.warn('relief fin indisponible', e); return null; });
+      if (fin) { profile = fin.profile; safe = fin.max; }
+      else {   // secours Open-Meteo, un appel par point : cinq points tous les 3 NM seulement, un sommet peut passer entre deux
+        const el = await elevations(samples); reliefGros = true;
+        profile = centre.map((c) => ({ along: c.along, p: c.p, ft: Math.round((el[c.j] || 0) * 3.281) }));
+        safe = pts.slice(1).map(() => 0);
+        el.forEach((m, j) => { if (m != null) safe[owner[j]] = Math.max(safe[owner[j]], m * 3.281); });
+      }
       safe = safe.map((maxFt) => ({ terrain: Math.round(maxFt), alt: Math.ceil((maxFt + 1000) / 100) * 100 }));
+      if (reliefGros) elevErr = 'Relief lu tous les 3 NM seulement (source de secours) : un sommet peut manquer, vérifie l\'altitude de sécurité sur la carte.';
     } catch (e) { elevErr = 'Relief indisponible (' + e.message + ').'; }
 
     // --- Branches (1re branche : surplus de montée + roulage)
@@ -2043,14 +2069,28 @@
       <p class="meta">Les créneaux AZBA du lendemain sont publiés la veille (en fin d'après-midi) : ${b.azbaKnown && (b.depT.toISOString().slice(0, 10) <= new Date().toISOString().slice(0, 10) || b.rtba.some((r) => r.slots.length)) ? 'créneaux publiés pris en compte.' : '<b>pas encore publiés pour cette date</b> — mettre à jour le briefing la veille au soir (bouton 📅 Rappels).'}
         Consulter <a href="https://sofia-briefing.aviation-civile.gouv.fr/" target="_blank" rel="noopener" style="color:var(--link)">SOFIA-Briefing</a> (rubrique AZBA).</p>`;
   }
-  // Cols et passages des Pyrénées (altitude en m, position approximative ± 1 km)
+  // Cols et passages des Pyrénées : nom, altitude (m), position. Position OpenStreetMap, altitude contrôlée une par une avec le relief de l'IGN (écart de 30 m au plus, la plus haute est gardée ;
+  // Ibañeta, en Espagne, où le relief IGN est grossier : altitude OpenStreetMap). Ports de Monrepós et de Cotefablo, col d'Ares : relief non contrôlable, absents.
   const COLS = [
-    ["Col d'Ibañeta (Roncevaux)", 1057, 43.020, -1.325], ['Col de la Pierre-Saint-Martin', 1760, 42.976, -0.766], ['Col du Somport', 1632, 42.800, -0.527],
-    ['Col du Pourtalet', 1794, 42.807, -0.418], ['Col de Marie-Blanque', 1035, 43.066, -0.507], ["Col d'Aubisque", 1709, 42.976, -0.340],
-    ['Col du Soulor', 1474, 42.959, -0.262], ['Col du Tourmalet', 2115, 42.909, 0.145], ["Col d'Aspin", 1489, 42.944, 0.327],
-    ['Col de Peyresourde', 1569, 42.797, 0.452], ['Col du Portillon', 1293, 42.794, 0.598], ['Col de Menté', 1349, 42.913, 0.750],
-    ['Col de Port', 1249, 42.880, 1.463], ['Col de Puymorens', 1915, 42.546, 1.823], ["Port d'Envalira", 2408, 42.541, 1.721],
+    ['Col de Lizarrieta', 443, 43.2606, -1.6191], ["Col d'Ispéguy", 672, 43.1757, -1.4021], ['Col de Burdincurutcheta', 1092, 43.0308, -1.3653],
+    ["Col d'Ibañeta (Roncevaux)", 1057, 43.0197, -1.324], ['Col de Bagargui', 1327, 43.0381, -1.0267], ["Col d'Osquich", 502, 43.2006, -1.0003],
+    ['Col de la Pierre-Saint-Martin', 1766, 42.969, -0.7683], ['Col de Lie', 602, 43.06, -0.6932], ['Col du Somport', 1632, 42.7958, -0.5248],
+    ['Col de Marie-Blanque', 1035, 43.0705, -0.5075], ['Col du Pourtalet', 1794, 42.8059, -0.4185], ["Col d'Aubisque", 1709, 42.9766, -0.3398],
+    ['Col du Soulor', 1474, 42.9606, -0.2611], ['Col de Couraduque', 1367, 42.9913, -0.2031], ['Port de Boucharo (Gavarnie)', 2273, 42.7039, -0.0641],
+    ['Col de Pierrefitte', 2468, 42.8311, 0.0697], ['Col du Tourmalet', 2116, 42.9084, 0.1453], ["Port d'Ourdissetou", 2403, 42.6795, 0.2856],
+    ["Hourquette d'Ancizan", 1566, 42.8999, 0.3058], ["Col d'Aspin", 1489, 42.9423, 0.3274], ["Col d'Azet", 1580, 42.7919, 0.381],
+    ['Col de Peyresourde', 1569, 42.8023, 0.4631], ['Port de Balès', 1756, 42.8742, 0.5006], ['Port de Vénasque', 2457, 42.6928, 0.641],
+    ['Col du Portillon', 1296, 42.7691, 0.6601], ['Col des Ares', 798, 42.9909, 0.6938], ['Col de Menté', 1349, 42.9193, 0.7618],
+    ["Col de Portet-d'Aspet", 1070, 42.9448, 0.8537], ['Port de la Bonaigua', 2102, 42.6635, 0.9825], ['Col de la Core', 1395, 42.8589, 1.105],
+    ['Port de Salau', 2086, 42.7395, 1.1305], ['Col de Latrape', 1111, 42.7955, 1.314], ["Col d'Agnes", 1570, 42.794, 1.3741],
+    ['Port de Lers', 1517, 42.8064, 1.4116], ['Port de Cabús', 2311, 42.5464, 1.4197], ['Col de Port', 1250, 42.899, 1.4528],
+    ["Port d'Envalira", 2408, 42.5402, 1.7194], ['Col de Puymorens', 1916, 42.5596, 1.8108], ['Col de Tosses', 1797, 42.336, 1.9911],
+    ['Port de Pailhères', 2001, 42.7336, 1.9925], ['Col de la Perche', 1579, 42.4965, 2.0923], ['Col du Pradel', 1680, 42.7478, 1.9392],
+    ['Col de la Quillane', 1714, 42.5488, 2.1137], ['Col de Jau', 1506, 42.6879, 2.2507], ['Col de Mantet', 1760, 42.4813, 2.314],
+    ['Col de Panissars (Le Perthus)', 325, 42.4545, 2.8576], ['Col de Banyuls', 357, 42.4501, 3.0541],
   ];
+  // marge à garder au-dessus d'une crête : 1000 ft, 2000 ft dès 20 kt de vent (FAA-P-8740-60 ; OFAC suisse : 1000 ft, 2000 ft par vent fort)
+  const margeCrete = (kt) => (kt != null && kt < 20 ? 1000 : 2000);   // vent inconnu : la plus grande
   function mountainOf(b) {
     const v = b.vprofile; if (!v || !v.profile.length || v.maxTer < 3000) return null;
     let acc = 0;
@@ -2071,7 +2111,7 @@
       const valley = A.APTS.filter((a) => a.elev !== '' && a.elev != null && +a.elev < 1500)
         .map((a) => ({ a, d: distNm(hi.p, [a.la, a.lo]), brg: bearing(hi.p, [a.la, a.lo]) })).filter((x) => x.d <= 30).sort((x, y) => x.d - y.d).slice(0, 3);
       const cols = COLS.map(([n, m, la, lo]) => ({ n, ft: Math.round(m * 3.281), d: routeDist([la, lo], [lg.a, lg.b]).d })).filter((x) => x.d <= 8).sort((x, y) => x.d - y.d);
-      const minAlt = Math.ceil((hi.ft + (wind && wind.spd >= 20 ? 1500 : 1000)) / 100) * 100;
+      const minAlt = Math.ceil((hi.ft + margeCrete(wind ? wind.spd : null)) / 100) * 100;
       return { lg, hi, along0, wind, iso0, valley, cols, minAlt };
     }).filter(Boolean);
     if (!legs.length) return null;
@@ -2079,7 +2119,7 @@
     legs.forEach((m) => {
       const n = `${m.lg.from}→${m.lg.to}`;
       if (b.f.ft < m.minAlt) warn.push(`${n} : croisière ${b.f.ft} ft sous l'altitude de franchissement conseillée ${m.minAlt} ft (relief ${m.hi.ft} ft).`);
-      if (m.wind && m.wind.spd >= 30) warn.push(`${n} : vent ${Math.round(m.wind.spd)} kt sur les crêtes — vol montagne déconseillé (turbulence, rotors, fortes descendances).`);
+      if (m.wind && m.wind.spd > 25) warn.push(`${n} : vent ${Math.round(m.wind.spd)} kt sur les crêtes — vol montagne déconseillé (turbulence, rotors, fortes descendances).`);
       else if (m.wind && m.wind.spd >= 20) warn.push(`${n} : vent ${Math.round(m.wind.spd)} kt sur les crêtes — turbulence et descendances sous le vent.`);
       const wv = waveRisk(m);
       if (wv) warn.push(`${n} : ${wv}`);
@@ -2096,10 +2136,27 @@
     return `${perp >= 30 ? 'onde de relief forte probable' : 'onde de relief possible'} — vent ${r3(m.wind.dir)}°/${Math.round(m.wind.spd)} kt, ${Math.round(perp)} kt perpendiculaire à la chaîne : rotors et descendances (jusqu'à 1000-2000 ft/min) ${lee}, turbulence sévère près du relief.${perp >= 30 ? ' Vol déconseillé à proximité des crêtes.' : ' Passer bien plus haut que les crêtes (≥ 3000 ft) ou éviter.'}`;
   }
   console.assert(/forte/.test(waveRisk({ wind: { dir: 200, spd: 35 }, hi: { ft: 8000, p: [42.8, 0] } }) || '') && /nord/.test(waveRisk({ wind: { dir: 200, spd: 35 }, hi: { ft: 8000, p: [42.8, 0] } })) && !waveRisk({ wind: { dir: 110, spd: 35 }, hi: { ft: 8000, p: [42.8, 0] } }), 'waveRisk');
+  // au point haut d'une branche, heure par heure le jour du vol (5 h à 21 h UTC) : vent, nuages, température ; null : non prévu, jamais supposé bon
+  function creteHeures(b, m, passe = +b.depT) {   // passe : heure prévue du passage ; après 21 h UTC, la journée s'allonge jusqu'à elle
+    const j = Date.UTC(b.depT.getUTCFullYear(), b.depT.getUTCMonth(), b.depT.getUTCDate()), g = b.gramet && !b.gramet.err && b.gramet.lis ? b.gramet : null, vise = m.hi.ft + 1000, haut = Math.max(m.hi.ft + 2500, b.f.ft + 500), hp = Math.round((passe - j) / 36e5), avant = omFallback, out = [];
+    const k = g ? g.cols.reduce((q, c, i) => (Math.abs(c.along - m.hi.along) < Math.abs(g.cols[q].along - m.hi.along) ? i : q), 0) : 0;
+    for (let h = Math.min(5, hp); h <= Math.max(21, hp); h++) {
+      const t = j + h * 36e5, r = { t, wind: null, nuage: null, iso0: null, T: null, ft: null }, c = g && g.lis(k, t);
+      if (c && c.lv.length) {
+        const l = c.lv.reduce((q, x) => (Math.abs(x.z - vise) < Math.abs(q.z - vise) ? x : q)), D = c.lv.filter((x) => x.z >= m.hi.ft - 500 && x.z <= haut);
+        if (l.ws != null && l.wd != null) r.wind = { dir: l.wd, spd: l.ws }; r.T = l.T; r.ft = l.z; r.iso0 = c.iso0; r.nuage = D.some((x) => x.cc >= 50) ? true : !D.length || D.some((x) => x.ccLu == null) ? null : false;
+      } else if (!g) {
+        const n = adNear(m.hi.p, t, 40), w = n && adwxWindAt(n.h, n.k, n.elevFt, vise);
+        if (n) { const T = n.h.temperature_2m[n.k], d = n.h.dew_point_2m[n.k], cl = n.h.cloud_cover_low[n.k]; if (w) r.wind = { dir: w.dir, spd: w.spd }; if (T != null) { r.T = T - 1.98 * (vise - n.elevFt) / 1000; r.ft = vise; r.iso0 = Math.max(0, n.elevFt + T / 1.98 * 1000); if (d != null && cl != null) r.nuage = cl >= 50 && n.elevFt + (T - d) * 400 < haut ? true : haut > 6500 ? null : false; } }   // nuages bas seulement (sous 6500 ft) : plus haut, rien n'est prouvé
+      }
+      out.push(r);
+    }
+    omFallback = avant; return out;
+  }
   const MOUNTAIN_RULES = [
-    'Franchir crêtes et cols avec au moins 1 000 ft de marge (1 500 ft par vent fort), en abordant la crête à 45° pour garder le demi-tour possible.',
+    'Franchir crêtes et cols avec au moins 1 000 ft de marge (2 000 ft dès 20 kt de vent), en abordant la crête à 45° pour garder le demi-tour possible.',
     'Toujours garder une échappatoire vers la vallée ; ne pas s\'engager dans une vallée qui se rétrécit et monte plus vite que l\'avion.',
-    'Côté au vent : ascendances ; côté sous le vent : descendances et rotors. Au-delà de 20 kt sur les crêtes : prudence ; 30 kt : renoncer.',
+    'Côté au vent : ascendances ; côté sous le vent : descendances et rotors. Au-delà de 20 kt sur les crêtes : 2 000 ft de marge ; au-delà de 25 kt : renoncer.',
     'Nuages accrochés aux crêtes ou base qui baisse : demi-tour. Brises de vallée l\'après-midi, de montagne le matin.',
     'Performances réduites en altitude (densité) : surveiller la vitesse de montée et prévoir la montée avant d\'entrer dans la vallée.',
   ];
@@ -2112,7 +2169,8 @@
       ${m.legs.map((x) => `${x.cols.length ? `<p class="meta"><b>Cols près de ${esc(x.lg.from)}→${esc(x.lg.to)}</b> : ${x.cols.map((c) => `${esc(c.n)} ${c.ft} ft`).join(' · ')}</p>` : ''}
         <p class="meta"><b>Dégagements en vallée</b> depuis le point haut : ${x.valley.map((v) => `${esc(v.a.icao)} ${esc(v.a.name)} (${v.a.elev} ft) ${r3(v.brg)}° ${v.d.toFixed(0)} NM`).join(' · ') || 'aucun terrain bas à moins de 30 NM'}</p>`).join('')}
       <details><summary class="meta">Règles de base du vol en montagne</summary><ul class="meta">${MOUNTAIN_RULES.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></details>
-      <p class="meta small-print">Positions des cols approximatives : vérifier sur la carte OACI. Le vol en montagne hors qualification se limite aux itinéraires de transit.</p>`;
+      <div class="row"><button type="button" class="btn" data-montagne>Voir le passage du relief, heure par heure</button></div>
+      <p class="meta small-print">Cols : OpenStreetMap et IGN, à vérifier sur la carte OACI. Le vol en montagne hors qualification se limite aux itinéraires de transit.</p>`;
   }
 
   // ---------- carnet de vol (profil pilote, sur l'appareil) et expérience récente
@@ -2204,7 +2262,7 @@
   Object.assign(PV, {
     $, addLog, adH, adNear, adwxHourly, appFormat, APPS, atsHours, azbaHtml, bearing, buildTrip, clearHtml, climbExtra, CUSTOM, deg, destPt, distNm, esc,
     ETAT, FLEET, fplHtml, fuelAt, fuelAvail, hhmm, icaoRoute, inPoly, inPolyXY, isAgl, isClosure, isGrass, L, latin, legMinutes, loadAip, localInput, lvl,
-    massBalance, metnoAt, mountainHtml, mountainOf, needLibs, nightAlerts, nightAt, nightInfo, notamAt, nuitAgreee, OM_TTL, omCache, omFetch, omSeen, openForm,
+    massBalance, metnoAt, COLS, creteHeures, margeCrete, mountainHtml, mountainOf, needLibs, nightAlerts, nightAt, nightInfo, notamAt, nuitAgreee, OM_TTL, omCache, omFetch, omSeen, openForm,
     outsideHours, pad, parseAlt, perfDist, pobOf, polyRouteDist, r3, rad, readForm, recentAlerts, regFt, regimeFor, resolvePt, roundHour, routeDist,
     routeText, run, runwayFor, rwyLength, pisteMax, semiCircular, semiOk, showForm, slotOverlap, store, sunTimes, tafAt, tafGroups, TAXI_L, tokenOf, tripSummary,
     TYPES, tzMismatch, tzWarn, utc, vacAt, waveRisk, what, windsAloft, wxDays, zoneStatus,

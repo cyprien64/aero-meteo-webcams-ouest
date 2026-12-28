@@ -535,7 +535,11 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 122, items: [
+  const NEWS = { v: 123, items: [
+    'Altitude de sécurité corrigée : le site lit maintenant tout le relief à 5 NM autour de la route, terrains compris. Avant, un sommet entre deux points lus pouvait manquer : en montagne, l\'altitude affichée était jusqu\'à 1300 ft trop basse (Pau vers Luchon : 9500 ft au lieu de 8300 ft). Refais tes préparations gardées.',
+    'Vol en montagne : dans « Répéter ce vol », la coupe du passage, le vent sur la crête, les nuages et l\'altitude à tenir, heure par heure. Le site dit si tu arrives côté au vent ou sous le vent.',
+    'Cols des Pyrénées : 47 cols, position et altitude contrôlées avec l\'IGN (le col du Portillon était placé 5 km trop à l\'ouest). Un bouton ajoute le col à ta route.',
+    'Marge au-dessus des crêtes plus prudente : 2000 ft dès 20 kt de vent (1500 ft avant), et vol déconseillé au-delà de 25 kt (30 kt avant).',
     'Tour de piste en 3D : relief et photo de l\'IGN, piste réelle, circuit du bon côté et arrivée, vus du cockpit, de derrière ou librement. Dans la fiche de chaque terrain et « Répéter ce vol ». Si le côté n\'est pas lisible sur la VAC, le site te le demande.',
     'Panne moteur : dans la vue 3D, « Panne » montre à chaque instant la piste et les champs à portée, tout autour du terrain, avec les lignes à haute tension.',
     'Altitude de tour de piste : quand la VAC en donne plusieurs, celle des avions passe en premier. Avant, 24 terrains affichaient celle des hélicoptères ou des ULM (Aix : 900 ft au lieu de 1500 ft).',

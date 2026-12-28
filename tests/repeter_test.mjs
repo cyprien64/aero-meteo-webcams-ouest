@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { deflateSync } from 'node:zlib';
 import { extname, join, normalize } from 'node:path';
 process.env.TZ = 'UTC';
-const ROOT = process.argv[2] || '.', PORT = +(process.argv[3] || 8797), SHOT = process.env.SHOT, SEUL = (process.env.SEUL || 'blanc,examen,survol,sejour,depart,ecrans,tutos,minuit').split(',');
+const ROOT = process.argv[2] || '.', PORT = +(process.argv[3] || 8797), SHOT = process.env.SHOT, SEUL = (process.env.SEUL || 'blanc,examen,survol,tdp,sejour,depart,ecrans,tutos,minuit').split(',');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const server = createServer(async (q, r) => { const p = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
   try { const b = await readFile(join(ROOT, p.endsWith('/') ? p + 'index.html' : p)); r.writeHead(200, { 'Content-Type': TYPES[extname(p)] || 'application/octet-stream' }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(PORT);
@@ -107,6 +107,27 @@ async function survol(name, br, o, fmt) {
   if (fmt === 'iphone') {   // sans réseau : pas de sol inventé
     const x = await prepare(br, o, false); await x.p.evaluate(() => window.AWW_kit.ouvre('survol', window.AWW_LASTTRIP)); dit(await attend(x.p, () => /Relief non chargé/.test((document.querySelector('.s-etat') || {}).innerText || ''), 15000, 100) && !await x.p.$('.s-vue[data-pret]'), 'sans tuiles : le relief manquant n\'est pas dit'); await x.ctx.close();
   }
+}
+
+// tour de piste en 3D : IGN simulé (relief plat à 180 m, de chaque côté de Pau, une prairie libre et une autre sous une ligne à haute tension)
+async function tdp(name, br, o, fmt) {
+  const dit = (ok, m) => { if (!ok) problems.push(`[${name} ${fmt}] tour de piste 3D : ${m}`); }, { ctx, p, errs } = await prepare(br, o); ctx.setDefaultTimeout(60000); const demandes = [];
+  const parcelle = (la, lo, g) => ({ type: 'Feature', properties: { code_group: g, surf_parc: 12 }, geometry: { type: 'MultiPolygon', coordinates: [[[[lo, la], [lo + .009, la], [lo + .009, la + .002], [lo, la + .002], [lo, la]]]] } });
+  await ctx.route(/data\.geopf\.fr/, (r) => { const u = r.request().url(), h = { 'Access-Control-Allow-Origin': '*' }; demandes.push(u);
+    if (/wms-r/.test(u)) return r.fulfill({ contentType: 'image/x-bil', headers: h, body: Buffer.from(new Float32Array(255 * 255).fill(180).buffer) }); if (/wmts/.test(u)) return r.fulfill({ contentType: 'image/png', headers: h, body: TUILE });
+    const L = /RPG/.test(u) ? [parcelle(43.385, -.405, '18'), parcelle(43.376, -.445, '18'), parcelle(43.389, -.405, '19'), parcelle(43.372, -.445, '19'), parcelle(43.38, -.395, '21')] : /ligne_electrique/.test(u) ? [[[-.441, 43.35, 200], [-.441, 43.3735, 200]], [[-.401, 43.3885, 200], [-.401, 43.4, 200]]].map((c) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: c } })) : []; return r.fulfill({ contentType: 'application/json', headers: h, body: JSON.stringify({ features: L }) }); });
+  await p.evaluate(() => window.AWW_kit.ouvre('tdp', 'LFBP')); if (await p.evaluate(() => !document.createElement('canvas').getContext('webgl'))) { dit(name !== 'chromium', 'Chromium sans WebGL : écran non vérifié'); await ctx.close(); return; }
+  if (!await attend(p, () => !!document.querySelector('.t3[data-pret]'), 30000, 100)) { problems.push(`[${name} ${fmt}] tour de piste 3D : jamais prêt, « ${await T(p, '.s-etat')} » ${errs.join(' | ')}`); await ctx.close(); return; }
+  // côté absent des données du dépôt : demandé, jamais deviné ; la réponse reste sur l'appareil
+  dit(/de quel côté/.test(await T(p, '.t3-q')) && !await p.getAttribute('.t3', 'data-cote') && await p.$eval('[data-s="lire"]', (b) => b.disabled), 'côté du circuit non demandé'); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-tdp-cote.png` });
+  await p.click('.t3-q [data-c="1"]'); dit(await p.getAttribute('.t3', 'data-cote') === 'G' && /Main gauche/.test(await T(p, '[data-s="cote"]')) && Object.values(await p.evaluate(() => JSON.parse(localStorage.getItem('aww.circuits')))).join() === '1', 'côté choisi non gardé');
+  const va = async (v) => { await p.$eval('.s-bas input', (e, x) => { e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, v); await attend(p, (x) => Math.abs(+document.querySelector('.t3').dataset.x) > 0 || !x, 5000, 50, v); await p.clock.runFor(200); };
+  await p.click('[data-v="poste"]'); await va(550); let i = await T(p, '.s-info'); dit(/Vent arrière/.test(i) && /1\d00 ft au-dessus du terrain|\d{3,4} ft au-dessus/.test(i), `milieu du circuit : ${i}`); await p.click('[data-s="panne"]');
+  dit(await attend(p, () => /prairie permanente/.test(document.querySelector('.s-info').innerText), 15000, 100), `champs : ${await T(p, '.s-info')}`); i = await T(p, '.s-info'); dit(!/prairie semée/.test(i), `champ sous une ligne à haute tension proposé : ${i}`); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-tdp-panne.png` });
+  await va(130); i = await T(p, '.s-info'); dit(/droit devant, 45° au plus/.test(i) && !/Piste \d\d à portée/.test(i), `montée initiale : ${i}`); dit(await p.$eval('.s-mot', (e) => /finesse/.test(e.innerText)), 'hypothèses du calcul absentes');
+  await p.selectOption('[data-k="genre"]', 'verticale'); dit(!await p.$eval('[data-k="d0"]', (e) => e.hidden) && /Arrivée à la verticale/.test(await (async () => { await va(100); return T(p, '.s-info'); })()), 'arrivée par la verticale');
+  dit(!(await tailles(p, '.p-cadre:last-of-type')).length, `boutons : ${await tailles(p, '.p-cadre:last-of-type')}`); dit(demandes.every((u) => !/email|key=/.test(u)), 'demande inattendue'); await p.keyboard.press('Escape'); dit(!await p.$('.p-cadre'), 'Échap ne ferme pas l\'écran');
+  if (errs.length) problems.push(`[${name} ${fmt}] tour de piste 3D, erreurs JS : ${[...new Set(errs)].join(' | ')}`); await ctx.close();
 }
 
 async function sejour(name, br, o, fmt) {
@@ -220,14 +241,14 @@ async function tutos(name, br, o, fmt) {
   if (errs.length) problems.push(`[${name} ${fmt}] tutos, erreurs JS : ${[...new Set(errs)].join(' | ')}`); await ctx.close();
 }
 
-const JEUX = { blanc, examen, survol, sejour, depart, ecrans, tutos, minuit }, FORMATS = [['iphone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'light' }], ['mac', { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' }]];
+const JEUX = { blanc, examen, survol, tdp, sejour, depart, ecrans, tutos, minuit }, FORMATS = [['iphone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'light' }], ['mac', { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' }]];
 for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
   // 3D : le survol doit vraiment être dessiné. Carte graphique sur Mac, rendu logiciel sur le serveur de tests (très lent : une page à la fois, et jamais pour les autres écrans)
   const lance = (args) => pw[name].launch(name === 'chromium' ? { args, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) } : {});
   const joue = async (k, br, [f, o]) => { try { await JEUX[k](name, br, o, f); } catch (e) { problems.push(`[${name} ${f}] ${k} interrompu : ${e.message.split('\n').slice(0, 9).join(' ')}`); } };
-  const plats = SEUL.filter((k) => JEUX[k] && k !== 'survol');
+  const plats = SEUL.filter((k) => JEUX[k] && !['survol', 'tdp'].includes(k)), trois = ['survol', 'tdp'].filter((k) => SEUL.includes(k));
   if (plats.length) { const br = await lance([]); await Promise.all(plats.flatMap((k) => FORMATS.map((F) => joue(k, br, F)))); await br.close(); }
-  if (SEUL.includes('survol')) { const br = await lance([...(process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--ignore-gpu-blocklist']); for (const F of FORMATS) await joue('survol', br, F); await br.close(); }
+  if (trois.length) { const br = await lance([...(process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--ignore-gpu-blocklist']); for (const k of trois) for (const F of FORMATS) await joue(k, br, F); await br.close(); }
 }
 server.close();
 if (problems.length) { console.log(`${problems.length} problème(s) :\n - ${problems.join('\n - ')}\nÉCHEC.`); process.exit(1); }

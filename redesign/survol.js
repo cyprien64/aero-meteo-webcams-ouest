@@ -63,6 +63,7 @@
   function programme(gl, v, f) { const p = gl.createProgram(); [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].forEach(([t, s]) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); gl.attachShader(p, x); }); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; }
   const tampon = (gl, d, t = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, gl.STATIC_DRAW); return b; };
 
+  window.AWW_3d = { mul, persp, norme, regarde, projette, programme, tampon, lisTuile, tx, ty };   // repris par redesign/piste3d.js et redesign/tdp.js
   window.AWW_survol = async (z, trip) => {
     const b = { legs: trip.flatMap((x) => x.legs) }; let fini = false, raf = 0;
     z.innerHTML = `<div class="s-vue" tabindex="0" role="img" aria-label="Vue en relief de la route. Flèches : tourner la vue."><canvas></canvas><div class="s-noms"></div><p class="s-etat" role="status">Chargement du relief…</p><div class="s-info"></div></div>

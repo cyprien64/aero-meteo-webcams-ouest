@@ -70,7 +70,7 @@
      Deux lectures qui se contredisent, ou deux côtés dessinés : 'DG', le pilote choisit. pc : côté du tracé ou de la hauteur lus ; ha : hauteur dessinée seulement pour une autre piste du terrain ;
      zc, zi : zones coupées par le cadre, contours illisibles ; zn : aucune carte lue, donc zones inconnues ; hv : hauteurs des hélicoptères */
   function deVac(o, nom, lu) {
-    const K = (o || {}).cartes || [], L = K.filter((x) => x.circ[nom] && !x.circ[nom].tirets), m = L.find((x) => x.circ[nom].plein) || L[0], N = m ? [m] : K, n = (k) => N.reduce((q, x) => q + (x[k] || 0), 0), seul = /^\??([GD])$/.exec(lu || '');
+    const K = (o || {}).cartes || [], L = K.filter((x) => x.circ[nom] && !x.circ[nom].tirets), m = L.find((x) => x.circ[nom].plein) || L[0], N = m && ((m.Z || []).length || m.zc || m.zi) ? [m] : K, n = (k) => N.reduce((q, x) => q + (x[k] || 0), 0), seul = /^\??([GD])$/.exec(lu || '');
     const autres = K.flatMap((x) => Object.values(x.circ)).filter((x) => x.h && !x.tirets).map((x) => x.h).sort((a, b) => b[1] - a[1]), base = { Z: N.flatMap((x) => x.Z || []), dep: K.flatMap((x) => x.dep || []), zc: n('zc'), zi: n('zi'), zn: !K.length, hv: K.flatMap((x) => x.hv || []).filter((h) => !autres.some((q) => q[0] === h)) };
     if (!m) return { cote: lu, ha: autres[0], ...base };
     const c = m.circ[nom], h = L.map((x) => x.circ[nom]).find((x) => x.h && x.cote === c.cote) || {}; if (L.some((x) => x.circ[nom].cote !== c.cote) || (seul && seul[1] !== c.cote)) return { cote: 'DG', ha: autres[0], doute: true, ...base };

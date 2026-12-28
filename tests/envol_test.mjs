@@ -352,7 +352,9 @@ async function montagne(name, br) {   // relief devant, dernier demi-tour, mont�
   await p.click('.v-alerte'); v = await F(21, 8700); a = await vu(/demi-tour/); dit(/^Dernier demi-tour dans moins d'une minute Décide maintenant/.test(a), `dernier demi-tour : ${a}`); await p.click('.v-alerte');
   await p.click('#envol [data-a="montagne"]'); let f = (await p.innerText('.v-feuille')).replace(/\s+/g, ' '); dit(/Dernier demi-tour dans 1,?\.?\d NM, à 30°/.test(f) && /LFBC .*au-dessus de 6 000 ft/.test(f) && /123\.065/.test(f) && /Trafic montagne, F-TEST, .*altitude \[lis ton altimètre\].*F-TEST\./.test(f) && !/undefined|NaN/.test(f), `feuille : ${f}`);
   dit(await p.$$eval('#envol button', (B) => B.every((b) => { const r = b.getBoundingClientRect(); return !r.width || (r.height >= 44 && r.right <= innerWidth + 1); })), 'bouton trop petit ou coupé'); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-montagne-feuille.png` }); await p.click('#envol .v-feuille [data-a="fermer"]');
-  await F(25, 8700); a = await vu(/ici/); await p.click('#envol [data-a="montagne"]'); f = await p.innerText('.v-feuille'); dit(/Demi-tour impossible ici/.test(f), `dans le passage : ${f}`); v = await F(25, null); f = await p.innerText('.v-feuille'); dit(/Non calculé ici/.test(f), `sans altitude : ${f}`);
+  await F(25, 8700); a = await vu(/ici/); await p.click('#envol [data-a="montagne"]'); f = await p.innerText('.v-feuille'); dit(/Demi-tour impossible ici/.test(f), `dans le passage : ${f}`); dit(/monoxyde de carbone/.test(f), 'rappel du monoxyde absent');
+  v = await F(25, 10800); a = await vu(/10 000/); dit(/^Au-dessus de 10 000 ft 30 min au plus sans oxygène/.test(a) && /0 min sur 30 sans oxygène/.test(v.m), `oxygène : ${a} / ${v.m}`); await p.clock.fastForward(31 * 6e4); v = await F(25, 10800); dit(/^3[01] min au-dessus de 10 000 ft Oxygène, ou descends/.test(await vu(/min au-dessus/)), `oxygène après 30 min : ${v.al}`);
+  v = await F(25, null); f = await p.innerText('.v-feuille'); dit(/Non calculé ici/.test(f), `sans altitude : ${f}`);
   errs.forEach((x) => problems.push(`[${name}] montagne : ${x}`)); await ctx.close();
 }
 

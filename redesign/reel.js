@@ -13,11 +13,14 @@
   }
   console.assert((() => { const s = (ft, moy, max) => ({ ft, moy, max }), j = (L, p) => juge(L, 8000, p).lv; return j([s(2000, 40, 50)]) === null && j([s(7000, 26, 30)]) === 2 && j([s(7000, 21, 24)]) === 1 && j([s(7000, 10, 28)]) === 1 && j([s(7000, 15, 18)], { spd: 4 }) === 1 && j([s(7000, 8, null)], { spd: 9 }) === 0 && j([s(7000, 0, 0)], { spd: 22 }) === 1; })(), 'balises : niveau');
 
+  // foehn dans les Pyrénées : QNH (hPa) mesuré au sud et au nord. Sous 3 hPa, l'écart est dans l'arrondi des messages et la correction de température
+  const foehn = (sud, nord) => { const e = Math.round(sud) - Math.round(nord), n = `${Math.abs(e)} hPa de plus`; return Math.abs(e) < 3 ? 'Presque la même pression des deux côtés : pas de poussée nette à travers la chaîne.' : e > 0 ? `<b>${n} au sud</b> : l'air est poussé vers la France. Foehn, rabattants et rotors possibles côté français ; nuages bloqués côté espagnol.` : `<b>${n} au nord</b> : l'air est poussé vers l'Espagne. Nuages bloqués côté français, plafond bas possible sur les versants ; rabattants et rotors possibles côté espagnol.`; };
+  console.assert(/au sud.*France/.test(foehn(1022, 1014)) && /au nord.*Espagne/.test(foehn(1010, 1020)) && /Presque/.test(foehn(1012, 1010)), 'foehn');
   window.AWW_reel = (z, trip) => {
     const A = window.AWW, PV = A.prep, esc = A.esc, soleil = window.AWW_decor3d.soleil, T = (trip || []).filter((b) => b.mountain || b.vallee);
     if (!T.length) { z.innerHTML = '<p class="p-vide">Cette route reste loin du relief.</p>'; return; }
     let i = 0, tour = 0;
-    z.innerHTML = `${T.length > 1 ? `<label class="r-choix">Étape<select data-r="etape">${T.map((b, n) => `<option value="${n}">${esc(b.f.dep)} → ${esc(b.f.arr)}</option>`).join('')}</select></label>` : ''}<section class="p-carte r-vent"></section><section class="p-carte r-cams"></section><section class="p-carte r-soleil"></section><section class="p-carte r-cables"></section><section class="p-carte r-notam"></section>
+    z.innerHTML = `${T.length > 1 ? `<label class="r-choix">Étape<select data-r="etape">${T.map((b, n) => `<option value="${n}">${esc(b.f.dep)} → ${esc(b.f.arr)}</option>`).join('')}</select></label>` : ''}<section class="p-carte r-vent"></section><section class="p-carte r-pres"></section><section class="p-carte r-cams"></section><section class="p-carte r-soleil"></section><section class="p-carte r-cables"></section><section class="p-carte r-notam"></section>
       <p class="p-mot">Vent mesuré : <a href="https://winds.mobi" target="_blank" rel="noopener">winds.mobi</a> et les réseaux qui possèdent les balises (FFVL, OpenWindMap…). Câbles : IGN, BD TOPO. Une balise dit le vent à un endroit, pas celui du col d'à côté.</p>`;
     const $ = (s) => z.querySelector(s), dit = (s, t, h) => { $(s).innerHTML = `<h3>${t}</h3>${h}`; };
     // point haut de la route, sinon milieu de la vallée
@@ -32,6 +35,10 @@
         ${X.length ? `<div class="r-liste">${X.map((s) => `<div><svg viewBox="0 0 24 24" class="r-fl" style="transform:rotate(${Math.round(s.dir + 180)}deg)" aria-hidden="true"><path d="M12 3l5 7h-3.6v11h-2.8V10H7z"/></svg><p><b>${esc(s.nom)}</b><span>${nb(s.ft)} ft, à ${nb(s.d)} NM du passage, il y a ${Math.max(0, Math.round(s.min))} min</span></p><p class="r-kt"><b>${nb(s.moy)} kt</b><span>${r3(s.dir)}°${s.max == null ? '' : `, raf. ${nb(s.max)}`}</span></p></div>`).join('')}</div>` : '<p>Pas de mesure de moins d\'une heure à 16 NM autour du passage.</p>'}`;
     }
 
+    function pression(b) {
+      const [la, lo] = repere(b).p, q = (L) => L.map((i) => A.metars[i]).find((m) => m && m.altim != null && m.obsTime && Math.abs(Date.now() / 1000 - m.obsTime) < 108e2), s = q(['LEZG', 'LEHC', 'LEPP']), n = q(['LFBP', 'LFBT', 'LFBO', 'LFBZ']); $('.r-pres').hidden = !(la < 43.4 && lo < 3.3);
+      const dt = (m) => `${m.icaoId} ${Math.round(m.altim)} hPa à ${hm(m.obsTime * 1e3)}`; dit('.r-pres', 'Pression de chaque côté', s && n ? `<p>${foehn(s.altim, n.altim)}</p><p>${dt(s)}, ${dt(n)}. Indice à comparer au vent prévu, pas une prévision.</p>` : '<p>Pas de METAR de moins de 3 h des deux côtés de la chaîne : foehn non estimé.</p>');
+    }
     async function cams(b, moi) {
       const L = (A.SOURCES || []).filter((s) => s.t === 'cam' && !s.dead).map((s) => ({ s, r: PV.routeDist([s.la, s.lo], b.pts) })).filter((x) => x.r.d <= 6), r = repere(b); if (!L.length) { dit('.r-cams', 'Webcams du trajet', '<p>Aucune webcam connue à moins de 6 NM de la route.</p>'); return; }
       let h; try { h = await PV.tuilesAlt(L.map((x) => [x.s.la, x.s.lo]), 0); } catch (e) { console.warn('altitude des webcams', e.message); h = null; } if (moi !== tour) return;
@@ -57,7 +64,7 @@
     function notam(b) {
       const N = PV.notamMontagne(b); dit('.r-notam', 'NOTAM de montagne', N.length ? `<ul class="r-l">${N.map((x) => `<li data-o="1"><b>${esc(x.n.ref)}</b><span>${esc(x.k)}, ${esc(x.ou)}. ${esc(String(x.n.efr || x.n.e || '').replace(/\s+/g, ' ').slice(0, 260))}</span></li>`).join('')}</ul>` : '<p>Aucun NOTAM de slackline, de câble, de tirs, d\'héliportage, de vol libre ou de rassemblement repéré près de la route. Le tri se fait par mots : lis quand même tous tes NOTAM.</p>');
     }
-    const tout = () => { const b = T[i], moi = ++tour; cables(b); notam(b); vent(b, moi); cams(b, moi); lumiere(b, moi); };
+    const tout = () => { const b = T[i], moi = ++tour; cables(b); notam(b); pression(b); vent(b, moi); cams(b, moi); lumiere(b, moi); };
     z.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
     z.addEventListener('change', (e) => { if (e.target.dataset.r === 'etape') { i = +e.target.value; tout(); } });
     tout(); return () => { tour++; };

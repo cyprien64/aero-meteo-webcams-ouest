@@ -38,6 +38,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `redesign/briefing.js` | `redesign/ecoute.js`, `prep-resultat.js` | Texte du briefing parlé : l'essentiel, puis les chapitres. |
 | `redesign/sortie.js` | `redesign/boite.js`, `prepavol.js` | Sortie à plusieurs avions : route commune, une ligne par pilote, ordre d'arrivée, dépassements. |
 | `redesign/vallee.js` | `prep-vallee.js` (`vallee`, `rejuge`, `chercheBis`) | Vallée et demi-tour : place de chaque côté, dernier demi-tour, montée, route de mauvais temps. |
+| `data/cols.json` | `scripts/cols.py` | Cols hors Pyrénées [nom, m, lat, lon], ajoutés à `COLS` par `lisCols` (`prepavol.js`) à la première route de montagne concernée. |
 | `redesign/pret.js` | `prep-montagne.js`, `prep-vallee.js` | Prêt pour la montagne : note de difficulté (`note`), équipement (`sac`), fiche après un posé d'urgence. S'ouvre aussi depuis « Moi », sans vol. |
 | `redesign/reel.js` | `prep-reel.js`, `redesign/decor3d.js` (soleil) | Conditions réelles : vent mesuré, webcams par étage, soleil et ombre, câbles, NOTAM. |
 | `redesign/cables.js` | IGN BD TOPO | Couche de la carte « Câbles et lignes électriques ». |

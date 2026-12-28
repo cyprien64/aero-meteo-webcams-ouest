@@ -3,7 +3,7 @@
    Aide de secours : une valeur inconnue ou ancienne est écrite comme telle, jamais complétée. */
 (function () {
   const A = window.AWW, K = window.AWW_kit, { el } = K, map = A.map, esc = A.esc, H6 = 6 * 36e5;
-  const VIDE = { on: false, t: 0, route: null, k: null, t0: {}, jauge: null, muet: false, vu: {}, fix: null, essence: null, mont: [], et: null, pres: null, pose: 0, ciel: null };   // et : dernière étape permise ; pres : étape dont l'arrivée a été approchée en vol ; pose : dernier arrêt au bout d'une étape ; ciel : nuit (true) ou jour (false) pour lequel l'affichage a déjà été choisi
+  const VIDE = { on: false, t: 0, route: null, k: null, t0: {}, jauge: null, muet: false, vu: {}, fix: null, essence: null, mont: [], o2: null, et: null, pres: null, pose: 0, ciel: null };   // et : dernière étape permise ; pres : étape dont l'arrivée a été approchée en vol ; pose : dernier arrêt au bout d'une étape ; ciel : nuit (true) ou jour (false) pour lequel l'affichage a déjà été choisi
   let S = { ...VIDE }, PV = null, X = null, C = null, R = [], legs = [], E = null, manque = '', box = null, veille = null, gps = null, minuteur = 0, ref = null, hist = [], suivi = true, feuille = '', litres = 0, garde = 0, gardeT = 0, relance = 0, refus = false, flou = 0, ctx = null;
   let avion = null, trace = null, ligne = null, contour = null, vue = null;
   let sim = null, TR = [], suiv = null;   // sim : vol à blanc (redesign/blanc.js), ses positions et son heure remplacent celles de l'appareil, rien n'est gardé ; TR : trace du vol ; suiv : suivi par un proche
@@ -66,7 +66,7 @@
   }
 
   // ---------- montagne (prep-passage.js) : seulement si la préparation a trouvé du relief sur l'étape
-  const RADIO = '123.065';
+  const RADIO = '123.065'; let O2 = { m: 0, al: [] };
   function montagne(q) {
     const l = legs.length ? legs[q.k ?? 0] : null, b = l && R[l.et], M = b && b.mont; if (!M) return null;
     const r = PV.routeDist(q.p, [l.a, l.b]), x = b.legs.slice(0, b.legs.indexOf(l)).reduce((s, y) => s + y.dist, 0) + Math.min(l.dist, Math.max(0, r.along)), loin = r.d > 2 || (fini(q.trk) && Math.abs(((q.trk - l.tc + 540) % 360) - 180) > 100);
@@ -89,7 +89,7 @@
     if (j && !m.M.err) L.push(!t ? 'Demi-tour : passe partout sur la partie lue devant toi.' : t.dedans ? '<b>Demi-tour impossible ici.</b>' : t.dernier == null ? '<b>Vallée sans demi-tour devant.</b>' : `<b>Dernier demi-tour</b> dans ${Math.max(0, t.dernier - m.x).toFixed(1)} NM, à ${m.M.incl}° d'inclinaison.`);
     const suite = p ? `vers le relief dans ${Math.max(1, Math.round(p.dans))} minutes, route ${esc(m.b.arr)}` : `route ${esc(m.b.arr)}`, rep = [...m.b.legs.flatMap((l) => [{ nom: l.from, p: l.a }, { nom: l.to, p: l.b }]), ...proches(q.p, 2).map((x) => ({ nom: x.a.name, p: [x.a.la, x.a.lo] }))].map((x) => ({ ...x, nom: esc(x.nom) }));
     return `${L.map((x) => `<p>${x}</p>`).join('')}<h3>Descendre vers la vallée</h3>${!m.V ? '<p>Non calculé ici : relief non lu, altitude inconnue ou avion à plus de 0,5 NM de la route.</p>' : m.V.length ? `<ul class="v-liste">${m.V.map((t) => `<li><b>${esc(t.i)}</b><strong>${cap(t.cap, v)} · ${t.d.toFixed(t.d < 10 ? 1 : 0)} NM</strong><span>Tout droit, sans crête à passer au-dessus de ${milliers(t.plancher)} ft : garde cette altitude jusqu'à voir le terrain.</span></li>`).join('')}</ul>` : '<p>Aucun terrain rejoint tout droit au-dessus du relief à cette altitude : suis la vallée ou monte.</p>'}
-      <h3>Message sur ${RADIO}</h3><p class="v-msg">${PV.passage.message(q.p, esc(m.b.reg), rep, suite)}</p><p>Fréquence montagne, si l'information de vol ne répond pas. Texte proposé par le site, à adapter.</p>`;
+      <h3>Message sur ${RADIO}</h3><p class="v-msg">${PV.passage.message(q.p, esc(m.b.reg), rep, suite)}</p><p>Fréquence montagne, si l'information de vol ne répond pas. Texte proposé par le site, à adapter.</p><h3>Mal de tête, nausée, somnolence ?</h3><p>Manque d'oxygène ou monoxyde de carbone : coupe le chauffage, ouvre l'air extérieur, descends et pose-toi au plus vite.</p>`;
   }
 
   // ---------- batterie de l'appareil (redesign/sol.js) face au temps de vol qui reste, étapes suivantes et dégagement compris. Rien pendant un vol à blanc
@@ -270,7 +270,8 @@
     const ess = es && S.essence && !S.essence.ok && (now - S.essence.t > 6e4 || (es.j && now - es.j.t < 6e4));
     const dits = al.son && X ? [ditEspaces(D.filter((x) => !x.e.info && x.min <= 3 && !su.has(x.e.nom)), q)] : [];
     if (ess && !S.essence.son) { S.essence.son = true; al.son = true; dits.unshift(`Carburant. Réserve non couverte. ${Math.floor(Math.max(0, es.arr))} litres prévus à l'arrivée, réserve ${es.b.res} litres.${es.j ? '' : ' Jauges non lues.'}`); }
-    const m = montagne(q), mt = m && vol ? PV.passage.alerte(m.al, S.mont) : { neuves: [], une: null }; pose('.v-mont', montLigne(m));
+    const m = montagne(q); if (vol) O2 = PV.passage.oxygene(S.o2 = S.o2 || { ms: 0, t: 0 }, q.alt, now); const mt = vol ? PV.passage.alerte([...O2.al, ...(m ? m.al : [])], S.mont) : { neuves: [], une: null };
+    pose('.v-mont', montLigne(m) + (vol && O2.al.length ? `<span>Au-dessus de 10 000 ft : <b class="${O2.m >= 30 ? 'v-att' : ''}">${O2.m} min sur 30 sans oxygène</b></span>` : ''));
     if (mt.neuves.length) { al.son = true; dits.unshift(...mt.neuves.sort((x, y) => y.lv - x.lv).map((x) => x.dit)); S.nAl = (S.nAl || 0) + 1; }
     if (al.une && S.derAl !== al.une.e.nom) { S.derAl = al.une.e.nom; S.nAl = (S.nAl || 0) + 1; }
     if (al.son) { bip([880, 1175, 880]); parle('danger', dits.join(' ')); sauve(true); }
@@ -347,7 +348,7 @@
     else if (a === 'nuit') choisitNuit(!rouge());
     else if (a === 'rouge' || a === 'couleurs') choisitNuit(a === 'rouge');
     else if (a === 'garder') { S.ciel = ciel(); sauve(true); affiche(); }
-    else if (a === 'vu') { if (b.dataset.k === 'essence') { if (S.essence) S.essence.ok = true; } else if (b.dataset.k === 'batterie') S.bat = 2; else if (b.dataset.k === 'mont') { const m = vue && montagne(vue), x = m && PV.passage.alerte(m.al, S.mont).une; if (x) x.e.ok = true; } else if (S.vu[b.dataset.k]) S.vu[b.dataset.k].ok = true; sauve(true); affiche(); }
+    else if (a === 'vu') { if (b.dataset.k === 'essence') { if (S.essence) S.essence.ok = true; } else if (b.dataset.k === 'batterie') S.bat = 2; else if (b.dataset.k === 'mont') { const m = vue && montagne(vue), x = PV.passage.alerte([...O2.al, ...(m ? m.al : [])], S.mont).une; if (x) x.e.ok = true; } else if (S.vu[b.dataset.k]) S.vu[b.dataset.k].ok = true; sauve(true); affiche(); }
     else if (a === 'trafic') { A.store.set('envolTrafic', !A.store.get('envolTrafic', true)); trafic(); affiche(); }
     else if (a === 'sos') sos();
     else if (a === 'finurg') finUrgence();

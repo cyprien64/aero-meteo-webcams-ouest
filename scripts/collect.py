@@ -143,7 +143,7 @@ def awc_pack(kind):
     """zone (France) + nos terrains par lots de 40 : la requête par zone en oublie une cinquantaine (Pau…) ;
     la zone est obligatoire (sinon : repli sur la version publiée), un lot de terrains en échec est seulement signalé"""
     lists = [json.loads(get(f'https://aviationweather.gov/api/data/{kind}?bbox={BBOX}&format=json'))]
-    ids = [a[0] for a in aerodromes()]
+    ids = [a[0] for a in aerodromes()] + ['LEZG']   # Saragosse : pression au sud des Pyrénées (redesign/reel.js)
     for i in range(0, len(ids), 40):
         try:
             lists.append(json.loads(get(f'https://aviationweather.gov/api/data/{kind}?ids={",".join(ids[i:i + 40])}&format=json') or '[]'))

@@ -535,7 +535,9 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 131, items: [
+  const NEWS = { v: 132, items: [
+    'Montagne : 1 760 cols des Alpes, de Corse, du Massif central, du Jura et des Vosges, à l\'altitude confirmée par l\'IGN. Dans « Vol en montagne », la masse à ne pas dépasser pour garder le taux de montée que tu choisis.',
+    'Foehn : la pression mesurée de chaque côté des Pyrénées, dans « Conditions réelles ». En vol : le temps passé au-dessus de 10 000 ft, avec une alerte à 30 minutes sans oxygène.',
     'Prêt pour la montagne : une note de difficulté de 1 à 5 avec ses raisons, l\'équipement à cocher, et la fiche « posé d\'urgence » (191, balise, signaux au sol). Dans « Répéter ce vol » et dans « Moi ».',
     'Profil pilote : date de ton dernier vol en montagne. Guide : les 11 règles du vol en montagne, d\'après la DGAC.',
     'En vol en montagne : une alerte 5 minutes avant le relief, avec l\'altitude qu\'il faut et celle que tu auras, et une autre avant le dernier demi-tour.',

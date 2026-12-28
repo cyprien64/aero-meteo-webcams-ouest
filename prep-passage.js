@@ -83,6 +83,15 @@
     for (const x of al) { let e = E.find((y) => y.k === x.k && Math.abs(y.nm - x.nm) < 2); if (!e) E.push(e = { k: x.k, nm: x.nm, lv: 0, ok: false }); if (x.lv > e.lv) { e.lv = x.lv; e.ok = false; neuves.push(x); } x.e = e; }
     return { neuves, une: al.filter((x) => !x.e.ok).sort((x, y) => y.lv - x.lv || x.nm - y.nm)[0] || null };
   }
+  // oxygène (NCO.OP.190) : temps passé au-dessus de 10 000 ft depuis le début du vol. o : { ms, t }, modifié ici ; altitude GPS perdue entre deux points hauts : le temps compte quand même
+  function oxygene(o, alt, now) {
+    if (alt != null) { if (alt > 1e4) { if (o.t) o.ms += now - o.t; o.t = now; } else o.t = 0; }
+    const m = Math.floor(o.ms / 6e4), D = 'Maux de tête, euphorie, ongles bleus : descends', al = [];
+    if (alt > 13000) al.push({ k: 'o2h', nm: 0, lv: 2, mot: 'Oxygène', t: 'Au-dessus de 13 000 ft', f: 'Oxygène pour tous, ou descends', d: D, dit: 'Au-dessus de treize mille pieds. Oxygène pour tous à bord, ou descends.' });
+    else if (alt > 1e4) al.push(m >= 30 ? { k: 'o2', nm: 0, lv: 2, mot: 'Oxygène', t: `${m} min au-dessus de 10 000 ft`, f: 'Oxygène, ou descends', d: D, dit: 'Trente minutes au-dessus de dix mille pieds. Oxygène, ou descends.' } : { k: 'o2', nm: 0, lv: 1, mot: 'Oxygène', t: 'Au-dessus de 10 000 ft', f: `${30 - m} min au plus sans oxygène`, d: D, dit: `Au-dessus de dix mille pieds. ${30 - m} minutes au plus sans oxygène.` });
+    return { m, al };
+  }
+  console.assert((() => { const o = { ms: 0, t: 0 }, a = oxygene(o, 9000, 1e6), b = oxygene(o, 10500, 2e6), c = oxygene(o, null, 2.5e6), d = oxygene(o, 10500, 2e6 + 18e5), e = oxygene(o, 13500, 2e6 + 18e5), f = oxygene(o, 9000, 5e6); return !a.al.length && b.al[0].lv === 1 && b.m === 0 && !c.al.length && d.m === 30 && d.al[0].lv === 2 && e.al[0].k === 'o2h' && !f.al.length && o.t === 0 && f.m === 30; })(), 'oxygène en vol');
   // terrains de la vallée qu'on rejoint tout droit au-dessus du relief : libres depuis les deux points de la route qui encadrent l'avion. null : non calculé ici
   function vallee(M, x, ecart, c, p) {
     if (!M.V || c == null || ecart > .5) return null;
@@ -105,5 +114,5 @@
   console.assert((() => { const M = { V: [[10, [['LFAA', 44, 0, 5000], ['LFBB', 44.2, 0, 7000]]], [11, [['LFAA', 44, 0, 5500]]]] }, p = [43.9, 0]; return vallee(M, 10.5, 0, 6000, p).map((x) => `${x.i}${x.plancher}`).join() === 'LFAA5500' && !vallee(M, 10.5, 0, 5400, p).length && vallee(M, 10.5, 1, 9000, p) === null && vallee(M, 14, 0, 9000, p) === null && vallee(M, 10.5, 0, null, p) === null; })(), 'vallee : libre des deux côtés de l\'avion');
   console.assert(/^Trafic montagne, F-TEST, 6 NM au sud de Luchon, altitude \[lis ton altimètre\], vers l'Espagne, F-TEST\.$/.test(message([42.7, .6], 'F-TEST', [{ nom: 'Luchon', p: [42.8, .6] }], 'vers l\'Espagne')) && /\[ton immatriculation\]/.test(message([42, 0], '', [], 'x')), 'message');
 
-  Object.assign(PV, { descentes, montVol, passage: { juge, alerte, vallee, message, planchers } });
+  Object.assign(PV, { descentes, montVol, passage: { juge, alerte, oxygene, vallee, message, planchers } });
 })();

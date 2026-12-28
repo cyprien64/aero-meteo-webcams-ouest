@@ -583,7 +583,7 @@ def collect_tours(cycle):
     except Exception as e:  # noqa: BLE001
         print('  circuits : lecture impossible', e)
         if not fallback('circuits.json'):
-            save('circuits.json', json.load(open(os.path.join(os.path.dirname(OUT), 'circuits.json'), encoding='utf-8')), True)
+            save('circuits.json', json.load(open(os.path.join(tours.ROOT, 'data', 'circuits.json'), encoding='utf-8')), True)
 
 
 def current_cycle():

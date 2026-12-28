@@ -535,7 +535,9 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 129, items: [
+  const NEWS = { v: 130, items: [
+    'En vol en montagne : une alerte 5 minutes avant le relief, avec l\'altitude qu\'il faut et celle que tu auras, et une autre avant le dernier demi-tour.',
+    'Bouton « Relief » du mode en vol : montée réelle comparée à la montée prévue, terrains de la vallée rejoints sans crête à passer, et message prêt à lire sur 123.065.',
     'Conditions réelles en montagne : le vent mesuré par les balises autour du passage, comparé à la prévision, et les webcams du trajet rangées par étage. Dans « Répéter ce vol », « Conditions réelles ».',
     'Soleil et ombre : l\'heure où la crête cache le soleil au départ, dans la vallée et à l\'arrivée. Et dans « Vol en montagne », le meilleur créneau de la journée.',
     'Câbles : une alerte si une remontée mécanique connue de l\'IGN est trop près de ta route. Sur la carte, couche « Câbles et lignes électriques ». Les slacklines et les câbles agricoles n\'y sont pas.',

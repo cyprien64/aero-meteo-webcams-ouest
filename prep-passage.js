@@ -28,7 +28,7 @@
     return brut.map((p, i) => {
       const v = R.vit || p.tas, t = PV.demiTour(v, R.incl, p.w), loin = p.along + (t.r + v * .5144 * 5) / 1852; let a = 0;
       for (let j = i; j < brut.length && brut[j].along <= loin + (j === i ? 1 : 0) && (j === i || brut[j].along - brut[j - 1].along < 1); j++) a = Math.max(a, lib(brut[j].S, t.besoin));
-      return [Math.round(p.along * 100) / 100, a, p.S[(p.S.length - 1) / 2]];
+      return [Math.round(p.along * 100) / 100, a, p.S[(p.S.length - 1) / 2], +!!p.pres];
     });
   }
   // ce que le mode en vol garde : P points hauts, T planchers de demi-tour, Z altitude prévue, V descentes ; null : pas de montagne
@@ -45,7 +45,8 @@
   const duree = (m) => (m < 1 ? 'moins d\'une minute' : `${Math.round(m)} min`), pieds = (n) => `${nb(Math.round(n / 50) * 50)} ft`;
   function juge(M, x, o) {
     const c = o.alt == null ? null : o.alt - Math.max(GPS, o.prec || 0), gs = Math.max(o.gs, 40), dans = (nm) => (nm - x) / gs * 60, plafond = Math.max(c ?? 0, ...M.Z.map((z) => z[1])), al = [], r = { c, al, passage: null, tour: null, sous: null };
-    const a = (nm) => (c == null ? null : Math.min(plafond, c + (o.vs || 0) * Math.max(0, dans(nm))));   // la montée en cours est comptée, jamais au-dessus de l'altitude prévue
+    const z = prevue(M.Z, x), suit = o.alt != null && z != null && z - o.alt <= 400;   // suit : l'avion est sur son profil prévu, la montée qui reste est comptée comme prévu ; sinon, seulement la montée en cours
+    const a = (nm) => (c == null ? null : Math.min(plafond, Math.max(c + (o.vs || 0) * Math.max(0, dans(nm)), suit && nm > x ? c + prevue(M.Z, nm) - z : 0)));   // jamais au-dessus de l'altitude prévue
     // le point haut qui vient
     const p = M.P.find((q) => q.nm > x - .1);
     if (p) {
@@ -56,11 +57,11 @@
         dit: `Relief ${nb(p.ft)} pieds dans ${duree(min).replace('min', 'minutes')}. Il faut ${nb(p.min)} pieds. ${y == null ? 'Altitude inconnue.' : lv === 2 ? 'Tu es trop bas.' : 'Altitude suffisante.'}` });
     }
     // le demi-tour : première partie de la vallée, devant, où il ne passe pas à ton altitude
-    let s = null, bon = null;
-    for (const [nm, plan, sol] of M.T) {
+    let s = null; const alt = (nm) => a(nm) ?? prevue(M.Z, nm), X = M.T.map(([along, plan, , pres]) => ({ along, ok: alt(along) >= plan, pres }));
+    for (const [i, [nm, plan, sol]] of M.T.entries()) {
       if (nm < x - .2) continue; if (s && nm - s.to > 1) break;
-      const y = a(nm) ?? prevue(M.Z, nm); if (y >= plan) { if (s) break; bon = nm; continue; }
-      if (!s) s = { from: nm, to: nm, sous: Infinity, faut: 0, dernier: bon != null && nm - bon <= 1 ? bon - gs / 120 : null };   // 30 s de vol pour décider
+      const y = alt(nm); if (X[i].ok) { if (s) break; continue; }
+      if (!s) s = { from: nm, to: nm, sous: Infinity, faut: 0, dernier: PV.recule(X, i, nm - .25 - gs / 120) };   // 30 s de vol pour décider
       s.to = nm; s.sous = Math.min(s.sous, y - sol); s.faut = Math.max(s.faut, plan);
     }
     if (s) {
@@ -71,7 +72,7 @@
       else if ((m != null && m <= 0) || (m == null && dans(s.from) <= 3)) al.push({ ...base, t: m == null ? 'Vallée sans demi-tour devant' : 'Dernier demi-tour : maintenant', f: `Dans ${r1(s.from - x)} NM, il ne passe plus`, dit: 'Dernier demi-tour, maintenant.' });
     }
     // sous l'altitude prévue : la préparation n'a regardé la vallée qu'à cette altitude
-    const z = prevue(M.Z, x), loin = x + gs / 6, devant = M.P.some((q) => q.nm > x && q.nm <= loin) || M.T.some((q) => q[0] > x && q[0] <= loin); r.prevue = z;
+    const loin = x + gs / 6, devant = M.P.some((q) => q.nm > x && q.nm <= loin) || M.T.some((q) => q[0] > x && q[0] <= loin); r.prevue = z;
     if (o.alt != null && z != null && z - o.alt > 400) { r.sous = z - o.alt; if (devant) al.push({ k: 'retard', nm: 0, lv: 1, mot: 'Montée', t: `${pieds(r.sous)} sous l'altitude prévue`, f: 'Relief devant', d: `Prévu ici : ${pieds(z)}. La préparation n'a vérifié la vallée qu'à cette altitude`, dit: `Tu es ${nb(Math.round(r.sous / 100) * 100)} pieds sous l'altitude prévue, relief devant.` }); }
     const y1 = prevue(M.Z, x + gs / 60); r.vsPrevu = z == null ? null : Math.round((y1 - z) / 10) * 10;
     return r;
@@ -99,7 +100,7 @@
     const M = { P: [{ nm: 30, ft: 7000, min: 8000 }], T: Array.from({ length: 41 }, (_, i) => [20 + i * .25, i >= 20 && i < 32 ? 9000 : 5000, 3000]), Z: [[0, 1000], [10, 8500], [50, 8500]], marge: 1000, incl: 30 }, o = { alt: 8700, vs: 0, gs: 120, prec: 30 };
     const k = (x, q) => juge(M, x, { ...o, ...q }).al.map((y) => y.k + y.lv).join(), E = [], un = juge(M, 12, o), bas = juge(M, 22, { ...o, alt: 7000 });
     return k(12) === '' && k(21) === 'passage1,tour2' && k(21, { alt: 7900 }) === 'passage2,tour2,retard1' && k(21, { alt: 7500, vs: 300 }) === 'passage1,tour2,retard1' && k(21, { alt: null }) === 'passage1,tour2' && k(23) === 'passage1,tour2' && k(26) === 'passage1,tour2' && /impossible ici/.test(juge(M, 26, o).al[1].t) && k(34) === '' && Math.round(un.passage.dans) === 9 && un.sous === null && Math.round(bas.passage.faut) === 300
-      && alerte(juge(M, 21, o).al, E).neuves.length === 2 && !alerte(juge(M, 21.1, o).al, E).neuves.length && alerte(juge(M, 21.2, { ...o, alt: 7900 }).al, E).neuves[0].lv === 2 && un.vsPrevu === 0 && juge(M, 5, { ...o, alt: 4800 }).vsPrevu === 1500;
+      && alerte(juge(M, 21, o).al, E).neuves.length === 2 && !alerte(juge(M, 21.1, o).al, E).neuves.length && alerte(juge(M, 21.2, { ...o, alt: 7900 }).al, E).neuves[0].lv === 2 && un.vsPrevu === 0 && juge({ ...M, P: [{ nm: 9, ft: 4000, min: 5000 }] }, 2, { ...o, alt: 2500 }).al[0].lv === 1 && juge({ ...M, P: [{ nm: 9, ft: 4000, min: 5000 }] }, 2, { ...o, alt: 1500 }).al[0].lv === 2 && juge(M, 5, { ...o, alt: 4800 }).vsPrevu === 1500;
   })(), 'juge : passage, dernier demi-tour, altitude inconnue, montée comptée');
   console.assert((() => { const M = { V: [[10, [['LFAA', 44, 0, 5000], ['LFBB', 44.2, 0, 7000]]], [11, [['LFAA', 44, 0, 5500]]]] }, p = [43.9, 0]; return vallee(M, 10.5, 0, 6000, p).map((x) => `${x.i}${x.plancher}`).join() === 'LFAA5500' && !vallee(M, 10.5, 0, 5400, p).length && vallee(M, 10.5, 1, 9000, p) === null && vallee(M, 14, 0, 9000, p) === null && vallee(M, 10.5, 0, null, p) === null; })(), 'vallee : libre des deux côtés de l\'avion');
   console.assert(/^Trafic montagne, F-TEST, 6 NM au sud de Luchon, altitude \[lis ton altimètre\], vers l'Espagne, F-TEST\.$/.test(message([42.7, .6], 'F-TEST', [{ nom: 'Luchon', p: [42.8, .6] }], 'vers l\'Espagne')) && /\[ton immatriculation\]/.test(message([42, 0], '', [], 'x')), 'message');

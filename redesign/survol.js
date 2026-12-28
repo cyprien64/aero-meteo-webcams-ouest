@@ -19,9 +19,8 @@
   }
   const plan = (la0, lo0) => { const c = Math.cos(la0 * R); return (la, lo) => [(lo - lo0) * 60 * c, (la - la0) * 60]; };   // NM vers l'est et le nord
   // altitude prévue à x NM du départ : montée et descente à 500 ft/min, 1 000 ft au-dessus du terrain en arrivant
-  const hauteur = (x, tot, gs, ft, e0, e1) => { const p = TAUX * 60 / Math.max(60, gs); return Math.max(x < .3 ? e0 : 0, x > tot - .3 ? e1 : 0, Math.min(ft, e0 + x * p, e1 + 1000 + Math.max(0, tot - 1 - x) * p)); };
   console.assert(alt(128, 200, 0) === 200 && Math.abs(lat(ty(43.38, 10), 10) - 43.38) < 1e-9 && Math.abs(lon(tx(-.42, 10), 10) + .42) < 1e-9 && tuiles([[43.38, -.42]]).z === 11 && tuiles([[43.38, -.42], [48.7, 2.4]]).T.length <= TUILES && tuiles(Array.from({ length: 200 }, (_, i) => [43 + i * .03, -1 + i * .02])).T.length <= TUILES
-    && Math.abs(plan(43, 0)(44, 0)[1] - 60) < 1e-9 && hauteur(0, 50, 100, 2500, 600, 200) === 600 && hauteur(25, 50, 100, 2500, 600, 200) === 2500 && hauteur(50, 50, 100, 2500, 600, 200) === 1200 && Math.abs(hauteur(3, 50, 100, 2500, 600, 200) - 1500) < 1e-6, 'survol : tuiles, altitudes, plan local, hauteur prévue');
+    && Math.abs(plan(43, 0)(44, 0)[1] - 60) < 1e-9, 'survol : tuiles, altitudes, plan local');
 
   // ---------- matrices 4 × 4 (colonnes, comme WebGL)
   const mul = (a, b) => { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; };
@@ -75,8 +74,8 @@
 
     // route : un point tous les 0,25 NM, avec l'altitude prévue
     const elev = (id) => { const v = PV.vacAt(id) || {}, a = A.aptByIcao[id] || {}; return +v.alt || +a.elev || 0; }, milieu = b.legs[Math.floor(b.legs.length / 2)].a, loc = plan(milieu[0], milieu[1]), S = [], PTS = [], BOUTS = [], DEPART = [], MARQ = [], NON = [];
-    let base = 0; trip.forEach((x) => { const tot = x.legs.reduce((s, l) => s + l.dist, 0), gs = tot / x.legs.reduce((s, l) => s + l.dist / l.gs, 0), e0 = elev(x.f.dep), e1 = elev(x.f.arr); let a = 0; DEPART.push(base); ((x.vallee && x.vallee.ko) || []).filter((k) => !k.col).forEach((k) => { NON.push([base + k.from, base + k.to]); if (k.dernier != null) MARQ.push({ n: 'Dernier demi-tour', x: base + k.dernier, v: 1 }); });
-      x.legs.forEach((l, i) => { const n = Math.max(1, Math.ceil(l.dist / .25)); for (let k = i || S.length ? 1 : 0; k <= n; k++) { const d = l.dist * k / n, p = PV.destPt(l.a, l.tc, d), h = hauteur(a + d, tot, gs, x.f.ft, e0, e1), q = loc(p[0], p[1]); S.push({ x: base + a + d, p: [q[0], q[1], h], la: p[0], lo: p[1], tc: l.tc, l, ft: x.f.ft }); }
+    let base = 0; trip.forEach((x) => { const tot = x.legs.reduce((s, l) => s + l.dist, 0), e0 = elev(x.f.dep), e1 = elev(x.f.arr); let a = 0; DEPART.push(base); ((x.vallee && x.vallee.ko) || []).filter((k) => !k.col).forEach((k) => { NON.push([base + k.from, base + k.to]); if (k.dernier != null) MARQ.push({ n: 'Dernier demi-tour', x: base + k.dernier, v: 1 }); });
+      x.legs.forEach((l, i) => { const n = Math.max(1, Math.ceil(l.dist / .25)); for (let k = i || S.length ? 1 : 0; k <= n; k++) { const d = l.dist * k / n, p = PV.destPt(l.a, l.tc, d), h = Math.max(a + d < .3 ? e0 : 0, a + d > tot - .3 ? e1 : 0, PV.altiPrevue(x, a + d)), q = loc(p[0], p[1]); S.push({ x: base + a + d, p: [q[0], q[1], h], la: p[0], lo: p[1], tc: l.tc, l, ft: l.ft || x.f.ft }); }
         if (!i && !PTS.length) PTS.push({ n: l.from, x: 0, t: 1 }); a += l.dist; PTS.push({ n: l.to, x: base + a, t: i === x.legs.length - 1 }); }); BOUTS.push([x.f.dep, e0], [x.f.arr, e1]); base += tot; });
     const TOT = base, en = (x) => { const i = Math.min(S.length - 1, Math.max(0, S.findIndex((q) => q.x >= x - 1e-6))); if (i <= 0) return S[Math.max(0, i)]; const a = S[i - 1], c = S[i], f = Math.min(1, Math.max(0, (x - a.x) / (c.x - a.x || 1))); return { ...c, x, p: a.p.map((v, k) => v + (c.p[k] - v) * f) }; };
     PTS.concat(MARQ).forEach((q) => { q.p = en(q.x).p; });
@@ -98,7 +97,7 @@
       ruban = W3.tracer(L); ruban.pas = pas; trace = W3.tracer(L.map((p) => ({ ...p, a: (Number.isNaN(p.g) ? 0 : p.g) + 14 }))); mur = W3.voile(L.flatMap((p) => [p.x, p.y, p.a, .5, p.x, p.y, Number.isNaN(p.g) ? p.a : p.g, .06]));
       rouge = NON.map(([u, v]) => W3.voile(L.filter((p) => p.d >= u * MIL && p.d <= v * MIL).flatMap((p) => [p.x, p.y, p.a, .8, p.x, p.y, Number.isNaN(p.g) ? p.a : p.g, .35])));
       // espaces de la préparation dont le plancher est sous 6 000 ft au-dessus de l'altitude prévue : murs transparents, du plancher au plafond
-      const haut = Math.max(...trip.map((x) => x.f.ft)); esp = [...new Set(b.legs.flatMap((l) => l.airspaces || []))].filter((s) => s.poly && s.poly.length > 2 && s.kind !== 'SIV' && (PV.parseAlt(s.lower) ?? 0) < haut + 6000).slice(0, 24).map((s) => {
+      const haut = Math.max(...S.map((q) => q.ft)); esp = [...new Set(b.legs.flatMap((l) => l.airspaces || []))].filter((s) => s.poly && s.poly.length > 2 && s.kind !== 'SIV' && (PV.parseAlt(s.lower) ?? 0) < haut + 6000).slice(0, 24).map((s) => {
         const lo = (PV.parseAlt(s.lower) ?? 0) * PIED, up = Math.min(PV.parseAlt(s.upper) ?? haut + 4000, haut + 4000) * PIED, v = [], h = []; [...s.poly, s.poly[0]].forEach(([la, l2]) => { const q = loc(la, l2).map((e) => e * MIL); v.push(q[0], q[1], up, 1, q[0], q[1], lo, .5); h.push(q[0], q[1], up, 1); });
         return { v: W3.voile(v), h: W3.voile(h), c: /^[CD]$/.test(s.cls) ? [.12, .42, .92] : s.kind === 'RMZ' || s.kind === 'TMZ' ? [.45, .25, .75] : [.35, .5, .65] }; });
       const PR = await A.profils().catch(() => null) || {}; if (fini) return; pistes = [...new Map(BOUTS).keys()].flatMap((id) => (PR[id] || []).map((q) => { const t = loc(...q.a).map((e) => e * MIL), e = loc(...q.b).map((k) => k * MIL), h = Math.max(solM(...t), solM(...e)); return Number.isNaN(h) ? null : D3.piste(W3, { t, e, l: Math.hypot(e[0] - t[0], e[1] - t[1]), w: Math.max(30, q.w || 30), nom: q.n[0], nom2: q.n[1], herbe: q.herbe, d0: 0, d1: 0 }, (x, y) => solM(x, y) + 2, (d) => tampon(gl, d)); }).filter(Boolean)); redessine();

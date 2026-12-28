@@ -27,11 +27,15 @@
 
   // montée au tableau du manuel : NM depuis le départ pour atteindre une altitude ; null : tableau absent
   function monteeNm(T, de, a) { const t = T.climb && T.climb.table; if (!t || a > t[t.length - 1][0]) return null; const at = (x) => { for (let i = 1; i < t.length; i++) if (x <= t[i][0]) return t[i - 1][3] + (t[i][3] - t[i - 1][3]) * (Math.max(0, x) - t[i - 1][0]) / (t[i][0] - t[i - 1][0]); return null; }; return at(a) - at(de); }
-  // taux de montée (ft/min) au tableau du manuel, à cette altitude-densité ; null hors du tableau
-  function tauxA(T, a) { const t = T.climb && T.climb.table, i = t ? t.findIndex((l) => l[0] >= Math.max(1, a)) : -1; return i < 1 ? null : (t[i][0] - t[i - 1][0]) / (t[i][1] - t[i - 1][1]); }
+  // taux de montée (ft/min) au tableau du manuel, à cette altitude-densité : la moyenne d'une tranche vaut en son milieu, entre deux milieux on interpole. null hors du tableau
+  function tauxA(T, a) {
+    const t = T.climb && T.climb.table; if (!t || t.length < 3 || a > t[t.length - 1][0]) return null;
+    const M = t.slice(1).map((l, i) => [(l[0] + t[i][0]) / 2, (l[0] - t[i][0]) / (l[1] - t[i][1])]); if (a <= M[0][0]) return M[0][1];
+    const j = Math.min(M.length - 1, M.findIndex((m) => m[0] >= a) < 0 ? M.length - 1 : M.findIndex((m) => m[0] >= a)), [x0, y0] = M[j - 1], [x1, y1] = M[j]; return Math.max(0, y0 + (y1 - y0) * (a - x0) / (x1 - x0));
+  }
   // masse à ne pas dépasser pour garder vz ft/min. Plus léger, l'avion monte au moins comme l'inverse de la masse (la puissance pour voler baisse aussi) : c'est donc une limite prudente
   const masseMax = (T, a, vz) => { const v = tauxA(T, a); return v == null ? null : Math.min(T.mtow, Math.floor(T.mtow * v / vz / 5) * 5); };
-  console.assert((() => { const T = { mtow: 1000, climb: { table: [[0, 0, 0, 0], [5000, 10, 0, 0], [10000, 30, 0, 0]] } }; return tauxA(T, 4000) === 500 && tauxA(T, 8000) === 250 && tauxA(T, 12000) === null && masseMax(T, 8000, 300) === 830 && masseMax(T, 4000, 300) === 1000 && masseMax({ climb: {} }, 1, 1) === null; })(), 'montagne : masse');
+  console.assert((() => { const T = { mtow: 1000, climb: { table: [[0, 0, 0, 0], [5000, 10, 0, 0], [10000, 30, 0, 0]] } }; return tauxA(T, 2000) === 500 && tauxA(T, 5000) === 375 && tauxA(T, 7500) === 250 && tauxA(T, 10000) === 125 && tauxA(T, 12000) === null && masseMax(T, 7500, 300) === 830 && masseMax(T, 4000, 300) === 1000 && masseMax({ climb: {} }, 1, 1) === null; })(), 'montagne : masse');
   console.assert(monteeNm({ climb: { table: [[0, 0, 0, 0], [2000, 3, 2, 4], [4000, 6, 3, 9]] } }, 1000, 3000) === 4.5 && monteeNm({ climb: {} }, 0, 3000) === null && monteeNm({ climb: { table: [[0, 0, 0, 0], [2000, 3, 2, 4]] } }, 0, 3000) === null, 'montagne : montée');
 
   function coupe(b, m, h, n, cols) {

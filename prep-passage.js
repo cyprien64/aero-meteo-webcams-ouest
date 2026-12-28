@@ -98,11 +98,12 @@
     return { neuves, une: al.filter((x) => !x.e.ok).sort((x, y) => y.lv - x.lv || x.nm - y.nm)[0] || null };
   }
   // oxygène (NCO.OP.190) : temps passé au-dessus de 10 000 ft depuis le début du vol. o : { ms, t }, modifié ici ; altitude GPS perdue entre deux points hauts : le temps compte quand même
+  // nm 999 : à gravité égale, le relief s'affiche avant l'oxygène
   function oxygene(o, alt, now) {
     if (alt != null) { if (alt > 1e4) { if (o.t) o.ms += now - o.t; o.t = now; } else o.t = 0; }
     const m = Math.floor(o.ms / 6e4), D = 'Maux de tête, euphorie, ongles bleus : descends', al = [];
-    if (alt > 13000) al.push({ k: 'o2h', nm: 0, lv: 2, mot: 'Oxygène', t: 'Au-dessus de 13 000 ft', f: 'Oxygène pour tous, ou descends', d: D, dit: 'Au-dessus de treize mille pieds. Oxygène pour tous à bord, ou descends.' });
-    else if (alt > 1e4) al.push(m >= 30 ? { k: 'o2', nm: 0, lv: 2, mot: 'Oxygène', t: `${m} min au-dessus de 10 000 ft`, f: 'Oxygène, ou descends', d: D, dit: 'Trente minutes au-dessus de dix mille pieds. Oxygène, ou descends.' } : { k: 'o2', nm: 0, lv: 1, mot: 'Oxygène', t: 'Au-dessus de 10 000 ft', f: `${30 - m} min au plus sans oxygène`, d: D, dit: `Au-dessus de dix mille pieds. ${30 - m} minutes au plus sans oxygène.` });
+    if (alt > 13000) al.push({ k: 'o2h', nm: 999, lv: 2, mot: 'Oxygène', t: 'Au-dessus de 13 000 ft', f: 'Oxygène pour tous, ou descends', d: D, dit: 'Au-dessus de treize mille pieds. Oxygène pour tous à bord, ou descends.' });
+    else if (alt > 1e4) al.push(m >= 30 ? { k: 'o2', nm: 999, lv: 2, mot: 'Oxygène', t: `${m} min au-dessus de 10 000 ft`, f: 'Oxygène, ou descends', d: D, dit: 'Trente minutes au-dessus de dix mille pieds. Oxygène, ou descends.' } : { k: 'o2', nm: 999, lv: 1, mot: 'Oxygène', t: 'Au-dessus de 10 000 ft', f: `${30 - m} min au plus sans oxygène`, d: D, dit: `Au-dessus de dix mille pieds. ${30 - m} minutes au plus sans oxygène.` });
     return { m, al };
   }
   console.assert((() => { const o = { ms: 0, t: 0 }, a = oxygene(o, 9000, 1e6), b = oxygene(o, 10500, 2e6), c = oxygene(o, null, 2.5e6), d = oxygene(o, 10500, 2e6 + 18e5), e = oxygene(o, 13500, 2e6 + 18e5), f = oxygene(o, 9000, 5e6); return !a.al.length && b.al[0].lv === 1 && b.m === 0 && !c.al.length && d.m === 30 && d.al[0].lv === 2 && e.al[0].k === 'o2h' && !f.al.length && o.t === 0 && f.m === 30; })(), 'oxygène en vol');
@@ -132,7 +133,7 @@
     return un.al[0].lv === 2 && un.passage.nm === 26 && Math.round(un.passage.dans * 10) === 45 && !juge(M, 12, o).al.some((y) => y.k === 'passage') && juge(M, 33, o).reste === 0 && juge(M, 16, { ...o, alt: 10500 }).passage === null
       && son(16, {}, 0) === 1 && (E[0].ok = true) && son(16.2, { alt: 10500 }, 1e3) === 0 && son(16.4, {}, 5e3) === 0 && son(16.6, { alt: 10500 }, 1e4) === 0 && son(17, { alt: 10500 }, 31e3) === 0 && son(17.2, {}, 4e4) === 1 && son(17.4, {}, 5e4) === 0 && son(21.5, {}, 9e4) === 1 && son(21.6, {}, 91e3) === 0
       && t([[25, 26]], 23.4) === '1' && t([[25, 26], [26.75, 29]], 23.4).includes('2') && t([[25, 29]], 28.5) === '2';
-  })(), 'juge : toutes les crêtes, danger revenu, col suivi d\'un piège');
+  })() && alerte([{ k: 'o2', nm: 999, lv: 2 }, { k: 'passage', nm: 30, lv: 2, dans: 4 }], [], 0).une.k === 'passage', 'juge : toutes les crêtes, danger revenu, col suivi d\'un piège');
   console.assert((() => { const M = { V: [[10, [['LFAA', 44, 0, 5000], ['LFBB', 44.2, 0, 7000]]], [11, [['LFAA', 44, 0, 5500]]]] }, p = [43.9, 0]; return vallee(M, 10.5, 0, 6000, p).map((x) => `${x.i}${x.plancher}`).join() === 'LFAA5500' && !vallee(M, 10.5, 0, 5400, p).length && vallee(M, 10.5, 1, 9000, p) === null && vallee(M, 14, 0, 9000, p) === null && vallee(M, 10.5, 0, null, p) === null; })(), 'vallee : libre des deux côtés de l\'avion');
   console.assert(/^Trafic montagne, F-TEST, 6 NM au sud de Luchon, altitude \[lis ton altimètre\], vers l'Espagne, F-TEST\.$/.test(message([42.7, .6], 'F-TEST', [{ nom: 'Luchon', p: [42.8, .6] }], 'vers l\'Espagne')) && /\[ton immatriculation\]/.test(message([42, 0], '', [], 'x')), 'message');
 

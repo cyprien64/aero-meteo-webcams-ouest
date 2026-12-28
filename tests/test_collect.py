@@ -177,4 +177,8 @@ fleche = '<path fill="none" stroke-width="1.417" stroke="rgb(13%, 12%, 12%)" d="
 tete = '<path fill="rgb(13%, 12%, 12%)" d="M 156 350 L 148 346 L 148 354 Z M 156 350 "/>'
 assert collect.sens_circuit(collect.traits_svg(fleche.format('') + tete), [('09', 90), ('27', 270)], 800) == {'09': 'G'}
 assert collect.sens_circuit(collect.traits_svg(fleche.format(' stroke-dasharray="4 2"') + tete), [('09', 90)], 800) == {} and collect.sens_circuit(collect.traits_svg(fleche.format('')), [('09', 90)], 800) == {}   # pointillés, ou sans tête de flèche : non lu
+# pistes parallèles : un circuit en pointillés de l'autre côté rend la lecture douteuse (Romorantin 04R), le pilote est interrogé ; même côté ou piste seule : rien ne change
+droite = fleche.format(' stroke-dasharray="4 2"').replace('L 100 340 C 100 350 100 350 110 350', 'L 100 360 C 100 350 100 350 110 350').replace('M 100 300', 'M 100 400')
+assert collect.sens_circuit(collect.traits_svg(fleche.format('') + tete + droite), [('09L', 90), ('09R', 90)], 800) == {'09L': '?G', '09R': '?G'}
+assert collect.sens_circuit(collect.traits_svg(fleche.format('') + tete + droite), [('09', 90)], 800) == {'09': 'G'}
 print('OK : distances déclarées, tour de piste')

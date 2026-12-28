@@ -57,11 +57,13 @@
     const nuit = document.documentElement.dataset.theme !== 'light', ciel = nuit ? [.09, .13, .25] : [.74, .85, .95], calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let P, PL, D = null, S = [], iS = 0, T = null, sols = [], tex = [null, null, null], TX = [1500, PRES, LOIN], objets = {}, X = 0, lit = false, vit = 5, vue = 'libre', az = 0, inc = 0, zoom = 1, avecPhoto = A.store.get('tdpPhoto', true), panne = false, regard = false, dernier = 0, M = null, sec = null, secT = 0, C = null, champsEtat = '';
 
-    const form = A.store.get('prep2.form', {}), b0 = trip && trip[0], avion = b0 ? b0.f.T : (window.AIRCRAFT_TYPES || {})[((window.AIRCRAFT || []).find((q) => q.reg === form.reg) || (window.AIRCRAFT || [])[0] || {}).type] || {}, fin = avion.glide || 9, vf = parseFloat((avion.speeds || {})['V finesse max']) || 70;
+    const form = A.store.get('prep2.form', {}), b0 = trip && trip[0], avion = b0 ? b0.f.T : (window.AIRCRAFT_TYPES || {})[((window.AIRCRAFT || []).find((q) => q.reg === form.reg) || (window.AIRCRAFT || [])[0] || {}).type] || {}, fin = avion.glide || 9, vf = parseFloat((avion.speeds || {})['V finesse max']) || 70, LD = avion.landing || {};
+    // atterrissage sur herbe depuis 15 m, masse maximale, sans vent : la longueur qu'il faudrait dans un champ
+    const besoinA = (elev) => (LD.table ? A.prep.perfDist(LD.table, { elev, temp: 15 - 2 * elev / 1000, mass: LD.table.m[0], head: 0, grass: true }) : +LD.grass || null);
     const info0 = () => { const L = trip ? trip.flatMap((b) => [b.arrInfo, b.depInfo]).filter((t) => t && t.id === id) : []; return L[0] || null; };
     function ventDe(a) {
       const proche = A.metars[id] ? { m: A.metars[id], d: 0 } : Object.values(A.metars || {}).filter((m) => m && Number.isFinite(+m.lat)).map((m) => ({ m, d: PV.distNm([+a.la, +a.lo], [+m.lat, +m.lon]) })).sort((p, q) => p.d - q.d)[0], m = proche && proche.d < 25 ? proche.m : null;
-      if (!m || Date.now() - m.obsTime * 1000 > 2 * 36e5) return { w: null, txt: 'Vent inconnu : calculs sans vent.' }; if (!m.wspd || !Number.isFinite(m.wdir)) return { w: null, txt: `Vent ${m.wspd ? 'variable' : 'calme'} au METAR${proche.d ? ` de ${m.icaoId || 'la station voisine'}` : ''}.` };
+      if (!m || Date.now() - m.obsTime * 1000 > 2 * 36e5) return { w: null, txt: 'Vent inconnu : calculs sans vent.' }; if (!m.wspd || !Number.isFinite(m.wdir)) return { w: m.wspd ? null : [0, 0], txt: `Vent ${m.wspd ? 'variable' : 'calme'} au METAR${proche.d ? ` de ${m.icaoId || 'la station voisine'}` : ''}.` };
       return { w: [m.wdir, m.wspd], txt: `Vent ${String(m.wdir).padStart(3, '0')}° ${m.wspd} kt (METAR${proche.d ? ` à ${Math.round(proche.d)} NM` : ''})` };
     }
 
@@ -116,7 +118,7 @@
     function textes(plus = '') {
       if (!D) return; const s = S[iS], g = $k('genre').value, c = s && cote(), ph = [plus];
       if (!s) ph.push('Pistes non trouvées pour ce terrain : seul le relief est montré.');
-      else if (panne) ph.push(champsEtat === 'non' ? '<b>Champs non chargés : ce n\'est pas une absence de champ.</b>' : `Calcul moteur coupé : finesse ${String(fin).replace('.', ',')}${avion.glide ? '' : ' par défaut, à vérifier au manuel'}, 4 s pour réagir, vent compté. Champs d'au moins ${Q.COURT} m, hors lignes à haute tension, d'après les cultures d'une année passée : clôtures, fossés et sol restent à voir. De nuit, ils ne se voient pas.`);
+      else if (panne) ph.push(champsEtat === 'non' ? '<b>Champs non chargés : ce n\'est pas une absence de champ.</b>' : `${esc(avion.label || 'Avion non choisi')}, moteur coupé : finesse ${String(fin).replace('.', ',')}${avion.glide ? '' : ' par défaut, à vérifier au manuel'}, 4 s pour réagir, ${D.vent ? 'vent compté' : '<b>sans vent : il est inconnu ou variable</b>'}. Champs d'au moins ${Q.COURT} m ; ${besoinA(D.elev) ? `orange : moins des ${Math.round(besoinA(D.elev) / 10) * 10} m qu'il faut à cet avion sur herbe` : '<b>distance d\'atterrissage de cet avion inconnue</b>'}. Hors lignes à haute tension, d'après les cultures d'une année passée : clôtures, fossés et sol restent à voir. Les lignes sur le chemin ne sont pas comptées. De nuit, rien de tout cela ne se voit.`);
       else {
         if (T && T.bas < 500 * FT) ph.push(`<b>Relief à ${Math.max(0, ft(T.bas))} ft sous ce circuit type : suis le tracé de la VAC.</b>`);
         if (g === 'verticale' && /vertical[^.]{0,80}(interdi|prohibit)|(interdi|prohibit)[^.]{0,80}vertical/i.test(D.v.consignes || '')) ph.push('<b>La VAC parle d\'une interdiction à la verticale : lis ses consignes.</b>');
@@ -162,12 +164,12 @@
     function calcule(q) {
       if (!C || !q || q.sol || Number.isNaN(q.g)) return null; const w = D.vent, h = q.a - q.g, O = { x: q.x, y: q.y, z: q.a, cap: q.cap, v: vf * KT, fin, vent: w ? [-Math.sin(w[0] * R) * w[1] * KT, -Math.cos(w[0] * R) * w[1] * KT] : [0, 0] };
       const pistes = S.map((s) => { const d = s.lda && s.lda < s.l ? (s.l - s.lda) / s.l : 0, a = [s.t[0] + (s.e[0] - s.t[0]) * d, s.t[1] + (s.e[1] - s.t[1]) * d]; return { nom: s.nom, a, b: s.e, cap: s.cap }; });
-      const r = Q.secours(O, C.L, D.sol, { hauteur: h, pistes, piste: $k('genre').value !== 'tdp' || q.k >= 2 }); return { ...r, h, o: O, limite: Q.portee(O, D.sol, r.max) };
+      const r = Q.secours(O, C.L, D.sol, { hauteur: h, pistes, piste: $k('genre').value !== 'tdp' || q.k >= 2, besoin: besoinA(D.elev) }); return { ...r, h, o: O, limite: Q.portee(O, D.sol, r.max) };
     }
     function dessinePanne(q) {
       const t = performance.now(); if (C && (!sec || sec.x !== X) && (!lit || t - secT > 120)) { const s = calcule(q); sec = { x: X, r: s }; secT = t; }
       trait(objets.tours, gl.LINES, [1, 1, 1, .4]); const s = sec && sec.r; if (!s) return; gl.depthMask(false);
-      s.champs.slice(0, 40).forEach((x, i) => volant(rampe(x.a, x.b, 20, 2.5), gl.TRIANGLE_STRIP, i < 3 ? [.1, .85, .35, .85] : [.1, .75, .35, .38])); s.pistes.slice(0, 1).forEach((x) => volant(rampe(x.a, x.b, 14, 3), gl.TRIANGLE_STRIP, [.2, .55, 1, .85])); gl.depthMask(true);
+      s.champs.slice(0, 40).forEach((x, i) => volant(rampe(x.a, x.b, 20, 2.5), gl.TRIANGLE_STRIP, x.court ? [1, .6, .1, i < 3 ? .85 : .38] : i < 3 ? [.1, .85, .35, .85] : [.1, .75, .35, .38])); s.pistes.slice(0, 1).forEach((x) => volant(rampe(x.a, x.b, 14, 3), gl.TRIANGLE_STRIP, [.2, .55, 1, .85])); gl.depthMask(true);
       const L = s.limite.map((p) => [...p, D.sol(...p) + 6]).filter((p) => !Number.isNaN(p[2])); if (L.length > 2) volant([...(s.max < 90 ? [[q.x, q.y, q.g + 6]] : []), ...L].flat(), gl.LINE_LOOP, [1, .85, .2, 1]);
     }
     function ecrit(q) {
@@ -176,8 +178,8 @@
       if (!panne) { info.innerHTML = `${tete}<span>${esc(D.ventTxt)}${D.vent ? ` : ${Math.abs(Math.round(f))} kt ${f >= -.5 ? 'de face' : '<b>arrière</b>'}, ${Math.abs(Math.round(D.vent[1] * Math.sin((D.vent[0] - s.cap) * R)))} kt de travers` : ''}</span>`; return; }
       const r = sec && sec.r, l = []; if (q.sol) l.push('<span>Panne au sol : réduis, freine, reste sur la piste.</span>'); else if (champsEtat === 'lit') l.push('<span>Lecture des champs…</span>'); else if (champsEtat === 'non') l.push('<span><b>Champs non chargés</b></span>');
       else if (r) {
-        if (r.max < 90) l.push('<span><b>Moins de 500 ft du sol : droit devant, 45° au plus.</b></span>'); if (r.pistes[0]) l.push(`<span><b>Piste ${esc(r.pistes[0].nom)} à portée</b>, ${Math.round(r.pistes[0].L / 50) * 50} m devant toi, ${ft(r.pistes[0].m, 50)} ft de marge</span>`);
-        r.champs.slice(0, 3).forEach((x, i) => l.push(`<span><b>${i + 1}</b> ${heure(Q.cap(x.a[0] - q.x, x.a[1] - q.y) - q.cap)}, ${nm(Math.hypot(x.a[0] - q.x, x.a[1] - q.y))} NM : ${esc(x.f.txt)}, ${Math.round(x.L / 10) * 10} m${D.vent && Math.abs(x.face) >= 3 ? `, ${Math.round(Math.abs(x.face))} kt ${x.face > 0 ? 'de face' : 'arrière'}` : ''}${Math.abs(x.monte) >= 2 ? `, ${x.monte > 0 ? 'monte' : 'descend'} de ${Math.round(Math.abs(x.monte))} %` : ''}</span>`));
+        if (r.max < 90) l.push('<span><b>Moins de 500 ft du sol : droit devant, 45° au plus.</b></span>'); if (r.pistes[0]) l.push(`<span><b>Piste ${esc(r.pistes[0].nom)} à portée</b>, ${Math.round(r.pistes[0].L / 50) * 50} m devant toi, ${ft(r.pistes[0].m, 50)} ft de marge${D.vent ? r.pistes[0].face <= -3 ? `, <b>${Math.round(-r.pistes[0].face)} kt de vent arrière${r.pistes[0].face < -10 ? ' : trop fort, cherche mieux' : ''}</b>` : '' : ', <b>vent inconnu</b>'}</span>`);
+        r.champs.slice(0, 3).forEach((x, i) => l.push(`<span><b>${i + 1}</b> ${heure(Q.cap(x.a[0] - q.x, x.a[1] - q.y) - q.cap)}, ${nm(Math.hypot(x.a[0] - q.x, x.a[1] - q.y))} NM : ${esc(x.f.txt)}, ${Math.round(x.L / 10) * 10} m${x.court ? ' <b>(court)</b>' : ''}${D.vent && Math.abs(x.face) >= 3 ? `, ${Math.round(Math.abs(x.face))} kt ${x.face > 0 ? 'de face' : 'arrière'}` : ''}${Math.abs(x.monte) >= 2 ? `, ${x.monte > 0 ? 'monte' : 'descend'} de ${Math.round(Math.abs(x.monte))} %` : ''}</span>`));
         if (!r.champs.length && !r.pistes.length) l.push(`<span><b>${D.ign && C.L.length ? 'Aucun champ déclaré à portée' : 'Parcelles inconnues ici'}</b> : devant toi, face au vent, l'endroit le plus dégagé.</span>`); else if (r.champs.length > 3) l.push(`<span>${r.champs.length} champs à portée</span>`);
       }
       info.innerHTML = tete + l.join('');

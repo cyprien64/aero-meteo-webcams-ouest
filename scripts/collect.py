@@ -865,7 +865,7 @@ def traits_svg(svg):
 def sens_circuit(traits, sens, haut):
     """Côté du circuit avion : {piste: 'G', 'D' ou 'DG'}, avec « ? » si un trait dans l'axe n'a pas pu être compris. Un circuit est un trait noir plein terminé par une flèche dans l'axe de la piste ; il vient de la gauche ou de la droite.
     sens : [(piste, cap)] ; haut : hauteur de la page (le cartouche du haut et les tableaux du bas sont ignorés)."""
-    T, res = [], {}
+    T, res, autre = [], {}, {}
     for P, _, _, plein in traits:
         Q = P[:-1] if P[0] == P[-1] else P
         xs, ys = [p[0] for p in Q], [p[1] for p in Q]
@@ -873,9 +873,10 @@ def sens_circuit(traits, sens, haut):
             c = (sum(xs) / len(Q), sum(ys) / len(Q))
             p = max(Q, key=lambda q: math.dist(q, c))
             T.append((c, (p[0] - c[0], p[1] - c[1])))
-    for P, trait, ep, _ in traits:
+    for P, trait, ep, plein in traits:
         xs, ys = [p[0] for p in P], [p[1] for p in P]
-        if not trait or not 1.2 <= ep <= 1.7 or len(P) < 4 or max(max(xs) - min(xs), max(ys) - min(ys)) < 14 or not .15 < -(min(ys) + max(ys)) / 2 / haut < .8:
+        tirets = not trait and not plein   # souvent les planeurs ; à côté d'une piste parallèle, parfois les avions (Romorantin 04R)
+        if not (trait or tirets) or not 1.2 <= ep <= 1.7 or len(P) < 4 or max(max(xs) - min(xs), max(ys) - min(ys)) < 14 or not .15 < -(min(ys) + max(ys)) / 2 / haut < .8:
             continue
         vers = 0
         for c, d in T:
@@ -886,6 +887,8 @@ def sens_circuit(traits, sens, haut):
                 vers += (k > .8) - (k < -.8)
         cap = lambda a, b: math.degrees(math.atan2(b[0] - a[0], b[1] - a[1]))
         ecart = lambda a, b: (a - b + 180) % 360 - 180
+        if not vers and tirets:
+            continue
         if not vers:   # sans tête de flèche : un circuit mal lu, peut-être
             for nom, axe in sens:
                 if min(abs(ecart(cap(P[-2], P[-1]), axe)), abs(ecart(cap(P[1], P[0]), axe))) <= 9:
@@ -900,7 +903,15 @@ def sens_circuit(traits, sens, haut):
             ux, uy = math.sin(math.radians(axe)), math.cos(math.radians(axe))
             C = [ux * (y - by) - uy * (x - bx) for x, y in Q]
             net = max(max(C), -min(C)) > 8 and min(max(C), -min(C)) < 3
-            res.setdefault(nom, set()).add('G' if net and max(C) > -min(C) else 'D' if net else '?' if not 30 < abs(vire) < 150 else 'D' if vire > 0 else 'G')
+            cote = ('G' if net and max(C) > -min(C) else 'D' if net else '?' if not 30 < abs(vire) < 150 else 'D' if vire > 0 else 'G')
+            if tirets:
+                autre.setdefault(nom, set()).add(cote)
+            else:
+                res.setdefault(nom, set()).add(cote)
+    axe_de = dict(sens)
+    for k, v in autre.items():
+        if k in res and v - res[k] and any(n != k and abs((x - axe_de[k] + 180) % 360 - 180) <= 9 for n, x in sens):
+            res[k].add('?')
     return {k: ''.join(sorted(v)) for k, v in res.items() if v != {'?'}}
 
 

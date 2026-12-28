@@ -152,30 +152,37 @@
     const P = []; for (let a = 0; a < 360; a += 10) { if (Math.abs(ecart(a, o.cap)) > max) continue; const d = [Math.sin(a * R), Math.cos(a * R)]; let lo = 0, hi = 12000; for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2, c = [o.x + d[0] * m, o.y + d[1] * m], z = sol(...c); if (!Number.isNaN(z) && plane(o, c, z, sol, 360) > 0) lo = m; else hi = m; } P.push([o.x + d[0] * lo, o.y + d[1] * lo, a]); }
     return P.sort((p, q) => ecart(p[2], o.cap) - ecart(q[2], o.cap)).map((p) => p.slice(0, 2));
   }
-  /* où se poser d'ici. L : champs ; pistes : [{ a, b, cap, nom }] proposées seulement si piste est vrai. Sous 500 ft : droit devant, 45° au plus de chaque côté, jamais de demi-tour. */
-  function secours(o, L, sol, { hauteur, pistes = [], piste = false }) {
+  /* où se poser d'ici. L : champs ; pistes : [{ a, b, cap, nom }] proposées seulement si piste est vrai. Sous 500 ft : droit devant, 45° au plus de chaque côté, jamais de demi-tour, et pas de champ que l'on survolerait trop haut. */
+  // besoin : distance d'atterrissage de l'avion sur herbe depuis 15 m ; null : inconnue
+  // trop : arrivée trop haute sans pouvoir tourner. Volets et glissade ramènent la finesse vers 65 % au mieux. shortcut: 65 % est une hypothèse commune, à remplacer par la finesse volets sortis du manuel si elle est saisie un jour
+  const trop = (o, p, m) => m > 15 + Math.max(0, Math.hypot(p[0] - o.x, p[1] - o.y) - 4 * o.v) * (1 / .65 - 1) / o.fin;
+  function secours(o, L, sol, { hauteur, pistes = [], piste = false, besoin = null }) {
     const max = hauteur < 500 * FT ? 45 : 360, out = [];
     for (const f of L) {
       if (Math.hypot(f.c[0] - o.x, f.c[1] - o.y) > o.fin * hauteur * 1.6 + 600) continue;
       for (const [a, b, z, k] of [[f.a, f.b, f.za, f.cap], [f.b, f.a, f.zb, (f.cap + 180) % 360]]) {
-        if (max < 90 && Math.abs(ecart(k, o.cap)) > 60) continue;
+        const monte = k === f.cap ? f.pente : -f.pente; if (monte < -3 || (max < 90 && Math.abs(ecart(k, o.cap)) > 60)) continue;   // jamais en descente
         // le début du champ d'abord ; trop loin, on entre plus avant, tant qu'il reste une longueur utile
-        let m = -Infinity, L = f.L, p = a, vert = 0; for (const e of [0, .25, .5]) { L = f.L * (1 - e); if (L < COURT) break; p = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]; vert = Math.abs(ecart(cap(p[0] - o.x, p[1] - o.y), o.cap)); m = vert > max ? -Infinity : plane(o, p, z, sol, max, k); if (m >= 15) break; }
+        let m = -Infinity, L = f.L, p = a, vert = 0; for (const e of [0, .25, .5]) { L = f.L * (1 - e); if (L < COURT) break; p = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]; vert = Math.abs(ecart(cap(p[0] - o.x, p[1] - o.y), o.cap)); m = vert > max ? -Infinity : plane(o, p, z, sol, max, k); if (max < 90 && trop(o, p, m)) m = -Infinity; if (m >= 15) break; }
         if (!(m >= 15) || L < COURT) continue;   // 50 ft au moins en y entrant
-        const face = -(o.vent[0] * Math.sin(k * R) + o.vent[1] * Math.cos(k * R)) / KT, monte = k === f.cap ? f.pente : -f.pente;
-        out.push({ f, a: p, b, L, cap: k, m, face, monte, note: Math.min(L, 900) - 250 * f.rang + 12 * Math.max(-15, Math.min(15, face)) + Math.min(m, 150) * .8 + 25 * Math.max(-6, Math.min(4, monte)) - (max < 90 ? 4 * vert : 0) });
+        const face = -(o.vent[0] * Math.sin(k * R) + o.vent[1] * Math.cos(k * R)) / KT, court = besoin != null && L < besoin * (1 - Math.min(0, monte) * .05);
+        out.push({ f, a: p, b, L, cap: k, m, face, monte, court, note: Math.min(L, 900) - (court ? 500 : 0) - 250 * f.rang + 12 * Math.max(-15, Math.min(15, face)) + Math.min(m, 150) * .8 + 25 * Math.max(-6, Math.min(4, monte)) - (max < 90 ? 4 * vert : 0) });
       }
     }
     const vus = new Set(), C = out.sort((x, y) => y.note - x.note).filter((x) => !vus.has(x.f) && vus.add(x.f));
+    // le vent arrière allonge l'atterrissage et pousse hors de la piste : longueur ramenée de 5 % par nœud, plus de 10 kt en dernier
+    const utile = (p) => p.L / (1 + .05 * Math.max(0, -p.face)) - (p.face < -10 ? 1e5 : 0);
     // piste longue : on peut toucher plus loin que le seuil, s'il reste 600 m
-    const Pi = piste ? pistes.flatMap((p) => { const l = Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]); for (const e of [0, .25, .5, .75]) { if (e && l * (1 - e) < 600) break; const a = [p.a[0] + (p.b[0] - p.a[0]) * e, p.a[1] + (p.b[1] - p.a[1]) * e], z = sol(...a), m = plane(o, a, z, sol, 360, p.cap); if (m >= 15) return [{ ...p, a, m, L: l * (1 - e) }]; } return []; }).sort((x, y) => y.L - x.L) : [];
+    const Pi = piste ? pistes.flatMap((p) => { const l = Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]); for (const e of [0, .25, .5, .75]) { if (e && l * (1 - e) < 600) break; const a = [p.a[0] + (p.b[0] - p.a[0]) * e, p.a[1] + (p.b[1] - p.a[1]) * e], z = sol(...a), m = plane(o, a, z, sol, 360, p.cap); if (m >= 30) { const face = -(o.vent[0] * Math.sin(p.cap * R) + o.vent[1] * Math.cos(p.cap * R)) / KT; return [{ ...p, a, m, face, L: l * (1 - e) }]; } } return []; }).sort((x, y) => utile(y) - utile(x)) : [];
     return { champs: C, pistes: Pi, max };
   }
   console.assert((() => {
     const sol = () => 0, o = { x: 0, y: 0, z: 300, cap: 0, v: 38, fin: 9, vent: [0, 0] }, dev = plane(o, [0, 1500], 0, sol), der = plane(o, [0, -1500], 0, sol), f = { a: [0, 900], b: [0, 1500], c: [0, 1200], L: 600, cap: 0, za: 0, zb: 0, pente: 0, rang: 0 }, g = { ...f, a: [0, -900], b: [0, -1500], c: [0, -1200], cap: 180 };
     const bas = secours({ ...o, z: 140 }, [f, g], sol, { hauteur: 140, pistes: [{ a: [0, -900], b: [0, -1700], cap: 180 }] }), haut = secours(o, [f, g], sol, { hauteur: 300 });
     return Math.abs(dev - (300 - 4 * 38 / 9 - 1500 / 9)) < 1 && der < dev - 80 && plane({ ...o, vent: [0, -10] }, [0, 1500], 0, sol) < dev && plane(o, [0, 1500], 0, (x, y) => (y > 600 && y < 900 ? 400 : 0)) === -Infinity
-      && bas.champs.length === 1 && bas.champs[0].f === f && !bas.pistes.length && haut.champs.length === 2 && secours(o, [], sol, { hauteur: 300, piste: true, pistes: [{ a: [0, 3400], b: [0, 600], cap: 180 }] }).pistes.map((p) => Math.round(p.L)).join() === '700' && secours({ ...o, z: 20 }, [f, g], sol, { hauteur: 20 }).champs.length === 0 && portee(o, sol, 360).length === 36;
+      && bas.champs.length === 1 && bas.champs[0].f === f && !bas.pistes.length && haut.champs.length === 2 && secours(o, [], sol, { hauteur: 300, piste: true, pistes: [{ a: [0, 3400], b: [0, 600], cap: 180 }] }).pistes.map((p) => Math.round(p.L)).join() === '700' && secours({ ...o, vent: [0, 12] }, [], sol, { hauteur: 300, piste: true, pistes: [{ a: [0, 1200], b: [0, 3200], cap: 0, nom: 'arr' }, { a: [800, 900], b: [800, 100], cap: 180, nom: 'face' }] }).pistes[0].nom === 'face'
+      && !secours({ ...o, z: 140 }, [{ ...f, a: [0, 100], b: [0, 500], c: [0, 300], L: 400 }], sol, { hauteur: 140 }).champs.length && haut.champs.every((x) => !x.court) && secours(o, [f], sol, { hauteur: 300, besoin: 740 }).champs[0].court && !secours(o, [{ ...f, pente: -6 }], sol, { hauteur: 300 }).champs.some((x) => x.monte < 0)
+      && secours({ ...o, z: 20 }, [f, g], sol, { hauteur: 20 }).champs.length === 0 && portee(o, sol, 360).length === 36;
   })(), 'panne : plané, vent, relief, pas de demi-tour en dessous de 500 ft');
 
   window.AWW_piste3d = { plan, trajet, lisGrille, solDe, maille, obstacles, champs, secours, portee, cap, ecart, KT, FT, merc, COURT };

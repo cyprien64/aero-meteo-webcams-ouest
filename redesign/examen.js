@@ -57,12 +57,14 @@
   }
   console.assert((() => { const Q = Array.from({ length: 14 }, (_, i) => ({ n: i, theme: 'ABC'[i % 3], t: i > 8 ? 'libre' : 'nombre' })), r = tire(Q); return r.length === 10 && new Set(r.map((q) => q.n)).size === 10 && r.filter((q) => q.t === 'libre').length === 3 && !tire([]).length; })(), 'tire : dix questions différentes, trois ouvertes au plus');
 
-  window.AWW_examen = (z, trip) => {
+  // cas : { Q, titre, txt, bien }, des questions toutes prêtes (redesign/cas.js), sans préparation
+  window.AWW_examen = (z, trip, cas) => {
     let et = 0, L = [], manque = [], i = 0, R = [];
     const titre = (b) => `${esc(b.f.dep)} → ${esc(b.f.arr)}`;
     function depart() {
-      const x = questions(trip[et]); L = tire(x.Q); manque = x.manque; i = 0; R = [];
+      const x = cas ? { Q: cas.Q.map((q) => ({ ...q, L: hasard(q.L) })), manque: [] } : questions(trip[et]); L = tire(x.Q); manque = x.manque; i = 0; R = [];
       if (!L.length) { z.innerHTML = '<p class="p-vide" role="alert">Cette préparation n\'a pas assez de données pour poser des questions.</p>'; return; }
+      if (cas) { z.innerHTML = `<section class="p-carte"><h3>${esc(cas.titre)}</h3><p>${esc(cas.txt)}</p></section><div class="p-actes"><button type="button" class="p-bt p-fort" data-e="go">Commencer</button></div>`; return; }
       z.innerHTML = `<section class="p-carte"><h3>${titre(trip[et])}</h3><p>${L.length} questions sur ce vol. Réponds de mémoire ou avec ton log de nav, comme devant un examinateur.</p>${trip.length > 1 ? `<div class="e-puces" role="group" aria-label="Étape">${trip.map((b, k) => `<button type="button" data-et="${k}" aria-pressed="${k === et}">${titre(b)}</button>`).join('')}</div>` : ''}</section><div class="p-actes"><button type="button" class="p-bt p-fort" data-e="go">Commencer</button></div>`;
     }
     const tete = () => `<p class="e-ou"><span>${esc(L[i].theme)}</span><span>${i + 1} sur ${L.length}</span></p><progress max="${L.length}" value="${i}" aria-label="Avancement"></progress>`;
@@ -76,7 +78,7 @@
     }
     function corrige(ok, rep) {
       const q = L[i]; R[i] = { ok, rep };
-      z.innerHTML = `<section class="p-carte e-q">${tete()}<h3>${esc(q.q)}</h3><div class="e-rep" data-ok="${ok ? 1 : 0}" role="status"><b>${ok ? 'Juste' : rep == null ? 'À revoir' : 'Pas tout à fait'}</b>${rep != null && !ok ? `<span>Ta réponse : ${esc(rep)}${q.t === 'choix' ? '' : ` ${esc(q.u === 'heure UTC' ? 'UTC' : q.u)}`}</span>` : ''}<span>${esc(q.dit)}</span></div><p class="p-mot">Dans ta préparation : onglet ${esc(q.ou)}.</p></section><div class="p-actes"><button type="button" class="p-bt p-fort" data-e="suite">${i + 1 < L.length ? 'Question suivante' : 'Voir le bilan'}</button></div>`;
+      z.innerHTML = `<section class="p-carte e-q">${tete()}<h3>${esc(q.q)}</h3><div class="e-rep" data-ok="${ok ? 1 : 0}" role="status"><b>${ok ? 'Juste' : rep == null ? 'À revoir' : 'Pas tout à fait'}</b>${rep != null && !ok ? `<span>Ta réponse : ${esc(rep)}${q.t === 'choix' ? '' : ` ${esc(q.u === 'heure UTC' ? 'UTC' : q.u)}`}</span>` : ''}<span>${esc(q.dit)}</span></div><p class="p-mot">${q.url ? `<a href="${esc(q.url)}" target="_blank" rel="noopener">Lire le rapport du BEA</a>` : `Dans ta préparation : onglet ${esc(q.ou)}.`}</p></section><div class="p-actes"><button type="button" class="p-bt p-fort" data-e="suite">${i + 1 < L.length ? 'Question suivante' : 'Voir le bilan'}</button></div>`;
       z.querySelector('[data-e="suite"]').focus({ preventScroll: true });
     }
     function voir() {
@@ -87,9 +89,9 @@
     const suite = () => { i++; if (i < L.length) pose(); else fin(); };
     function fin() {
       const n = R.filter((r) => r.ok).length, revoir = L.map((q, k) => ({ q, r: R[k] })).filter((x) => !x.r.ok);
-      z.innerHTML = `<section class="p-carte"><h3>${n} sur ${L.length}</h3><p>${!revoir.length ? 'Tu connais ta préparation.' : 'Relis ces points avant de partir :'}</p>${revoir.length ? `<ul class="e-pts">${revoir.map(({ q }) => `<li><b>${esc(q.theme)}</b> ${esc(q.q)} <span>${esc(q.dit || q.L[0])}</span></li>`).join('')}</ul>` : ''}</section>
+      z.innerHTML = `<section class="p-carte"><h3>${n} sur ${L.length}</h3><p>${!revoir.length ? esc(cas ? cas.bien : 'Tu connais ta préparation.') : 'Relis ces points avant de partir :'}</p>${revoir.length ? `<ul class="e-pts">${revoir.map(({ q }) => `<li><b>${esc(q.theme)}</b> ${esc(q.q)} <span>${esc(q.dit || q.L[0])}</span></li>`).join('')}</ul>` : ''}</section>
         ${manque.length ? `<section class="p-carte"><h3>Pas demandé</h3><p>Il manque ces données dans ta préparation : ${esc(manque.join(', '))}.</p></section>` : ''}
-        <div class="p-actes"><button type="button" class="p-bt p-fort" data-e="encore">D'autres questions</button></div><p class="p-mot">Entraînement : ne remplace pas l'avis de ton instructeur.</p>`;
+        <div class="p-actes"><button type="button" class="p-bt p-fort" data-e="encore">${cas ? 'Recommencer' : 'D\'autres questions'}</button></div><p class="p-mot">Entraînement : ne remplace pas l'avis de ton instructeur.</p>`;
       z.scrollTop = 0;
     }
     z.addEventListener('click', (ev) => {

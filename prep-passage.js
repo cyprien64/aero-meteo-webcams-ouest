@@ -31,16 +31,16 @@
       return [Math.round(p.along * 100) / 100, a, p.S[(p.S.length - 1) / 2], +!!p.pres];
     });
   }
-  // tout le relief de la route : P les crêtes (1000 ft de creux de chaque côté), avec leur marge ; R le point le plus haut de chaque mille, avec 500 ft. [nm, ft, altitude qu'il faut]
-  // près des deux terrains, un point que la montée ou la descente prévue passe déjà plus bas ne compte pas dans R
+  // tout le relief de la route : P les crêtes (1000 ft de creux de chaque côté), avec leur marge ; R le point le plus haut de chaque mille, avec 500 ft. [nm, ft, altitude qu'il faut, marque]
+  // près des deux terrains, un point de R que la montée ou la descente prévue passe déjà plus bas est marqué 1 : montré, sans alerte
   function reliefs(V, faut, plan, fin) {
     const creux = (i, s) => { let m = V[i].ft; for (let j = i + s; V[j] && V[j].ft <= V[i].ft; j += s) m = Math.min(m, V[j].ft); return m; }, B = {};
     for (const q of V) { const k = Math.floor(q.along); if (q.ft >= 1500 && !(B[k] && B[k].ft >= q.ft)) B[k] = q; }
     const pt = (q, sol) => ({ nm: r1(q.along), ft: Math.round(q.ft), min: faut(q, sol) });
     return { P: V.filter((q, i) => q.ft >= 2500 && q.ft - Math.max(creux(i, -1), creux(i, 1)) >= 1000).map((q) => pt(q, false)),
-      R: Object.values(B).map((q) => pt(q, true)).filter((q) => Math.min(q.nm, fin - q.nm) > 5 || plan(q.nm) >= q.min + GPS).sort((x, y) => x.nm - y.nm).map((q) => [q.nm, q.ft, q.min]) };
+      R: Object.values(B).map((q) => pt(q, true)).sort((x, y) => x.nm - y.nm).map((q) => [q.nm, q.ft, q.min, +(Math.min(q.nm, fin - q.nm) <= 5 && plan(q.nm) < q.min + GPS)]) };
   }
-  console.assert((() => { const V = [500, 3000, 6000, 4000, 4500, 7000, 5500, 7200, 900].map((ft, i) => ({ along: i * 4, ft })), f = reliefs(V, (q, sol) => q.ft + (sol ? 500 : 1000), () => 0, 32); return f.P.map((x) => x.nm).join() === '8,20,28' && f.P[0].min === 7000 && f.R.map((x) => x[0]).join() === '8,12,16,20,24' && f.R[0][2] === 6500; })(), 'reliefs : crêtes et point haut de chaque mille');
+  console.assert((() => { const V = [500, 3000, 6000, 4000, 4500, 7000, 5500, 7200, 900].map((ft, i) => ({ along: i * 4, ft })), f = reliefs(V, (q, sol) => q.ft + (sol ? 500 : 1000), () => 0, 32); return f.P.map((x) => x.nm).join() === '8,20,28' && f.P[0].min === 7000 && f.R.filter((x) => !x[3]).map((x) => x[0]).join() === '8,12,16,20,24' && f.R.length === 7 && f.R[1][2] === 6500; })(), 'reliefs : crêtes et point haut de chaque mille');
   // ce que le mode en vol garde : P points hauts, R relief de toute la route, T planchers de demi-tour, Z altitude prévue, V descentes ; null : pas de montagne
   function montVol(b) {
     if (!b.mountain && !b.vallee) return null;
@@ -61,7 +61,7 @@
     const a = (nm) => (c == null ? null : Math.min(plafond, Math.max(c + (o.vs || 0) * Math.max(0, dans(nm)), suit && nm > x ? c + prevue(M.Z, nm) - z : 0)));   // jamais au-dessus de l'altitude prévue
     // le point haut qui vient ; d'abord celui où l'avion serait trop bas, crête ou simple relief, dans les 15 minutes
     const pt = (q) => { const min = Math.max(0, dans(q.nm)), y = a(q.nm); return { ...q, dans: min, y, faut: c == null || c >= q.min ? 0 : min > 0 ? (q.min - c) / min : Infinity, lv: y != null && y < q.min ? 2 : 1 }; };
-    const P = M.P.filter((q) => q.nm > x - .1).map(pt), R = (M.R || []).filter((q) => q[0] > x - .1).map(([nm, ft, min]) => pt({ nm, ft, min })), W = [...P, ...R].filter((q) => q.lv === 2).sort((q, s) => q.nm - s.nm), bas = []; r.reste = Math.max(0, ...R.map((q) => q.ft));
+    const P = M.P.filter((q) => q.nm > x - .1).map(pt), R = (M.R || []).filter((q) => q[0] > x - .1).map(([nm, ft, min, vu]) => ({ ...pt({ nm, ft, min }), vu })), W = [...P, ...R].filter((q) => q.lv === 2 && !q.vu).sort((q, s) => q.nm - s.nm), bas = []; r.reste = Math.max(0, ...R.map((q) => q.ft));
     for (const q of W) { if (bas.length && q.nm - bas[bas.length - 1].nm > 2.5) break; bas.push(q); }
     const trop = bas.length && bas[0].dans <= 15 ? { ...bas.reduce((m, q) => (q.min > m.min ? q : m)), dans: bas[0].dans, faut: Math.max(...bas.map((q) => q.faut)) } : null, p = trop && trop.dans <= 5 ? trop : P[0] && P[0].dans <= 5 ? P[0] : null;
     r.passage = trop || P[0] || null;
@@ -79,7 +79,7 @@
     const devantK = K.filter((s) => s.to >= x - .2), piege = devantK.find((s) => !s.col); r.tour = piege || devantK[0] || null;
     for (const s of new Set([devantK[0], piege].filter(Boolean))) {
       s.dedans = s.from <= x + .15;
-      const lv = s.col ? 1 : 2, m = s.dernier == null ? null : dans(s.dernier), reste = s.faut > 16000 ? 'aucune altitude utile ne le permet' : `il passe à partir de ${nb(s.faut)} ft`, base = { k: 'tour', nm: s.from, lv, mot: 'Demi-tour', d: `Demi-tour impossible de ${r1(Math.max(0, s.from - x))} à ${r1(s.to - x)} NM devant · ${reste}` };
+      const lv = s.col ? 1 : 2, m = s.dernier == null ? null : dans(s.dernier), reste = s.faut > 16000 ? 'aucune altitude utile ne le permet' : `il passe à partir de ${nb(s.faut)} ft`, base = { k: s.col ? 'col' : 'tour', nm: s.from, lv, mot: 'Demi-tour', d: `Demi-tour impossible de ${r1(Math.max(0, s.from - x))} à ${r1(s.to - x)} NM devant · ${reste}` };
       if (s.dedans) { if (!s.col) al.push({ ...base, t: 'Demi-tour impossible ici', f: `Encore ${r1(Math.max(0, s.to - x))} NM`, dit: 'Demi-tour impossible ici.' }); }
       else if (m != null && m > 0 && m <= 2) al.push({ ...base, t: `Dernier demi-tour dans ${duree(m)}`, f: 'Décide maintenant', dit: `Dernier demi-tour dans ${duree(m).replace(/min$/, 'minutes')}. Décide maintenant.` });
       else if ((m != null && m <= 0) || (m == null && dans(s.from) <= 3)) al.push({ ...base, t: m == null ? 'Vallée sans demi-tour devant' : 'Dernier demi-tour : maintenant', f: `Dans ${r1(s.from - x)} NM, il ne passe plus`, dit: 'Dernier demi-tour, maintenant.' });

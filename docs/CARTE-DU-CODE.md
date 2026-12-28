@@ -40,6 +40,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `redesign/vallee.js` | `prep-vallee.js` (`vallee`, `rejuge`, `chercheBis`) | Vallée et demi-tour : place de chaque côté, dernier demi-tour, montée, route de mauvais temps. |
 | `data/cols.json` | `scripts/cols.py` | Cols hors Pyrénées [nom, m, lat, lon], ajoutés à `COLS` par `lisCols` (`prepavol.js`) à la première route de montagne concernée. |
 | `data/lta.json` | `scripts/lta.py` | Parties de la LTA en classe E au-dessus des massifs (AIP ENR 1.4 et 2.1.2), lues par `lta` (`prep-montagne.js`) dès 11 500 ft. À refaire si l'AIP change. |
+| `redesign/cas.js` | `redesign/examen.js` | « Que fais-tu ici ? » : questions tirées de rapports du BEA, affichées par l'écran de l'examinateur. |
 | `redesign/pret.js` | `prep-montagne.js`, `prep-vallee.js` | Prêt pour la montagne : note de difficulté (`note`), équipement (`sac`), fiche après un posé d'urgence. S'ouvre aussi depuis « Moi », sans vol. |
 | `redesign/reel.js` | `prep-reel.js`, `redesign/decor3d.js` (soleil) | Conditions réelles : vent mesuré, webcams par étage, soleil et ombre, câbles, NOTAM. |
 | `redesign/cables.js` | IGN BD TOPO | Couche de la carte « Câbles et lignes électriques ». |

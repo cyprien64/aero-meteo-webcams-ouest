@@ -19,6 +19,7 @@
     reel: { t: 'Conditions réelles', css: 1, avant: ['prep', 'decor3d'], va: (z, trip) => window.AWW_reel(z, trip) },
     pret: { t: 'Prêt pour la montagne', css: 1, avant: ['prep'], va: (z, trip) => window.AWW_pret(z, trip) },
     blanc: { t: 'Vol à blanc', css: 1, va: (z, trip, ferme) => window.AWW_blanc(z, trip, ferme) },
+    cas: { t: 'Que fais-tu ici ?', avant: ['prep', 'examen'], style: ['examen'], va: (z) => window.AWW_cas(z) },
     examen: { t: 'L\'examinateur', css: 1, va: (z, trip) => window.AWW_examen(z, trip) },
     ecoute: { t: 'Écouter le briefing', css: 1, avant: ['prep', 'briefing'], va: (z, trip) => { const b = el('div'), C = window.AWW_briefing(trip); z.append(b); return window.AWW_ecoute(b, C[0].P, C); } },
     rex: { t: 'Retours d\'expérience', css: 1, avant: ['boite', 'groupe'], style: ['suivi', 'groupe'], va: (z, x) => { window.AWW_rex(z, x); } },

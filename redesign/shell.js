@@ -145,7 +145,7 @@
     const planifie = () => { clearTimeout(minuteur); minuteur = setTimeout(plan, 60); };
     function plan() {
       const z = map.getZoom(), o = mapEl.getBoundingClientRect(), favs = A.favs(), M = [], murs = [], noms = [];
-      const vus = (g, f) => { if (g && map.hasLayer(g)) g.eachLayer((l) => { if (!l._icon || !l._map) return; const p = map.latLngToContainerPoint(l.getLatLng()); if (p.x > 0 && p.y > 0 && p.x < o.width && p.y < o.height) f(l, p); }); };
+      const vus = (g, f) => { if (g && map.hasLayer(g)) g.eachLayer((l) => { if (!l._icon || !l._map) return; const p = map.latLngToContainerPoint(l.getLatLng()); if (p.x > -14 && p.y > -14 && p.x < o.width + 14 && p.y < o.height + 14) f(l, p); }); };
       const ui = ['#panel', '#detail', '#aww-nav', '#aww-etat', '.aww-ctl', '.leaflet-control-zoom', '.aww-credit-btn', '.leaflet-control-attribution'].map($).filter((e) => e && e.offsetWidth).map((e) => { const r = e.getBoundingClientRect(); return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height }; })
         .concat([[-1e4, -1e4, 1e4, 3e4], [o.width, -1e4, 1e4, 3e4], [-1e4, -1e4, 3e4, 1e4], [-1e4, o.height, 3e4, 1e4]].map(([x, y, w, h]) => ({ x, y, w, h })));   // et les bords de l'écran
       const T0 = hOff > 0 ? mes : A.layers.metar;   // au futur, mêmes règles d'étiquettes pour les terrains prévus
@@ -161,7 +161,7 @@
       const nus = M.filter((i) => !avec.has(i.l)), bout = nus.filter((i) => i.t.dataset.d).map((i) => ({ x: i.x + 17 * Math.sin(i.t.dataset.d * Math.PI / 180) - 4, y: i.y - 17 * Math.cos(i.t.dataset.d * Math.PI / 180) - 4, w: 8, h: 8 }));   // bout des traits de vent
       const C = z < 8 ? [] : placer(nus.map((i) => ({ ...i, w: 36, h: 14 })), pris.concat(T.map((i) => i.r), bout), 99), code = new Set(C.map((i) => i.l));
       const pose = (e, i) => { e.style.left = `${Math.round(i.r.x - i.x + 22)}px`; e.style.top = `${Math.round(i.r.y - i.y + 22)}px`; };
-      vus(T0, (l) => { l._icon.classList.toggle('aww-avec', avec.has(l)); l._icon.classList.toggle('aww-nom', code.has(l)); });
+      if (T0 && map.hasLayer(T0)) T0.eachLayer((l) => { if (!l._icon) return; l._icon.classList.toggle('aww-avec', avec.has(l)); l._icon.classList.toggle('aww-nom', code.has(l)); });   // tous, même sortis de l'écran : leur ancienne étiquette dépassait dans l'image
       T.forEach((i) => { pose(i.t, i); i.l.setZIndexOffset(2000); }); C.forEach((i) => pose(i.l._icon.querySelector('.aww-code'), i));
       const plein = T.map((i) => i.r);   // balise, webcam ou observation sous une étiquette : effacée tant qu'elles se touchent
       ['wind', 'cam', 'camAero', 'obs'].forEach((k) => vus(A.layers[k], (l, p) => { l._icon.style.visibility = plein.some((r) => touche(r, { x: p.x - 9, y: p.y - 9, w: 18, h: 18 })) ? 'hidden' : ''; }));

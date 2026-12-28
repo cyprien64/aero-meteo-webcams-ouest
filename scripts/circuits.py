@@ -568,7 +568,7 @@ def main():
     with ThreadPoolExecutor(4) as ex:
         R = list(ex.map(un, L))
     data = {i: {'cartes': o, **({'pistes': P2[i]} if i in P2 and P[i] is P2[i] else {})} for i, o, _ in R if any(x['circ'] or 'dep' in x or 'Z' in x for x in o)}
-    if len(data) < .6 * len(L) and not seuls:   # changement de dessin du SIA : l'ancienne lecture reste, avec sa date
+    if len(data) < max(100, .6 * len(L)) and not seuls:   # changement de dessin du SIA : l'ancienne lecture reste, avec sa date
         sys.exit(f'trop peu de cartes lues ({len(data)} sur {len(L)}) : rien écrit')
     json.dump({'source': 'SIA, cartes VAC « Atterrissage à vue », lues automatiquement', 'cycle': cycle, 'v': LECTEUR, 'data': data}, open(sortie, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
     lues, plein = sum(bool(o) for _, o, _ in R), sum(any(c.get('plein') for x in o for c in x['circ'].values()) for _, o, _ in R)

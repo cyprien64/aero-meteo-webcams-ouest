@@ -665,7 +665,7 @@
         if (b.changes.list.length) b.changes.list.forEach((x) => para('- ' + x.t, { size: 8, color: x.k === 'add' ? [170, 40, 0] : [40, 90, 40] }));
         else para('Aucun changement détecté (NOTAM, AZBA, météo, alertes).', { size: 8 });
       }
-      const mont = b.mountain || (b.vallee && (b.vallee.err || b.vallee.ko.length || b.vallee.vallee >= 1));
+      const mont = b.mountain || (b.vallee && (b.vallee.err || b.vallee.ko.length || b.vallee.vallee >= 1 || b.vallee.autour));
       if (mont) para('Relief : voir la page BRIEFING MONTAGNE.', { size: 8.5, bold: true });
       progress('PDF : croquis…');
       ensure(116); drawSketch(doc, b, M, y + 1, W - 2 * M, 110, latin); y += 115;
@@ -691,14 +691,15 @@
           if (M1.some((x) => !x.verifie)) para('Pour redescendre : relief entre le point haut et le terrain non vérifié.', { size: 7.5 });
         }
         h2('Demi-tour en vallée');
-        if (!v) para('Aucun versant plus haut que la route des deux côtés, à l\'altitude prévue.', { size: 8.5 });
+        if (!v) para('Aucun versant plus haut que la route des deux côtés, à l\'altitude prévue. NON JUGÉ à moins de 3 NM des terrains.', { size: 8.5 });
         else if (v.err) para('Relief de chaque côté non lu : place pour un demi-tour NON VÉRIFIÉE.', { size: 8.5, bold: true, color: [200, 0, 0] });
         else {
-          para(v.ko.length ? `Calcul à ${v.reglage.incl}° d'inclinaison${v.reglage.vit ? `, ${v.reglage.vit} kt` : ', à la vitesse de croisière'}.` : `${Math.round(v.vallee)} NM entre deux versants : le demi-tour passe à ${v.reglage.incl}° d'inclinaison. À surveiller.`, { size: 8.5 });
+          para(v.ko.length ? `Calcul à ${v.reglage.incl}° d'inclinaison${v.reglage.vit ? `, ${v.reglage.vit} kt` : ', à la vitesse de croisière'}.` : v.vallee >= 1 ? `${Math.round(v.vallee)} NM entre deux versants : le demi-tour passe à ${v.reglage.incl}° d'inclinaison. À surveiller.` : 'En route, aucun versant plus haut que toi des deux côtés.', { size: 8.5 });
+          para(`NON JUGÉ à moins de 3 NM des terrains${v.autour ? ', où tu voles entre deux versants : vois la carte VAC' : ''}.`, { size: 8.5, bold: !!v.autour });
           if (v.ko.length) table(['De - à (NM)', 'Constat', 'Place libre', 'Place utile', 'Dernier demi-tour'], v.ko.map((k) => [`${k.from.toFixed(1)} - ${(k.to + .25).toFixed(1)}`, k.col ? 'passage étroit, décider avant' : k.bloque ? (k.sousPied < 0 ? 'relief plus haut que l\'altitude prévue' : 'relief à moins de 500 ft sous toi') : 'demi-tour impossible', `${Math.round(k.L)} m`, `${k.besoin} m`, { content: k.dernier != null ? `${k.dernier.toFixed(1)} NM` : 'aucun avant', styles: { fontStyle: 'bold' } }]), { size: 8 });
         }
         h2('Route de mauvais temps');
-        para(b.bis ? `${b.bis.noms.join(' -> ')} : ${b.bis.nm} NM, ${hhmm(b.bis.min)}${b.bis.relief != null ? `, relief le plus haut ${b.bis.relief} ft` : ''}. Choisie sur le relief seul : espaces, NOTAM et météo non vérifiés.` : 'Aucune gardée. Demi-tour vers le départ ou le dernier terrain passé.', { size: 8.5 });
+        para(b.bis ? `${b.bis.noms.join(' -> ')} : ${b.bis.nm} NM, ${hhmm(b.bis.min)}${b.bis.relief != null ? `, relief le plus haut ${b.bis.relief} ft` : ''}. Choisie sur le relief seul : espaces, NOTAM, météo et demi-tour non vérifiés.` : 'Aucune gardée. Demi-tour vers le départ ou le dernier terrain passé.', { size: 8.5 });
         h2('Radio et urgence');
         para(`Fréquence montagne ${PV.FREQ_MONTAGNE}. Détresse 121.500, transpondeur 7700.`, { size: 8.5 });
         h2('À garder en tête'); MOUNTAIN_RULES.forEach((r) => para('- ' + r, { size: 8, gap: .6 }));

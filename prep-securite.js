@@ -215,7 +215,7 @@
       let best = null;
       for (const a of apts) {
         const d = distNm(x.p, [+a.la, +a.lo]); if (d > 40) continue;
-        const r = planeVers(ft, +a.elev || 0, d, fin), m = b.mur && b.mur.get(PV.cleMur(x, a)), n = Math.max(r.n, m || 0), ok = r.ok && !m;   // mur : relief sur la ligne (prep-montagne.js)
+        const r = planeVers(ft, +a.elev || 0, d, fin), m = b.mur ? b.mur.get(PV.cleMur(x, a)) : 0, n = Math.max(r.n, m || 0), ok = r.ok && m != null && ft >= m;   // mur : relief sur la ligne (prep-montagne.js) ; non lu : pas à portée
         if (!best || (ok && !best.ok) || (ok === best.ok && n < best.n)) best = { a, d, ok, n };
       }
       if (best && best.ok) { cur = null; continue; }

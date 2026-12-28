@@ -10,7 +10,7 @@
   const LARGE = 1, PRES = .5, MARGE = 500;   // NM de chaque côté : listé, puis jugé (plus loin, le câble est sur un versant) ; ft gardés au-dessus du câble
   async function lisCables(la0, lo0, la1, lo1) {
     const r = await fetch(`https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:transport_par_cable&OUTPUTFORMAT=application/json&SRSNAME=EPSG:4326&COUNT=1000&PROPERTYNAME=cleabs,nature,toponyme,geometrie&BBOX=${[la0, lo0, la1, lo1].map((x) => x.toFixed(4)).join(',')},urn:ogc:def:crs:EPSG::4326`, { signal: AbortSignal.timeout(12000) });
-    if (!r.ok) throw new Error(`IGN ${r.status}`); const F = (await r.json()).features; if (!Array.isArray(F)) throw new Error('réponse IGN illisible');
+    if (!r.ok) throw new Error(`IGN ${r.status}`); const J = await r.json(), F = J.features; if (!Array.isArray(F)) throw new Error('réponse IGN illisible'); if (F.length >= 1000 || J.numberMatched > F.length) throw new Error('liste IGN coupée');
     return F.filter((f) => !/tapis/i.test(f.properties.nature || '')).map((f) => ({ id: f.properties.cleabs, nature: f.properties.nature || 'Câble', nom: f.properties.toponyme || '', L: f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates }));
   }
   // place un câble par rapport à la route : { along, d (NM), ft : son point le plus haut à portée de la route, null si l'IGN ne le donne pas } ; null s'il est trop loin
@@ -20,20 +20,23 @@
     return m && m.d <= LARGE ? { along: m.along, d: m.d, ft: z ? Math.round(z.a * 3.281) : null } : null;
   }
   console.assert((() => { const P = [[42.8, 0], [42.8, .5]], a = presRoute({ L: [[[.2, 42.75, 1000], [.2, 42.85, 2000]]] }, P), b = presRoute({ L: [[[.2, 42.9, -1000], [.2, 42.95, -1000]]] }, P), c = presRoute({ L: [[[.2, 42.801, -1000]]] }, P); return a && a.d < .06 && a.ft > 5100 && a.ft < 5250 && b === null && c.ft === null; })(), 'câbles près de la route');
+  // l'IGN ne connaît que la France : distance (NM) du premier relief de la route qui en sort, ou dont le voisinage en sort ; null si toute la route est couverte
+  const horsFrance = (V, ou, dedans = PV.inFrance) => { const x = V.find((v) => { if (v.ft < 1500) return false; const p = ou(v.along); return ![p, ...[0, 90, 180, 270].map((c) => destPt(p, c, LARGE))].every(dedans); }); return x ? x.along : null; };
+  console.assert(horsFrance([{ along: 0, ft: 1600 }, { along: 5, ft: 900 }, { along: 10, ft: 5000 }], (d) => [43 - d / 60, 0], (p) => p[0] > 42.9) === 10 && horsFrance([{ along: 0, ft: 1600 }], () => [43, 0], () => true) === null, 'câbles hors de France');
   async function cables(b) {
-    b.cables = null; const V = b.vprofile && b.vprofile.profile; if (!V || !(b.mountain || b.vallee)) return;
+    b.cables = null; const V = b.vprofile && b.vprofile.profile; if (!V || !(b.mountain || b.vallee)) return; const hors = horsFrance(V, (d) => PV.routePosAt(b, d).p);
     try {
       const Z = []; for (let x = 0; x < b.totDist; x += 12) { const y = Math.min(b.totDist, x + 12); if (!V.some((p) => p.ft >= 1500 && p.along >= x - 3 && p.along <= y + 3)) continue; const P = [x, (x + y) / 2, y].map((d) => PV.routePosAt(b, d).p); for (const lg of b.legs) for (const q of [lg.a, lg.b]) { const r = routeDist(q, b.pts); if (r.along > x && r.along < y) P.push(q); } const la = P.map((p) => p[0]), lo = P.map((p) => p[1]); Z.push([Math.min(...la) - .02, Math.min(...lo) - .03, Math.max(...la) + .02, Math.max(...lo) + .03]); }
       const vus = new Map(); (await Promise.all(Z.map((z) => lisCables(...z)))).flat().forEach((c) => vus.set(c.id, c));
-      b.cables = { L: [...vus.values()].map((c) => { const r = presRoute(c, b.pts); return r && { ...r, nature: c.nature, nom: c.nom, marge: r.ft == null ? null : Math.round(PV.altiPrevue(b, r.along) - r.ft) }; }).filter(Boolean).sort((x, y) => x.along - y.along) };
-    } catch (e) { console.warn('câbles', e.message); b.cables = { err: true, L: [] }; }
+      b.cables = { hors, L: [...vus.values()].map((c) => { const r = presRoute(c, b.pts); return r && { ...r, nature: c.nature, nom: c.nom, marge: r.ft == null ? null : Math.round(PV.altiPrevue(b, r.along) - r.ft) }; }).filter(Boolean).sort((x, y) => x.along - y.along) };
+    } catch (e) { console.warn('câbles', e.message); b.cables = { err: true, hors, L: [] }; }
   }
   const genants = (b) => ((b.cables && b.cables.L) || []).filter((c) => c.d <= PRES && (c.marge == null || c.marge < MARGE));
 
   // ---------- NOTAM propres à la montagne
-  const MONT = [['slackline ou highline', /SLACK ?LINE|HIGH ?LINE/], ['câble ou tyrolienne', /\b(CABLEWAY|ROPEWAY|CABLE ?CAR|ZIP ?LINE|TYROLIENNE|TELEPHERIQUE|TELESIEGE|REMONTEE|BLONDIN|LOGGING CABLE)|\b(CABLE|CABLES)\b(?=.*\b(VALLEY|VALLEE|OBST|HGT|HAUTEUR|AGL|ASFC|TENDU))/], ['tirs ou avalanche', /\b(TIRS?|FIRING|AVALANCHE|PIDA|MINAGE|BLASTING)\b/], ['héliportage', /HELIPORTAGE|HELITREUIL|SLING|HELICOPTER WORK|TRAVAIL AERIEN|AERIAL WORK/], ['parapente ou vol libre', /PARAGLID|PARAPENTE|HANG ?GLID|VOL LIBRE|DELTAPLANE/], ['rassemblement', /RASSEMBLEMENT|GATHERING|FLY ?IN\b|AIR ?DISPLAY|MANIFESTATION AERIENNE|COMPETITION|CHAMPIONNAT/]];
+  const MONT = [['slackline ou highline', /SLACK[ -]?LINE|HIGH[ -]?LINE/], ['câble ou tyrolienne', /\b(CABLE|ROPE ?WAY|CHAIR ?LIFT|SKI ?LIFT|ZIP[ -]?LINE|TYROLIENNE|TELE ?(PHERIQUE|SIEGE|CABINE|SKI|PORTE)|REMONTEES? MECA|BLONDIN)/], ['tirs ou avalanche', /\b(TIRS?|FIRING|AVALANCHE|PIDA|MINAGE|BLASTING)\b/], ['héliportage', /HELI ?PORTAGE|HELI ?TREUIL|\bSLING|HELICOPTER WORK|TRAVAIL AERIEN|TRAVAUX AERIENS|AERIAL WORK|LEVAGE.*HELICO|HELICO.*(LEVAGE|LIFT|TRAVAUX)/], ['parapente ou vol libre', /PARA[ -]?GLID|PARA[ -]?PENTE|HANG[ -]?GLID|VOLS? LIBRES?|DELTA ?PLANE/], ['rassemblement', /RASSEMBLEMENT|GATHERING|FLY ?IN\b|AIR ?DISPLAY|MANIFESTATION AERIENNE|COMPETITION|CHAMPIONNAT/]];
   const sorte = (t) => { const s = String(t || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' '); if (/ARREST|BRINS? D'ARRET/.test(s)) return null; const m = MONT.find(([, re]) => re.test(s)); return m ? m[0] : null; };
-  console.assert(sorte('HIGHLINE INSTALLEE') === 'slackline ou highline' && sorte('CABLE TENDU HAUTEUR 120M') === 'câble ou tyrolienne' && !sorte('ARRESTING CABLE U/S HGT') && !sorte('RWY 13/31 CLSD') && sorte('Déclenchement d\'avalanche') === 'tirs ou avalanche' && !sorte('TIRE CHANGE') && sorte('RASSEMBLEMENT D\'AERONEFS') === 'rassemblement', 'NOTAM montagne');
+  console.assert(sorte('HIGHLINE INSTALLEE') === 'slackline ou highline' && ['CABLE TENDU HAUTEUR 120M', 'CABLE FORESTIER', 'HAUTEUR 150M CABLE', 'TELECABINE', 'CABLES'].every((t) => sorte(t) === 'câble ou tyrolienne') && ['SLACK-LINE', 'HIGH-LINE'].every((t) => sorte(t) === 'slackline ou highline') && sorte('PARA-GLIDING') === 'parapente ou vol libre' && sorte('LEVAGE PAR HELICOPTERE') === 'héliportage' && !sorte('ARRESTING CABLE U/S HGT') && !sorte('RWY 13/31 CLSD') && sorte('Déclenchement d\'avalanche') === 'tirs ou avalanche' && !sorte('TIRE CHANGE') && sorte('RASSEMBLEMENT D\'AERONEFS') === 'rassemblement', 'NOTAM montagne');
   function notamMontagne(b) {
     if (!b.mountain && !b.vallee) return [];
     const vus = new Set(); return [...(b.enroute || []).concat(b.obst || []).map((x) => ({ n: x.n, ou: `à ${Math.round(x.along)} NM du départ`, along: x.along })), ...(b.adNotams || []).flatMap((x) => x.list.map((n) => ({ n, ou: x.id })))]
@@ -43,6 +46,7 @@
   function reelAlerts(b) {
     const al = [], G = genants(b), N = notamMontagne(b);
     if (b.cables && b.cables.err) al.push('Câbles : liste de l\'IGN non lue. Regarde la carte OACI.');
+    if (b.cables && b.cables.hors != null) al.push(`Câbles : inconnus hors de France, dès ${Math.round(b.cables.hors)} NM du départ. Lis la carte aéronautique du pays traversé.`);
     if (G.length) { const c = G.reduce((m, x) => ((x.marge ?? -1e9) < (m.marge ?? -1e9) ? x : m)); al.push(`Câbles : ${G.length} remontée${G.length > 1 ? 's' : ''} mécanique${G.length > 1 ? 's' : ''} à moins de ${String(PRES).replace('.', ',')} NM de ta route, trop près de ton altitude prévue. ${c.nom || c.nature}, à ${Math.round(c.along)} NM du départ : ${c.ft == null ? 'hauteur inconnue' : c.marge < 0 ? `son haut dépasse ton altitude de ${nb(-c.marge)} ft` : `${nb(c.marge)} ft au-dessus seulement`}.`); }
     if (N.length) al.push(`NOTAM de montagne : ${N.slice(0, 4).map((x) => `${x.n.ref} (${x.k}, ${x.ou})`).join(' ; ')}${N.length > 4 ? `, et ${N.length - 4} autres` : ''}. Lis-les avant de partir.`);
     return al;
@@ -75,9 +79,9 @@
   }
   function lisBalises(J, p, t = Date.now()) {
     return (Array.isArray(J) ? J : []).filter((s) => s.last && s.loc && s.status !== 'red' && Number.isFinite(s.last['w-avg']) && Number.isFinite(s.last['w-dir'])).map((s) => ({ id: s._id, nom: String(s.short || s.name || s._id).trim(), ft: Math.round(s.alt * 3.281), crete: !!s.peak, p: [s.loc.coordinates[1], s.loc.coordinates[0]], d: distNm(p, [s.loc.coordinates[1], s.loc.coordinates[0]]), dir: s.last['w-dir'], moy: s.last['w-avg'] / 1.852, max: Number.isFinite(s.last['w-max']) ? s.last['w-max'] / 1.852 : null, min: (t / 1000 - s.last._id) / 60, de: s['pv-name'] || '' }))
-      .filter((s) => s.min >= -5 && s.min <= 60).sort((x, y) => x.d - y.d).filter((s, i, T) => !T.slice(0, i).some((q) => distNm(q.p, s.p) < .3 && Math.abs(q.ft - s.ft) < 300 && q.moy >= s.moy - 2));   // même endroit publié par deux réseaux
+      .filter((s) => s.min >= -5 && s.min <= 60).sort((x, y) => x.d - y.d).filter((s, i, T) => !T.slice(0, i).some((q) => distNm(q.p, s.p) < .3 && Math.abs(q.ft - s.ft) < 300 && q.moy >= s.moy - 2 && (q.max ?? q.moy) >= (s.max ?? s.moy) - 2));   // même endroit publié par deux réseaux ; une rafale plus forte n'est jamais perdue
   }
-  console.assert((() => { const s = (o, l) => ({ _id: 'a', alt: 2000, peak: true, short: ' Col ', loc: { coordinates: [.6, 42.8] }, status: 'green', ...o, last: { _id: 1000, 'w-dir': 270, 'w-avg': 37.04, 'w-max': 55.56, ...l } }), f = (x) => lisBalises([x], [42.8, .6], 1600e3), a = f(s())[0]; return a.moy === 20 && Math.round(a.max) === 30 && a.nom === 'Col' && a.min === 10 && !f(s({ status: 'red' })).length && !f(s({}, { _id: -9000 })).length && !f(s({}, { 'w-avg': null })).length; })(), 'balises de vent');
+  console.assert((() => { const s = (o, l) => ({ _id: 'a', alt: 2000, peak: true, short: ' Col ', loc: { coordinates: [.6, 42.8] }, status: 'green', ...o, last: { _id: 1000, 'w-dir': 270, 'w-avg': 37.04, 'w-max': 55.56, ...l } }), f = (x) => lisBalises([x], [42.8, .6], 1600e3), a = f(s())[0]; return a.moy === 20 && Math.round(a.max) === 30 && a.nom === 'Col' && a.min === 10 && !f(s({ status: 'red' })).length && !f(s({}, { _id: -9000 })).length && !f(s({}, { 'w-avg': null })).length && lisBalises([s({}, { 'w-max': 22 }), s({ _id: 'b' }, { 'w-max': 60 })], [42.8, .6], 1600e3).some((x) => x.max > 32); })(), 'balises de vent');
 
   Object.assign(PV, { balises, cables, cablesGenants: genants, creneau, lisCables, notamMontagne, ombre, reelAlerts });
 })();

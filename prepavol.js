@@ -1260,7 +1260,7 @@
         const sp = []; b.legs.forEach((lg) => { const n = Math.max(1, Math.ceil(lg.dist / 5)); for (let i = 0; i <= n; i++) sp.push(destPt(lg.a, lg.tc, lg.dist * i / n)); });
         b.vigil = A.vigOnRoute(sp, b.depT.getTime(), b.eta.getTime());
       } catch (e) { console.warn('vigilance', e); }
-      b.mountain = mountainOf(b); await PV.complete(b);
+      await lisCols(b); b.mountain = mountainOf(b); await PV.complete(b);
       await PV.vallee(b); await PV.cables(b); await PV.descentes(b);   // après le calcul du vent et du relief
       b.altCmp = await PV.altitudeCompare(b, b.mids, b.depElev).catch((e) => { console.warn('altitudes', e); return null; });
       b.optAlt = await PV.optimalAltitudes(b).catch((e) => { console.warn('altitude optimale', e); return null; });
@@ -2072,6 +2072,12 @@
     ['Col de la Quillane', 1714, 42.5488, 2.1137], ['Col de Jau', 1506, 42.6879, 2.2507], ['Col de Mantet', 1760, 42.4813, 2.314],
     ['Col de Panissars (Le Perthus)', 325, 42.4545, 2.8576], ['Col de Banyuls', 357, 42.4501, 3.0541],
   ];
+  // cols des autres massifs (data/cols.json, fait par scripts/cols.py) : lus à la première route de montagne hors des Pyrénées
+  let colsLus = false;
+  async function lisCols(b) {
+    if (colsLus || !b.vprofile || b.vprofile.maxTer < 3000 || b.pts.every(([la, lo]) => la < 43.4 && lo < 3.3)) return;
+    try { const q = await fetch('data/cols.json'); if (!q.ok) throw new Error(q.status); COLS.push(...await q.json()); colsLus = true; } catch (e) { console.warn('cols', e.message); b.colsErr = true; }
+  }
   // marge à garder au-dessus d'une crête : 1000 ft, 2000 ft dès 20 kt de vent (FAA-P-8740-60 ; OFAC suisse : 1000 ft, 2000 ft par vent fort)
   const margeCrete = (kt) => (kt != null && kt < 20 ? 1000 : 2000);   // vent inconnu : la plus grande
   function mountainOf(b) {
@@ -2093,7 +2099,7 @@
       }
       const cand = A.APTS.filter((a) => a.elev !== '' && a.elev != null && +a.elev <= hi.ft - 1500 && !PV.ALTIPORTS[a.icao])   // tri par le relief : PV.replis
         .map((a) => ({ a, d: distNm(hi.p, [a.la, a.lo]), brg: bearing(hi.p, [a.la, a.lo]) })).filter((x) => x.d <= 30).sort((x, y) => x.d - y.d).slice(0, 10), valley = cand.slice(0, 3);
-      const cols = COLS.map(([n, m, la, lo]) => ({ n, ft: Math.round(m * 3.281), d: routeDist([la, lo], [lg.a, lg.b]).d })).filter((x) => x.d <= 8).sort((x, y) => x.d - y.d);
+      const cols = COLS.map(([n, m, la, lo]) => ({ n, ft: Math.round(m * 3.281), d: routeDist([la, lo], [lg.a, lg.b]).d })).filter((x) => x.d <= 8).sort((x, y) => x.d - y.d).slice(0, 8);
       const mini = hi.ft + margeCrete(wind ? wind.spd : null), perte = PV.perteDe(b, mini), minAlt = Math.ceil((mini + perte) / 100) * 100;   // perte : air froid, pression basse
       return { lg, hi, along0, wind, iso0, valley, cand, cols, perte, minAlt };
     }).filter(Boolean);
@@ -2115,10 +2121,10 @@
     if (!m.wind || m.wind.spd < 15 || m.hi.ft < 4000) return null;
     const pyr = m.hi.p[0] < 43.4 && m.hi.p[1] < 3.3, perp = pyr ? Math.abs(m.wind.spd * Math.sin(rad(m.wind.dir - 110))) : m.wind.spd;
     if (perp < 20) return null;
-    const lee = pyr ? (Math.cos(rad(m.wind.dir - 200)) > 0 ? 'côté français (nord, effet de foehn)' : 'côté espagnol (sud)') : 'sous le vent des crêtes';
+    const lee = pyr ? (Math.cos(rad(m.wind.dir - 200)) > 0 ? 'côté français (nord, effet de foehn)' : 'côté espagnol (sud)') : `sous le vent des crêtes, côté ${['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'][Math.round(m.wind.dir / 45 + 4) % 8]}`;
     return `${perp >= 30 ? 'onde de relief forte probable' : 'onde de relief possible'} — vent ${r3(m.wind.dir)}°/${Math.round(m.wind.spd)} kt, ${Math.round(perp)} kt perpendiculaire à la chaîne : rotors et descendances (jusqu'à 1000-2000 ft/min) ${lee}, turbulence sévère près du relief.${perp >= 30 ? ' Vol déconseillé à proximité des crêtes.' : ' Passer bien plus haut que les crêtes (≥ 3000 ft) ou éviter.'}`;
   }
-  console.assert(/forte/.test(waveRisk({ wind: { dir: 200, spd: 35 }, hi: { ft: 8000, p: [42.8, 0] } }) || '') && /nord/.test(waveRisk({ wind: { dir: 200, spd: 35 }, hi: { ft: 8000, p: [42.8, 0] } })) && !waveRisk({ wind: { dir: 110, spd: 35 }, hi: { ft: 8000, p: [42.8, 0] } }) && /sous le vent des crêtes/.test(waveRisk({ wind: { dir: 200, spd: 35 }, hi: { ft: 8000, p: [42.3, 9] } })), 'waveRisk : Pyrénées, et Corse sans axe connu');
+  console.assert(/forte/.test(waveRisk({ wind: { dir: 200, spd: 35 }, hi: { ft: 8000, p: [42.8, 0] } }) || '') && /nord/.test(waveRisk({ wind: { dir: 200, spd: 35 }, hi: { ft: 8000, p: [42.8, 0] } })) && !waveRisk({ wind: { dir: 110, spd: 35 }, hi: { ft: 8000, p: [42.8, 0] } }) && /sous le vent des crêtes, côté nord/.test(waveRisk({ wind: { dir: 200, spd: 35 }, hi: { ft: 8000, p: [42.3, 9] } })), 'waveRisk : Pyrénées, et Corse sans axe connu');
   // au point haut d'une branche, heure par heure le jour du vol (5 h à 21 h UTC) : vent, nuages, température ; null : non prévu, jamais supposé bon
   function creteHeures(b, m, passe = +b.depT) {   // passe : heure prévue du passage ; après 21 h UTC, la journée s'allonge jusqu'à elle
     const j = Date.UTC(b.depT.getUTCFullYear(), b.depT.getUTCMonth(), b.depT.getUTCDate()), g = b.gramet && !b.gramet.err && b.gramet.lis ? b.gramet : null, vise = m.hi.ft + 1000, haut = Math.max(m.hi.ft + 2500, b.f.ft + 500), hp = Math.round((passe - j) / 36e5), avant = omFallback, out = [];
@@ -2149,7 +2155,7 @@
   function mountainHtml(b) {
     const m = b.mountain; if (!m) return '';
     return `<h4>Vol en montagne</h4>
-      ${m.warn.map((w) => `<div class="warn">${esc(w)}</div>`).join('')}
+      ${m.warn.map((w) => `<div class="warn">${esc(w)}</div>`).join('')}${b.colsErr ? '<p class="meta">Liste des cols non lue : regarde la carte OACI.</p>' : ''}
       <table class="legs"><tr><th>Branche</th><th>Relief max</th><th>Franchir à</th><th>Vent crêtes</th><th>0 °C</th></tr>
       ${m.legs.map((x) => `<tr><td>${esc(x.lg.from)}→${esc(x.lg.to)}</td><td>${x.hi.ft} ft (${Math.round(x.hi.along - x.along0)} NM)</td><td><b>${x.minAlt} ft</b></td><td>${x.wind ? `${r3(x.wind.dir)}/${Math.round(x.wind.spd)} kt` : '–'}</td><td>${x.iso0 != null ? Math.round(x.iso0 / 100) * 100 + ' ft' : '–'}</td></tr>`).join('')}</table>
       ${m.legs.map((x) => `${x.cols.length ? `<p class="meta"><b>Cols près de ${esc(x.lg.from)}→${esc(x.lg.to)}</b> : ${x.cols.map((c) => `${esc(c.n)} ${c.ft} ft`).join(' · ')}</p>` : ''}

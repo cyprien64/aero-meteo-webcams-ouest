@@ -111,8 +111,28 @@
   }
   console.assert(!oxyAlerts({ f: { ft: 9500 }, legs: [{ min: 60 }] }).length && /30 min au plus/.test(oxyAlerts({ f: { ft: 10500 }, legs: [{ min: 31 }] })[0]) && /pas plus de 30/.test(oxyAlerts({ f: { ft: 10500 }, legs: [{ min: 20 }] })[0]) && /pour tous/.test(oxyAlerts({ f: { ft: 9500 }, legs: [{ min: 5, ft: 13500 }] })[0]), 'oxygène');
 
+  // ---------- au-dessus du FL 115 : la LTA est de classe D en France, sauf au-dessus des massifs où elle est de classe E jusqu'à un plafond (AIP ENR 1.4 § 3 et ENR 2.1.2, data/lta.json)
+  // MARGE : l'altitude prévue est au QNH ; par pression basse, l'avion est à un niveau plus haut (500 ft couvrent jusqu'à 995 hPa environ)
+  const LTA = 11500, MARGE = 500; let parties = null;
+  // P : points de la route [{ along, p, alt, sol (ft) }] ; E : parties de classe E, null si la liste n'est pas lue (tout compte alors en D). Rend { d, e } : distances en classe D et E
+  function ltaDe(P, E, dedans = inPoly) {
+    const r = { d: [], e: [] };
+    for (const x of P) { if (x.alt <= Math.max(LTA, (x.sol || 0) + 3000) - MARGE) continue; const haut = Math.max(0, ...(E || []).filter(([, , q]) => dedans(x.p, q)).map(([, fl]) => fl)); (haut * 100 - MARGE > x.alt ? r.e : r.d).push(x.along); }
+    return r;
+  }
+  console.assert((() => { const E = [['Massif', 125, 1]], f = (alt, sol, l = E) => { const x = ltaDe([{ along: 7, p: 0, alt, sol }], l, () => true); return `${x.d}|${x.e}`; }; return f(11000, 0) === '|' && f(11900, 0) === '|7' && f(12000, 0) === '7|' && f(11400, 0) === '|7' && f(12400, 0) === '7|' && f(12000, 10000) === '|' && f(12000, 0, null) === '7|' && f(12000, 0, []) === '7|'; })(), 'LTA');
+  async function lta(b) {
+    b.lta = null; if (Math.max(...b.legs.map((l) => ftDe(b, l))) <= LTA - MARGE) return;
+    if (!parties) try { const q = await fetch('data/lta.json'); if (!q.ok) throw new Error(q.status); parties = (await q.json()).data; } catch (e) { console.warn('LTA', e.message); }
+    const V = b.profile || []; b.lta = { ...ltaDe(PV.routeSamples(b, 1).filter((x) => !window.FRANCE || PV.inFrance(x.p)).map((x) => ({ along: x.along, p: x.p, alt: PV.altiPrevue(b, x.along), sol: V.length ? V.reduce((m, q) => (Math.abs(q.along - x.along) < Math.abs(m.along - x.along) ? q : m)).ft : 0 })), parties), lu: !!parties };
+  }
+  function ltaAlerts(b) {
+    const l = b.lta; if (!l) return []; const ou = (L) => (L.length > 1 ? `de ${Math.round(L[0])} à ${Math.round(L[L.length - 1])} NM du départ` : `à ${Math.round(L[0])} NM du départ`);
+    return [l.d.length && `Au-dessus du FL 115, à 500 ft près selon la pression, espace de classe D (LTA), ${ou(l.d)} : radio et autorisation du contrôle obligatoires avant d'entrer. Reste sous le FL 115, ou demande.${l.lu ? '' : ' Exceptions des massifs non lues.'}`, l.e.length && `Au-dessus du FL 115, à 500 ft près selon la pression, espace de classe E au-dessus du massif (LTA), ${ou(l.e)} : pas d'autorisation, mais visibilité de 8 km, et 1500 m et 1000 ft hors des nuages. TMA et zones restent à respecter.`].filter(Boolean);
+  }
+
   function montagneAlerts(b) {
-    const al = [...parcsAlerts(b), ...altiportAlerts(b), ...oxyAlerts(b)], N = b.legs.filter((l) => l.safe && l.safe.nuit), bas = N.filter((l) => ftDe(b, l) < l.safe.terrain + l.safe.marge);
+    const al = [...parcsAlerts(b), ...ltaAlerts(b), ...altiportAlerts(b), ...oxyAlerts(b)], N = b.legs.filter((l) => l.safe && l.safe.nuit), bas = N.filter((l) => ftDe(b, l) < l.safe.terrain + l.safe.marge);
     if (bas.length) al.unshift(`⛔ Vol de nuit trop bas : ${bas.map((l) => `${l.from}-${l.to} (il faut ${cent(l.safe.terrain + l.safe.marge)} ft, prévu ${ftDe(b, l)} ft)`).join(', ')}. De nuit, hors du voisinage d'un aérodrome : 2000 ft au-dessus de l'obstacle le plus haut à 8 km à la ronde en région accidentée ou montagneuse, 1500 ft ailleurs (FRA.5005).`);
     if (N.length) al.push('Hauteur de nuit calculée sur le relief seul : ajoute les pylônes et antennes lus sur la carte.');
     const p = Math.max(0, ...b.legs.map((l) => (l.safe && l.safe.perte) || 0));
@@ -150,7 +170,7 @@
     b.mur = mur;
   }
   // après le calcul d'une étape : lectures de relief en plus ; un échec réseau laisse les anciennes listes, dites « en ligne droite »
-  const complete = (b) => Promise.all([replis(b), murs(b)].map((p) => p.catch((e) => console.warn('relief autour de la route', e))));
+  const complete = (b) => Promise.all([replis(b), murs(b), lta(b)].map((p) => p.catch((e) => console.warn('relief autour de la route', e))));
 
   Object.assign(PV, { ACCES, accesAltiport, ajusteSecu, ALTIPORTS, cleMur, complete, FREQ_MONTAGNE, ligneRelief: ligne, montagneAlerts, oxygene, parcsDe, perteAlti, perteDe, replis });
   console.assert((() => { const apt = { icao: 'T', la: 43, lo: .1, elev: 500 }, A0 = A.APTS, b = { f: { ft: 5000, T: { glide: 9 } }, legs: [{ a: [43, 0], b: [43, .01], tc: 90, dist: .44 }], totDist: .44 };

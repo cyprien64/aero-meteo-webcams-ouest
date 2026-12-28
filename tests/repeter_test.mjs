@@ -5,11 +5,12 @@ import { readFile } from 'node:fs/promises';
 import { deflateSync } from 'node:zlib';
 import { extname, join, normalize } from 'node:path';
 process.env.TZ = 'UTC';
-const ROOT = process.argv[2] || '.', PORT = +(process.argv[3] || 8797), SHOT = process.env.SHOT, SEUL = (process.env.SEUL || 'blanc,examen,survol,tdp,sejour,depart,ecrans,tutos,minuit').split(',');
+const ROOT = process.argv[2] || '.', PORT = +(process.argv[3] || 8797), SHOT = process.env.SHOT, SEUL = (process.env.SEUL || 'blanc,examen,survol,tdp,montagne,sejour,depart,ecrans,tutos,minuit').split(',');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const server = createServer(async (q, r) => { const p = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
   try { const b = await readFile(join(ROOT, p.endsWith('/') ? p + 'index.html' : p)); r.writeHead(200, { 'Content-Type': TYPES[extname(p)] || 'application/octet-stream' }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(PORT);
 let pw; try { pw = await import('playwright'); } catch { pw = await import('playwright-core'); }
+const inconnus = SEUL.filter((k) => !/^(blanc|examen|survol|tdp|montagne|sejour|depart|ecrans|tutos|minuit)$/.test(k)); if (inconnus.length) { console.error(`Jeu inconnu : ${inconnus}`); process.exit(1); }   // jamais « OK » pour un jeu qui n'existe pas
 const problems = [], CLOCK = '2026-12-26T19:47:00Z', VOL = { dep: 'LFBP', arr: 'LFBZ', ft: 2500, m1: 75, m2: 70, m3: 0, fuel: 80, time: '2026-12-28T13:00:00.000Z' };
 
 // tuile Terrarium 256 × 256 : plaine à 200 m et une colline de 1 000 m au milieu de chaque tuile
@@ -124,10 +125,24 @@ async function tdp(name, br, o, fmt) {
   const va = async (v) => { await p.$eval('.s-bas input', (e, x) => { e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, v); await attend(p, (x) => Math.abs(+document.querySelector('.t3').dataset.x) > 0 || !x, 5000, 50, v); await p.clock.runFor(200); };
   await p.click('[data-v="poste"]'); await va(550); let i = await T(p, '.s-info'); dit(/Vent arrière/.test(i) && /1\d00 ft au-dessus du terrain|\d{3,4} ft au-dessus/.test(i), `milieu du circuit : ${i}`); await p.click('[data-s="panne"]');
   dit(await attend(p, () => /prairie permanente/.test(document.querySelector('.s-info').innerText), 15000, 100), `champs : ${await T(p, '.s-info')}`); i = await T(p, '.s-info'); dit(!/prairie semée/.test(i), `champ sous une ligne à haute tension proposé : ${i}`); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-tdp-panne.png` });
-  await va(130); i = await T(p, '.s-info'); dit(/droit devant, 45° au plus/.test(i) && !/Piste \d\d à portée/.test(i), `montée initiale : ${i}`); dit(await p.$eval('.s-mot', (e) => /finesse/.test(e.innerText) && (/sans vent/.test(e.innerText) || /METAR/.test(e.innerText) || /vent compté/.test(e.innerText)) && /qu'il faut à cet avion/.test(e.innerText)), 'hypothèses du calcul absentes');
+  await va(130); i = await T(p, '.s-info'); dit(/droit devant, 45° au plus/.test(i) && !/Piste \d\d à portée/.test(i), `montée initiale : ${i}`); dit(await p.$eval('.s-mot', (e) => /finesse/.test(e.innerText) && (/sans vent/.test(e.innerText) || /METAR/.test(e.innerText) || /vent compté/.test(e.innerText)) && /qu'il faut à cet avion/.test(e.innerText)), `hypothèses du calcul absentes : ${await T(p, '.s-mot')}`);
   await p.selectOption('[data-k="genre"]', 'verticale'); dit(!await p.$eval('[data-k="d0"]', (e) => e.hidden) && /Arrivée à la verticale/.test(await (async () => { await va(100); return T(p, '.s-info'); })()), 'arrivée par la verticale');
   dit(!(await tailles(p, '.p-cadre:last-of-type')).length, `boutons : ${await tailles(p, '.p-cadre:last-of-type')}`); dit(demandes.every((u) => !/email|key=/.test(u)), 'demande inattendue'); await p.keyboard.press('Escape'); dit(!await p.$('.p-cadre'), 'Échap ne ferme pas l\'écran');
   if (errs.length) problems.push(`[${name} ${fmt}] tour de piste 3D, erreurs JS : ${[...new Set(errs)].join(' | ')}`); await ctx.close();
+}
+
+// Tarbes → Luchon par le relief : niveau de chaque heure, donnée absente jamais verte, col ajouté à la route
+async function montagne(name, br, o, fmt) {
+  const dit = (ok, m) => { if (!ok) problems.push(`[${name} ${fmt}] montagne : ${m}`); }, { ctx, p, errs } = await prepare(br, o, true, true, { ...VOL, dep: 'LFBT', arr: 'LFCB', ft: 7500 });
+  if (!await p.evaluate(() => window.AWW_LASTTRIP.some((b) => b.mountain))) { dit(false, `relief non marqué : ${await p.evaluate(() => { const b = window.AWW_LASTTRIP[0]; return JSON.stringify([b.f.arr, b.totDist, b.vprofile && [b.vprofile.maxTer, b.vprofile.profile.length]]); })}`); await ctx.close(); return; }
+  await p.click('.r-haut [data-a="repeter"]'); await attend(p, () => !!document.querySelector('[data-va="montagne"]')); await p.click('[data-va="montagne"]'); dit(await attend(p, () => document.querySelectorAll('.m-heures button').length === 17), 'heures absentes'); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-montagne.png` });
+  const x = await p.evaluate(() => { const b = window.AWW_LASTTRIP[0], m = b.mountain.legs[0], h = window.AWW.prep.creteHeures(b, m); return { hi: m.hi.ft, min: m.minAlt, h: h.map((q) => [q.wind && Math.round(q.wind.spd), q.nuage]), lv: [...document.querySelectorAll('.m-heures button')].map((q) => q.dataset.lv), prevue: document.querySelectorAll('.m-heures [aria-label*="heure prévue"]').length }; });
+  dit(x.hi > 2500 && x.h.every((q) => q[0] > 10 && q[1] === false) && x.prevue === 1 && x.lv.every((l) => l === (x.min > 7500 ? '2' : '0')), `prévision : ${JSON.stringify(x)}`);
+  const t = await T(p, '.m-faits'); dit(/Altitude à tenir/.test(t) && /Vent sur la crête \d{3}° \/ \d+ kt/.test(t) && /Aborde la crête à 45°/.test(t) && !/undefined|NaN|null/.test(await T(p, '.p-cadre:last-of-type')), `faits : ${t}`); dit(!(await tailles(p, '.p-cadre:last-of-type')).filter((s) => !/^\d+ h/.test(s)).length, `boutons : ${await tailles(p, '.p-cadre:last-of-type')}`);
+  const absent = await p.evaluate(() => { const PV = window.AWW.prep, o = PV.creteHeures, z = document.createElement('div'); document.body.append(z); PV.creteHeures = (b, m) => o(b, m).map((h) => ({ ...h, wind: null, nuage: null })); window.AWW_montagne(z, window.AWW_LASTTRIP); PV.creteHeures = o; const r = [...z.querySelectorAll('.m-heures button')].map((q) => q.dataset.lv), t = z.querySelector('.m-tete').innerText; z.remove(); return { r, t }; });
+  dit(absent.r.every((l) => l === 'x' || l === '2') && !/Rien de gênant/.test(absent.t), `sans prévision : ${JSON.stringify(absent)}`);
+  if (await p.$('[data-col]')) { await p.click('[data-col]'); dit(await attend(p, () => !document.querySelector('.p-cadre') && /^\d\d\.\d{4}\/-?\d\.\d{4}$/.test((document.querySelector('#pf-wps') || {}).value || '')), 'col non ajouté à la route'); } else dit(false, 'aucun col proposé');
+  if (errs.length) problems.push(`[${name} ${fmt}] montagne, erreurs JS : ${[...new Set(errs)].join(' | ')}`); await ctx.close();
 }
 
 async function sejour(name, br, o, fmt) {
@@ -241,7 +256,7 @@ async function tutos(name, br, o, fmt) {
   if (errs.length) problems.push(`[${name} ${fmt}] tutos, erreurs JS : ${[...new Set(errs)].join(' | ')}`); await ctx.close();
 }
 
-const JEUX = { blanc, examen, survol, tdp, sejour, depart, ecrans, tutos, minuit }, FORMATS = [['iphone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'light' }], ['mac', { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' }]];
+const JEUX = { blanc, examen, survol, tdp, montagne, sejour, depart, ecrans, tutos, minuit }, FORMATS = [['iphone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'light' }], ['mac', { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' }]];
 for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
   // 3D : le survol doit vraiment être dessiné. Carte graphique sur Mac, rendu logiciel sur le serveur de tests (très lent : une page à la fois, et jamais pour les autres écrans)
   const lance = (args) => pw[name].launch(name === 'chromium' ? { args, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) } : {});

@@ -1,0 +1,88 @@
+/* Vol en montagne : le passage du relief d'une branche, en coupe, heure par heure (vent, nuages, marge), et les cols vérifiés à côté.
+   Seuils : marge de 1000 ft, 2000 ft dès 20 kt de vent ; renoncer au-delà de 25 kt (FAA-P-8740-60 ; OFAC suisse pour les marges). Calcul de base : mountainOf et creteHeures (prepavol.js). */
+(function () {
+  const R = Math.PI / 180, nb = (x) => Math.round(x).toLocaleString('fr-FR'), rond = (x) => Math.round(x / 100) * 100;
+  // vent le long de la route : positif, il pousse (tu arrives côté au vent) ; négatif, il est de face (tu arrives côté sous le vent, dans les rabattants)
+  const pousse = (w, route) => -w.spd * Math.cos((w.dir - route) * R);
+  /* niveau d'une heure : 0 rien de gênant dans la prévision, 1 à surveiller, 2 à éviter, null non prévu.
+     relief, ft : point haut et croisière (ft) ; h : { wind, nuage } ; marge : kt → ft à garder ; onde : texte ou null */
+  function niveau(relief, ft, h, marge, onde) {
+    const non = [], bof = [], min = Math.ceil((relief + marge(h.wind ? h.wind.spd : 0)) / 100) * 100;
+    if (ft < min) non.push(`trop bas : il faut ${nb(min)} ft`);
+    if (h.wind && h.wind.spd > 25) non.push(`vent ${Math.round(h.wind.spd)} kt sur la crête : renonce`); else if (h.wind && h.wind.spd >= 20) bof.push(`vent ${Math.round(h.wind.spd)} kt sur la crête : turbulence`);
+    if (h.nuage) non.push('nuages prévus à hauteur du passage'); if (onde) bof.push('onde de relief possible');
+    const manque = [!h.wind && 'vent', h.nuage == null && 'nuages'].filter(Boolean);
+    return { min, lv: non.length ? 2 : manque.length ? null : bof.length ? 1 : 0, why: [...non, ...bof, ...(manque.length ? [`${manque.join(' et ')} : non prévu${manque.length > 1 ? 's' : ''}`] : [])] };
+  }
+  console.assert((() => { const m = (k) => (k >= 20 ? 2000 : 1000), w = (spd) => ({ wind: { dir: 180, spd }, nuage: false }), n = (ft, h, o) => niveau(6000, ft, h, m, o).lv;
+    return n(7000, w(10)) === 0 && n(6900, w(10)) === 2 && n(7500, w(20)) === 2 && n(8000, w(20)) === 1 && n(9500, w(26)) === 2 && n(9500, { wind: null, nuage: false }) === null && n(9500, { ...w(5), nuage: null }) === null && n(9500, { ...w(5), nuage: true }) === 2 && n(9500, w(18), 'onde') === 1
+      && niveau(6000, 7000, w(20), m).min === 8000 && Math.round(pousse({ dir: 180, spd: 20 }, 180)) === -20 && Math.round(pousse({ dir: 180, spd: 20 }, 0)) === 20; })(), 'montagne : niveau d\'une heure, sens du vent');
+  // où insérer un point de passage pour allonger le moins possible : rang dans la liste des points intermédiaires, et NM en plus
+  function insere(P, c, dist) { let best = null; for (let i = 0; i + 1 < P.length; i++) { const d = dist(P[i], c) + dist(c, P[i + 1]) - dist(P[i], P[i + 1]); if (!best || d < best.d) best = { i, d }; } return best; }
+  console.assert((() => { const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), r = insere([[0, 0], [0, 10], [0, 20]], [1, 15], d); return r.i === 1 && r.d > 0 && r.d < 1; })(), 'montagne : place du col dans la route');
+
+  // montée au tableau du manuel : NM depuis le départ pour atteindre une altitude ; null : tableau absent
+  function monteeNm(T, de, a) { const t = T.climb && T.climb.table; if (!t || a > t[t.length - 1][0]) return null; const at = (x) => { for (let i = 1; i < t.length; i++) if (x <= t[i][0]) return t[i - 1][3] + (t[i][3] - t[i - 1][3]) * (Math.max(0, x) - t[i - 1][0]) / (t[i][0] - t[i - 1][0]); return null; }; return at(a) - at(de); }
+  console.assert(monteeNm({ climb: { table: [[0, 0, 0, 0], [2000, 3, 2, 4], [4000, 6, 3, 9]] } }, 1000, 3000) === 4.5 && monteeNm({ climb: {} }, 0, 3000) === null && monteeNm({ climb: { table: [[0, 0, 0, 0], [2000, 3, 2, 4]] } }, 0, 3000) === null, 'montagne : montée');
+
+  function coupe(b, m, h, n, cols) {
+    const P = b.vprofile.profile.filter((p) => Math.abs(p.along - m.hi.along) <= 12), W = 720, H = 300, x0 = P[0].along, x1 = P[P.length - 1].along, ft = b.f.ft, haut = Math.max(ft, n.min) + 1200, bas = Math.max(0, Math.min(...P.map((p) => p.ft)) - 600);
+    const X = (a) => (a - x0) / (x1 - x0 || 1) * W, Y = (z) => H - (z - bas) / (haut - bas) * H, xc = X(m.hi.along), sol = P.map((p) => `${X(p.along).toFixed(1)},${Y(p.ft).toFixed(1)}`).join(' '), v = h.wind ? pousse(h.wind, m.lg.tm ?? m.lg.tc) : 0;
+    const bord = (y, t, k, fin) => `<text x="${fin ? W - 8 : 8}" y="${y}" class="m-t ${k}"${fin ? ' text-anchor="end"' : ''}>${t}</text>`;
+    // filets d'air : montent au vent, plongent sous le vent ; dessin de principe, pas un calcul d'écoulement
+    const s = v >= 0 ? 1 : -1, filet = (e) => { const y = Y(m.hi.ft + e), a = [xc - s * 260, y + 34], c = [xc, y], d = [xc + s * 90, y + 52], f = [xc + s * 230, y + 40]; return `<path class="m-air" d="M${a} C${xc - s * 120},${y + 26} ${xc - s * 60},${c[1]} ${c} S${xc + s * 55},${y + 50} ${d} S${xc + s * 190},${y + 34} ${f}"/><path class="m-fl" transform="translate(${f}) scale(${s},1)" d="M0,-6 L11,0 L0,6 Z"/>`; };
+    const sousVent = Math.abs(v) >= 8 ? `<rect class="m-lee" x="${v > 0 ? xc : 0}" y="0" width="${v > 0 ? W - xc : xc}" height="${H}"/><text class="m-t m-rab" x="${v > 0 ? W - 8 : 8}" y="${H - 12}"${v > 0 ? ' text-anchor="end"' : ''}>sous le vent : rabattants</text>${filet(350)}${filet(900)}` : '';
+    const nm = cols.filter((c) => c.d <= 2 && c.along >= x0 && c.along <= x1).slice(0, 1).map((c) => `<text class="m-t m-col" x="${Math.max(60, Math.min(W - 60, X(c.along)))}" y="${Y(m.hi.ft) + 40}" text-anchor="middle">${window.AWW.esc(c.n)}</text>`).join('');
+    const yc = Y(ft), ym = Y(n.min), pres = Math.abs(yc - ym) < 20;
+    return `<svg viewBox="0 0 ${W} ${H}" class="m-coupe" role="img" aria-label="Coupe du relief : point haut ${m.hi.ft} ft, croisière ${ft} ft, altitude à tenir ${n.min} ft"><polygon class="m-sol" points="0,${H} ${sol} ${W},${H}"/>${sousVent}
+      <line class="m-min" x1="0" x2="${W}" y1="${ym}" y2="${ym}"/><line class="m-moi" data-lv="${ft < n.min ? 2 : 0}" x1="0" x2="${W}" y1="${yc}" y2="${yc}"/>${bord(yc + (pres && yc > ym ? 20 : -8), `toi ${nb(ft)} ft`, 'm-tmoi')}${bord(ym + (pres && ym >= yc ? 20 : -8), `à tenir ${nb(n.min)} ft`, 'm-tmin', true)}<circle class="m-pt" cx="${xc}" cy="${Y(m.hi.ft)}" r="5"/>${nm}</svg>
+      <div class="m-axe"><span>${A(b, m, x0)}</span><span>relief ${nb(m.hi.ft)} ft</span><span>${A(b, m, x1)}</span></div>`;
+  }
+  const A = (b, m, a) => `${Math.round(Math.abs(a - m.hi.along))} NM ${a < m.hi.along ? 'avant' : 'après'}`;
+
+  window.AWW_montagne = (z, trip) => {
+    const AW = window.AWW, PV = AW.prep, esc = AW.esc, T = (trip || []).flatMap((b, k) => (b.mountain ? b.mountain.legs.map((m) => ({ b, m, k })) : []));
+    if (!T.length) { z.innerHTML = '<p class="p-vide">Pas de relief marqué sur cette route : le point le plus haut est sous 3000 ft, ou une branche sous 2500 ft.</p>'; return; }
+    let i = T.reduce((q, x, n) => (x.m.hi.ft > T[q].m.hi.ft ? n : q), 0), H = [], k = 0;
+    z.innerHTML = `${T.length > 1 ? `<label class="m-choix">Passage<select data-m="branche">${T.map((x, n) => `<option value="${n}">${esc(x.m.lg.from)} → ${esc(x.m.lg.to)}, ${nb(x.m.hi.ft)} ft</option>`).join('')}</select></label>` : ''}<section class="p-carte m-tete"></section><div class="m-heures" role="group" aria-label="Heure du passage, UTC"></div><section class="p-carte m-faits"></section><section class="p-carte m-cols"></section>
+      <details class="p-carte"><summary>Règles à garder en tête</summary><ul class="m-regles">${PV.MOUNTAIN_RULES.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></details><p class="p-mot">Calcul d'aide, fait sur l'altitude du relief sous ta route, pas à côté. Les filets d'air sont un dessin de principe. Marges : FAA et office suisse de l'aviation civile. Le vol en montagne s'apprend avec un instructeur.</p>`;
+    const $ = (s) => z.querySelector(s);
+    const val = (n) => { const { b, m } = T[i], h = H[n], onde = h.wind && PV.waveRisk({ ...m, wind: h.wind }); return { ...niveau(m.hi.ft, b.f.ft, h, PV.margeCrete, onde), onde }; };
+    function branche() {
+      const { b, m } = T[i], P = (b.legs.reduce((s, l) => (s.fin ? s : l === m.lg ? { min: s.min + l.min * (m.hi.along - m.along0) / (l.dist || 1), fin: true } : { min: s.min + l.min }), { min: 0 })).min, passe = b.depT.getTime() + P * 6e4;
+      H = PV.creteHeures(b, m); k = H.reduce((q, h, n) => (Math.abs(h.t - passe) < Math.abs(H[q].t - passe) ? n : q), 0); T[i].prevu = k; heures(); dessine();
+    }
+    function heures() {
+      const MOT = { 0: 'rien de gênant prévu', 1: 'à surveiller', 2: 'à éviter' };
+      $('.m-heures').innerHTML = H.map((h, n) => { const v = val(n); return `<button type="button" data-h="${n}" data-lv="${v.lv ?? 'x'}" aria-pressed="${n === k}" aria-label="${PV.utc(new Date(h.t))}, ${MOT[v.lv] || 'non prévu'}${n === T[i].prevu ? ', heure prévue du passage' : ''}"><b>${new Date(h.t).getUTCHours()} h</b><span>${h.wind ? `${Math.round(h.wind.spd)} kt` : '–'}</span><i>${v.lv === 0 ? '✓' : v.lv === 1 ? '!' : v.lv === 2 ? '✕' : '?'}</i></button>`; }).join('');
+      const p = z.querySelector(`[data-h="${k}"]`), c = $('.m-heures'); if (p) c.scrollLeft = p.offsetLeft - c.clientWidth / 2 + 30;
+    }
+    function cols() {   // cols à moins de 15 NM du point haut, avec le détour
+      const { b, m, k: et } = T[i], h = H[k], mg = PV.margeCrete(h.wind ? h.wind.spd : 0), f = b.f, W = String(f.wps || '').split(/[\s,;]+/).filter(Boolean), pts = [f.dep, ...W, f.arr].map((id) => PV.resolvePt(id)).filter(Boolean).map((p) => [+p.la, +p.lo]);
+      return PV.COLS.map(([n, alt, la, lo]) => { const q = PV.routeDist([la, lo], b.pts), x = insere(pts, [la, lo], PV.distNm); return { n, ft: Math.round(alt * 3.281), la, lo, d: q.d, along: q.along, loin: PV.distNm(m.hi.p, [la, lo]), min: Math.ceil((alt * 3.281 + mg) / 100) * 100, plus: x.d, rang: x.i, ok: et === 0 && pts.length === W.length + 2 }; }).filter((c) => c.loin <= 15).sort((x, y) => x.min - y.min || x.plus - y.plus);
+    }
+    function dessine() {
+      const { b, m } = T[i], h = H[k], n = val(k), C = cols(), f = b.f, v = h.wind ? pousse(h.wind, m.lg.tm ?? m.lg.tc) : null, dep = +(AW.aptByIcao[f.dep] || {}).elev || 0, nm = m.hi.along, mt = monteeNm(f.T, dep, n.min);
+      const titre = n.lv === 0 ? 'Rien de gênant dans la prévision' : n.lv === 1 ? 'À surveiller' : n.lv === 2 ? 'À éviter' : 'Prévision incomplète';
+      $('.m-tete').dataset.lv = n.lv ?? 'x'; $('.m-tete').innerHTML = `<p class="m-quand">${esc(PV.utc(new Date(h.t)))}${k === T[i].prevu ? ', heure prévue du passage' : ''}</p><h3>${titre}</h3>${n.why.length ? `<p>${esc(n.why.join(' · '))}</p>` : ''}${coupe(b, m, h, n, C)}`;
+      const da = h.T != null && h.ft != null ? b.f.ft + 118.8 * (h.T - 1.98 * (f.ft - h.ft) / 1000 - (15 - 1.98 * f.ft / 1000)) : null, L = [];
+      L.push(['Altitude à tenir', `${nb(n.min)} ft`, `${nb(PV.margeCrete(h.wind ? h.wind.spd : 0))} ft au-dessus du relief (${nb(m.hi.ft)} ft). Ta croisière : ${nb(f.ft)} ft.`]);
+      L.push(['Vent sur la crête', h.wind ? `${PV.r3(h.wind.dir)}° / ${Math.round(h.wind.spd)} kt` : 'non prévu', v == null ? 'À vérifier avant de partir.' : Math.abs(v) < 8 ? 'Presque dans l\'axe de la crête ou faible : l\'effet dépend de chaque vallée.' : v > 0 ? 'Il te pousse : tu montes côté au vent, les rabattants t\'attendent après la crête.' : '<b>Il est de face : tu arrives côté sous le vent. Les rabattants sont avant la crête, prends ton altitude bien plus tôt.</b>']);
+      if (n.onde) L.push(['Onde et rotors', 'possible', esc(n.onde)]);
+      L.push(['Nuages au passage', h.nuage == null ? 'non prévus' : h.nuage ? 'oui' : 'pas prévus', h.iso0 != null ? `Température de 0 °C vers ${nb(rond(h.iso0))} ft${h.nuage && h.iso0 < n.min + 1000 ? ' : <b>givrage possible</b>' : ''}.` : '']);
+      if (da != null) L.push(['Altitude-densité', `${nb(rond(da))} ft`, `À ${nb(f.ft)} ft de croisière. C'est l'altitude que ressentent le moteur et l'aile.`]);
+      if (T[i].k === 0 || m.along0 === 0) L.push(['Montée', mt == null ? 'inconnue' : `${Math.ceil(mt)} NM`, mt == null ? `Le site n'a pas le tableau de montée de cet avion jusqu'à ${nb(n.min)} ft : lis le manuel. Le point haut est à ${Math.round(nm)} NM de ${esc(f.dep)}.` : `Pour atteindre ${nb(n.min)} ft depuis ${esc(f.dep)}, au tableau du manuel, sans vent. Le point haut est à ${Math.round(nm)} NM${mt > nm - 5 ? ' : <b>trop court, monte en spirale avant de t\'engager</b>' : ''}.`]);
+      L.push(['Pour redescendre', m.valley.length ? esc(m.valley[0].a.icao) : 'aucun', m.valley.length ? m.valley.map((x) => `${esc(x.a.icao)} ${esc(x.a.name)}, au ${PV.r3(x.brg)}° à ${Math.round(x.d)} NM (${nb(x.a.elev)} ft)`).join('<br>') : 'Aucun terrain bas à moins de 30 NM du point haut.']);
+      $('.m-faits').innerHTML = `<h3>Au passage</h3><dl>${L.map(([a, c, d]) => `<div><dt>${a}</dt><dd><b>${c}</b>${d ? `<span>${d}</span>` : ''}</dd></div>`).join('')}</dl><p class="m-regle">Aborde la crête à 45°, jamais de face : le demi-tour vers la vallée reste possible jusqu'au bout.</p>`;
+      $('.m-cols').innerHTML = `<h3>Cols à côté</h3>${C.length ? `<div class="m-liste">${C.slice(0, 6).map((c, q) => `<div><b>${esc(c.n)}</b><span>${nb(c.ft)} ft, à passer à ${nb(c.min)} ft${c.min > f.ft ? ' <b>(plus haut que ta croisière)</b>' : ''} · ${c.plus < 1 ? 'sur ta route' : `+ ${Math.round(c.plus)} NM`}</span>${c.ok && c.plus >= .3 ? `<button type="button" class="p-bt" data-col="${q}">Passer par ce col</button>` : ''}</div>`).join('')}</div><p class="p-mot">Le col est ajouté à ta route dans « Préparer ». Calcule ensuite : le relief est relu sur le nouveau trajet, il peut être plus haut avant ou après le col.</p>` : '<p>Aucun col vérifié à moins de 15 NM. La liste couvre les Pyrénées ; ailleurs, le calcul se fait sur le relief de ta route.</p>'}`;
+      T[i].C = C;
+    }
+    z.addEventListener('change', (e) => { if (e.target.dataset.m === 'branche') { i = +e.target.value; branche(); } });
+    z.addEventListener('click', (e) => {
+      const x = e.target.closest('button'); if (!x) return;
+      if (x.dataset.h) { k = +x.dataset.h; z.querySelectorAll('[data-h]').forEach((q) => q.setAttribute('aria-pressed', q === x)); dessine(); }
+      if (x.dataset.col) { const c = T[i].C[+x.dataset.col], f = AW.store.get('prep2.form', {}), W = String(T[i].b.f.wps || '').split(/[\s,;]+/).filter(Boolean); W.splice(c.rang, 0, `${c.la.toFixed(4)}/${c.lo.toFixed(4)}`); window.AWW_kit.prepare({ ...f, wps: W.join(' ') }); }
+    });
+    if (T.length > 1) $('[data-m]').value = i; branche();
+  };
+})();

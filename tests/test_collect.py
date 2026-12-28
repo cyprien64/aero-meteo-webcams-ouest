@@ -168,4 +168,7 @@ assert collect.distances(p1) == [] and collect.distances(entete) == []   # pas d
 faux = piste(118, '08', '077', '26', '257', '962', ('962', '962', '1962'), ('96', '962', '778'), 'Revêtue')
 assert [d[2:6] for d in collect.distances(entete + faux)] == [[962, None, None, None], [962, None, 962, 778]]   # LDA plus longue que la piste, TODA absurde : écartées, mais les deux sens restent connus
 assert [d[:3] for d in collect.distances(entete + [m for m in p1 if m[2] != 'x'])] == [['08', 77, None], ['26', 257, None]]   # longueur illisible
+mise = 'VFR de nuit                                 Night VFR\nDistances déclarées :                       declared distances :\n      Piste / RWY               TORA                       TODA                  ASDA                   LDA\n           14                    1248                      1248                  1248                  1248\n           32                    1124                      1124                  1124                  1124\nItinéraires VFR de nuit : ENR 3.3.5\n'
+assert collect.distances_nuit(mise) == {'14': [1248, 1248, 1248], '32': [1124, 1124, 1124]}
+assert collect.distances_nuit(mise.replace('VFR de nuit', 'VFR de jour')) == {} and collect.distances_nuit('VFR de nuit : agréé\n' + 'Autre consigne\n' * 5 + mise.split('\n', 2)[2]) == {}   # tableau de jour, ou trop loin du titre : rien
 print('OK : distances déclarées')

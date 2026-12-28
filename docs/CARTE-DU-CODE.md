@@ -43,7 +43,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `data/aircraft.js` | ~170 | Avions du club : tables de performances (`TYPES`, ex. `R3000-180`, `DR401-CDI`), masse et centrage. |
 | `mes-avions.js` | ~140 | « Mon avion » : contrôle la saisie du pilote (`fiche`), la garde sur l'appareil (`aww.prep2.avions`) et l'ajoute aux avions du club (`applique`). Formulaire : `redesign/avion.js`. |
 | `data/france.js`, `basemap.js` | — | Contours des départements, fond de carte (une ligne chacun, ne pas éditer à la main). |
-| `data/*.json` | — | `contacts.json` (contacts saisis à la main), `fees.json`, `landmarks.json`, `vfr_points.json`. |
+| `data/*.json` | — | `contacts.json` (contacts saisis à la main), `fees.json`, `landmarks.json`, `vfr_points.json`, `pistes.json` (bouts et profil en long des pistes, refait à la main par `scripts/pistes.py`). |
 | `data/live/*` | — | **Générés** par `collect.py` (ne jamais committer). Voir §2. |
 | `data/template/` | — | Modèle Excel du log + `log_meta.json` (cellules à remplir). |
 | `scripts/collect.py` | ~1870 | Collecte des données en direct (§2). |

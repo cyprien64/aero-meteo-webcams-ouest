@@ -1231,6 +1231,25 @@
   let RWYS = null, rwysP = null, rwysErr = false;
   const loadRunways = () => rwysP || (rwysP = getLive('runways.json').then((d) => { RWYS = (d && d.data) || {}; }).catch((e) => { RWYS = {}; rwysErr = true; console.warn('pistes OurAirports', e); })
     .then(() => { if (openedIcao) showAerodrome(openedIcao, false); return RWYS; }));
+  // ---------- pente des pistes : profil en long (data/pistes.json, fait par scripts/pistes.py : bouts OpenStreetMap, altitudes IGN)
+  let PROFILS = null, profilsP = null;
+  const loadProfils = () => profilsP || (profilsP = getJSON('data/pistes.json', 'default').then((d) => (PROFILS = d.data || {})).catch((e) => { console.warn('profils des pistes', e); profilsP = null; return {}; }));   // rien n'est gardé après un échec : nouvel essai plus tard
+  // pente dans le sens de la piste `nom`, en % (positive : ça monte). haut / bas : la plus défavorable de la droite moyenne et de l'écart entre les deux bouts ; loc : la plus forte sur un cinquième de la piste. null : inconnue
+  function pente(L, nom) {
+    const r = (L || []).find((x) => x.n.includes(nom)); if (!r || !r.z) return null;
+    const z = r.n[0] === nom ? r.z : [...r.z].reverse(), n = z.length, m = (n - 1) / 2, k = 100 * (n - 1) / r.l, mz = z.reduce((s, x) => s + x, 0) / n;
+    const moy = k * z.reduce((s, x, i) => s + (i - m) * (x - mz), 0) / z.reduce((s, x, i) => s + (i - m) ** 2, 0), bouts = k * (z[n - 1] + z[n - 2] - z[0] - z[1]) / 2 / (n - 2), p = Math.round((n - 1) / 5);
+    const loc = z.slice(p).map((x, i) => k * (x - z[i]) / p).reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0);
+    return { moy, haut: Math.max(moy, bouts), bas: Math.min(moy, bouts), loc, z, l: r.l };
+  }
+  // UK CAA, Safety Sense 09 : +10 % pour 2 % de pente montante au décollage, ou descendante à l'atterrissage ; une pente favorable ne raccourcit rien
+  const facteurPente = (p, k) => (p ? 1 + .05 * Math.max(0, k === 'tod' ? p.haut : -p.bas) : 1);
+  const penteTxt = (p) => (!p ? 'pente inconnue : voir la VAC' : Math.abs(p.moy) < .3 && Math.abs(p.loc) < 1 ? 'piste plate' : `pente ${p.moy < 0 ? '−' : '+'}${Math.abs(p.moy).toFixed(1).replace('.', ',')} %${Math.abs(p.loc) > Math.abs(p.moy) + .7 ? ` (${p.loc < 0 ? '−' : '+'}${Math.abs(p.loc).toFixed(1).replace('.', ',')} % par endroits)` : ''}`);
+  // profil dessiné dans le sens de la piste, hauteurs agrandies : l'échelle est écrite à côté
+  const profilSvg = (p) => { const a = Math.min(...p.z), e = Math.max(4, Math.max(...p.z) - a), P = p.z.map((z, i) => `${(i * 100 / (p.z.length - 1)).toFixed(1)},${(26 - (z - a) / e * 22).toFixed(1)}`).join(' '); return `<svg class="rwy-p" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,30 ${P} 100,30"/><polyline points="${P}"/></svg>`; };
+  console.assert((() => { const L = [{ n: ['09', '27'], l: 1000, z: Array.from({ length: 21 }, (_, i) => 100 + i) }, { n: ['18', '36'], l: 800, z: null }], a = pente(L, '09'), b = pente(L, '27');
+    return Math.abs(a.moy - 2) < 1e-9 && Math.abs(a.haut - 2) < 1e-9 && Math.abs(b.bas + 2) < 1e-9 && Math.abs(facteurPente(a, 'tod') - 1.1) < 1e-9 && facteurPente(a, 'ldg') === 1 && facteurPente(b, 'tod') === 1 && Math.abs(facteurPente(b, 'ldg') - 1.1) < 1e-9
+      && pente(L, '18') === null && pente(L, '02') === null && facteurPente(null, 'tod') === 1 && penteTxt(a) === 'pente +2,0 %' && penteTxt(b) === 'pente −2,0 %'; })(), 'pente de piste');
   // qualité : vert = pistes de la VAC et d'OurAirports qui se correspondent (orientation, longueur) ; orange = une seule source ou désaccord ; rouge = rien
   // oaSt : 'ok' (fichier lu), 'wait' (en chargement), 'err' (indisponible)
   function rwyQuality(qfus, dims, oa, oaSt = 'ok') {
@@ -1267,9 +1286,10 @@
   function rwyWindHtml(icao, m) {
     const e = escaleOf(icao), q = ((e && e.qfu) || []).map(Number).filter((x) => x > 0);
     if (RWYS === null) loadRunways();
+    if (!PROFILS) loadProfils().then(() => { if (PROFILS && openedIcao === icao) showAerodrome(icao, false); });
     const oa = (RWYS || {})[icao] || [], dims = (e && e.rwy) || [], qa = rwyQuality(q, dims, oa, RWYS === null ? 'wait' : rwysErr ? 'err' : 'ok'), mins = store.get('minima', {}), lim = mins.xw !== '' && mins.xw != null && Number.isFinite(+mins.xw) ? +mins.xw : null;
     const src = `<p class="meta"><span class="q q-${qa.q}">${esc(qa.why)}</span>${dims.length || (e && e.surface || []).length ? ` · VAC : ${esc([dims.join(', '), ((e && e.surface) || []).join(' / ')].filter(Boolean).join(' · '))}` : ''}${oa.length ? ` · OurAirports : ${oa.map((r) => esc(`${r.id} ${r.l ? `${r.l} × ${r.w || '?'} m` : ''} ${r.s}${r.closed ? ' (fermée)' : ''}`)).join(', ')}` : ''}</p>`;
-    const dist = ((e && e.dist) || []).length ? `<table class="rwy-w"><caption>Distances déclarées, lues dans la VAC (m)</caption><tr><th>Piste</th><th>Longueur</th><th>TODA</th><th>ASDA</th><th>LDA</th></tr>${e.dist.map((d) => `<tr><td>${esc(d[0])}${d[6] ? ' <small>herbe</small>' : ''}</td>${[2, 3, 4, 5].map((i) => `<td>${d[i] == null ? '–' : +d[i]}</td>`).join('')}</tr>`).join('')}</table>` : '';
+    const dist = ((e && e.dist) || []).length ? `<table class="rwy-w"><caption>Distances déclarées, lues dans la VAC (m)</caption><tr><th>Piste</th><th>Longueur</th><th>TODA</th><th>ASDA</th><th>LDA</th>${PROFILS ? '<th>Pente</th>' : ''}</tr>${[...e.dist, ...Object.entries(e.nuit || {}).map(([p, x]) => [p, null, null, ...x, 0, 1])].map((d) => `<tr><td>${esc(d[0])}${d[6] ? ' <small>herbe</small>' : ''}${d[7] ? ' <small>de nuit</small>' : ''}</td>${[2, 3, 4, 5].map((i) => `<td>${d[i] == null ? '–' : +d[i]}</td>`).join('')}${PROFILS ? ((p) => `<td>${p ? `${profilSvg(p)}${esc(penteTxt(p).replace('pente ', ''))}` : '–'}</td>`)(pente(PROFILS[icao], d[0])) : ''}</tr>`).join('')}</table>${PROFILS && PROFILS[icao] ? '<p class="meta">Pente dans le sens de la piste, calculée avec les altitudes IGN et les bouts de piste OpenStreetMap ; dessin aux hauteurs agrandies. Elle ne remplace pas la VAC.</p>' : ''}` : '';
     const head = `<h4>Analyse des pistes</h4>${src}${dist}`;
     if (!q.length || m.wdir == null) return q.length || oa.length ? head : '';
     const note = `<p class="meta">Vent du METAR en degrés vrais, QFU magnétiques (écart de déclinaison couvert par la marge de ±10°). Vent traversier démontré de ton avion : information du manuel de vol, pas une limite réglementaire.${lim != null ? ` Ta limite personnelle : ${lim} kt.` : ''}</p>`;
@@ -2093,7 +2113,7 @@
     get camStatus() { return camSt; },
     get vigilance() { return VIG; }, depOf: (la, lo) => (depAt(la, lo) || { properties: {} }).properties.n,
     showStack: (la, lo, t) => showStack(la, lo, t),
-    get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, loadNotamAd, rtbaToday, vacOf: (icao) => VACD[icao] || null, pistes: () => loadRunways(), loadMetarTaf, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,
+    get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, loadNotamAd, rtbaToday, vacOf: (icao) => VACD[icao] || null, pistes: () => loadRunways(), profils: () => loadProfils(), pente, facteurPente, penteTxt, profilSvg, loadMetarTaf, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,
     showPanel(title, html) { showList(title, html); },
     detailBody, detail, store, highlight,
     setPickOff(v) { pickOff = v; },

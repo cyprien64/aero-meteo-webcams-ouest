@@ -689,6 +689,7 @@ details.sec[open] > summary { color: var(--text) !important; }
 .ad-tiles small { display: block; font: 600 11px/1.2 -apple-system, system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .ad-tiles b { display: block; margin-top: 3px; font: 650 15px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
 .ad-tiles span { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
+svg.rwy-p { display: block; width: 72px; height: 18px; } .rwy-p polygon { fill: var(--muted); opacity: .25; } .rwy-p polyline { fill: none; stroke: var(--muted); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .rwy-w caption { caption-side: top; text-align: left; padding: 6px 0 3px; font-size: 11px; color: var(--muted); }
 .ad-nav { position: sticky; top: -18px; z-index: 2; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 12px -20px 0; padding: 8px 20px; background: var(--glass-solid); border-bottom: 1px solid var(--sec-line); }
 .ad-nav::-webkit-scrollbar { display: none; }

@@ -789,15 +789,25 @@ def distances(mots):
     return out
 
 
-def lire_distances(icao, data):
-    """Même piste (désignation et longueur) lue deux fois avec des chiffres différents : distances vides. Sans pdftotext : liste vide, le site garde la longueur totale."""
+def distances_nuit(txt):
+    """Tableau de distances écrit sous « VFR de nuit » (Aix) : {piste: [TODA, ASDA, LDA]}, vide s'il n'y en a pas."""
+    m = re.search(r'VFR de nuit[^\n]*\n(?:[^\n]*\n){0,3}?[^\n]*TORA\s+TODA\s+ASDA\s+LDA[^\n]*\n((?:\s*(?:0[1-9]|[12]\d|3[0-6])[LRC]?(?:\s+\d{3,4}){4}[ \t]*(?:\n|$))+)', txt)
+    return {l.split()[0]: [int(x) for x in l.split()[2:5]] for l in m.group(1).splitlines() if l.strip()} if m else {}
+
+
+def texte_pdf(icao, data, option):
+    """Texte d'un PDF par pdftotext ; vide si l'outil manque ou échoue."""
     try:
-        txt = subprocess.run(['pdftotext', '-bbox', '-', '-'], input=data, capture_output=True, timeout=60, check=True).stdout.decode('utf-8', 'replace')
+        return subprocess.run(['pdftotext', option, '-', '-'], input=data, capture_output=True, timeout=60, check=True).stdout.decode('utf-8', 'replace')
     except (OSError, subprocess.SubprocessError) as e:
         print('  distances', icao, ': non lues', type(e).__name__)
-        return []
+        return ''
+
+
+def lire_distances(icao, data):
+    """Même piste (désignation et longueur) lue deux fois avec des chiffres différents : distances vides. Sans pdftotext : liste vide, le site garde la longueur totale."""
     lu = {}
-    for page in txt.split('<page ')[1:]:
+    for page in texte_pdf(icao, data, '-bbox').split('<page ')[1:]:
         for d in distances([((float(a) + float(c)) / 2, (float(b) + float(e)) / 2, html.unescape(t)) for a, b, c, e, t in MOT_RE.findall(page)]):
             a = lu.get((d[0], d[2]), d)
             vide = [x[3:6] == [None] * 3 for x in (a, d)]
@@ -867,6 +877,9 @@ def parse_vac(icao, data):
     dist = lire_distances(icao, data)
     if dist:
         info['dist'] = dist
+        nuit = distances_nuit(texte_pdf(icao, data, '-layout')) if any('TORA' in p and 'VFR de nuit' in p for p in pages) else {}
+        if nuit:
+            info['nuit'] = nuit
         qfus = [f'{d[1]:03d}' for d in dist]   # le tableau des pistes fait foi : le texte seul donnait des QFU inventés (Nantes 279)
     info['qfu'] = list(dict.fromkeys(qfus))[:8]
     info['rwy'] = list(dict.fromkeys(dims))[:4]
@@ -933,7 +946,7 @@ def parse_vac(icao, data):
 
 OPENAIR_URL = 'https://planeur-net.github.io/airspace/france.txt'
 FUEL_SEASON_RE = re.compile(r"(?:pas d.avitaillement|no fuel)[^.]{0,80}?(?:\d{1,2}[/.]\d{1,2}|janv|f[ée]v|mars|avr|mai|juin|juil|ao[uû]t|sept|oct|nov|d[ée]c|jan\b|feb|apr|jun|jul|aug|sep|dec)", re.I)
-VAC_PARSER = 7   # à incrémenter quand l'analyse des VAC change (force une nouvelle analyse)
+VAC_PARSER = 8   # à incrémenter quand l'analyse des VAC change (force une nouvelle analyse)
 
 
 def _oa_coord(s):
@@ -1475,7 +1488,7 @@ assert ats_of({'infos': 'x\nHOR ETE : -1HR\nLocation :1 -\nLUN : 0700-1700.\nATS
 def escale_of(icao, v, osm):
     """Fiche escale d'un terrain ; une VAC mal lue ne fait pas échouer toute la collecte (fiche réduite à ce que la VAC donne sûrement)."""
     try:
-        return with_manual(icao, {**(v.get('escale') or {}), **ppr_contacts(v), 'qfu': v.get('qfu') or [], 'rwy': v.get('rwy') or [], 'surface': v.get('surface') or [], 'dist': v.get('dist') or [], 'freqs': v.get('freqs') or [],
+        return with_manual(icao, {**(v.get('escale') or {}), **ppr_contacts(v), 'qfu': v.get('qfu') or [], 'rwy': v.get('rwy') or [], 'surface': v.get('surface') or [], 'dist': v.get('dist') or [], **({'nuit': v['nuit']} if v.get('nuit') else {}), 'freqs': v.get('freqs') or [],
                                   'pratique': vie_pratique(v), 'osm': osm.get(icao, {})})
     except Exception as e:  # noqa: BLE001
         print('  escale', icao, ': fiche réduite', e)

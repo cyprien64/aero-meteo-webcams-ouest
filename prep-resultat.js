@@ -194,6 +194,9 @@
       if (t.len && t.tod && dispo(t, 'tod') != null && t.tod > dispo(t, 'tod') * 0.85) al.push(`${t.id} : distance de décollage estimée ${t.tod} m pour ${dispoTxt(t, 'tod')} — vérifier les performances.`);
     }
     [b.depInfo, b.arrInfo, b.altInfo].filter(Boolean).forEach((t) => { if (!t.len) al.push(`${t.id} : longueur de piste inconnue (pas de VAC lue) — performances non vérifiées, voir la VAC.`); else if (t.doute) al.push(`${t.id} : longueur de la piste ${t.rw ? `${t.rw.best.qfu}° ` : ''}non confirmée, ${t.len} m retenus (le plus court) — la lire sur la VAC.`); });
+    // au-delà de 4 % : hors du domaine de la règle (altiports, altisurfaces)
+    [b.depInfo, b.arrInfo, b.altInfo].forEach((t) => { if (t && t.pente && Math.max(Math.abs(t.pente.haut), Math.abs(t.pente.bas)) > 4) al.push(`${t.id} piste ${t.nom} : ${A.penteTxt(t.pente)} — trop forte pour la correction du site, distances affichées non valables. Sens de piste, autorisation et performances : VAC et manuel de vol.`); });
+    [[b.depInfo, 'haut', 1, 'décollage en montée'], [b.arrInfo, 'bas', -1, 'atterrissage en descente'], [b.altInfo, 'bas', -1, 'atterrissage en descente']].forEach(([t, k, s, l]) => { if (t && t.pente && s * t.pente[k] >= 2 && Math.max(t.pente.haut, -t.pente.bas) <= 4) al.push(`${t.id} piste ${t.nom} : ${l} (${A.penteTxt(t.pente)}) — le vent désigne cette piste, mais l'autre sens est plus favorable à la pente : QFU préférentiel à lire sur la VAC.`); });
     [[b.depInfo, 'tod', 'le décollage (TODA)'], [b.arrInfo, 'ldg', 'l\'atterrissage (LDA)'], [b.altInfo, 'ldg', 'l\'atterrissage (LDA)']].forEach(([t, k, l]) => { if (t && t.decl && dispo(t, k) == null) al.push(`${t.id} piste ${t.nom} : pas de distance publiée, ou illisible, pour ${l} dans ce sens — sens peut-être interdit, à lire sur la VAC.`); });
     if (b.depInfo && b.depInfo.tod == null) al.push(`Distances de décollage et d'atterrissage non calculables pour ${b.f.ac.reg || 'cet avion'} (pas de tableau de performances) — voir le manuel de vol.`);
     else if (b.f.T.perso && b.arrInfo && b.arrInfo.ldg == null) al.push(`Distance d'atterrissage non calculable pour ${b.f.ac.reg} (pas saisie dans « Mon avion ») — voir le manuel de vol.`);
@@ -229,7 +232,7 @@
 
   // distance utilisable : TODA au décollage, LDA à l'atterrissage quand la VAC les donne, sinon la longueur totale
   const dispo = (t, k) => { const d = k === 'tod' ? t.toda : t.lda; return d === undefined ? t.len : d; };   // null : non publiée dans ce sens
-  const dispoTxt = (t, k) => (dispo(t, k) == null ? 'aucune distance publiée dans ce sens' : `${dispo(t, k)} m ${t.decl ? (k === 'tod' ? `utilisables au décollage (piste ${t.nom})` : `utilisables à l'atterrissage (LDA, piste ${t.nom})`) : 'de piste'}`);
+  const dispoTxt = (t, k) => (dispo(t, k) == null ? 'aucune distance publiée dans ce sens' : `${dispo(t, k)} m ${t.decl ? (k === 'tod' ? `utilisables au décollage${t.nuit ? ' de nuit' : ''} (piste ${t.nom})` : `utilisables à l'atterrissage${t.nuit ? ' de nuit' : ''} (LDA, piste ${t.nom})`) : 'de piste'}`);
   console.assert(dispoTxt({ len: 962, toda: 962, lda: 778, decl: true }, 'ldg').startsWith('778 m') && dispoTxt({ len: 650, toda: 511, lda: null, decl: true }, 'ldg').startsWith('aucune') && dispoTxt({ len: 962 }, 'ldg') === '962 m de piste', 'dispoTxt');
   // distances 15 m comparées à la piste (tableaux du manuel si disponibles, sinon estimation)
   function perfLine(b, sfx = '') {
@@ -271,11 +274,28 @@
       const tMax = pt ? Math.max(t.temp, ...pt.h.time.map((x, i) => (x.slice(0, 10) === day.toISOString().slice(0, 10) ? pt.h.temperature_2m[i] : -99))) : t.temp;
       const rainy = pt ? pt.h.time.some((x, i) => Math.abs(Date.parse(x + 'Z') - t.when) <= 6 * 3600e3 && pt.h.precipitation[i] >= 0.3) : false;
       const tb = b.f.T[tk] && b.f.T[tk].table, pc = { elev: t.zp ?? t.elev, temp: tMax, grass: t.grass, head: Math.min(0, t.rw ? t.rw.best.head || 0 : 0), mass };
-      const base = tb ? perfDist(tb, pc) : t[k] ? Math.round(t[k] * (1 + 0.01 * Math.max(0, tMax - t.temp))) : null;
+      const base = tb ? perfDist(tb, pc) * A.facteurPente(t.pente, k) : t[k] ? Math.round(t[k] * (1 + 0.01 * Math.max(0, tMax - t.temp))) : null;   // t[k] compte déjà la pente
       const worst = base ? Math.round(base * (t.grass && rainy ? wet : 1) / 5) * 5 : null, need = worst ? Math.round(worst * fac / 5) * 5 : null;
       const isa = 15 - 2 * t.elev / 1000, da = Math.round((t.elev + 118.8 * (tMax - isa)) / 100) * 100;
       return { t, k, normal: t[k], worst, need, fac, tMax: Math.round(tMax), wet: t.grass && rainy, da, daNow: t.da, ok: need == null || !t.len || dispo(t, k) == null || need <= dispo(t, k) };   // non publiée : alerte à part (alertsOf)
     });
+  }
+  // ---------- ce que change la masse : mêmes calculs au plus défavorable, avec moins de carburant, de passagers ou de bagages, et à la masse maximale
+  function masses(b) {
+    const f = b.f, V = [['Ton vol', {}], ...(f.fuel > 30 ? [['30 L de moins', { fuel: f.fuel - 30 }]] : []), ...(f.m3 > 0 ? [['Sans passagers arrière', { m3: 0 }]] : []), ...(f.m2 > 0 ? [['Seul à l\'avant', { m2: 0 }]] : []), ...(f.m4 > 0 ? [['Sans bagages', { m4: 0 }]] : []), ['Masse maximale', null]];
+    return V.map(([nom, d]) => {
+      const g = { ...f, ...d }, mb = d ? PV.massBalance(g) : { ...b.mb, mass: f.T.mtow }, land = mb.mass - b.totFuel * f.T.fuel.density, L = g.fuel + (g.aux || 0);
+      const cg = d ? mb.status(mb.cg, mb.mass) : null, P = perfWorst({ ...b, f: g, mb, landMass: land }).filter((x) => x.t.role !== 'DÉGAGEMENT' && x.need);
+      return { nom, mass: Math.round(mb.mass), over: mb.mass > f.T.mtow, cg, court: !!d && L < b.reqFuel, P: P.map((x) => ({ k: x.k, need: x.need, reste: dispo(x.t, x.k) == null ? null : dispo(x.t, x.k) - x.need })) };
+    });
+  }
+  function masseHtml(b) {
+    if (!b.f.T.takeoff || !b.f.T.takeoff.table || b.f.T.takeoff.estime) return '<p class="meta">Effet de la masse : non calculé, le site n\'a qu\'une distance de décollage pour cet avion, à la masse maximale. Le manuel de vol donne les autres.</p>';
+    const M = masses(b), K = ['tod', 'ldg'].filter((k) => M[0].P.some((x) => x.k === k)); if (!K.length) return '';
+    const c = (x) => (!x ? '<td>–</td>' : `<td${x.reste != null && x.reste < 0 ? ' style="color:#ff6b6b;font-weight:bold"' : ''}>${x.need} m${x.reste == null ? '' : ` <small>(${x.reste < 0 ? `manque ${-x.reste}` : `reste ${x.reste}`} m)</small>`}</td>`);
+    return `<table class="legs"><caption style="text-align:left">Ce que change la masse (distances au plus défavorable, avec marge)</caption><tr><th></th><th>Masse</th>${K.map((k) => `<th>${k === 'tod' ? `Décollage ${esc(b.f.dep)}` : `Atterrissage ${esc(b.f.arr)}`}</th>`).join('')}<th>À savoir</th></tr>
+      ${M.map((x) => `<tr><td style="text-align:left">${esc(x.nom)}</td><td>${x.mass} kg</td>${K.map((k) => c(x.P.find((y) => y.k === k))).join('')}<td style="text-align:left">${[x.nom === 'Ton vol' && 'comme prévu', x.over && '<b style="color:#ff6b6b">trop lourd</b>', x.cg === 'out' && '<b style="color:#ff6b6b">centrage hors limites</b>', x.cg === 'unknown' && 'centrage non vérifié', x.court && `<b style="color:#ff6b6b">moins que les ${b.reqFuel} L requis</b>`].filter(Boolean).join(', ') || '–'}</td></tr>`).join('')}</table>
+      <p class="meta">En dessous de la masse la plus légère du tableau du manuel, la distance ne diminue plus. Le taux de montée n'est pas calculé ici : voir le manuel de vol.</p>`;
   }
   function perfFuelHtml(b) {
     const F = fuelLines(b), P = perfWorst(b);
@@ -286,9 +306,9 @@
       <p class="meta">Carburant inutilisable non compté : voir le manuel de vol. Pas d'imprévus de 5 % imposés en NCO, mais une marge reste prudente.</p></details>
       ${P.length ? `<details><summary><b>Performances au plus défavorable et altitude-densité</b></summary>
       <table class="legs"><tr><th>Terrain</th><th>Prévu</th><th>Défavorable</th><th>Avec marge</th><th>Utilisable</th><th>Alt.-densité</th></tr>
-      ${P.map((x) => `<tr${x.ok ? '' : ' style="color:#ff6b6b;font-weight:bold"'}><td>${esc(x.t.id)} ${x.k === 'tod' ? 'décollage' : 'atterrissage'}</td>${x.normal ? `<td>${x.normal} m</td><td>${x.worst} m <small>(${x.tMax} °C${x.wet ? ', herbe mouillée' : ''}, sans vent de face)</small></td><td>${x.need} m <small>(×${String(x.fac).replace('.', ',')})</small></td>` : '<td colspan="3">pas de tableau dans le manuel saisi : voir le manuel de vol</td>'}<td>${dispo(x.t, x.k) ?? '?'} m${x.t.len && !x.t.decl ? ' <small>(totale)</small>' : ''}</td><td>${x.daNow ?? '–'} ft <small>(${x.da} ft au plus chaud)</small></td></tr>`).join('')}</table>
-      <p class="meta">Défavorable : température maximale du jour au terrain, pas de vent de face, herbe mouillée s'il pleut dans les 6 h (+10 % au décollage, +15 % à l'atterrissage). Marges recommandées par l'UK CAA (Safety Sense 7). Colonne « Utilisable » : TODA ou LDA lue dans la VAC, sinon longueur totale (« totale »). Pente de piste non comptée : voir la VAC.
-      Altitude utilisée pour les distances : ${[...new Set(P.map((x) => x.t))].filter((t) => t.zp != null).map((t) => `${esc(t.id)} ${t.zp} ft`).join(', ')} (la plus haute entre l'altitude du terrain et l'altitude-pression ; tableaux du manuel à vérifier).</p></details>` : ''}`;
+      ${P.map((x) => `<tr${x.ok ? '' : ' style="color:#ff6b6b;font-weight:bold"'}><td>${esc(x.t.id)} ${x.k === 'tod' ? 'décollage' : 'atterrissage'}${x.t.pente ? A.profilSvg(x.t.pente) : '<br>'}<small>${esc(A.penteTxt(x.t.pente))}${((p) => (p >= 1.005 ? `, +${Math.round((p - 1) * 100)} % de distance` : ''))(A.facteurPente(x.t.pente, x.k))}</small></td>${x.normal ? `<td>${x.normal} m</td><td>${x.worst} m <small>(${x.tMax} °C${x.wet ? ', herbe mouillée' : ''}, sans vent de face)</small></td><td>${x.need} m <small>(×${String(x.fac).replace('.', ',')})</small></td>` : '<td colspan="3">pas de tableau dans le manuel saisi : voir le manuel de vol</td>'}<td>${dispo(x.t, x.k) ?? '?'} m${x.t.len && !x.t.decl ? ' <small>(totale)</small>' : ''}</td><td>${x.daNow ?? '–'} ft <small>(${x.da} ft au plus chaud)</small></td></tr>`).join('')}</table>
+      <p class="meta">Défavorable : température maximale du jour au terrain, pas de vent de face, herbe mouillée s'il pleut dans les 6 h (+10 % au décollage, +15 % à l'atterrissage). Marges recommandées par l'UK CAA (Safety Sense). Colonne « Utilisable » : TODA ou LDA lue dans la VAC (de nuit : la plus courte du jour et de la nuit), sinon longueur totale (« totale »). Pente, dans le sens de la piste : +10 % pour 2 % de montée au décollage ou de descente à l'atterrissage ; une pente favorable ne raccourcit rien. Altitudes IGN, bouts de piste OpenStreetMap : à comparer avec la VAC.
+      Altitude utilisée pour les distances : ${[...new Set(P.map((x) => x.t))].filter((t) => t.zp != null).map((t) => `${esc(t.id)} ${t.zp} ft`).join(', ')} (la plus haute entre l'altitude du terrain et l'altitude-pression ; tableaux du manuel à vérifier).</p>${masseHtml(b)}</details>` : ''}`;
   }
 
   // ---------- arrivée (24, 25) : début de descente, vario, intégration, tour de piste, piste probable
@@ -596,9 +616,9 @@
     min += b.climb ? b.climb.min : 0;
     const fuel = Math.round(min * b.f.ff / 60) + (b.climb ? b.climb.fuel : 0), req = b.reqFuel - b.totFuel + fuel, eta = new Date(b.depT.getTime() + (delay + min) * 6e4);
     const mass = b.mb.mass + kg, arm = b.f.T.arms.pax, cg = b.mb.cg != null && arm != null ? (b.mb.mom + kg * arm) / mass : null;
-    const night = b.night ? b.night.night : null, tod = b.f.T.takeoff && b.f.T.takeoff.table ? perfDist(b.f.T.takeoff.table, { elev: b.depInfo.elev, temp: b.depInfo.temp, grass: b.depInfo.grass, head: 0, mass }) : null;
+    const night = b.night ? b.night.night : null, tod = b.f.T.takeoff && b.f.T.takeoff.table ? perfDist(b.f.T.takeoff.table, { elev: b.depInfo.elev, temp: b.depInfo.temp, grass: b.depInfo.grass, head: 0, mass }) * A.facteurPente(b.depInfo.pente, 'tod') : null;
     const cw = PV.crossWinds(b).find((x) => x.t.role === 'ARRIVÉE'), ws = cw ? Math.hypot(cw.head || 0, cw.cross || 0) : 0;
-    return { min: Math.round(min), fuel, margin: b.loaded - req, eta, night, dark: night && eta > night, mass, over: mass > b.f.T.mtow, cg, cgState: b.mb.status(cg, mass), cgOk: b.mb.status(cg, mass) === 'ok', tod, len: dispo(b.depInfo, 'tod'), cross: cw ? Math.round(ws ? cw.crossG * (ws + wind) / ws : cw.crossG) : null, max: cw ? cw.max : null };
+    return { min: Math.round(min), fuel, margin: b.loaded - req, eta, night, dark: night && eta > night, mass, over: mass > b.f.T.mtow, cg, cgState: b.mb.status(cg, mass), cgOk: b.mb.status(cg, mass) === 'ok', tod: tod && Math.round(tod / 10) * 10, len: dispo(b.depInfo, 'tod'), cross: cw ? Math.round(ws ? cw.crossG * (ws + wind) / ws : cw.crossG) : null, max: cw ? cw.max : null };
   }
   function whatIfHtml(b, sfx) {
     if (b.stage > 1) return '';

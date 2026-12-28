@@ -17,6 +17,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `prep-securite.js` | ~520 | Minima VFR, frontière, givrage, eau, agglomérations, obstacles, zones particulières, SIGMET. |
 | `prep-montagne.js` | ~160 | Règles de montagne : hauteur de nuit et altimètre (`ajusteSecu`), parcs et réserves (`parcsDe`, `data/parcs.json` fait par `scripts/parcs.py`), altiports et accès réservés (`ALTIPORTS`, `ACCES`), oxygène, terrains de repli et plané au-dessus du relief (`replis`, `murs`). Alertes : `montagneAlerts`. |
 | `prep-vallee.js` | ~150 | Vol en vallée : largeur d'un demi-tour (`demiTour`), place libre dans le relief (`juge`, `vallee`), chemin le plus bas (`chemin`, `valleyRoute`), route de mauvais temps gardée (`gardeBis`), tracé sur la carte (`dessineVallee`). Alertes : `valleeAlerts`. |
+| `prep-reel.js` | ~110 | Conditions réelles en montagne : câbles IGN près de la route (`cables`, `cablesGenants`), NOTAM de montagne (`notamMontagne`), ombre des crêtes (`ombre`), meilleur créneau (`creneau`), balises winds.mobi (`balises`). Alertes : `reelAlerts`. |
 | `prep-ou.js` | ~140 | « Où voler ? » et mode entraînement. |
 | `prep-complements.js` | ~590 | Altitude optimale, vent traversier, repères, déroutement, centrage, règles, coût, radio, créneaux, plan B. |
 | `prep-suivi.js` | ~310 | Comparaison avec le briefing précédent, rappels, surveillance, historique, partage par lien. |
@@ -36,6 +37,8 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `redesign/briefing.js` | `redesign/ecoute.js`, `prep-resultat.js` | Texte du briefing parlé : l'essentiel, puis les chapitres. |
 | `redesign/sortie.js` | `redesign/boite.js`, `prepavol.js` | Sortie à plusieurs avions : route commune, une ligne par pilote, ordre d'arrivée, dépassements. |
 | `redesign/vallee.js` | `prep-vallee.js` (`vallee`, `rejuge`, `chercheBis`) | Vallée et demi-tour : place de chaque côté, dernier demi-tour, montée, route de mauvais temps. |
+| `redesign/reel.js` | `prep-reel.js`, `redesign/decor3d.js` (soleil) | Conditions réelles : vent mesuré, webcams par étage, soleil et ombre, câbles, NOTAM. |
+| `redesign/cables.js` | IGN BD TOPO | Couche de la carte « Câbles et lignes électriques ». |
 | `redesign/altitude.js` | `map.js` (case « Relief par rapport à mon altitude ») | Relief rouge ou orange selon l'altitude choisie. |
 | `redesign/montagne.js` | `prepavol.js` (`mountainOf`, `creteHeures`, `reliefFin`, `COLS`) | Vol en montagne : coupe, vent et nuages heure par heure, cols. |
 | `redesign/survol.js`, `relief.js`, `relief-worker.js`, `reco.js`, `blanc.js`, `examen.js`, `ecoute.js`, `voix.js` | | « Répéter ce vol » : relief 3D, reconnaissance, vol à blanc, examinateur, briefing lu. |

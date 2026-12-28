@@ -78,7 +78,7 @@
     }
   }
   // préparation de vol : fichiers lus dans cet ordre (chacun reprend les outils du premier) ; téléchargés ensemble (preload), exécutés l'un après l'autre ; un fichier absent arrête la suite
-  const PREP = ['data/aircraft.js', 'outils-vol.js', 'prepavol.js', 'prep-meteo.js', 'prep-resultat.js', 'prep-securite.js', 'prep-ou.js', 'prep-complements.js', 'prep-suivi.js', 'prep-coupes.js', 'prep-envol.js', 'prep-docs.js'];
+  const PREP = ['data/aircraft.js', 'mes-avions.js', 'outils-vol.js', 'prepavol.js', 'prep-meteo.js', 'prep-resultat.js', 'prep-securite.js', 'prep-ou.js', 'prep-complements.js', 'prep-suivi.js', 'prep-coupes.js', 'prep-envol.js', 'prep-docs.js'];
   const lirePrep = () => { PREP.forEach((h) => { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = h; document.head.appendChild(l); }); return PREP.reduce((p, f) => p.then(() => addScript(f)), Promise.resolve()); };
   const loadPrep = window.AWW_loadPrep = () => window.AWW_PREP ? prepP || Promise.resolve() : swNew ? Promise.reject(new Error('nouvelle version : recharger la page')) : prepP || (prepP = window.AWW_LOG.task('Préparation de vol', () => lirePrep()
     .then(() => document.documentElement.dataset.skin === 'redesign' && addScript('redesign/sky.js').then(() => addScript('redesign/resultat.js')).then(() => addScript('redesign/preparer.js')).then(() => addScript('redesign/ou.js')).catch((e) => console.warn(e))))
@@ -535,7 +535,9 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 119, items: [
+  const NEWS = { v: 120, items: [
+    'Mon avion : ajoute ton avion dans « Moi », « Mes avions », avec les chiffres de son manuel de vol. Il sert ensuite partout : route, carburant, centrage, distances, briefing. Il reste sur ton appareil.',
+    'Préparer : une erreur (terrain inconnu, par exemple) s\'affiche au-dessus de « Calculer la route » ; elle restait cachée.',
     'Distances déclarées : le site lit TODA, ASDA et LDA dans la VAC, sens par sens, et compare ton atterrissage à la vraie distance disponible (seuil décalé compris). Elles sont aussi dans la fiche du terrain et le briefing PDF.',
     'Pistes : le calcul prend la piste face au vent, et non plus la plus longue du terrain. En cas de doute, la plus courte est prise et le site le dit.',
     'Expérience récente : la règle affichée est complète (3 décollages, approches et atterrissages en 90 jours, même type ou même classe).',

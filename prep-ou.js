@@ -6,7 +6,7 @@
   if (!PV) return;
   const {
     $, adH, adNear, bearing, destPt, distNm, esc, ETAT, inPoly, isGrass, loadAip, localInput, OM_TTL, omCache, omFetch, omSeen, outsideHours, parseAlt, r3,
-    rad, roundHour, run, rwyLength, showForm, utc, vacAt, wxDays,
+    rad, roundHour, run, pisteMax, showForm, utc, vacAt, wxDays,
   } = PV;
 
   // ================================================================== « Où voler ? » : terrains atteignables, classés par météo (milieu de route + arrivée), horaires, piste, zones P
@@ -48,6 +48,7 @@
   const whereSort = (idx, key, now) => { const vus = [], neufs = []; idx.forEach((i) => { const c = wherePts.get(key(i)); (c && now - c.t < OM_TTL ? vus : neufs).push(i); }); return [vus, neufs]; };
   console.assert((() => { wherePts.set('a', { t: 1000 }); wherePts.set('b', { t: 1000 - OM_TTL }); const r = JSON.stringify(whereSort([0, 1, 2], (i) => 'abc'[i], 2000)); wherePts.clear(); return r === '[[0],[1,2]]'; })(), 'whereSort : seuls les points absents ou de plus de 30 min sont redemandés');
   async function whereToFly(f, maxMin, say) {
+    if (f.inconnu) throw new Error(f.inconnu);
     const a0 = A.aptByIcao[f.dep]; if (!a0) throw new Error('Indique un terrain de départ connu.');
     const depT = new Date(f.time); if (isNaN(depT)) throw new Error('Heure de départ invalide.');
     say('Chargement des terrains et des zones…'); await loadAip();
@@ -85,7 +86,7 @@
       x.mins = minsSet ? whereMinima(x, mins, (e.qfu || []).map(Number).filter((q) => q > 0)) : [];
       const line = Array.from({ length: Math.ceil(x.d / 2) + 1 }, (_, k) => destPt(P0, bearing(P0, [+x.a.la, +x.a.lo]), Math.min(x.d, k * 2)));
       x.pz = pz.find((z) => line.some((p) => inPoly(p, z.poly)));
-      x.closed = outsideHours(vacAt(x.a.icao), x.eta); x.rwy = PV.adCheck(x.a.icao, f.T); x.fee = A.feeFor ? A.feeFor(x.a.icao) : null; x.piste = rwyLength(vacAt(x.a.icao)); x.herbe = isGrass(vacAt(x.a.icao));
+      x.closed = outsideHours(vacAt(x.a.icao), x.eta); x.rwy = PV.adCheck(x.a.icao, f.T); x.fee = A.feeFor ? A.feeFor(x.a.icao) : null; x.piste = pisteMax(vacAt(x.a.icao)).lda; x.herbe = isGrass(vacAt(x.a.icao));
       x.score = whereScore(x);
       // temps d'aller avec le vent prévu au milieu de la route (composante de face), s'il est connu
       if (x.wm && Number.isFinite(x.wm.wspd) && Number.isFinite(x.wm.wdir)) x.min = whereMin(x.d, f.tas, x.wm.wspd, x.wm.wdir, bearing(P0, [+x.a.la, +x.a.lo]));

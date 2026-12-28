@@ -6,6 +6,7 @@
   // t : titre ; css : styles à part ; va(corps, données) : dessine, et rend une fonction de fermeture s'il y en a une ; large : prend tout l'écran ; seul : l'écran a déjà son cadre
   const E = {
     listes: { t: 'Mes check-lists', css: 1, va: (z) => { window.AWW_listes(z); } },
+    avion: { t: 'Mon avion', css: 1, avant: ['prep'], style: ['suivi'], va: (z, reg, ferme) => { window.AWW_avion(z, reg, ferme); } },
     metar: { t: 'S\'entraîner au METAR', css: 1, va: (z) => { window.AWW_metarJeu(z); } },
     apres: { t: 'Après le vol', css: 1, va: (z, vol) => { window.AWW_apres(z, vol); images(z, vol); return () => { if (z.__awwApres) z.__awwApres(); }; } },
     vols: { t: 'Mes vols enregistrés', fichier: 'apres', css: 1, va: (z) => mesVols(z) },

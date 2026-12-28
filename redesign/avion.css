@@ -1,0 +1,12 @@
+/* « Mon avion » (redesign/avion.js) ; champs : redesign/suivi.css */
+.av-form > .p-carte { margin: 0; display: grid; gap: 12px; }
+.av-form label { font-weight: 500; } .av-form small { font-weight: 400; color: var(--aww-texte-2); }
+.av-form select { min-height: 52px; padding: 0 12px; border: 0; border-radius: 18px; background: var(--aww-panneau-2); color: var(--aww-texte); font-size: 17px; }
+.av-bloc:not([open]) { display: block; }
+.av-bloc summary { min-height: 32px; font: 700 19px/1.6 var(--aww-ff); cursor: pointer; }
+.av-note { margin-bottom: 8px; font-size: 14px; color: var(--aww-texte-2); }
+.av-bloc label { margin-top: 10px; }
+.av-rang { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.av-form :is(input, select, summary):focus-visible { outline: 3px solid var(--aww-action); outline-offset: 2px; }
+.av-form .u-l[hidden] { display: none; }
+@media (min-width: 700px) { .av-bloc label { grid-template-columns: 1fr 180px; align-items: center; } }

@@ -105,7 +105,7 @@
   const TAXI_L = 2;   // mise en route + roulage, ajouté à la 1re branche de chaque étape
   function climbExtra(T, ft, elev, tas, ff) {
     const tb = T.climb.table;
-    if (!tb) return { min: T.climb.extraMin, fuel: T.climb.extraFuel + TAXI_L, src: `règle du log ACB +${T.climb.extraMin} min / +${T.climb.extraFuel} L, + ${TAXI_L} L de roulage` };
+    if (!tb) return { min: T.climb.extraMin, fuel: T.climb.extraFuel + TAXI_L, src: `${T.perso ? 'montée saisie pour cet avion' : 'règle du log ACB'} +${T.climb.extraMin} min / +${T.climb.extraFuel} L, + ${TAXI_L} L de roulage` };
     const at = (k, x) => lerp(tb.map((r) => [r[0], r[k]]), Math.max(0, x));
     const t = Math.max(0, at(1, ft) - at(1, elev)), fu = Math.max(0, at(2, ft) - at(2, elev)), d = Math.max(0, at(3, ft) - at(3, elev)), cr = d / tas * 60;
     return { min: Math.max(0, Math.round(t - cr)), fuel: Math.max(0, Math.round(fu - cr * ff / 60)) + TAXI_L,
@@ -851,10 +851,18 @@
     const ac = FLEET.find((x) => x.reg === reg) || FLEET[0]; const T = TYPES[ac.type];
     return T.regimes.map((r, i) => `<option value="${i}" ${i === (sel ?? T.defaultRegime) ? 'selected' : ''}>${esc(r.name)} — ${r.tas} kt, ${r.ff} L/h</option>`).join('');
   }
+  const avionConnu = (reg) => FLEET.some((x) => x.reg === reg);
+  // un avion inconnu ici (vol reçu par lien, fiche retirée) reste affiché tel quel : jamais remplacé en silence par un autre
+  function avionOptions(reg) {
+    return (reg && !avionConnu(reg) ? `<option value="${esc(reg)}" selected>${esc(reg)} — pas enregistré sur cet appareil</option>` : '')
+      + FLEET.map((a) => `<option value="${a.reg}" ${a.reg === reg ? 'selected' : ''}>${a.reg} — ${esc(TYPES[a.type].label)}</option>`).join('');
+  }
+  const avionInconnu = (reg) => `${reg} n'est pas enregistré sur cet appareil : choisis un avion de la liste, ou ajoute-le dans « Moi », « Mes avions ».`;
   function openForm() {
+    if (window.AWW_AVIONS) window.AWW_AVIONS.applique();   // fiche arrivée d'un autre appareil depuis l'ouverture de la page
     const f = store.get('form', {});
     const next = new Date(Date.now() + 3600e3); next.setMinutes(0, 0, 0);
-    const reg = f.reg && FLEET.some((x) => x.reg === f.reg) ? f.reg : FLEET[0].reg;
+    const reg = f.reg || FLEET[0].reg;
     A.showPanel('Préparation de vol', `
       <p class="meta">Route directe entre les terrains (codes OACI), contournement automatique des zones interdites et des RTBA actives.</p>
       <datalist id="apt-list">${aptOptions()}</datalist>
@@ -892,7 +900,7 @@
         <div class="full step-nav"><button type="button" class="btn" data-goto-step="2">Suivant : avion et chargement ›</button></div>
       </div>
       <div class="prep-form pf-step" data-stepp="2">
-        <label>Avion<select id="pf-reg">${FLEET.map((a) => `<option value="${a.reg}" ${a.reg === reg ? 'selected' : ''}>${a.reg} — ${esc(TYPES[a.type].label)}</option>`).join('')}</select></label>
+        <label>Avion<select id="pf-reg">${avionOptions(reg)}</select></label>
         <label>Régime<select id="pf-regime">${regimeOptions(reg, f.regime)}</select></label>
         <label>Immatriculation (si différente)<input id="pf-immat" value="${esc(f.immat || '')}" placeholder="${esc(reg)}"></label>
         <label>Masse à vide (kg)<input id="pf-empty" type="number" min="100" max="2000" value="${(FLEET.find((x) => x.reg === reg) || {}).empty || ''}"></label>
@@ -948,7 +956,7 @@
       <div id="pf-out"></div>`);
     const ARM_FIELDS = [['empty', 'Avion vide'], ['pilot', 'Pilote'], ['copilot', 'Passager avant'], ['pax', 'Passagers arrière'], ['bag', 'Bagages'], ['tank0', 'Réservoir principal'], ['tank1', 'Réservoir supp.']];
     const fillArms = () => {
-      const ac = FLEET.find((x) => x.reg === $('#pf-reg').value), T = TYPES[ac.type], o = store.get('arms.' + ac.reg, {});
+      const ac = FLEET.find((x) => x.reg === $('#pf-reg').value) || FLEET[0], T = TYPES[ac.type], o = store.get('arms.' + ac.reg, {});
       const def = { empty: ac.arm, pilot: T.arms.pilot, copilot: T.arms.copilot, pax: T.arms.pax, bag: ac.bagArm || T.arms.bag, tank0: T.fuel.tanks[0].arm, tank1: T.fuel.tanks[1] && T.fuel.tanks[1].arm };
       $('#pf-arms').innerHTML = ARM_FIELDS.filter(([k]) => k !== 'tank1' || T.fuel.tanks[1]).map(([k, l]) => `<label>${l}<input data-arm="${k}" type="number" step="0.001" value="${o[k] ?? ''}" placeholder="${def[k] ?? 'inconnu'}"></label>`).join('')
         + `<label class="full">Enveloppe (bras:masse séparés par des espaces)<input data-arm="env" value="${esc(o.env || '')}" placeholder="${esc(T.envelope ? T.envelope.map(([a, m]) => `${a}:${m}`).join(' ') : 'ex. 0.205:0 0.205:750 0.428:900 0.564:900 0.564:0')}"></label>`;
@@ -966,10 +974,10 @@
     ['#pf-reg', '#pf-m1', '#pf-m2', '#pf-m3', '#pf-m4', '#pf-fuel'].forEach((i) => $(i).addEventListener('input', defs)); $('#pf-reg').addEventListener('change', defs); defs();
     const syncAux = () => {
       fillArms();
-      const ac = FLEET.find((x) => x.reg === $('#pf-reg').value), T = TYPES[ac.type];
+      const reg = $('#pf-reg').value, ac = FLEET.find((x) => x.reg === reg) || FLEET[0], T = TYPES[ac.type];
       $('#pf-aux-l').style.display = T.fuel.tanks.length > 1 ? '' : 'none';
-      $('#pf-immat').placeholder = ac.reg;
-      $('#pf-acnote').textContent = ac.note || T.source ? `ℹ️ ${[ac.note, T.source && 'Données : ' + T.source].filter(Boolean).join(' — ')}` : '';
+      $('#pf-immat').placeholder = reg;
+      $('#pf-acnote').textContent = !avionConnu(reg) ? avionInconnu(reg) : ac.note || T.source ? `ℹ️ ${[ac.note, T.source && 'Données : ' + T.source].filter(Boolean).join(' — ')}` : '';
     };
     document.querySelectorAll('.pf-days [data-day]').forEach((b) => b.addEventListener('click', () => { const i = $('#pf-time'), was = i.value; i.value = shiftDay(was, b.dataset.day); const nt = $('#pf-days-note'); if (nt) nt.textContent = was && was.slice(11, 16) !== i.value.slice(11, 16) ? `Heure déjà passée : départ à ${i.value.slice(11, 16)}.` : ''; i.dispatchEvent(new Event('change', { bubbles: true })); }));
     $('#pf-reg').addEventListener('change', (e) => {
@@ -1127,7 +1135,7 @@
   }
   // avion, bras de levier de l'appareil et régime du formulaire ; ne garde rien (sert aussi au centrage en direct de redesign/preparer.js)
   function avecAvion(f) {
-    const base = FLEET.find((x) => x.reg === f.reg) || FLEET[0];
+    const base = FLEET.find((x) => x.reg === f.reg) || FLEET[0]; f.inconnu = f.reg && !avionConnu(f.reg) ? avionInconnu(f.reg) : '';
     const ac = { ...base, baseReg: base.reg, reg: f.immat || base.reg, empty: f.empty || base.empty };
     const T0 = TYPES[ac.type], o = store.get('arms.' + base.reg, {});
     const num = (x) => (typeof x === 'number' && isFinite(x) && x !== 0 ? x : null);
@@ -1212,6 +1220,7 @@
   const revLeg = (f) => ({ wps: (f.wps || '').split(/[\s,;]+/).filter(Boolean).reverse().join(' '), exit: f.entry || 'auto', entry: f.exit || 'auto' });
   console.assert((() => { const r = revLeg({ wps: 'A B,C', exit: 'LFBP-N', entry: 'auto' }); return r.wps === 'C B A' && r.exit === 'auto' && r.entry === 'LFBP-N'; })(), 'revLeg');
   async function buildTrip(f, say = () => {}) {
+    if (f.inconnu) throw new Error(f.inconnu);
     const stops = f.stages.split(/[\s,;]+/).filter(Boolean);
     if (stops.length > 6) throw new Error('6 escales au plus : découper le voyage.');
     if (f.rt && (stops[stops.length - 1] || f.arr) !== f.dep) stops.push(f.dep);   // aller-retour : retour au terrain de départ
@@ -1350,7 +1359,7 @@
       }
       trip.forEach(PV.snapshotSave);   // chaque calcul garde une photo (tendance d'un briefing à l'autre)
     } catch (e) {
-      console.error(e); prog.textContent = '';
+      console.error(e); prog.textContent = `⚠️ ${e.message || e}`;   // « Préparer » cache #pf-out : l'erreur y restait invisible
       out.innerHTML = `<div class="warn">${esc(e.message || e)}</div>`;
     }
   }
@@ -2182,7 +2191,7 @@
   A.prepCalc = { legsPlan, climbExtra, massBalance, fuelLines: (...a) => PV.fuelLines(...a), outsideHours, fuelAt, whereOublie: () => PV.wherePts.clear() };   // pour le vol de référence de tests/test_site.js
   // outils repris par prep-coupes.js, prep-envol.js et prep-docs.js (chargés juste après) ; VAC est chargé plus tard, d'où une fonction
   Object.assign(PV, {
-    avecAvion, pisteDe, massBalance, nightAt, recentAlerts, rwyLength, pisteMax, localInput, shiftDay,   // redesign/preparer.js, redesign/ou.js
+    avecAvion, avionOptions, pisteDe, massBalance, nightAt, recentAlerts, rwyLength, pisteMax, localInput, shiftDay,   // redesign/preparer.js, redesign/ou.js
     $, bearing, destPt, distNm, esc, hhmm, icaoRoute, inPoly, isGrass, latin, MOUNTAIN_RULES, omFetch, parseAlt, polyRouteDist, r3, rad, resolvePt, routeDist, semiCircular, store, sunTimes, tafGroups, TAXI_L, utc, vacAt, vfrOf, 
     vac: () => ETAT.VAC, offlineTiles, saveOfflineMap, saveVac,   // offlineTiles… : redesign/depart.js
   });

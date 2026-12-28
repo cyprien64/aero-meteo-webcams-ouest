@@ -535,7 +535,10 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 120, items: [
+  const NEWS = { v: 121, items: [
+    'Pente des pistes : profil en long de 556 pistes (altitudes IGN), dans la fiche du terrain et le résultat. Une pente défavorable allonge les distances ; une pente favorable ne raccourcit rien.',
+    'De nuit, les distances déclarées propres à la nuit sont utilisées quand la VAC en publie (Aix-les-Milles).',
+    'Ce que change la masse : dans « Performances », la marge de piste avec 30 L, un passager ou des bagages en moins, pour les avions dont le manuel donne un tableau par masse.',
     'Mon avion : ajoute ton avion dans « Moi », « Mes avions », avec les chiffres de son manuel de vol. Il sert ensuite partout : route, carburant, centrage, distances, briefing. Il reste sur ton appareil.',
     'Préparer : une erreur (terrain inconnu, par exemple) s\'affiche au-dessus de « Calculer la route » ; elle restait cachée.',
     'Distances déclarées : le site lit TODA, ASDA et LDA dans la VAC, sens par sens, et compare ton atterrissage à la vraie distance disponible (seuil décalé compris). Elles sont aussi dans la fiche du terrain et le briefing PDF.',

@@ -798,10 +798,12 @@
   // Sinon : longueur et revêtement de la piste d'axe qfu (défaut 7 de l'audit) : la VAC ne dit pas quelle longueur va avec quel axe, OurAirports (oa) fait le lien.
   // Deux pistes parallèles : la plus longue. Axe non relié alors que le terrain en a plusieurs, ou plus de 10 % d'écart avec OurAirports : la plus courte, et doute = true
   const distMin = (...x) => (x.some((y) => y == null) ? null : Math.min(...x));   // une distance non publiée reste inconnue
-  function pisteDe(v, qfu, oa) {
+  // v.nuit : distances propres à la nuit (Aix), { piste: [TODA, ASDA, LDA] } ; la plus courte est gardée, de nuit seulement
+  function pisteDe(v, qfu, oa, noir) {
     const tableau = (v && v.dist) || [], D = tableau.filter((x) => x[2] && qfu != null && Math.abs(((qfu - x[1] + 540) % 360) - 180) <= 12).sort((a, b) => a[6] - b[6] || b[2] - a[2])[0];   // parallèles : la piste revêtue (LFEL : l'herbe plus longue est réservée aux planeurs)
-    if (D) return { len: D[2], grass: !!D[6], doute: false, toda: distMin(D[2], D[3], D[4]), lda: distMin(D[2], D[5]), nom: D[0] };
-    if (tableau.length) return { ...pisteDe({ ...v, dist: null }, qfu, oa), doute: true };   // sens absent ou illisible dans le tableau
+    const N = D && noir && v.nuit && v.nuit[D[0]];
+    if (D) return { len: D[2], grass: !!D[6], doute: false, toda: distMin(D[2], D[3], D[4], ...(N ? [N[0], N[1]] : [])), lda: distMin(D[2], D[5], ...(N ? [N[2]] : [])), nom: D[0], nuit: !!N };
+    if (tableau.length) return { ...pisteDe({ ...v, dist: null }, qfu, oa, noir), doute: true };   // sens absent ou illisible dans le tableau
     const L = longueurs(v), herbe = isGrass(v), S = (v && v.surface) || [], mixte = !herbe && S.some((x) => /^(Non revêtue|Unpaved)$/i.test(x)), ecart = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
     if (!L.length) return { len: null, grass: herbe, doute: false };
     const P = (oa || []).filter((x) => !x.closed && x.l >= 200);
@@ -826,8 +828,10 @@
     return a.toda === 962 && a.lda === 778 && a.grass && b.lda === 962 && c.len === 962 && c.lda === undefined; })(), 'pisteDe : distances déclarées');
   console.assert((() => { const f = (d, q) => pisteDe({ rwy: ['700 x 60'], dist: d }, q, []), a = f([['11', 110, 650, 511, 511, null, 1]], 110), b = f([['04', 40, 800, 800, 800, 800, 0], ['04L', 40, 1050, 1050, 1050, 1050, 1]], 40), c = f([['07', 70, null, null, null, null, 0]], 70);
     return a.toda === 511 && a.lda === null && b.len === 800 && b.nom === '04' && c.len === 700 && c.doute && c.lda === undefined; })(), 'pisteDe : sens sans distance publiée, parallèles, sens illisible');
+  console.assert((() => { const v = { dist: [['14', 143, 1481, 1372, 1475, 1248, 0], ['32', 323, 1481, 1481, 1481, 1124, 0]], nuit: { 14: [1248, 1248, 1248], 32: [1124, 1124, 1124] } }, j = pisteDe(v, 323, []), n = pisteDe(v, 323, [], true); return j.toda === 1481 && !j.nuit && n.toda === 1124 && n.lda === 1124 && n.nuit; })(), 'pisteDe : distances de nuit');
   // plus grandes distances utilisables du terrain, tous sens confondus (listes de terrains, avant de connaître la piste)
-  const pisteMax = (v) => { const D = (v && v.dist) || [], l = rwyLength(v); const mx = (L) => { const k = L.filter((x) => x != null); return k.length ? Math.max(...k) : l; }; return { toda: mx(D.map((x) => distMin(x[2], x[3], x[4]))), lda: mx(D.map((x) => distMin(x[2], x[5]))) }; };
+  // L : profils du terrain, si lus : chaque sens est ramené à ce qu'il vaudrait à plat
+  const pisteMax = (v, L) => { const plat = (d, k, m) => (m == null || !L ? m : Math.round(m / A.facteurPente(A.pente(L, d[0], d[2]), k))); const D = (v && v.dist) || [], l = rwyLength(v); const mx = (L) => { const k = L.filter((x) => x != null); return k.length ? Math.max(...k) : l; }; return { toda: mx(D.map((x) => plat(x, 'tod', distMin(x[2], x[3], x[4])))), lda: mx(D.map((x) => plat(x, 'ldg', distMin(x[2], x[5])))) }; };
   console.assert(pisteMax({ dist: [['08', 77, 962, 962, 962, 700, 1], ['26', 257, 962, 900, 962, 778, 1]] }).lda === 778 && pisteMax({ rwy: ['900 x 30'] }).toda === 900 && pisteMax({}).lda === null, 'pisteMax');
 
   // ================================================================== formulaire
@@ -1033,7 +1037,7 @@
       const x = e.target.closest('[data-goto]'); if (!x) return; $('#pf-arr').value = x.dataset.goto; $('#pf-wps').value = ''; $('#pf-stages').value = ''; $('#pf-alt').value = ''; showNext = true; run(false); });
     $('#pf-out').addEventListener('change', (e) => { if (e.target.id === 'where-hour' && /^\d\d:\d\d$/.test(e.target.value)) { $('#pf-time').value = `${$('#pf-time').value.slice(0, 10)}T${e.target.value}`; $('#pf-where').click(); } });   // l'heure choisie dans « Où voler ? » relance la recherche
     ['#pf-dep', '#pf-arr', '#pf-alt', '#pf-stages', '#pf-wps', '#pf-reg'].forEach((x) => $(x) && $(x).addEventListener('change', PV.adCheckHtml));
-    const aip = loadAip().then(PV.adCheckHtml).catch(() => {});
+    const aip = Promise.all([loadAip(), A.profils()]).then(PV.adCheckHtml).catch(() => {});
     // navs enregistrées (sur cet appareil) : tout le formulaire sauf l'heure
     $('#pf-fav-save').addEventListener('click', async () => {
       const f = readForm(), name = await window.AWW_ask('Nom de la nav :', [f.dep, f.arr, ...(f.stages || '').split(/\s+/).filter(Boolean)].join(' → ') + (f.rt ? ' (A/R)' : ''));
@@ -1965,7 +1969,7 @@
     mb.ldgCg = mb.cg == null ? null : (mb.mom - totFuel * f.T.fuel.density * f.T.fuel.tanks[0].arm) / landMass;
     const fcList = [[f.dep, depT], [f.arr, eta], ...(f.alt ? [[f.alt, eta]] : [])];
     const fc = await surfaceForecast(fcList).catch((e) => { console.warn('prévision au sol', e); return []; });
-    const pistesOA = await A.pistes().catch(() => null);
+    const [pistesOA, profils] = await Promise.all([A.pistes().catch(() => null), A.profils()]);
     const terrain = (id, role) => {
       const v = vacOf(id), a = A.aptByIcao[id];
       const w = wx.find((x) => x.id === id);
@@ -1975,10 +1979,10 @@
       const p = fc[{ 'DÉPART': 0, 'ARRIVÉE': 1, 'DÉGAGEMENT': 2 }[role]], useFc = !!p && (!soon || !m);
       const wdir = useFc ? p.wdir : m && m.wdir !== 'VRB' ? +m.wdir : null, wspd = useFc ? p.wspd : m ? m.wspd : null;
       const rw = runwayFor(v, wdir, wspd);
-      const oa = (pistesOA || {})[id], lon = (q) => { const { len: l, toda: a = l, lda: b = l } = pisteDe(v, q, oa); return distMin(a, b) || 0; };
+      const noir = !!(a && (nightAt(when, a.la, a.lo) || {}).dark), oa = (pistesOA || {})[id], lon = (q) => { const { len: l, toda: a = l, lda: b = l } = pisteDe(v, q, oa, noir); return distMin(a, b) || 0; };
       // vent sans direction (VRB, calme) : la piste la plus longue ; aucun vent connu : la plus courte
       if (rw && wdir == null) rw.best = rw.all.reduce((x, y) => ((wspd == null ? lon(y.qfu) < lon(x.qfu) : lon(y.qfu) > lon(x.qfu)) ? y : x));
-      const { len, grass, doute, toda = len, lda = len, nom } = pisteDe(v, rw && rw.best.qfu, oa), decl = !!nom;   // decl : distances déclarées lues dans la VAC
+      const { len, grass, doute, toda = len, lda = len, nom, nuit } = pisteDe(v, rw && rw.best.qfu, oa, noir), decl = !!nom;   // decl : distances déclarées lues dans la VAC
       const elev = elevOf(id);
       const tIsa = 15 - 2 * elev / 1000, temp = useFc && p.temp != null ? p.temp : m && m.temp != null ? m.temp : tIsa;
       const pa = elev + (!useFc && m && m.altim ? (1013.25 - m.altim) * 27 : 0), da = Math.round((pa + 118.8 * (temp - (15 - 2 * pa / 1000))) / 100) * 100;
@@ -1989,10 +1993,11 @@
       // vent : rien si VRB ; vent de face compté seulement avec le METAR d'un vol dans les 2 h (prévision : seule la pénalité de vent arrière reste)
       const head0 = wdir != null && rw ? rw.best.head || 0 : 0;
       const pc = { elev: zp, temp, grass, head: soon && !useFc ? head0 : Math.min(0, head0), mass: role === 'DÉPART' ? mb.mass : landMass };
-      const tod = f.T.takeoff && f.T.takeoff.table ? perfDist(f.T.takeoff.table, pc) : base ? Math.round(base * factor / 10) * 10 : null;
-      const ldg = f.T.landing && f.T.landing.table ? perfDist(f.T.landing.table, pc) : null;
+      const pente = A.pente(profils[id], nom, len), enPente = (d, k) => (d ? Math.round(d * A.facteurPente(pente, k) / 10) * 10 : d);   // inconnue : null, dite dans le résultat
+      const tod = enPente(f.T.takeoff && f.T.takeoff.table ? perfDist(f.T.takeoff.table, pc) : base ? Math.round(base * factor / 10) * 10 : null, 'tod');
+      const ldg = enPente(f.T.landing && f.T.landing.table ? perfDist(f.T.landing.table, pc) : null, 'ldg');
       const cons = classifyConsignes(v);
-      return { id, role, a, v, m, rw, len, grass, doute, decl, nom, toda, lda, elev, zp, temp, da, wdir, wspd, gust: useFc ? p.gust : m ? m.wgst : null, wxSrc: useFc ? 'prévision' : 'METAR', when, tod, ldg, factor, cons, infos: infosVac(v), notams: (adNotams.find((x) => x.id === id) || {}).list || [] };
+      return { id, role, a, v, m, rw, len, grass, doute, decl, nom, toda, lda, nuit, pente, elev, zp, temp, da, wdir, wspd, gust: useFc ? p.gust : m ? m.wgst : null, wxSrc: useFc ? 'prévision' : 'METAR', when, tod, ldg, factor, cons, infos: infosVac(v), notams: (adNotams.find((x) => x.id === id) || {}).list || [] };
     };
     const depInfo = terrain(f.dep, 'DÉPART'), arrInfo = terrain(f.arr, 'ARRIVÉE'), altInfo = f.alt ? terrain(f.alt, 'DÉGAGEMENT') : null;
 

@@ -66,12 +66,22 @@
     P.forEach((p) => { p.z = Math.max(0, Math.min(genre === 'tdp' ? Math.min(o.h, Math.max(0, p.d - leve) * pm) : Math.max(o.h, z0 - Math.max(0, p.d - vert) * .058), p.d < sv ? (sv - p.d) * pente : 0)); p.sol = p.z <= 0; if (p.sol) p.n = p.d < leve + 1 && genre === 'tdp' ? 'Décollage' : 'Atterrissage'; });
     return { P, long: D, seuil: T, pire, pente };
   }
-  /* ce que la VAC dit pour ce sens de piste. o : terrain dans circuits.json ; lu : côté lu dans le texte et les flèches par la collecte. Deux lectures qui se contredisent : doute, le pilote choisit */
+  /* ce que la VAC dit pour ce sens de piste. o : terrain dans circuits.json ; lu : côté lu dans le texte et les flèches par la collecte.
+     Deux lectures qui se contredisent, ou deux côtés dessinés : 'DG', le pilote choisit. pc : côté du tracé ou de la hauteur lus ; ha : hauteur dessinée seulement pour une autre piste du terrain ;
+     zc, zi : zones coupées par le cadre, contours illisibles ; zn : aucune carte lue, donc zones inconnues ; hv : hauteurs des hélicoptères */
   function deVac(o, nom, lu) {
-    const L = ((o || {}).cartes || []).filter((x) => x.circ[nom] && !x.circ[nom].tirets), m = L.find((x) => x.circ[nom].plein) || L[0], Z = (m ? [m] : (o || {}).cartes || []).flatMap((x) => x.Z || []), dep = ((o || {}).cartes || []).flatMap((x) => x.dep || []); if (!m) return { cote: lu, Z, dep };
-    const c = m.circ[nom], h = (L.map((x) => x.circ[nom]).find((x) => x.h && x.cote === c.cote) || {}).h; if (L.some((x) => x.circ[nom].cote !== c.cote) || (/^[GD]$/.test(lu || '') && lu !== c.cote) || (lu === 'DG' && !c.plein)) return { cote: 'DG', Z, dep };
-    return { cote: c.cote, h, page: m.page, du: m.du, Z, dep, ...(c.plein ? { p: c.p, va: c.va || 0 } : {}) };
+    const K = (o || {}).cartes || [], L = K.filter((x) => x.circ[nom] && !x.circ[nom].tirets), m = L.find((x) => x.circ[nom].plein) || L[0], N = m ? [m] : K, n = (k) => N.reduce((q, x) => q + (x[k] || 0), 0), seul = /^\??([GD])$/.exec(lu || '');
+    const autres = K.flatMap((x) => Object.values(x.circ)).filter((x) => x.h && !x.tirets).map((x) => x.h).sort((a, b) => b[1] - a[1]), base = { Z: N.flatMap((x) => x.Z || []), dep: K.flatMap((x) => x.dep || []), zc: n('zc'), zi: n('zi'), zn: !K.length, hv: K.flatMap((x) => x.hv || []).filter((h) => !autres.some((q) => q[0] === h)) };
+    if (!m) return { cote: lu, ha: autres[0], ...base };
+    const c = m.circ[nom], h = L.map((x) => x.circ[nom]).find((x) => x.h && x.cote === c.cote) || {}; if (L.some((x) => x.circ[nom].cote !== c.cote) || (seul && seul[1] !== c.cote)) return { cote: 'DG', ha: autres[0], doute: true, ...base };
+    return { cote: c.deux || /DG/.test(lu || '') ? 'DG' : c.cote, pc: c.cote, h: h.h, h2: h.h2, ha: autres[0], page: m.page, du: m.du, cale: m.e, ...base, ...(c.plein ? { p: c.p, va: c.va || 0 } : {}) };
   }
+  /* marge au-dessus du sol pendant la montée et la descente (la hauteur du tour de piste est jugée à part) : il faut 60 % de la hauteur prévue au-dessus du terrain, 500 ft au plus ; rien sous 100 ft (courte finale).
+     P : points { z hauteur au-dessus du terrain, n étape } ; marge(p) : mètres au-dessus du sol. Rend le pire passage { manque, m, n } ou null */
+  function pentes(P, h, marge) {
+    let q = null; P.forEach((p) => { if (p.sol || p.z < 30 || p.z > .95 * h) return; const m = marge(p), x = Math.min(500 * FT, .6 * p.z) - m; if (x > 0 && (!q || x > q.manque)) q = { manque: x, m, n: p.n }; }); return q;
+  }
+  console.assert((() => { const P = [{ z: 300, n: 'a' }, { z: 200, n: 'Étape de base' }, { z: 100, n: 'Finale' }, { z: 20, n: 'Finale' }], q = pentes(P, 300, (p) => p.z - (p.z === 200 ? 250 : 0)); return pentes(P, 300, (p) => p.z) === null && q.n === 'Étape de base' && Math.round(q.m) === -50 && pentes(P, 300, (p) => (p.z === 20 ? -5 : p.z)) === null; })(), 'relief en montée et en descente');
   const dans = (T, x, y) => { let r = false; for (let i = 0, j = T.length - 1; i < T.length; j = i++) if ((T[i][1] > y) !== (T[j][1] > y) && x < (T[j][0] - T[i][0]) * (y - T[i][1]) / (T[j][1] - T[i][1]) + T[i][0]) r = !r; return r; };
   // mètres volés au-dessus des zones à éviter Z (contours en mètres) ; marque les points concernés
   const survole = (T, Z) => T.P.reduce((s, p, i) => { p.non = !p.sol && Z.some((z) => dans(z, p.x, p.y)); return s + (p.non && i ? p.d - T.P[i - 1].d : 0); }, 0);
@@ -83,9 +93,9 @@
   }
   console.assert((() => {
     const o = { t: [0, 0], e: [0, 1000], l: 1000, h: 305, cote: 1, d0: 90 }, p = [[-3000, 3000], [-800, 1800], [-800, -900], [-760, -1000], [-60, -1050], [-20, -1000], [-20, -200]], vac = { p, va: 1 }, a = trajet('tdp', { ...o, vac }), v = trajet('vac', { ...o, vac }), noms = [...new Set(a.P.map((q) => q.n))].join(), ab = a.P.filter((q) => q.n === 'Vent arrière'), f = a.P.filter((q) => q.n === 'Finale');
-    const large = choisit('tdp', o, [[[-1700, 200], [-1300, 200], [-1300, 600], [-1700, 600]]], () => 1e3), g = { cartes: [{ page: 1, circ: { 18: { cote: 'G' }, 36: { cote: 'D', plein: 1, va: 1, p } } }, { page: 2, circ: { 18: { cote: 'D', tirets: 1 }, 36: { cote: 'D', h: [900, 800] } } }] };
+    const large = choisit('tdp', o, [[[-1700, 200], [-1300, 200], [-1300, 600], [-1700, 600]]], () => 1e3), g = { cartes: [{ page: 1, circ: { 18: { cote: 'G' }, 36: { cote: 'D', plein: 1, va: 1, p }, '09': { cote: 'G', deux: 1 } }, zc: 1, hv: [600, 900] }, { page: 2, circ: { 18: { cote: 'D', tirets: 1 }, 36: { cote: 'D', h: [900, 800] } } }] }, dg = deVac(g, '36', '?DG');
     return noms === 'Décollage,Montée initiale,Vent traversier,Vent arrière,Étape de base,Finale,Atterrissage' && a.pire < 8 && v.pire < 8 && v.P[0].x === -3000 && ab.slice(60, -30).every((q) => Math.abs(q.x + 800) < 12) && f.slice(-40).every((q) => Math.abs(q.x) < 3) && a.P[a.P.length - 1].z === 0 && ['verticale', 'direct'].every((x) => [0, 90, 180, 270].every((d0) => trajet(x, { ...o, vac, d0 }).pire < 8))
-      && large.zone === 0 && large.ecart !== 1500 && deVac(g, '36').h[0] === 900 && deVac(g, '36').p === p && deVac(g, '18').cote === 'G' && deVac(g, '18', 'D').cote === 'DG' && deVac(null, '18', 'D').cote === 'D';
+      && large.zone === 0 && large.ecart !== 1500 && deVac(g, '36').h[0] === 900 && deVac(g, '36').p === p && deVac(g, '18').cote === 'G' && deVac(g, '18', 'D').cote === 'DG' && deVac(null, '18', 'D').cote === 'D' && deVac(null, '18').zn && deVac(g, '18', '?D').cote === 'DG' && deVac(g, '09', 'G').cote === 'DG' && deVac(g, '09').pc === 'G' && dg.cote === 'DG' && dg.p === p && dg.pc === 'D' && deVac(g, '27').ha[0] === 900 && deVac(g, '36').zc === 1 && deVac(g, '36').hv.join() === '600';
   })(), 'circuit de la VAC : suivi, finale sur l\'axe, zones évitées, doute gardé');
   console.assert((() => {
     const o = { t: [0, 0], e: [0, 1000], l: 1000, lda: 800, h: 305, cote: 1 }, a = trajet('tdp', o), x = a.P.map((p) => p.x), vb = a.P.filter((p) => p.n === 'Vent arrière'), dr = trajet('tdp', { ...o, cote: -1 });
@@ -234,5 +244,5 @@
       && secours({ ...o, z: 20 }, [f, g], sol, { hauteur: 20 }).champs.length === 0 && portee(o, sol, 360).length === 36;
   })(), 'panne : plané, vent, relief, pas de demi-tour en dessous de 500 ft');
 
-  window.AWW_piste3d = { plan, trajet, choisit, deVac, dans, wfs, lisGrille, solDe, maille, obstacles, champs, secours, portee, cap, ecart, KT, FT, merc, COURT };
+  window.AWW_piste3d = { plan, trajet, choisit, deVac, pentes, dans, wfs, lisGrille, solDe, maille, obstacles, champs, secours, portee, cap, ecart, KT, FT, merc, COURT };
 })();

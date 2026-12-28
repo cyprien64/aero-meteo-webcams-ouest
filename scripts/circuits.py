@@ -13,7 +13,7 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-LECTEUR = 1   # à augmenter quand la lecture change : les cartes sont alors relues
+LECTEUR = 2   # à augmenter quand la lecture change : les cartes sont alors relues
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COUL = {(14, 12, 13): 'noir', (55, 10, 56): 'violet', (0, 65, 31): 'vert', (9, 44, 75): 'bleu'}
 ECART_MAX = 90   # m entre la piste dessinée et la piste connue
@@ -84,6 +84,16 @@ def mots(xml):
     return [(float(a), float(b), float(c), float(d), re.sub(r'&#?\w+;', "'", t)) for a, b, c, d, t in re.findall(r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">(.*?)</word>', xml)]
 
 
+def mots_verts(svg, W):
+    """Textes écrits en vert (hélicoptères) : rang des mots dont les lettres sont vertes"""
+    V = []
+    for coul, g in re.findall(r'<g fill="([^"]+)"[^>]*>(.*?)</g>', svg, re.S):
+        v = [float(x) for x in re.findall(r'([\d.]+)%', coul)]
+        if len(v) == 3 and v[1] > v[0] + 25 and v[1] > v[2] + 15:
+            V += [(float(x), float(y)) for x, y in re.findall(r'href="#glyph[^"]*" x="([-\d.]+)" y="([-\d.]+)"', g)]
+    return {i for i, (a, b, c, d, _) in enumerate(W) if any(a - 2 <= x <= c + 2 and b - 2 <= y <= d + 2 for x, y in V)}
+
+
 def droite(P):
     """Moindres carrés z = a + b·x + c·y ; c est ignoré si les points sont alignés. P = [(x, y, z)]"""
     n = len(P)
@@ -119,6 +129,47 @@ def graduations(C):
     v = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 'h' if min(a[1], b[1]) - y0 < 1.5 else 'b') for a, b in V if bord(a[1], y0, y1) or bord(b[1], y0, y1)]
     h = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 'g' if min(a[0], b[0]) - x0 < 1.5 else 'd') for a, b in H if bord(a[0], x0, x1) or bord(b[0], x0, x1)]
     return (x0, y0, x1, y1), v, h
+
+
+def contour(s, cadre):
+    """Contour d'une zone à éviter → (points, coupée par le cadre ?), ou None s'il ne se lit pas. Une zone coupée est refermée le long du cadre."""
+    x0, y0, x1, y1 = cadre
+    dans = lambda p, j=2: x0 - j <= p[0] <= x1 + j and y0 - j <= p[1] <= y1 + j
+    ferme = math.dist(s[0], s[-1]) < 1
+    if all(dans(p) for p in s):
+        if ferme:
+            return s, False
+        bord = lambda p: min((abs(p[0] - x0), 0), (abs(p[1] - y0), 1), (abs(p[0] - x1), 2), (abs(p[1] - y1), 3))
+        (da, a), (db, b) = bord(s[0]), bord(s[-1])
+        if max(da, db) > 6 or len(s) < 3:
+            return None
+        coins = [(x0, y1), (x0, y0), (x1, y0), (x1, y1)]   # coin entre le bord k - 1 et le bord k
+        tour, k = [], b
+        while k != a:   # dans un sens, puis dans l'autre : le plus court est gardé
+            k = (k + 1) % 4
+            tour.append(coins[k])
+        autre, k = [], b
+        while k != a:
+            autre.append(coins[k])
+            k = (k - 1) % 4
+        T = min((s + t + [s[0]] for t in (tour, autre)), key=longueur)
+        return T, True
+    if not ferme:   # le trait sort du cadre : prolongé par une corde, puis coupé
+        s = s + [s[0]]
+    P = s[:-1]
+    for ax, lim, sg in ((0, x0, 1), (0, x1, -1), (1, y0, 1), (1, y1, -1)):
+        Q = []
+        for p, q in zip(P, P[1:] + P[:1]):
+            a, b = sg * (p[ax] - lim), sg * (q[ax] - lim)
+            if a >= 0:
+                Q.append(p)
+            if (a >= 0) != (b >= 0):
+                t = a / (a - b)
+                Q.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
+        P = Q
+        if not P:
+            return None
+    return P + P[:1], True
 
 
 def rangs(T, pos):
@@ -338,7 +389,43 @@ def seules(W, elev):
     return [((a + c) / 2, (b + d) / 2, int(t), int(t) - elev) for a, b, c, d, t in W if elev and re.fullmatch(r'\d{4}', t) and int(t) % 100 == 0 and 400 <= int(t) - elev <= 2500]
 
 
-def hauteurs(W):
+def recolle(W, L=3.2):
+    """Hauteurs écrites en biais, rendues en miettes par pdftotext (« (1 », « 5 », « 00 », « ) ») : morceaux voisins et alignés remis bout à bout. Rend [(x, y, altitude, hauteur)]. L : largeur d'un chiffre (pt)"""
+    M = [((a + c) / 2, (b + d) / 2, t) for a, b, c, d, t in W if re.fullmatch(r'\(?\d{0,5}\)?', t) and t]
+
+    def suites(ligne, cap):   # toutes les façons de continuer vers l'avant
+        yield ligne
+        x, y, t = ligne[-1]
+        for m in M:
+            d, n = math.dist((x, y), m[:2]), L * (len(t) + len(m[2])) / 2
+            c = math.degrees(math.atan2(m[1] - y, m[0] - x))
+            if m not in ligne and len(ligne) < 6 and abs(d - n) < 2.6 and (cap is None or abs(ecart(c, cap)) < 25):
+                yield from suites(ligne + [m], c if cap is None else cap)
+    texte = lambda q: ''.join(m[2] for m in q)
+    milieu = lambda q: tuple(sum(m[k] * len(m[2]) for m in q) / sum(len(m[2]) for m in q) for k in (0, 1))
+    out = []
+    for m in M:
+        if m[2][0] != '(' or m[2][-1] == ')':
+            continue
+        H = [q for q in suites([m], None) if re.fullmatch(r'\(\d{3,4}\)', texte(q))]
+        if len({texte(q) for q in H}) != 1:   # deux lectures possibles : aucune
+            continue
+        h, (hx, hy), cap = int(texte(H[0])[1:-1]), milieu(H[0]), math.degrees(math.atan2(H[0][-1][1] - m[1], H[0][-1][0] - m[0]))
+        u = (math.cos(math.radians(cap)), math.sin(math.radians(cap)))
+        A = []
+        for n in M:
+            for q in suites([n], cap):
+                x, y = milieu(q)
+                dx, dy = x - hx, y - hy
+                if re.fullmatch(r'\d{3,5}', texte(q)) and abs(dx * u[0] + dy * u[1]) < 7 and 4 < abs(dx * u[1] - dy * u[0]) < 15:
+                    A.append((len(texte(q)), int(texte(q)), x, y))
+        A = [a for a in A if a[0] == max(A)[0]] if A else []
+        if len({a[1] for a in A}) == 1 and A[0][1] > h and A[0][1] % 50 == 0 and 300 <= h <= 3000:
+            out.append(((A[0][2] + hx) / 2, (A[0][3] + hy) / 2, A[0][1], h))
+    return out
+
+
+def hauteurs(W, elev=0):
     """« 1400 (1000) » : altitude puis hauteur, écrites l'une sous l'autre ou côte à côte, quelle que soit l'orientation"""
     A = [((a + c) / 2, (b + d) / 2, int(t)) for a, b, c, d, t in W if re.fullmatch(r'\d{3,5}', t)]
     H = [((a + c) / 2, (b + d) / 2, int(t[1:-1])) for a, b, c, d, t in W if re.fullmatch(r'\(\d{3,4}\)', t)]
@@ -347,7 +434,8 @@ def hauteurs(W):
         q = min(((math.dist((x, y), (hx, hy)), a, x, y) for x, y, a in A if a > h and a % 50 == 0), default=None)
         if q and q[0] < 26 and 300 <= h <= 3000:
             out.append(((q[2] + hx) / 2, (q[3] + hy) / 2, q[1], h))
-    return out
+    out += [q for q in recolle(W) if all(math.dist(q[:2], p[:2]) > 15 for p in out)]
+    return [q for q in out if not elev or abs(q[2] - q[3] - elev) <= 160]   # altitude moins hauteur = altitude du terrain, arrondie : sinon ce n'est pas un tour de piste
 
 
 def lis_page(pdf, page, la0, lo0, pistes, longs, elev):
@@ -359,7 +447,10 @@ def lis_page(pdf, page, la0, lo0, pistes, longs, elev):
         return {'non': pl}
     geo, (x0, y0, x1, y1), e, piste, _ = pl
     dedans = lambda p: x0 - 2 <= p[0] <= x1 + 2 and y0 - 2 <= p[1] <= y1 + 2
-    F, H, T = fleches(C), hauteurs(W), []
+    verts = mots_verts(svg, W)   # hauteur des hélicoptères : jamais prise pour celle des avions
+    heli = sorted({q[2] for q in hauteurs([W[i] for i in verts], elev)})
+    W = [w for i, w in enumerate(W) if i not in verts]
+    F, H, T = fleches(C), hauteurs(W, elev), []
     for col in ('noir', 'violet', 'vert'):
         for tir in (False, True):
             S = [s for c in C if c['s'] == col and 1.38 <= c['w'] <= 1.46 and c['tirets'] == tir for s in points(c['d'], c['M']) if all(dedans(p) for p in s)]
@@ -367,31 +458,38 @@ def lis_page(pdf, page, la0, lo0, pistes, longs, elev):
                 s = sans_zigzag(s)
                 if len(s) < 2 or longueur(s) < 14:
                     continue
-                sens = 0
+                sens, deux = 0, set()
                 for fc, a, b in F:
                     if fc == col and (distance(a, s) < 3.5 or min(math.dist(a, s[0]), math.dist(a, s[-1])) < 6) and distance(b, s) < 14:
                         k = min(range(len(s) - 1), key=lambda i: distance(a, s[i:i + 2]))
                         u = (s[k + 1][0] - s[k][0], s[k + 1][1] - s[k][1])
+                        deux.add(1 if u[0] * (b[0] - a[0]) + u[1] * (b[1] - a[1]) > 0 else -1)
                         sens += 1 if u[0] * (b[0] - a[0]) + u[1] * (b[1] - a[1]) > 0 else -1
                 if sens < 0:
                     s = s[::-1]
-                T.append({'c': col, 't': tir, 's': bool(sens), 'q': s})
+                T.append({'c': col, 't': tir, 's': bool(deux), 'q': s, **({'b': 1} if len(deux) > 1 else {})})   # b : flèche à chaque bout, le tracé sert aux deux sens de piste
     for x, y, a, h in H:   # chaque hauteur va au tracé le plus proche
-        k = min(T, key=lambda t: distance((x, y), t['q']), default=None)
-        if k and distance((x, y), k['q']) < 34 and 'h' not in k:
-            k['h'] = [a, h]
+        k = min((t for t in T if t['c'] != 'vert'), key=lambda t: distance((x, y), t['q']), default=None)
+        if k and distance((x, y), k['q']) < 34 and [a, h] not in k.get('h', []):
+            k['h'] = k.get('h', []) + [[a, h]]
     if not H:
         for t in T:
             q = min(((distance(p[:2], t['q']), *p[2:]) for p in seules(W, elev)), default=None)
             if q and q[0] < 9:
-                t['h'] = [q[1], q[2]]
-    Z = []
+                t['h'] = [[q[1], q[2]]]
+    Z, coupees, flou = [], 0, 0
     for c in C:
         if c['s'] == 'bleu' and .9 < c['w'] < 1.1 and not c['tirets'] and not c['plein']:
             for s in points(c['d'], c['M']):
                 xs, ys = [p[0] for p in s], [p[1] for p in s]
-                if math.dist(s[0], s[-1]) < 1 and min(max(xs) - min(xs), max(ys) - min(ys)) > 11 and all(dedans(p) for p in s):
-                    Z.append(s)
+                if max(max(xs) - min(xs), max(ys) - min(ys)) < 11 or not any(dedans(p) for p in s):
+                    continue
+                z = contour(s, (x0, y0, x1, y1))
+                if z and min(max(p[k] for p in z[0]) - min(p[k] for p in z[0]) for k in (0, 1)) > (2 if z[1] else 11):
+                    Z.append(z[0])
+                    coupees += z[1]
+                elif not z:
+                    flou += 1
     pos = lambda s, tol: [[round(v, 5) for v in geo(p)] for p in simplifie(s, tol)]
     # sens de piste : d'abord le nom écrit dans nos données, points ramenés en mètres autour du terrain
     co = 111195 * math.cos(math.radians(la0))
@@ -402,7 +500,7 @@ def lis_page(pdf, page, la0, lo0, pistes, longs, elev):
     for n, a, b in S:
         r = circuit(Tm, met(a), met(b), e or 0)
         if r:
-            circ[n] = {'cote': r['cote'], **({'h': r['h']} if 'h' in r else {}), **({'plein': 1, 'va': 0} if r['plein'] else {}), **({'tirets': 1} if 'tirets' in r else {}), **({'c': r['c']} if r['c'] != 'noir' else {})}
+            circ[n] = {'cote': r['cote'], **{x: r[x] for x in ('h', 'h2') if x in r}, **({'plein': 1, 'va': 0} if r['plein'] else {}), **({'tirets': 1} if 'tirets' in r else {}), **({'deux': 1} if 'deux' in r else {})}
             if r['plein']:   # deux morceaux : arrivée publiée jusqu'au vent arrière, puis circuit
                 k = simplifie(r['q'][:r['va'] + 1], 12) if r['va'] else []
                 q = (k[:-1] if k else []) + simplifie(r['q'][r['va']:], 12)
@@ -412,7 +510,7 @@ def lis_page(pdf, page, la0, lo0, pistes, longs, elev):
     m = re.search(r'Configuration (?:de la )?(?:piste |RWY |QFU )?(\d\d[LRC]?)', conf, re.I)
     dep = [pos(t['q'], .5) for t in T if t['c'] == 'violet' and t['s']]
     return {'e': None if e is None else round(e), **({'conf': m[1]} if m else {}), 'circ': circ, **({'dep': dep} if dep else {}), **({'Z': [[[round(v, 5) for v in geo(p)] for p in simplifie(s, .6)] if len(s) < 6 else [[round(v, 5) for v in geo(p)] for p in s[::max(1, len(s) // 14)]] for s in Z]} if Z else {}),
-            'v': [round(v, 5) for p in ((x0, y1), (x1, y0)) for v in geo(p)]}
+            **({'hv': heli} if heli else {}), **({'zc': coupees} if coupees else {}), **({'zi': flou} if flou else {}), 'v': [round(v, 5) for p in ((x0, y1), (x1, y0)) for v in geo(p)]}
 
 
 def cap_xy(a, b):
@@ -460,7 +558,7 @@ def raccorde(T, trou):
         if not best:
             return T
         _, i, j, q = best
-        T[i] = {**T[i], 'q': q, 's': T[i]['s'] or T[j]['s'], **({'h': T[j]['h']} if 'h' in T[j] and 'h' not in T[i] else {})}
+        T[i] = {**T[i], 'q': q, 's': T[i]['s'] or T[j]['s'], **({'b': 1} if 'b' in T[i] or 'b' in T[j] else {}), **({'h': T[i].get('h', []) + [h for h in T[j].get('h', []) if h not in T[i].get('h', [])]} if 'h' in T[i] or 'h' in T[j] else {})}
         del T[j]
 
 
@@ -470,9 +568,11 @@ def circuit(T, t, e, decal=0):
     L = math.dist(t, e)
     u = ((e[0] - t[0]) / L, (e[1] - t[1]) / L)
     ax = lambda p: ((p[0] - t[0]) * u[0] + (p[1] - t[1]) * u[1], (p[1] - t[1]) * u[0] - (p[0] - t[0]) * u[1])   # le long de la piste, puis à gauche
-    axe, best = cap_xy(t, e), None
+    axe, best, cotes = cap_xy(t, e), None, set()
     for k in T:
-        for q in ([k['q']] if k['s'] else [k['q'], k['q'][::-1]]):
+        if k['c'] != 'noir':   # vert : hélicoptères ; violet : départs
+            continue
+        for q in ([k['q']] if k['s'] and 'b' not in k else [k['q'], k['q'][::-1]]):
             q = reduit(q, 40)
             Q = [ax(p) for p in q]
             C = [ecart(cap_xy(a, b), axe) for a, b in zip(q, q[1:])]
@@ -494,7 +594,9 @@ def circuit(T, t, e, decal=0):
             # sans flèche, un petit bout de trait peut être un départ lu à l'envers : il faut la flèche, ou un circuit complet
             if not k['s'] and not plein:
                 continue
-            note = (plein, not k['t'], k['c'] == 'noir', bool(k['s']), len(q))
+            if not k['t']:
+                cotes.add('G' if w > 0 else 'D')
+            note = (plein, not k['t'], bool(k['s']), len(q))
             if best is None or note > best[0]:
                 # le vent arrière commence là où l'avion prend la direction opposée à la piste ; ce qui précède est l'arrivée publiée
                 deb = 0
@@ -502,8 +604,8 @@ def circuit(T, t, e, decal=0):
                     deb = va[-1]
                     while deb and abs(ecart(C[deb - 1], 180)) < 60:
                         deb -= 1
-                best = (note, {'cote': 'G' if w > 0 else 'D', 'plein': plein, 'q': q[:f + 2], 'va': deb, **({'h': k['h']} if 'h' in k else {}), **({'tirets': 1} if k['t'] else {}), 'c': k['c']})
-    return best and best[1]
+                best = (note, {'cote': 'G' if w > 0 else 'D', 'plein': plein, 'q': q[:f + 2], 'va': deb, **({'h': max(k['h'], key=lambda h: h[1])} if 'h' in k else {}), **({'h2': sorted(h[0] for h in k['h'] if h != max(k['h'], key=lambda h: h[1]))} if len(k.get('h', [])) > 1 else {}), **({'tirets': 1} if k['t'] else {})})
+    return best and {**best[1], **({'deux': 1} if len(cotes) > 1 else {})}
 
 
 def essai():
@@ -517,6 +619,17 @@ def essai():
     c = raccorde([{'c': 'noir', 't': False, 's': False, 'q': g[:2] + [(-700, -1500)]}, {'c': 'noir', 't': False, 's': True, 'q': [(-400, -1500)] + g[2:]}], 400)
     assert len(c) == 1 and c[0]['s'] and circuit(c, t, e)['plein']
     assert circuit([{'c': 'noir', 't': False, 's': False, 'q': [(0, 1200), (0, 1900), (-500, 2400)]}], t, e) is None
+    d = [(-x, y) for x, y in g]
+    b = [(0, 1300), (0, 2500), (-1500, 2500), (-1500, -1500), (0, -1500), (0, -200)]
+    assert [circuit([{'c': 'noir', 't': False, 's': True, 'b': 1, 'q': b}], *x)['cote'] for x in ((t, e), (e, t))] == ['G', 'D']
+    assert circuit([{'c': 'vert', 't': False, 's': True, 'q': d}], t, e) is None and circuit([{'c': 'noir', 't': False, 's': True, 'q': g}, {'c': 'vert', 't': False, 's': True, 'q': d}], t, e)['cote'] == 'G'
+    assert circuit([{'c': 'noir', 't': False, 's': True, 'q': q} for q in (g, d)], t, e)['deux'] and 'deux' not in r
+    z, coupe = contour([(0, 40), (30, 50), (0, 60)], (0, 0, 100, 100))
+    assert coupe and len(z) == 4 and contour([(40, 0), (30, 30), (0, 40)], (0, 0, 100, 100))[0][3] == (0, 0) and contour([(20, 20), (40, 20), (30, 40)], (0, 0, 100, 100)) is None
+    assert max(p[0] for p in contour([(80, 40), (120, 50), (80, 60), (80, 40)], (0, 0, 100, 100))[0]) == 100
+    assert mots_verts('<g fill="rgb(0%, 65%, 31%)" fill-opacity="1">\n<use xlink:href="#glyph-0-1" x="10" y="20"/></g>', [(8, 12, 30, 22, '860'), (50, 12, 70, 22, '1600')]) == {0}
+    P = [(142, 119, 143.5, 132, '160'), (148, 116, 152, 128, '0'), (141, 132.5, 147, 145.5, '(1'), (146, 130, 150, 142, '5'), (150.5, 126, 157.5, 140, '00'), (157, 125, 159, 137, ')')]
+    assert [q[2:] for q in recolle(P)] == [(1600, 1500)] and recolle(P[:4]) == [] and [q[2:] for q in hauteurs(P, 62)] == [(1600, 1500)] and hauteurs(P, 900) == []
     b = circuit([{'c': 'noir', 't': False, 's': True, 'q': [(300, -900), (0, -800), (0, -300)]}], t, e)
     assert b and b['cote'] == 'D' and not b['plein']
 

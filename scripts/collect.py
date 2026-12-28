@@ -723,11 +723,23 @@ assert parse_vfr_points('Lème : Château d’eau / Water tower43°29’41” N 
     {'id': 'W', 'la': 43.415, 'lo': -0.57556, 'desc': 'Monein'}]
 
 
+def decolle(txt):
+    """Distance déclarée collée à la longueur dans le texte des VAC : « 962962 x 60 » → « 962 962 x 60 » (sinon La Réole, 962 m, est lue 2962 m).
+    Deux coupures possibles : la longueur la plus courte est gardée."""
+    ok = lambda x: 200 <= int(x) <= 4000 and x[0] != '0'  # noqa: E731
+
+    def coupe(m):
+        s = m.group(1)
+        c = [s[-n:] for n in (3, 4) if len(s) > n and ok(s[-n:]) and (len(s) - n < 3 or ok(s[:-n]))]
+        return f'{s[:-len(c[0])]} {c[0]}' if c else s
+    return re.sub(r'(?<!\d)(\d{5,8})(?= ?x ?\d{2,3}(?!\d))', coupe, txt)
+
+
 def parse_vac(icao, data):
     import io
     import pypdf
     r = pypdf.PdfReader(io.BytesIO(data))
-    pages = [decode_mt(p.extract_text() or '') for p in r.pages]
+    pages = [decolle(decode_mt(p.extract_text() or '')) for p in r.pages]
     charts = [p for p in pages if 'ALT AD' in p or 'TODA' in p or 'ATTERRISSAGE A VUE' in p] or pages[:1]
     chart = '\n'.join(charts)
     lines = [l.strip() for l in chart.splitlines() if l.strip()]
@@ -755,7 +767,7 @@ def parse_vac(icao, data):
     # Lignes du tableau des pistes : "QFU1 QFU2 LONGUEUR x LARGEUR Nature", parfois éclatées sur plusieurs lignes
     qfus, dims, surf = [], [], []
     for m in re.finditer(r'((?:\b[0-3]\d{2}\b[\s\n]*){1,2})(\d{3,4}) ?x ?(\d{2,3})\s*(Non revêtue|Revêtue|Herbe)?', chart):
-        q = [x for x in re.findall(r'[0-3]\d{2}', m.group(1)) if 0 < int(x) <= 360]
+        q = [x for x in re.findall(r'[0-3]\d{2}', m.group(1)) if 0 < int(x) <= 360 and x != m.group(2)]   # « 300 300 x 50 » : distance déclarée, pas un QFU
         if not q:
             continue
         qfus += q
@@ -846,7 +858,7 @@ def parse_vac(icao, data):
 
 OPENAIR_URL = 'https://planeur-net.github.io/airspace/france.txt'
 FUEL_SEASON_RE = re.compile(r"(?:pas d.avitaillement|no fuel)[^.]{0,80}?(?:\d{1,2}[/.]\d{1,2}|janv|f[ée]v|mars|avr|mai|juin|juil|ao[uû]t|sept|oct|nov|d[ée]c|jan\b|feb|apr|jun|jul|aug|sep|dec)", re.I)
-VAC_PARSER = 5   # à incrémenter quand l'analyse des VAC change (force une nouvelle analyse)
+VAC_PARSER = 6   # à incrémenter quand l'analyse des VAC change (force une nouvelle analyse)
 
 
 def _oa_coord(s):

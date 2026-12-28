@@ -795,21 +795,27 @@
   const rwyLength = (v) => { const m = longueurs(v); return m.length ? Math.max(...m) : null; };
   const isGrass = (v) => { const s = (v && v.surface) || []; return s.length > 0 && !s.some((x) => /^(Revêtue|Paved)$/i.test(x)); };
   // longueur et revêtement de la piste d'axe qfu (défaut 7 de l'audit) : la VAC ne dit pas quelle longueur va avec quel axe, OurAirports (oa) fait le lien.
-  // Deux pistes parallèles : la plus longue. Axe non relié alors que le terrain en a plusieurs : la plus courte, et doute = true
+  // Deux pistes parallèles : la plus longue. Axe non relié alors que le terrain en a plusieurs, ou plus de 10 % d'écart avec OurAirports : la plus courte, et doute = true
   function pisteDe(v, qfu, oa) {
     const L = longueurs(v), herbe = isGrass(v), S = (v && v.surface) || [], mixte = !herbe && S.some((x) => /^(Non revêtue|Unpaved)$/i.test(x)), ecart = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
-    if (qfu == null || L.length < 2) return { len: rwyLength(v), grass: herbe, doute: false };
+    if (!L.length) return { len: null, grass: herbe, doute: false };
+    const P = (oa || []).filter((x) => !x.closed && x.l >= 200);
+    if (qfu == null) {   // QFU illisible dans la VAC : aucune longueur n'est reliée
+      const l = Math.min(...L), loin = P.length > 0 && !P.some((x) => Math.abs(l - x.l) <= 0.1 * x.l);
+      return { len: loin ? Math.min(l, Math.max(...P.map((x) => x.l))) : l, grass: herbe || mixte, doute: L.length > 1 || loin };
+    }
     const cap = (r, i) => (r.h || [])[i] ?? (parseInt(String(r.id).split('/')[i], 10) * 10 || null);
-    const r = (oa || []).filter((x) => !x.closed && x.l && [0, 1].some((i) => cap(x, i) != null && ecart(qfu, cap(x, i)) <= 12)).sort((a, b) => b.l - a.l)[0];
+    const r = P.filter((x) => [0, 1].some((i) => cap(x, i) != null && ecart(qfu, cap(x, i)) <= 12)).sort((a, b) => b.l - a.l)[0];
     if (r) {
       const m = L.reduce((a, b) => (Math.abs(b - r.l) < Math.abs(a - r.l) ? b : a)), ok = Math.abs(m - r.l) <= 0.1 * r.l;
       return { len: ok ? m : Math.min(m, r.l), grass: herbe || (mixte && !/^(asp|con|pav|pem|mac|hard)/i.test(r.s || '')), doute: !ok };
     }
-    const unAxe = (v.qfu || []).every((q) => ecart(2 * qfu, 2 * q) <= 24);
+    const unAxe = L.length < 2 || (v.qfu || []).every((q) => ecart(2 * qfu, 2 * q) <= 24);
     return { len: unAxe ? Math.max(...L) : Math.min(...L), grass: herbe || (mixte && !unAxe), doute: !unAxe };
   }
   console.assert((() => { const v = { qfu: [21, 201, 132, 312], rwy: ['1250 x 23', '900 x 100', '570 x 80'], surface: ['Revêtue', 'Non revêtue'] }, oa = [{ id: '02/20', h: [22, 202], l: 1250, s: 'CON' }, { id: '02L/20R', h: [24, 204], l: 899, s: 'Grass' }, { id: '13/31', h: [null, null], l: 573, s: 'Grass' }], f = (...x) => { const p = pisteDe(...x); return `${p.len}${p.grass ? 'h' : ''}${p.doute ? '?' : ''}`; };
-    return f(v, 201, oa) === '1250' && f(v, 312, oa) === '570h' && f(v, 312, []) === '570h?' && f({ ...v, qfu: [21, 201] }, 21, []) === '1250' && f({ qfu: [90], rwy: ['800 x 30'], surface: ['Non revêtue'] }, 90, null) === '800h' && f(v, 21, [{ id: '02/20', h: [22, 202], l: 1500, s: 'ASP' }]) === '1250?' && f({}, null, null) === 'null'; })(), 'pisteDe : longueur de l\'axe retenu');
+    return f(v, 201, oa) === '1250' && f(v, 312, oa) === '570h' && f(v, 312, []) === '570h?' && f({ ...v, qfu: [21, 201] }, 21, []) === '1250' && f({ qfu: [90], rwy: ['800 x 30'], surface: ['Non revêtue'] }, 90, null) === '800h' && f(v, 21, [{ id: '02/20', h: [22, 202], l: 1500, s: 'ASP' }]) === '1250?' && f({}, null, null) === 'null'
+      && f({ qfu: [77, 257], rwy: ['2962 x 60'] }, 77, [{ id: '08/26', h: [null, null], l: 950 }]) === '950?' && f({ rwy: ['1036 x 100', '692 x 100'] }, null, []) === '692?' && f({ rwy: ['900 x 30'] }, null, []) === '900' && f({ rwy: ['1801 x 30'] }, null, [{ id: '14/32', l: 1500 }]) === '1500?'; })(), 'pisteDe : longueur de l\'axe retenu');
 
   // ================================================================== formulaire
   const aptOptions = () => A.APTS.map((a) => `<option value="${a.icao}">${esc(a.name)}</option>`).join('');
@@ -1948,7 +1954,8 @@
       const wdir = useFc ? p.wdir : m && m.wdir !== 'VRB' ? +m.wdir : null, wspd = useFc ? p.wspd : m ? m.wspd : null;
       const rw = runwayFor(v, wdir, wspd);
       const oa = (pistesOA || {})[id], lon = (q) => pisteDe(v, q, oa).len || 0;
-      if (rw && wdir == null) rw.best = rw.all.reduce((x, y) => (lon(y.qfu) > lon(x.qfu) ? y : x));   // vent sans direction : la piste la plus longue
+      // vent sans direction (VRB, calme) : la piste la plus longue ; aucun vent connu : la plus courte
+      if (rw && wdir == null) rw.best = rw.all.reduce((x, y) => ((wspd == null ? lon(y.qfu) < lon(x.qfu) : lon(y.qfu) > lon(x.qfu)) ? y : x));
       const { len, grass, doute } = pisteDe(v, rw && rw.best.qfu, oa);
       const elev = elevOf(id);
       const tIsa = 15 - 2 * elev / 1000, temp = useFc && p.temp != null ? p.temp : m && m.temp != null ? m.temp : tIsa;

@@ -797,9 +797,11 @@
   // v.dist (lu dans la VAC, sens par sens : [piste, QFU, longueur, TODA, ASDA, LDA, herbe]) passe avant tout le reste ; jamais plus que la longueur, même avec un prolongement dégagé.
   // Sinon : longueur et revêtement de la piste d'axe qfu (défaut 7 de l'audit) : la VAC ne dit pas quelle longueur va avec quel axe, OurAirports (oa) fait le lien.
   // Deux pistes parallèles : la plus longue. Axe non relié alors que le terrain en a plusieurs, ou plus de 10 % d'écart avec OurAirports : la plus courte, et doute = true
+  const distMin = (...x) => (x.some((y) => y == null) ? null : Math.min(...x));   // une distance non publiée reste inconnue
   function pisteDe(v, qfu, oa) {
-    const D = ((v && v.dist) || []).filter((x) => qfu != null && Math.abs(((qfu - x[1] + 540) % 360) - 180) <= 12).sort((a, b) => b[2] - a[2])[0];
-    if (D) return { len: D[2], grass: !!D[6], doute: false, toda: Math.min(D[2], D[3], D[4]), lda: Math.min(D[2], D[5]) };
+    const tableau = (v && v.dist) || [], D = tableau.filter((x) => x[2] && qfu != null && Math.abs(((qfu - x[1] + 540) % 360) - 180) <= 12).sort((a, b) => a[6] - b[6] || b[2] - a[2])[0];   // parallèles : la piste revêtue (LFEL : l'herbe plus longue est réservée aux planeurs)
+    if (D) return { len: D[2], grass: !!D[6], doute: false, toda: distMin(D[2], D[3], D[4]), lda: distMin(D[2], D[5]), nom: D[0] };
+    if (tableau.length) return { ...pisteDe({ ...v, dist: null }, qfu, oa), doute: true };   // sens absent ou illisible dans le tableau
     const L = longueurs(v), herbe = isGrass(v), S = (v && v.surface) || [], mixte = !herbe && S.some((x) => /^(Non revêtue|Unpaved)$/i.test(x)), ecart = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
     if (!L.length) return { len: null, grass: herbe, doute: false };
     const P = (oa || []).filter((x) => !x.closed && x.l >= 200);
@@ -822,8 +824,10 @@
 
   console.assert((() => { const v = { qfu: [77, 257], rwy: ['962 x 60'], dist: [['08', 77, 962, 962, 962, 962, 1], ['26', 257, 962, 1100, 962, 778, 1]] }, a = pisteDe(v, 257, []), b = pisteDe(v, 77, []), c = pisteDe({ ...v, dist: [v.dist[0]] }, 257, []);
     return a.toda === 962 && a.lda === 778 && a.grass && b.lda === 962 && c.len === 962 && c.lda === undefined; })(), 'pisteDe : distances déclarées');
+  console.assert((() => { const f = (d, q) => pisteDe({ rwy: ['700 x 60'], dist: d }, q, []), a = f([['11', 110, 650, 511, 511, null, 1]], 110), b = f([['04', 40, 800, 800, 800, 800, 0], ['04L', 40, 1050, 1050, 1050, 1050, 1]], 40), c = f([['07', 70, null, null, null, null, 0]], 70);
+    return a.toda === 511 && a.lda === null && b.len === 800 && b.nom === '04' && c.len === 700 && c.doute && c.lda === undefined; })(), 'pisteDe : sens sans distance publiée, parallèles, sens illisible');
   // plus grandes distances utilisables du terrain, tous sens confondus (listes de terrains, avant de connaître la piste)
-  const pisteMax = (v) => { const D = (v && v.dist) || [], l = rwyLength(v); return D.length ? { toda: Math.max(...D.map((x) => Math.min(x[2], x[3], x[4]))), lda: Math.max(...D.map((x) => Math.min(x[2], x[5]))) } : { toda: l, lda: l }; };
+  const pisteMax = (v) => { const D = (v && v.dist) || [], l = rwyLength(v); const mx = (L) => { const k = L.filter((x) => x != null); return k.length ? Math.max(...k) : l; }; return { toda: mx(D.map((x) => distMin(x[2], x[3], x[4]))), lda: mx(D.map((x) => distMin(x[2], x[5]))) }; };
   console.assert(pisteMax({ dist: [['08', 77, 962, 962, 962, 700, 1], ['26', 257, 962, 900, 962, 778, 1]] }).lda === 778 && pisteMax({ rwy: ['900 x 30'] }).toda === 900 && pisteMax({}).lda === null, 'pisteMax');
 
   // ================================================================== formulaire
@@ -1971,10 +1975,10 @@
       const p = fc[{ 'DÉPART': 0, 'ARRIVÉE': 1, 'DÉGAGEMENT': 2 }[role]], useFc = !!p && (!soon || !m);
       const wdir = useFc ? p.wdir : m && m.wdir !== 'VRB' ? +m.wdir : null, wspd = useFc ? p.wspd : m ? m.wspd : null;
       const rw = runwayFor(v, wdir, wspd);
-      const oa = (pistesOA || {})[id], lon = (q) => { const x = pisteDe(v, q, oa); return Math.min(x.toda ?? x.len, x.lda ?? x.len) || 0; };
+      const oa = (pistesOA || {})[id], lon = (q) => { const { len: l, toda: a = l, lda: b = l } = pisteDe(v, q, oa); return distMin(a, b) || 0; };
       // vent sans direction (VRB, calme) : la piste la plus longue ; aucun vent connu : la plus courte
       if (rw && wdir == null) rw.best = rw.all.reduce((x, y) => ((wspd == null ? lon(y.qfu) < lon(x.qfu) : lon(y.qfu) > lon(x.qfu)) ? y : x));
-      const { len, grass, doute, toda = len, lda } = pisteDe(v, rw && rw.best.qfu, oa), decl = lda != null;   // decl : distances déclarées lues dans la VAC
+      const { len, grass, doute, toda = len, lda = len, nom } = pisteDe(v, rw && rw.best.qfu, oa), decl = !!nom;   // decl : distances déclarées lues dans la VAC
       const elev = elevOf(id);
       const tIsa = 15 - 2 * elev / 1000, temp = useFc && p.temp != null ? p.temp : m && m.temp != null ? m.temp : tIsa;
       const pa = elev + (!useFc && m && m.altim ? (1013.25 - m.altim) * 27 : 0), da = Math.round((pa + 118.8 * (temp - (15 - 2 * pa / 1000))) / 100) * 100;
@@ -1988,7 +1992,7 @@
       const tod = f.T.takeoff && f.T.takeoff.table ? perfDist(f.T.takeoff.table, pc) : base ? Math.round(base * factor / 10) * 10 : null;
       const ldg = f.T.landing && f.T.landing.table ? perfDist(f.T.landing.table, pc) : null;
       const cons = classifyConsignes(v);
-      return { id, role, a, v, m, rw, len, grass, doute, decl, toda, lda: lda ?? len, elev, zp, temp, da, wdir, wspd, gust: useFc ? p.gust : m ? m.wgst : null, wxSrc: useFc ? 'prévision' : 'METAR', when, tod, ldg, factor, cons, infos: infosVac(v), notams: (adNotams.find((x) => x.id === id) || {}).list || [] };
+      return { id, role, a, v, m, rw, len, grass, doute, decl, nom, toda, lda, elev, zp, temp, da, wdir, wspd, gust: useFc ? p.gust : m ? m.wgst : null, wxSrc: useFc ? 'prévision' : 'METAR', when, tod, ldg, factor, cons, infos: infosVac(v), notams: (adNotams.find((x) => x.id === id) || {}).list || [] };
     };
     const depInfo = terrain(f.dep, 'DÉPART'), arrInfo = terrain(f.arr, 'ARRIVÉE'), altInfo = f.alt ? terrain(f.alt, 'DÉGAGEMENT') : null;
 

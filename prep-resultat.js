@@ -190,14 +190,15 @@
       if (x.head != null && x.head < -5) al.push(`${x.t.id} : vent arrière ${Math.round(-x.head)} kt même sur la meilleure piste (${x.qfu}).`);
     }
     for (const t of [b.depInfo, b.arrInfo]) {
-      if (t.len && t.tod && t.tod > dispo(t, 'tod') * 0.85) al.push(`${t.id} : distance de décollage estimée ${t.tod} m pour ${dispoTxt(t, 'tod')} — vérifier les performances.`);
+      if (t.len && t.tod && dispo(t, 'tod') != null && t.tod > dispo(t, 'tod') * 0.85) al.push(`${t.id} : distance de décollage estimée ${t.tod} m pour ${dispoTxt(t, 'tod')} — vérifier les performances.`);
     }
     [b.depInfo, b.arrInfo, b.altInfo].filter(Boolean).forEach((t) => { if (!t.len) al.push(`${t.id} : longueur de piste inconnue (pas de VAC lue) — performances non vérifiées, voir la VAC.`); else if (t.doute) al.push(`${t.id} : longueur de la piste ${t.rw ? `${t.rw.best.qfu}° ` : ''}non confirmée, ${t.len} m retenus (le plus court) — la lire sur la VAC.`); });
+    [[b.depInfo, 'tod', 'le décollage (TODA)'], [b.arrInfo, 'ldg', 'l\'atterrissage (LDA)'], [b.altInfo, 'ldg', 'l\'atterrissage (LDA)']].forEach(([t, k, l]) => { if (t && t.decl && dispo(t, k) == null) al.push(`${t.id} piste ${t.nom} : pas de distance publiée, ou illisible, pour ${l} dans ce sens — sens peut-être interdit, à lire sur la VAC.`); });
     if (b.depInfo && b.depInfo.tod == null) al.push(`Distances de décollage et d'atterrissage non calculables pour ${b.f.ac.reg || 'cet avion'} (pas de tableau de performances) — voir le manuel de vol.`);
     else if (b.f.T.perso && b.arrInfo && b.arrInfo.ldg == null) al.push(`Distance d'atterrissage non calculable pour ${b.f.ac.reg} (pas saisie dans « Mon avion ») — voir le manuel de vol.`);
     const slow = b.legs.filter((lg) => lg.gs != null && lg.gs <= 0.5 * b.f.tas);
     if (slow.length) al.push(`Vitesse sol très faible (${slow.map((lg) => `${lg.from}→${lg.to} ${Math.round(lg.gs)} kt`).join(', ')}) : vent de face très fort annoncé, vérifier le vent et la durée.`);
-    for (const t of [b.arrInfo, b.altInfo].filter(Boolean)) if (t.len && t.ldg && t.ldg > dispo(t, 'ldg') * 0.85) al.push(`${t.id} : distance d'atterrissage ${t.ldg} m pour ${dispoTxt(t, 'ldg')} — vérifier les performances.${t.decl ? '' : ' Seuil décalé non déduit : lire la LDA sur la VAC.'}`);
+    for (const t of [b.arrInfo, b.altInfo].filter(Boolean)) if (t.len && t.ldg && dispo(t, 'ldg') != null && t.ldg > dispo(t, 'ldg') * 0.85) al.push(`${t.id} : distance d'atterrissage ${t.ldg} m pour ${dispoTxt(t, 'ldg')} — vérifier les performances.${t.decl ? '' : ' Seuil décalé non déduit : lire la LDA sur la VAC.'}`);
     atsAlerts(b).forEach((x) => al.push(x));
     b.rtba.filter((r) => r.conflict && r.below && r.crossed).forEach((r) => al.push(`AZBA : ${r.z.id} ${r.z.name} active pendant le vol (${r.slots.join(', ')} UTC).`));
     if (b.rtba.length && !b.azbaKnown) al.push('Créneaux AZBA non publiés pour cette date : consulter l\'AZBA la veille / le jour même.');
@@ -226,9 +227,9 @@
   }
 
   // distance utilisable : TODA au décollage, LDA à l'atterrissage quand la VAC les donne, sinon la longueur totale
-  const dispo = (t, k) => (k === 'tod' ? t.toda : t.lda) ?? t.len;
-  const dispoTxt = (t, k) => `${dispo(t, k)} m ${t.decl ? (k === 'tod' ? 'utilisables au décollage' : 'utilisables à l\'atterrissage (LDA)') : 'de piste'}`;
-  console.assert(dispoTxt({ len: 962, toda: 962, lda: 778, decl: true }, 'ldg').startsWith('778 m') && dispoTxt({ len: 962 }, 'ldg') === '962 m de piste', 'dispoTxt');
+  const dispo = (t, k) => { const d = k === 'tod' ? t.toda : t.lda; return d === undefined ? t.len : d; };   // null : non publiée dans ce sens
+  const dispoTxt = (t, k) => (dispo(t, k) == null ? 'aucune distance publiée dans ce sens' : `${dispo(t, k)} m ${t.decl ? (k === 'tod' ? `utilisables au décollage (piste ${t.nom})` : `utilisables à l'atterrissage (LDA, piste ${t.nom})`) : 'de piste'}`);
+  console.assert(dispoTxt({ len: 962, toda: 962, lda: 778, decl: true }, 'ldg').startsWith('778 m') && dispoTxt({ len: 650, toda: 511, lda: null, decl: true }, 'ldg').startsWith('aucune') && dispoTxt({ len: 962 }, 'ldg') === '962 m de piste', 'dispoTxt');
   // distances 15 m comparées à la piste (tableaux du manuel si disponibles, sinon estimation)
   function perfLine(b, sfx = '') {
     const it = (t, k, lbl) => t && t[k] ? `${lbl} ${esc(t.id)} <b>${t[k]} m</b>${t.len ? ` / ${dispoTxt(t, k)}` : ''}${t.grass ? ' (herbe)' : ''} <span class="meta">(${Math.round(t.temp)} °C ${t.wxSrc}, altitude densité ${t.da} ft)</span>` : '';
@@ -272,7 +273,7 @@
       const base = tb ? perfDist(tb, pc) : t[k] ? Math.round(t[k] * (1 + 0.01 * Math.max(0, tMax - t.temp))) : null;
       const worst = base ? Math.round(base * (t.grass && rainy ? wet : 1) / 5) * 5 : null, need = worst ? Math.round(worst * fac / 5) * 5 : null;
       const isa = 15 - 2 * t.elev / 1000, da = Math.round((t.elev + 118.8 * (tMax - isa)) / 100) * 100;
-      return { t, k, normal: t[k], worst, need, fac, tMax: Math.round(tMax), wet: t.grass && rainy, da, daNow: t.da, ok: need == null || !t.len || need <= dispo(t, k) };
+      return { t, k, normal: t[k], worst, need, fac, tMax: Math.round(tMax), wet: t.grass && rainy, da, daNow: t.da, ok: need == null || !t.len || dispo(t, k) == null || need <= dispo(t, k) };   // non publiée : alerte à part (alertsOf)
     });
   }
   function perfFuelHtml(b) {

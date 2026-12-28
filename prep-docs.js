@@ -404,7 +404,7 @@
       return [
         [{ content: `${label} ${t.id}`, colSpan: 2, styles: { fillColor: [220, 236, 246], fontStyle: 'bold' } }],
         ['INFO', atis ? atis.replace(/^ATIS : /, 'ATIS ') : (t.m && t.m.icaoId !== t.id ? `METAR ${t.m.icaoId}` : '')],
-        ['RWY', t.rw ? `QFU ${t.rw.best.qfu}°${t.len ? ` · ${t.len} m${t.grass ? ' herbe' : ''}${t.decl ? ` (TODA ${t.toda}, LDA ${t.lda})` : ''}` : ''}` : ''],
+        ['RWY', t.rw ? `QFU ${t.rw.best.qfu}°${t.len ? ` · ${t.len} m${t.grass ? ' herbe' : ''}${t.decl ? ` (TODA ${t.toda ?? 'non publiée'}, LDA ${t.lda ?? 'non publiée'})` : ''}` : ''}` : ''],
         ['VW', mm.vw], ['VISI', mm.visi], ['Nuages', mm.clouds], ['TT/TD', mm.tt], ['QNH', String(mm.qnh)],
         ['Alt. AD', v.alt != null ? `${v.alt} ft` : ''], ['TDP', (v.tdp || [])[0] || ''],
         ['Carbu', v.escale ? (v.escale.none ? 'aucun' : (v.escale.fuel || []).join(' ')) : ''],
@@ -511,7 +511,7 @@
     ], { x: M, width: 110, size: 8, keepY: true });
     const yFuel = doc.lastAutoTable.finalY;
     // performances décollage
-    const perfRow = (t) => t ? [t.id, `${t.elev} ft`, `${Math.round(t.temp)}°C ${t.wxSrc === 'prévision' ? '(prév.)' : ''}\nZd ${t.da} ft`, t.grass ? 'herbe' : 'dur', t.len ? `${t.len} m${t.decl ? `\nTODA ${t.toda} LDA ${t.lda}` : ''}` : '?', t.tod ? `${t.tod} m` : 'manuel de vol', t.ldg ? `${t.ldg} m` : '-',
+    const perfRow = (t) => t ? [t.id, `${t.elev} ft`, `${Math.round(t.temp)}°C ${t.wxSrc === 'prévision' ? '(prév.)' : ''}\nZd ${t.da} ft`, t.grass ? 'herbe' : 'dur', t.len ? `${t.len} m${t.decl ? `\nTODA ${t.toda ?? '-'} LDA ${t.lda ?? '-'}` : ''}` : '?', t.tod ? `${t.tod} m` : 'manuel de vol', t.ldg ? `${t.ldg} m` : '-',
       t.rw ? `QFU ${t.rw.best.qfu}° : ${t.rw.best.head != null ? `${t.rw.best.head >= 0 ? 'face' : 'arrière'} ${Math.abs(Math.round(t.rw.best.head))} kt, travers ${Math.round(t.rw.best.cross)} kt` : 'vent ?'}` : '-'] : null;
     table(['Terrain', 'Alt.', 'Temp.', 'Piste', 'Longueur', 'Décollage 15 m', 'Atterr. 15 m', 'Piste probable / vent'],
       [perfRow(b.depInfo), perfRow(b.arrInfo), perfRow(b.altInfo)].filter(Boolean), { x: M + 115, y: yFuelStart, size: 7.5, keepY: true });
@@ -556,7 +556,7 @@
       const ec = A.escaleOf ? A.escaleOf(t.id) || {} : {};
       rows.push(['Contact escale', ec.mail_escale ? `${ec.mail_escale} (${((ec.contacts || []).find((c) => c.m === ec.mail_escale) || {}).r || 'VAC'})` : `pas d'e-mail publié : ${(ec.tel_ad || []).join(' / ') || 'voir VAC'}`]);
       if (kind === 'DÉPART') {
-        rows.push([b.f.T.takeoff && b.f.T.takeoff.table && !b.f.T.takeoff.estime ? 'Décollage (manuel)' : 'Décollage (estimé)', `${t.tod ? t.tod + ' m' : 'non disponible - voir manuel de vol'} (15 m) pour ${t.len ? (t.decl ? `${t.toda} m utilisables` : t.len + ' m de piste') : 'piste ?'} ${t.grass ? '(herbe)' : '(dur)'} — masse ${Math.round(b.mb.mass)} kg`]);
+        rows.push([b.f.T.takeoff && b.f.T.takeoff.table && !b.f.T.takeoff.estime ? 'Décollage (manuel)' : 'Décollage (estimé)', `${t.tod ? t.tod + ' m' : 'non disponible - voir manuel de vol'} (15 m) pour ${t.len ? (t.decl ? (t.toda == null ? 'aucune distance publiée' : `${t.toda} m utilisables`) : t.len + ' m de piste') : 'piste ?'} ${t.grass ? '(herbe)' : '(dur)'} — masse ${Math.round(b.mb.mass)} kg`]);
         const l0 = b.legs[0];
         const vx = resolvePt(l0.to);
         if (vx && vx.kind === 'vfr') rows.push(['Point de sortie', `${l0.to} : ${vx.desc} (Rm ${r3(l0.tm)}°, ${l0.dist.toFixed(1)} NM)`]);
@@ -570,7 +570,7 @@
         const vp = vfrOf(t.id); if (vp.length) rows.push(['Points VFR publiés', vp.map((p) => `${p.id} : ${p.desc}`).join('\n')]);
         rows.push(['Arrivée par', `Rm ${r3(lN.tm)}° depuis ${lN.from} — descendre pour l'altitude du tour de piste (${(v.tdp || [])[0] || 'voir VAC'})`]);
         rows.push(['Derniers contacts', lN.airspaces.slice(-4).map((s) => `${s.name} : ${s.call} ${s.freq}`).join('\n') || 'Classe G - SIV / A/A']);
-        if (t.ldg) rows.push([b.f.T.landing.estime ? 'Atterrissage (estimé)' : 'Atterrissage (manuel)', `${t.ldg} m (depuis 15 m) pour ${t.len ? (t.decl ? `${t.lda} m utilisables (LDA)` : t.len + ' m de piste') : 'piste ?'} ${t.grass ? '(herbe)' : '(dur)'} — masse ${Math.round(b.landMass)} kg`]);
+        if (t.ldg) rows.push([b.f.T.landing.estime ? 'Atterrissage (estimé)' : 'Atterrissage (manuel)', `${t.ldg} m (depuis 15 m) pour ${t.len ? (t.decl ? (t.lda == null ? 'aucune LDA publiée' : `${t.lda} m utilisables (LDA)`) : t.len + ' m de piste') : 'piste ?'} ${t.grass ? '(herbe)' : '(dur)'} — masse ${Math.round(b.landMass)} kg`]);
         rows.push(['Carburant à l\'arrivée', `${b.loaded - b.totFuel} L estimés (réserve + dégagement + météo requis : ${b.reqFuel - b.totFuel} L)`]);
         rows.push(['Vitesses d\'approche', Object.entries(b.f.T.speeds).filter(([k]) => /Vapp|Vatt/.test(k)).map(([k, s]) => `${k} : ${s} kt`).join(' · ')]);
         if (b.altLeg) rows.push(['Dégagement', `${b.altLeg.to} : Rm ${r3(b.altLeg.tm)}°, ${b.altLeg.dist.toFixed(0)} NM, ${b.altLeg.min} min, ${b.altLeg.fuel} L`]);

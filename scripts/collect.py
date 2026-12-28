@@ -741,7 +741,7 @@ MOT_RE = re.compile(r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax
 
 def distances(mots):
     """Distances déclarées du tableau des pistes d'une page de VAC, lues par position. mots = [(x, y, texte)], y vers le bas.
-    Rend [désignation, QFU, longueur, TODA, ASDA, LDA, 1 si non revêtue] par sens ; un sens illisible ou incohérent est absent, jamais deviné."""
+    Rend [désignation, QFU, longueur, TODA, ASDA, LDA, 1 si non revêtue] par sens ; None = non publié (tiret), illisible ou incohérent, jamais deviné."""
     out = []
     for _, y0, _ in [m for m in mots if m[2] == 'LDA']:
         tete = {t: x for x, y, t in mots if t in ('RWY', 'QFU', 'TODA', 'ASDA', 'LDA') and abs(y - y0) < 9}
@@ -759,31 +759,38 @@ def distances(mots):
                 if g and any(abs(m[1] - y) < 2 and 0 < m[0] - x < 25 and re.fullmatch(r'\d{2,3}', m[2]) for m in corps):
                     dims.append((y, int(max(g)[2])))
         rang = sorted((m for m in corps if abs(m[0] - tete['RWY']) < 14 and re.fullmatch(r'(0[1-9]|[12]\d|3[0-6])[LRC]?', m[2])), key=lambda m: m[1])
-        paire = None
+
+        def sens(m, longueur, nature):
+            x, y, t = m
+            d = [nombre(k, y) for k in ('TODA', 'ASDA', 'LDA')]
+            lus = [v for v in d if v is not None]
+            if not longueur or any(v < .25 * longueur or v > 1.6 * longueur for v in lus) or (d[2] or 0) > longueur + 5:
+                d = [None] * 3
+            cote = next((m[2] for m in corps if abs(m[1] - y) < 2 and 0 < m[0] - x < 14 and m[2] in ('L', 'R', 'C')), '')
+            q = nombre('QFU', y, r'[0-3]\d{2}', 14) if 'QFU' in tete else None
+            axe = int(t[:2]) * 10
+            q = q if q and abs((q - axe + 180) % 360 - 180) <= 15 else None
+            return [t + cote, q or axe, longueur, *d, int('non' in nature)], q
+        paire, seuls = None, list(rang)
         for m in rang:   # deux sens d'une piste, deux par deux : la fin d'une piste n'est jamais associée au début de la suivante
             if paire is None or abs(int(paire[2][:2]) - int(m[2][:2])) != 18 or m[1] - paire[1] > 16:
                 paire = m
                 continue
             a, b, paire = paire, m, None
+            seuls = [s for s in seuls if s not in (a, b)]
             long_ = [d for y, d in dims if a[1] - 5 < y < b[1] + 5]
-            if len(long_) != 1:
-                continue
             nature = [m[2].lower() for m in corps if a[1] - 7 < m[1] < b[1] + 7 and tete['RWY'] < m[0] < tete['TODA']]
-            if not any(re.search('rev', m) for m in nature):
-                continue
-            for x, y, t in (a, b):
-                d = [nombre(k, y) for k in ('TODA', 'ASDA', 'LDA')]
-                if None in d or min(d) < .25 * long_[0] or max(d) > 1.6 * long_[0] or d[2] > long_[0] + 5:
-                    continue
-                cote = next((m[2] for m in corps if abs(m[1] - y) < 2 and 0 < m[0] - x < 14 and m[2] in ('L', 'R', 'C')), '')
-                q = nombre('QFU', y, r'[0-3]\d{2}', 14) if 'QFU' in tete else None
-                axe = int(t[:2]) * 10
-                out.append([t + cote, q if q and abs((q - axe + 180) % 360 - 180) <= 15 else axe, long_[0], *d, int('non' in nature)])
+            sure = len(long_) == 1 and any(re.search('rev', m) for m in nature)
+            out += [sens(m, long_[0] if sure else None, nature)[0] for m in (a, b)]
+        for m in seuls:   # sens seul : gardé si son QFU est écrit à côté, pour que la piste reste connue
+            ligne, q = sens(m, None, [])
+            if q:
+                out.append(ligne)
     return out
 
 
 def lire_distances(icao, data):
-    """Même piste (désignation et longueur) lue deux fois avec des chiffres différents : retirée. Sans pdftotext : liste vide, le site garde la longueur totale."""
+    """Même piste (désignation et longueur) lue deux fois avec des chiffres différents : distances vides. Sans pdftotext : liste vide, le site garde la longueur totale."""
     try:
         txt = subprocess.run(['pdftotext', '-bbox', '-', '-'], input=data, capture_output=True, timeout=60, check=True).stdout.decode('utf-8', 'replace')
     except (OSError, subprocess.SubprocessError) as e:
@@ -792,8 +799,11 @@ def lire_distances(icao, data):
     lu = {}
     for page in txt.split('<page ')[1:]:
         for d in distances([((float(a) + float(c)) / 2, (float(b) + float(e)) / 2, html.unescape(t)) for a, b, c, e, t in MOT_RE.findall(page)]):
-            lu[(d[0], d[2])] = d if lu.get((d[0], d[2]), d) == d else None
-    return [d for d in lu.values() if d]
+            a = lu.get((d[0], d[2]), d)
+            vide = [x[3:6] == [None] * 3 for x in (a, d)]
+            lu[(d[0], d[2])] = d if vide[0] else a if vide[1] or a == d else [*d[:3], None, None, None, d[6]]
+    connus = {d[0] for d in lu.values() if d[2]}
+    return [d for d in lu.values() if d[2] or d[0] not in connus]
 
 
 def parse_vac(icao, data):
@@ -857,7 +867,8 @@ def parse_vac(icao, data):
     dist = lire_distances(icao, data)
     if dist:
         info['dist'] = dist
-    info['qfu'] = list(dict.fromkeys(qfus + [f'{d[1]:03d}' for d in dist]))[:8]
+        qfus = [f'{d[1]:03d}' for d in dist]   # le tableau des pistes fait foi : le texte seul donnait des QFU inventés (Nantes 279)
+    info['qfu'] = list(dict.fromkeys(qfus))[:8]
     info['rwy'] = list(dict.fromkeys(dims))[:4]
     if surf:
         info['surface'] = list(dict.fromkeys(surf))[:2]

@@ -31,7 +31,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `prep-envol.js` | ~270 | Mode en vol : ancien affichage (`flightMode`) et calculs purs du nouveau (`AWW.prep.envol` : `volRoute`, `branche`, `estime`, `reste`, `essence`, `espaces`, `devant`, `alerte`). |
 | `redesign/envol.js`, `redesign/envol.css` | ~230 | Mode en vol du nouveau graphisme : GPS, écran, son, état gardé (`aww.envol`, `aww.envolRoute`). Lu au premier appui sur « En vol » (`AWW_kit.envol`, shell.js). Test : `tests/envol_test.mjs`. |
 | `redesign/nuit.js`, `sol.js`, `forme.js`, `airac.js` | | Fiche nuit, test au sol et batterie, « Suis-je en forme ? », VAC modifiées à ce cycle. |
-| `redesign/tdp.js`, `piste3d.js` | | Tour de piste et arrivée en 3D, panne autour du terrain : `piste3d.js` calcule (trajectoires, relief IGN, champs, plané), `tdp.js` affiche ; le côté du circuit vient de `circuits()` dans `collect.py`. |
+| `redesign/tdp.js`, `piste3d.js`, `decor3d.js` | | Tour de piste et arrivée en 3D, panne autour du terrain : `piste3d.js` calcule (`deVac` : ce que dit la carte, `trajet` et `choisit` : tracé publié ou type, relief IGN, champs, plané), `tdp.js` affiche, `decor3d.js` dessine (ciel, soleil, photo, avion, arbres, bâtiments, tableau de bord ; aussi pour `survol.js`). Le tracé vient de `scripts/circuits.py` (`data/live/circuits.json`, sinon `data/circuits.json`), le côté est recoupé avec `circuits()` de `collect.py`. |
 | `redesign/rex.js` | `map.js` (`rexDe`), `redesign/groupe.js` (`retours`, `retour`) | Retours d'expérience par terrain, privés ou partagés avec le groupe. |
 | `redesign/briefing.js` | `redesign/ecoute.js`, `prep-resultat.js` | Texte du briefing parlé : l'essentiel, puis les chapitres. |
 | `redesign/sortie.js` | `redesign/boite.js`, `prepavol.js` | Sortie à plusieurs avions : route commune, une ligne par pilote, ordre d'arrivée, dépassements. |
@@ -52,7 +52,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `data/aircraft.js` | ~170 | Avions du club : tables de performances (`TYPES`, ex. `R3000-180`, `DR401-CDI`), masse et centrage. |
 | `mes-avions.js` | ~140 | « Mon avion » : contrôle la saisie du pilote (`fiche`), la garde sur l'appareil (`aww.prep2.avions`) et l'ajoute aux avions du club (`applique`). Formulaire : `redesign/avion.js`. |
 | `data/france.js`, `basemap.js` | — | Contours des départements, fond de carte (une ligne chacun, ne pas éditer à la main). |
-| `data/*.json` | — | `contacts.json` (contacts saisis à la main), `fees.json`, `landmarks.json`, `vfr_points.json`, `pistes.json` (bouts et profil en long des pistes, refait à la main par `scripts/pistes.py`). |
+| `data/*.json` | — | `contacts.json` (contacts saisis à la main), `fees.json`, `landmarks.json`, `vfr_points.json`, `pistes.json` (bouts et profil en long des pistes, refait à la main par `scripts/pistes.py`), `circuits.json` (tours de piste, zones à éviter et départs lus sur les VAC par `scripts/circuits.py` ; relu à chaque cycle AIRAC par la collecte). |
 | `data/live/*` | — | **Générés** par `collect.py` (ne jamais committer). Voir §2. |
 | `data/template/` | — | Modèle Excel du log + `log_meta.json` (cellules à remplir). |
 | `scripts/collect.py` | ~1870 | Collecte des données en direct (§2). |

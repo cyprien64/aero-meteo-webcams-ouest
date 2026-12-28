@@ -11,4 +11,9 @@
 .s-ligne { display: flex; align-items: center; gap: 12px; } .s-ligne input { flex: 1; min-width: 0; height: 44px; accent-color: var(--aww-action); } .s-ligne .p-bt { min-width: 92px; padding: 0 14px; } .s-ligne [data-s="vitesse"] { min-width: 68px; }
 .s-opt { gap: 8px; } .s-opt button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 6px; border: 0; border-radius: 22px; background: var(--aww-panneau-2); color: var(--aww-texte); font-size: 14px; font-weight: 600; cursor: pointer; } .s-opt [aria-pressed="true"] { background: var(--aww-action); color: var(--aww-action-texte); }
 .s-mot { font-size: 12.5px; color: var(--aww-texte-2); }
+@media (max-width: 430px) { .s-opt { gap: 6px; } .s-opt button { font-size: 13px; padding: 0 2px; } }
 @media (min-width: 1001px) { .s-bas { grid-template-columns: 1fr auto; align-items: center; column-gap: 24px; } .s-opt button { flex: none; padding: 0 18px; } .s-mot { grid-column: 1 / -1; } }
+/* poste de pilotage dessiné par redesign/decor3d.js */
+.s-tab { position: absolute; left: 0; right: 0; bottom: 0; height: clamp(110px, 27%, 215px); pointer-events: none; } .s-tab[hidden] { display: none; } .s-tab svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.d-cap { fill: #15191F; } .d-bord { fill: none; stroke: #3A424D; stroke-width: 3; } .d-lun { fill: #262C35; stroke: #4A525E; stroke-width: 1.5; } .d-fond { fill: #0A0D12; } .d-verre { fill: none; stroke: rgba(255, 255, 255, .10); stroke-width: 2; } .s-tab g[data-i="h"] { clip-path: circle(49px); }
+.d-g path { stroke: #E8ECF1; stroke-width: 1.4; } .s-tab text { fill: #fff; font-size: 11.5px; font-weight: 600; text-anchor: middle; } .d-a { fill: #fff; } .d-b { stroke: #fff; stroke-width: 2; } .d-f { stroke: rgba(255, 255, 255, .85); stroke-width: 1.3; fill: none; } .d-o { fill: none; stroke: #FFB020; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .d-t { fill: #FFB020; }

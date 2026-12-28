@@ -182,3 +182,7 @@ droite = fleche.format(' stroke-dasharray="4 2"').replace('L 100 340 C 100 350 1
 assert collect.sens_circuit(collect.traits_svg(fleche.format('') + tete + droite), [('09L', 90), ('09R', 90)], 800) == {'09L': '?G', '09R': '?G'}
 assert collect.sens_circuit(collect.traits_svg(fleche.format('') + tete + droite), [('09', 90)], 800) == {'09': 'G'}
 print('OK : distances déclarées, tour de piste')
+
+import circuits  # noqa: E402
+circuits.essai()
+print('OK : lecture du tour de piste sur les cartes VAC')

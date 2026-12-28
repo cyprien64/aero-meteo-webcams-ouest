@@ -429,7 +429,7 @@
   // rafraîchis automatiquement par la GitHub Action (les API officielles bloquent le CORS).
   const IS_EXT = !!(window.chrome && chrome.runtime && chrome.runtime.id);
   const CFG = window.AWW_CONFIG || {};
-  const STATIC_LIVE = ['zones.json', 'airspaces.json', 'vac.json', 'escale.json', 'escale_idx.json', 'cams_status.json', 'vfr_points.json', 'runways.json'];
+  const STATIC_LIVE = ['zones.json', 'circuits.json', 'airspaces.json', 'vac.json', 'escale.json', 'escale_idx.json', 'cams_status.json', 'vfr_points.json', 'runways.json'];
   async function getLive(name) {
     const bases = IS_EXT && CFG.liveUrl ? [CFG.liveUrl.replace(/\/$/, '') + '/', ''] : [''];
     let last;

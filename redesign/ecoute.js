@@ -8,9 +8,10 @@
   const epele = (s) => s.split('').map((n) => chiffres[+n]).join(' ');
   const aDire = (texte) => String(texte ?? '')
     .replace(/\b(cap|route|vent du|piste(?: probable)?) (\d{2,3})\b/gi, (_, mot, n) => `${mot} ${epele(n)}`)   // cap 095 : zéro neuf cinq, comme à la radio
+    .replace(/\bpistes \d{2}[LRC]?(?:\s*(?:,|\/|et)\s*\d{2}[LRC]?)+/gi, (m) => m.replace(/\d{2}/g, epele).replace(/\s*[,/]\s*/g, ' et '))   // pistes 09,27 : ce n'est pas un nombre à virgule
     .replace(/\b(\d{4})Z\b/g, (_, heure) => `${heure.slice(0, 2)} heures ${heure.slice(2)} U T C`)
     .replace(/\b1[1-3]\d[.,]\d{2,3}\b/g, (n0) => n0.replace('.', ',')).replace(/\b\d{2,3},\d{2,3}\b/g, (nombre) => `${nombre.split(',')[0].split('').map((n) => chiffres[+n]).join(' ')} décimale ${nombre.split(',')[1].split('').map((n) => chiffres[+n]).join(' ')}`)
-    .replace(/\b(?!RTBA|AZBA|OACI|SIGMET)([A-Z]{4})\b/g, (code) => code.split('').map((lettre) => alphabet[lettre]).join(' '))
+    .replace(/\b[A-Z]{4}\b/g, (code) => (A.aptByIcao[code] ? code.split('').map((lettre) => alphabet[lettre]).join(' ') : code))   // les codes de terrain seulement : « SAUF », « DANS » restent des mots
     .replace(/\b(\d\d):(\d\d)Z\b/g, '$1 heures $2 U T C')
     .replace(/(\d)ft\b/gi, '$1 ft').replace(/\bft\b/gi, 'pieds')
     .replace(/\bkt\b/gi, 'nœuds')
@@ -26,7 +27,7 @@
 
   // durée de lecture estimée, en secondes : 2,6 mots par seconde et une courte pause entre deux phrases
   const duree = (P) => P.reduce((s, p) => s + aDire(p).split(/\s+/).length / 2.6 + .4, 0), minutes = (P) => { const s = duree(P); return s < 50 ? `${Math.max(10, Math.round(s / 10) * 10)} s` : `${Math.max(1, Math.round(s / 60))} min`; };
-  console.assert(aDire('cap 095, Piste probable 27, 12 kt') === 'cap zéro neuf cinq, Piste probable deux sept, 12 nœuds' && aDire('à 13:05Z, 2000ft') === 'à 13 heures 05 U T C, 2000 pieds' && minutes([]) === '10 s' && minutes([Array(300).fill('mot').join(' ')]) === '2 min', 'écoute : chiffres épelés, durée');
+  console.assert(aDire('cap 095, Piste probable 27, 12 kt') === 'cap zéro neuf cinq, Piste probable deux sept, 12 nœuds' && aDire('à 13:05Z, 2000ft') === 'à 13 heures 05 U T C, 2000 pieds' && aDire('pistes 09,27 SAUF') === 'pistes zéro neuf et deux sept SAUF' && minutes([]) === '10 s' && minutes([Array(300).fill('mot').join(' ')]) === '2 min', 'écoute : chiffres épelés, durée');
 
   let fermeActif = null;
   window.AWW_ecoute = (boite, phrases, chapitres = []) => {   // chapitres : [{ t, P }], le premier est celui qui s'ouvre

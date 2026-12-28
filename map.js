@@ -2122,7 +2122,7 @@
     showStack: (la, lo, t) => showStack(la, lo, t),
     get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, loadNotamAd, rtbaToday, vacOf: (icao) => VACD[icao] || null, pistes: () => loadRunways(), profils: () => loadProfils(), get profilsLus() { return PROFILS; }, pente, facteurPente, penteTxt, profilSvg, loadMetarTaf, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,
     showPanel(title, html) { showList(title, html); },
-    detailBody, detail, store, highlight, rexDe, rexRecus,
+    detailBody, detail, store, highlight, rexDe, tafToken, rexRecus,
     setPickOff(v) { pickOff = v; },
     get AIR() { return AIR; }, loadAirLayers,
     vigOnRoute(pts, a, b, min = 2) {   // départements traversés en vigilance orange / rouge pendant le vol

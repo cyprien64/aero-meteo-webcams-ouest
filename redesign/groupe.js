@@ -32,10 +32,21 @@
 
   // ---------- retours d'expérience : un seul message par pilote, avec toutes ses notes partagées (la boîte tient 40 messages) ; renvoyé s'il change, ou au bout de 30 jours pour qu'il ne s'efface pas
   let echangeR = null;
+  const jetons = () => store.get('rexJetons', []), oublie = async (x) => { await (await B.ouvre(x.code, 'rex')).retire(x.jeton); store.set('rexJetons', jetons().filter((y) => y.jeton !== x.jeton)); };   // ce que cet appareil a écrit, noté avant l'envoi
+  // quitter : après l'envoi en cours, retire tout ce qui a pu partir, puis oublie le partage de chaque note (revenir ne repartage rien)
+  const quitteR = (code) => (echangeR = (echangeR || Promise.resolve()).catch(() => {}).then(async () => {
+    const s = store.get('rexGroupe', null), J = jetons().filter((x) => x.code === code); if (s && s.code === code && !J.some((x) => x.jeton === s.jeton)) J.push({ code, jeton: s.jeton });
+    for (const x of J) await oublie(x);
+    store.set('rex', Object.fromEntries(Object.entries(store.get('rex', {})).map(([k, { part, ...r }]) => [k, part && part !== code ? { ...r, part } : r]))); ['groupe', 'rexGroupe', 'rexRecu'].forEach((k) => store.set(k, null));
+  }));
   const retours = () => (echangeR = (echangeR || Promise.resolve()).catch(() => {}).then(async () => {   // l'un après l'autre : le dernier changement part toujours
     const g = groupe(); if (!g) return; const b = await B.ouvre(g.code, 'rex'), M = store.get('rex', {}), l = Object.entries(M).filter(([, r]) => r.part === g.code).map(([k, { part: _, ...r }]) => ({ ...r, k })), h = JSON.stringify([g.nom, l]);
-    let s = store.get('rexGroupe', null); if (!s || s.code !== g.code) s = { code: g.code, jeton: B.sort(32), h: '', t: 0 };
-    if (l.length ? h !== s.h || Date.now() - s.t > 30 * 864e5 : s.h) { store.set('rexGroupe', s); if (l.length) await b.ecris({ nom: g.nom, l }, { jeton: s.jeton, vie: 90 * 86400 }); else await b.retire(s.jeton); store.set('rexGroupe', { ...s, h: l.length ? h : '', t: Date.now() }); }
+    let s = store.get('rexGroupe', null); const connu = s && s.code === g.code; if (!connu) s = { code: g.code, jeton: B.sort(32), h: '', t: 0 };
+    if (l.length ? h !== s.h || Date.now() - s.t > 30 * 864e5 : connu && s.h !== null) {   // h : '' tant que l'envoi n'est pas confirmé (réponse perdue : à refaire), null une fois tout retiré
+      store.set('rexGroupe', { ...s, h: '' }); if (l.length) { const J = jetons(); if (!J.some((x) => x.jeton === s.jeton)) store.set('rexJetons', [...J, { code: g.code, jeton: s.jeton }]); await b.ecris({ nom: g.nom, l }, { jeton: s.jeton, vie: 90 * 86400 }); } else await b.retire(s.jeton);
+      store.set('rexGroupe', { ...s, h: l.length ? h : null, t: Date.now() });
+    }
+    for (const x of jetons().filter((y) => y.code === g.code && y.jeton !== s.jeton)) await oublie(x);   // deux appareils reliés ont écrit chacun de leur côté : un seul message reste
     const moi = await b.moi(s.jeton), R = (await b.lis()).filter((x) => x.a !== moi).flatMap((x) => (Array.isArray(x.o.l) ? x.o.l : []).slice(0, 300).map((r) => retour({ ...r, nom: x.o.nom })).filter(Boolean).map((r) => ({ ...r, nom: r.nom || 'Un pilote' })));
     if (groupe() && groupe().code === g.code) store.set('rexRecu', { code: g.code, t: Date.now(), l: R });
   }));
@@ -106,7 +117,7 @@
     z.addEventListener('click', async (ev) => {
       const b = ev.target.closest('button[data-u]'); if (!b) return; const u = b.dataset.u, g = groupe();
       if (u === 'saisir') { saisie = true; dernier = ''; dessine(); z.querySelector('[name="plafond"]').focus(); } else if (u === 'relis') { dit(''); relis(); } else if (u === 'envoie') B.donne('Groupe Aéro Météo', 'Rejoins mon groupe de pilotes :', B.lien('groupe', g.code), dit);
-      else if (u === 'quitte') { if (!(await window.AWW_confirm('Quitter ce groupe ? Garde le lien si tu veux y revenir. Tes retours d\'expérience partagés sont retirés du groupe.'))) return; const s = store.get('rexGroupe', null); if (s && s.code === g.code && s.h) try { await (await B.ouvre(g.code, 'rex')).retire(s.jeton); } catch (x) { dit(`Rien n'est quitté, tes retours partagés ne sont pas encore retirés : ${x.message}`, true); return; } store.set('groupe', null); store.set('rexGroupe', null); store.set('rexRecu', null); if (couche) couche.clearLayers(); L = null; dernier = ''; dessine(); }
+      else if (u === 'quitte') { if (!(await window.AWW_confirm('Quitter ce groupe ? Garde le lien si tu veux y revenir. Tes retours d\'expérience partagés sont retirés du groupe.'))) return; b.disabled = true; try { await quitteR(g.code); } catch (x) { b.disabled = false; dit(`Rien n'est quitté, tes retours partagés ne sont pas encore retirés : ${x.message}`, true); return; } if (couche) couche.clearLayers(); L = null; dernier = ''; dessine(); }
       else if (u === 'retire') { const m = miennes().find((x) => x.a === b.dataset.a); if (!m) return; b.disabled = true; try { await (await B.ouvre(g.code, 'obs')).retire(m.jeton); store.set('obsMiennes', miennes().filter((x) => x.a !== m.a)); relis(); } catch (x) { b.disabled = false; dit(x.message, true); } }
     });
     dessine(); if (groupe()) { if (recu && B.code(recu, 'groupe') !== groupe().code) dit('Tu es déjà dans un groupe : quitte-le d\'abord pour en rejoindre un autre.', true); relis(); }

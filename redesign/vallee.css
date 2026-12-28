@@ -1,0 +1,8 @@
+/* Vol en vallée (redesign/vallee.js) */
+.v-choix { display: grid; gap: 6px; margin-bottom: 12px; font-weight: 600; } .v-choix select { min-height: 48px; font-size: 16px; }
+.v-tete h3 { font-size: 26px; margin: 2px 0 4px; } .v-tete[data-lv="1"] h3, .v-tete[data-lv="x"] h3 { color: var(--aww-verifier-texte); } .v-tete[data-lv="2"] h3 { color: var(--aww-stop); }
+.v-dessus { display: block; width: 100%; height: auto; margin-top: 14px; border-radius: 16px; background: #8b7a63; } .v-libre { fill: #cfe3c4; } .v-route { stroke: #a3127b; stroke-width: 4; } .v-ko { fill: #c62828; opacity: .5; } .v-col { fill: #ff8a1f; opacity: .45; } .v-dt { stroke: #14202e; stroke-width: 4; stroke-dasharray: 9 5; }
+.v-t { font: 650 19px system-ui, sans-serif; fill: #14202e; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; } .v-axe { display: flex; justify-content: space-between; margin-top: 6px; font-size: 14px; color: var(--aww-texte-2); }
+.v-l { list-style: none; display: grid; gap: 12px; margin: 14px 0 0; padding: 0; } .v-l [data-ok="0"] { color: var(--aww-stop); } .v-der { display: block; }
+.v-regl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0; } .v-regl label { display: grid; gap: 6px; align-content: end; font-weight: 600; } .v-regl :is(select, input) { min-height: 48px; font-size: 16px; width: 100%; box-sizing: border-box; }
+@media (max-width: 700px) { .v-t { font-size: 26px; } }

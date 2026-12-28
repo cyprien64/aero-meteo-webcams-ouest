@@ -12,7 +12,7 @@
      Le texte donne plus haut que la carte : la plus haute est gardée, l'autre est sans doute celle des ULM. x : lecture de deVac ; lu : le côté choisi est celui de la carte */
   function hauteurDe(v, elev, x, lu) {
     const h = lu && x.h ? x.h : x.ha, T = (v.tdp || []).map((t) => parseInt(t, 10)).filter((a) => a && !(x.hv || []).includes(a)), haut = Math.max(0, ...T); if (!h) return tdpDe(v, elev, x.hv);
-    if (haut > h[0]) return { alt: haut, txt: `lu sur la VAC, qui écrit aussi ${h[0]} ft près d'un tracé, sans doute pour les ULM : vérifie laquelle est la tienne` };
+    if (haut > h[0]) return { alt: haut, txt: `lu sur la VAC, qui écrit aussi ${h[0]} ft près d'un tracé, peut-être pour les ULM : vérifie laquelle est la tienne` };
     const ulm = h[1] < 700 ? ` ; ${h[1]} ft au-dessus du terrain, c'est bas : vérifie qu'elle n'est pas pour les ULM` : '';
     if (h !== x.h) return { alt: h[0], txt: `lu sur la carte VAC pour un autre circuit du terrain, à vérifier${ulm}` };
     return { alt: h[0], txt: `lu sur la carte VAC, page ${x.page}${x.h2 ? `, qui écrit aussi ${x.h2.join(' et ')} ft près de ce tracé : vérifie laquelle est la tienne` : ulm}` };

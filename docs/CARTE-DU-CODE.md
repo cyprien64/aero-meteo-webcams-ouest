@@ -16,6 +16,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `prep-resultat.js` | ~840 | Route sur la carte, alertes (`alertsOf`), verdict, fiches du résultat, onglets, synthèse, sources. |
 | `prep-securite.js` | ~520 | Minima VFR, frontière, givrage, eau, agglomérations, obstacles, zones particulières, SIGMET. |
 | `prep-montagne.js` | ~160 | Règles de montagne : hauteur de nuit et altimètre (`ajusteSecu`), parcs et réserves (`parcsDe`, `data/parcs.json` fait par `scripts/parcs.py`), altiports et accès réservés (`ALTIPORTS`, `ACCES`), oxygène, terrains de repli et plané au-dessus du relief (`replis`, `murs`). Alertes : `montagneAlerts`. |
+| `prep-vallee.js` | ~150 | Vol en vallée : largeur d'un demi-tour (`demiTour`), place libre dans le relief (`juge`, `vallee`), chemin le plus bas (`chemin`, `valleyRoute`), route de mauvais temps gardée (`gardeBis`), tracé sur la carte (`dessineVallee`). Alertes : `valleeAlerts`. |
 | `prep-ou.js` | ~140 | « Où voler ? » et mode entraînement. |
 | `prep-complements.js` | ~590 | Altitude optimale, vent traversier, repères, déroutement, centrage, règles, coût, radio, créneaux, plan B. |
 | `prep-suivi.js` | ~310 | Comparaison avec le briefing précédent, rappels, surveillance, historique, partage par lien. |
@@ -34,6 +35,8 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `redesign/rex.js` | `map.js` (`rexDe`), `redesign/groupe.js` (`retours`, `retour`) | Retours d'expérience par terrain, privés ou partagés avec le groupe. |
 | `redesign/briefing.js` | `redesign/ecoute.js`, `prep-resultat.js` | Texte du briefing parlé : l'essentiel, puis les chapitres. |
 | `redesign/sortie.js` | `redesign/boite.js`, `prepavol.js` | Sortie à plusieurs avions : route commune, une ligne par pilote, ordre d'arrivée, dépassements. |
+| `redesign/vallee.js` | `prep-vallee.js` (`vallee`, `rejuge`, `chercheBis`) | Vallée et demi-tour : place de chaque côté, dernier demi-tour, montée, route de mauvais temps. |
+| `redesign/altitude.js` | `map.js` (case « Relief par rapport à mon altitude ») | Relief rouge ou orange selon l'altitude choisie. |
 | `redesign/montagne.js` | `prepavol.js` (`mountainOf`, `creteHeures`, `reliefFin`, `COLS`) | Vol en montagne : coupe, vent et nuages heure par heure, cols. |
 | `redesign/survol.js`, `relief.js`, `relief-worker.js`, `reco.js`, `blanc.js`, `examen.js`, `ecoute.js`, `voix.js` | | « Répéter ce vol » : relief 3D, reconnaissance, vol à blanc, examinateur, briefing lu. |
 | `redesign/trafic.js`, `connector/trafic.js`, `ogn.js`, `alertes.js`, `etat.js`, `volable.js`, `boite.js`, `suivi.js`, `panne.js` | | Service Cloudflare et ses écrans : avions reçus (ADS-B, FLARM), alertes site fermé, état des services, créneau volable, boîtes chiffrées, suivi d'un proche, pannes. Redéployé à la main (`wrangler deploy`). |
@@ -110,7 +113,7 @@ Découpée le 26/12/2026 : les numéros de ligne ci-dessous datent d'avant, cher
 | TAF et horaires | `tafAt` 141, `hoursCheck` 257, `outsideHours` 270, `frHolidays` 197 |
 | Carburant / FPL | `fuelAt` 294, `nextFuel` 356, `fuelAvail` 373, `fplFields` 330 |
 | Météo prévue | `adwxHourly` 496, `metnoHourly` 545, `windsAloft` 572, `surfaceForecast` 598 |
-| Route et zones | `avoidRoute` 693 (contournement P/RTBA), `rtbaActivations` 646, `zoneStatus` 668, `valleyRoute` 787 |
+| Route et zones | `avoidRoute` 693 (contournement P/RTBA), `rtbaActivations` 646, `zoneStatus` 668 ; `valleyRoute` est dans `prep-vallee.js` |
 | Formulaire et calcul | `openForm` 864, `readForm` 1096, `buildTrip` 1193, `run` 1246, **`compute` 1817** (calcul central de l'étape), `drawRoute` 2307 |
 | Synthèse | `alertsOf` 2378, `verdict` 2716, `oneLine` 2731, `safetyAlerts` 3154, `whatIf` 2756 |
 | Risques | `waveRisk` 2263, `carbIce` 2864, `sigmetAlerts` 3283, `vfrMinima` 2812, `borderAlerts` 2853, `glideGaps` 2997 |

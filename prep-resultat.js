@@ -49,6 +49,7 @@
     PV.glideGaps(b).forEach((g) => { const q = []; for (let a = g.from; a <= g.to + 0.01; a += 1) q.push(PV.routePosAt(b, a).p);
       if (q.length > 1) L.polyline(q, { color: '#ff3b30', weight: 10, opacity: .4 }).bindTooltip(`Hors de portée de plané d'un terrain (${g.from.toFixed(0)}-${g.to.toFixed(0)} NM) : il faudrait ${g.need} ft`, { className: 'tip', sticky: true }).addTo(routeLayer); });
     PV.firesNear(b).forEach((x) => L.circleMarker(x.p, { radius: 6, color: '#fff', weight: 1, fillColor: '#ff6d00', fillOpacity: .95 }).bindTooltip(`🔥 Feu détecté par satellite (${esc(x.t)} UTC, ${x.frp} MW)`, { className: 'tip' }).addTo(routeLayer));
+    PV.dessineVallee(b, routeLayer);
     // trait cerclé (sombre, puis blanc, puis magenta) : lisible sur la carte OACI, déjà pleine de magenta et de bleu, comme sur fond sombre
     [['#000', 12, .45], ['#fff', 9, 1], ['#ff2bd6', 5, 1]].forEach(([color, weight, opacity]) => L.polyline(b.pts, { color, weight, opacity, interactive: false }).addTo(routeLayer));
     const mk = routeMarks(b);
@@ -146,7 +147,7 @@
     if (b.dataAt && b.dataAt.calc && Date.now() - b.dataAt.calc > 3 * 36e5) al.push('Météo de route non actualisée : obtenue il y a plus de 3 h, relancer la préparation avec du réseau.');
     { const N = A.NOTAM || {}, fin = Date.parse(N.generated || '') + (N.horizon || 24) * 36e5; if (+b.eta > fin) al.push(`NOTAM connus seulement jusqu'au ${new Date(fin).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' })} à ${utc(new Date(fin))} : à relire sur SOFIA-Briefing avant le vol.`); }
     { const m = (A.NOTAM || {}).generated ? [...new Set([b.f.dep, b.f.arr, b.f.alt].filter((id) => id && !A.notamAsked(id)))] : []; if (m.length) al.push(`NOTAM de ${m.join(', ')} non collectés : à lire sur SOFIA-Briefing avant le vol.`); }
-    al.push(...PV.vfrMinima(b), ...PV.icingAlerts(b), ...PV.specialZones(b), ...PV.borderAlerts(b), ...nightAlerts(b), ...PV.montagneAlerts(b), ...PV.safetyAlerts(b));
+    al.push(...PV.vfrMinima(b), ...PV.icingAlerts(b), ...PV.specialZones(b), ...PV.borderAlerts(b), ...nightAlerts(b), ...PV.montagneAlerts(b), ...PV.valleeAlerts(b), ...PV.safetyAlerts(b));
     PV.sigmetAlerts(b).forEach((x) => (x.startsWith('⛔') ? al.unshift(x) : al.push(x)));
     PV.dayAlerts(b).forEach((x) => (x.startsWith('⛔') ? al.unshift(x) : al.push(x)));
     { const F = fuelLines(b); if (F.short) al.push(resRaisedTxt(F.R, b.f.res)); }

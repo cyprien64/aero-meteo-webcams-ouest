@@ -665,14 +665,8 @@
         if (b.changes.list.length) b.changes.list.forEach((x) => para('- ' + x.t, { size: 8, color: x.k === 'add' ? [170, 40, 0] : [40, 90, 40] }));
         else para('Aucun changement détecté (NOTAM, AZBA, météo, alertes).', { size: 8 });
       }
-      if (b.mountain) {
-        h2('Vol en montagne');
-        table(['Branche', 'Relief max', 'Franchir à', 'Vent crêtes', 'Isotherme 0°C', 'Cols proches', 'Dégagements en vallée'], b.mountain.legs.map((x) => [
-          `${x.lg.from}-${x.lg.to}`, `${x.hi.ft} ft`, `${x.minAlt} ft`, x.wind ? `${r3(x.wind.dir)}/${Math.round(x.wind.spd)} kt` : '-', x.iso0 != null ? `${Math.round(x.iso0 / 100) * 100} ft` : '-',
-          x.cols.map((c) => `${c.n} ${c.ft} ft`).join('\n') || '-', x.valley.map((v) => `${v.a.icao} ${v.a.elev} ft ${r3(v.brg)}° ${v.d.toFixed(0)} NM`).join('\n') || '-']), { size: 7 });
-        if (b.mountain.legs.some((x) => !x.verifie)) para('Dégagements en ligne droite : relief entre le point haut et le terrain non vérifié.', { size: 7.5 });
-        MOUNTAIN_RULES.forEach((r) => para('- ' + r, { size: 7.5, gap: .4 }));
-      }
+      const mont = b.mountain || (b.vallee && (b.vallee.err || b.vallee.ko.length || b.vallee.vallee >= 1 || b.vallee.autour));
+      if (mont) para('Relief : voir la page BRIEFING MONTAGNE.', { size: 8.5, bold: true });
       progress('PDF : croquis…');
       ensure(116); drawSketch(doc, b, M, y + 1, W - 2 * M, 110, latin); y += 115;
       if (b.detours.length) {
@@ -686,6 +680,31 @@
         doc.addImage(cut, 'JPEG', M, y, cw, ch); y += ch + 2;
         para(`Rose : profil prévu (montée et descente comprises)${cutGeom(b.vprofile, b).opt ? ' · vert pointillé : profil conseillé' : ''} · espaces colorés par classe (A rouge, C bleu foncé, D bleu, E vert), contour rouge = traversé à l'altitude prévue · gris : nuages (rouge clair : givrage) · bleu pointillé : isotherme 0 °C${nightAlong(b) != null ? ' · zone sombre : nuit aéronautique' : ''}. Altitudes en ft, distances en NM.`, { size: 7, color: [90, 90, 90] });
       } else { ensure(74); h2('Coupe verticale'); drawProfilePdf(doc, b, M, y + 1, W - 2 * M, 62); y += 72; }
+      if (mont) {   // une page à part, à garder sur la planchette
+        newPage('portrait', 'BRIEFING MONTAGNE');
+        const v = b.vallee, M1 = (b.mountain && b.mountain.legs) || [], cent = (x) => Math.round(x / 100) * 100;
+        if (M1.length) {
+          h2('Passages du relief');
+          table(['Branche', 'À', 'Relief', 'À tenir', 'Prévu', 'Vent crêtes', '0 °C', 'Cols proches', 'Pour redescendre'], M1.map((x) => { const p = PV.altiPrevue(b, x.hi.along); return [
+            `${x.lg.from}-${x.lg.to}`, `${x.hi.along.toFixed(0)} NM`, `${x.hi.ft} ft`, `${x.minAlt} ft`, { content: `${cent(p)} ft`, styles: p < x.minAlt - 50 ? { textColor: [200, 0, 0], fontStyle: 'bold' } : {} }, x.wind ? `${r3(x.wind.dir)}/${Math.round(x.wind.spd)} kt` : 'inconnu', x.iso0 != null ? `${cent(x.iso0)} ft` : '-',
+            x.cols.map((c) => `${c.n} ${c.ft} ft`).join('\n') || '-', x.valley.map((t) => `${t.a.icao} ${t.a.elev} ft ${r3(t.brg)}° ${t.d.toFixed(0)} NM`).join('\n') || '-']; }), { size: 7 });
+          if (M1.some((x) => !x.verifie)) para('Pour redescendre : relief entre le point haut et le terrain non vérifié.', { size: 7.5 });
+        }
+        h2('Demi-tour en vallée');
+        if (!v) para('Aucun versant plus haut que la route des deux côtés, à l\'altitude prévue. NON JUGÉ à moins de 3 NM des terrains.', { size: 8.5 });
+        else if (v.err) para('Relief de chaque côté non lu : place pour un demi-tour NON VÉRIFIÉE.', { size: 8.5, bold: true, color: [200, 0, 0] });
+        else {
+          para(v.ko.length ? `Calcul à ${v.reglage.incl}° d'inclinaison${v.reglage.vit ? `, ${v.reglage.vit} kt` : ', à la vitesse de croisière'}.` : v.vallee >= 1 ? `${Math.round(v.vallee)} NM entre deux versants : le demi-tour passe à ${v.reglage.incl}° d'inclinaison. À surveiller.` : 'En route, aucun versant plus haut que toi des deux côtés.', { size: 8.5 });
+          para(`NON JUGÉ à moins de 3 NM des terrains${v.autour ? ', où tu voles entre deux versants : vois la carte VAC' : ''}.`, { size: 8.5, bold: !!v.autour });
+          if (v.ko.length) table(['De - à (NM)', 'Constat', 'Place libre', 'Place utile', 'Dernier demi-tour'], v.ko.map((k) => [`${k.from.toFixed(1)} - ${(k.to + .25).toFixed(1)}`, k.col ? 'passage étroit, décider avant' : k.bloque ? (k.sousPied < 0 ? 'relief plus haut que l\'altitude prévue' : 'relief à moins de 500 ft sous toi') : 'demi-tour impossible', `${Math.round(k.L)} m`, `${k.besoin} m`, { content: k.dernier != null ? `${k.dernier.toFixed(1)} NM` : 'aucun avant', styles: { fontStyle: 'bold' } }]), { size: 8 });
+        }
+        h2('Route de mauvais temps');
+        para(b.bis ? `${b.bis.noms.join(' -> ')} : ${b.bis.nm} NM, ${hhmm(b.bis.min)}${b.bis.relief != null ? `, relief le plus haut ${b.bis.relief} ft` : ''}. Choisie sur le relief seul : espaces, NOTAM, météo et demi-tour non vérifiés.` : 'Aucune gardée. Demi-tour vers le départ ou le dernier terrain passé.', { size: 8.5 });
+        h2('Radio et urgence');
+        para(`Fréquence montagne ${PV.FREQ_MONTAGNE}. Détresse 121.500, transpondeur 7700.`, { size: 8.5 });
+        h2('À garder en tête'); MOUNTAIN_RULES.forEach((r) => para('- ' + r, { size: 8, gap: .6 }));
+        newPage('portrait', 'BRIEFING ROUTE');
+      }
     } else {
       newPage('portrait', 'MÉTÉO');
       terrains.forEach(([t, kind]) => {

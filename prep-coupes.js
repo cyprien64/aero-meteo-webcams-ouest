@@ -56,18 +56,27 @@
   console.assert((() => { const sg = { name: 'TMA', from: 20, to: 40, lower: 1500, upper: 6500, ter: [300], aglL: false, aglU: false }, ctr = { ...sg, from: 0, to: 6 };
     return conflictsOf([sg, ctr], 60, 2500).length === 1 && !conflictsOf([sg], 60, 1000).length && !conflictsOf([sg], 60, 7000).length; })(), 'conflictsOf');
   // profil de vol : altitude par branche avec montée (~400 ft/NM) et descente (~300 ft/NM) jusqu'au tour de piste d'arrivée
+  // montée : distance du tableau du manuel, sinon 400 ft par NM
+  function monteeEn(b, de, a) {
+    const t = b.f && b.f.T && b.f.T.climb && b.f.T.climb.table; if (!t) return (a - de) / 400;
+    const n = t.length - 1, at = (x) => { for (let i = 1; i <= n; i++) if (x <= t[i][0] || i === n) return t[i - 1][3] + (t[i][3] - t[i - 1][3]) * (Math.max(0, x) - t[i - 1][0]) / (t[i][0] - t[i - 1][0]); };
+    return at(a) - at(de);
+  }
+  console.assert(monteeEn({}, 0, 2000) === 5 && monteeEn({ f: { T: { climb: { table: [[0, 0, 0, 0], [2000, 3, 2, 4], [4000, 6, 3, 9]] } } } }, 1000, 5000) === 9.5, 'monteeEn');
   function flightPath(b, alts) {
     const arr = (b.arrInfo ? b.arrInfo.elev : 0) + 1000, out = [[0, b.depElev || 0]];
     let cur = b.depElev || 0, acc = 0;
     b.legs.forEach((lg, i) => {
       const a = alts[i], x1 = acc + lg.dist, next = i < b.legs.length - 1 ? alts[i + 1] : arr;
-      if (a > cur) out.push([Math.min(x1, acc + (a - cur) / 400), a]);
-      if (next < a) { out.push([Math.max(out[out.length - 1][0], x1 - (a - next) / 300), a]); out.push([x1, next]); cur = next; } else { out.push([x1, a]); cur = a; }
+      let h = a;   // altitude atteinte : plus basse que prévu si la branche est trop courte pour finir la montée, qui continue sur la suivante
+      if (a > cur) { const n = monteeEn(b, cur, a); if (n > lg.dist) h = Math.round(cur + (a - cur) * lg.dist / n); out.push([Math.min(x1, acc + n), h]); }
+      if (next < h) { out.push([Math.max(out[out.length - 1][0], x1 - (h - next) / 300), h]); out.push([x1, next]); cur = next; } else { out.push([x1, h]); cur = h; }
       acc = x1;
     });
     return out;
   }
-  console.assert(flightPath({ depElev: 0, arrInfo: { elev: 0 }, legs: [{ dist: 30 }] }, [2000]).map(([x, f]) => `${Math.round(x)}/${f}`).join(' ') === '0/0 5/2000 27/2000 30/1000', 'flightPath');
+  console.assert(flightPath({ depElev: 0, arrInfo: { elev: 0 }, legs: [{ dist: 30 }] }, [2000]).map(([x, f]) => `${Math.round(x)}/${f}`).join(' ') === '0/0 5/2000 27/2000 30/1000'
+    && flightPath({ depElev: 0, arrInfo: { elev: 0 }, legs: [{ dist: 5 }, { dist: 40 }] }, [6000, 6000]).map(([x, f]) => `${Math.round(x)}/${f}`).join(' ') === '0/0 5/2000 5/2000 15/6000 28/6000 45/1000', 'flightPath');
   // dessin de la coupe ; opts : light (impression), pos { nm, ft } (avion en mode GPS), id
   const CUT = { W: 1000, H: 330, L: 44, R: 10, T: 14, B: 34 };
   function cutGeom(v, b) {
@@ -124,6 +133,7 @@
     const wx = b.wxRoute && b.wxRoute.pts ? b.wxRoute.pts.map((p) => `<circle cx="${X(p.along).toFixed(1)}" cy="${H - B + 20}" r="3.5" fill="${WXCOL[p.level]}"><title>${esc(utc(p.at))} ${esc(WXTXT[p.level])} ${esc(p.why.join(', '))}</title></circle>`).join('') : '';
     const calls = callPoints(b).map((c) => `<g><line x1="${X(c.nm).toFixed(1)}" x2="${X(c.nm).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="#ffd60a" stroke-dasharray="2 3" stroke-opacity=".7"/><text x="${(X(c.nm) + 2).toFixed(1)}" y="${T + 22}" font-size="10">📞</text><title>Appeler ${esc(c.sg.name)}${c.sg.freq ? ' ' + esc(c.sg.freq) : ''} vers ${c.nm.toFixed(0)} NM (${utc(c.at)}) pour la clairance</title></g>`).join('');
     const tb = turnBacks(b).map((x) => `<g><line x1="${X(x.at).toFixed(1)}" x2="${X(x.at).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="#ff9f0a" stroke-width="2" stroke-dasharray="6 3"/><text x="${(X(x.at) + 3).toFixed(1)}" y="${T + 36}" font-size="11" fill="#ff9f0a">↩ ${esc(x.back.icao)}</text><title>Demi-tour au plus tard ici si la base est sous ${x.need} ft (prévu ~${x.bad.baseAmsl} ft plus loin) : repli ${esc(x.back.icao)}</title></g>`).join('');
+    const va = ((b.vallee && b.vallee.ko) || []).map((k) => `<g><rect x="${X(k.from).toFixed(1)}" y="${T}" width="${Math.max(3, X(Math.min(v.total, k.to + .25)) - X(k.from)).toFixed(1)}" height="${H - B - T}" fill="${k.col ? '#ff9f0a' : '#ff3b30'}" fill-opacity=".28"><title>${k.col ? 'Passage étroit' : 'Demi-tour impossible'}</title></rect>${k.dernier != null ? `<line x1="${X(k.dernier).toFixed(1)}" x2="${X(k.dernier).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="#ff3b30" stroke-width="2"/><text x="${(X(k.dernier) - 3).toFixed(1)}" y="${T + 64}" font-size="10" font-weight="bold" fill="#ff3b30" text-anchor="end">↩ dernier demi-tour</text>` : ''}</g>`).join('');
     const pp = pnrEtp(b), ppm = pp ? [[pp.etp, 'ETP', '#64d2ff', 'Point équitemps : au-delà, continuer est plus rapide que revenir au départ'], [pp.pnr, 'PNR', '#ff6b6b', 'Point de non-retour : au-delà, plus assez de carburant pour revenir au départ avec la réserve finale']]
       .filter(([nm]) => nm > 0 && nm < v.total).map(([nm, l, c, t]) => `<g><line x1="${X(nm).toFixed(1)}" x2="${X(nm).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="${c}" stroke-width="1.5" stroke-dasharray="3 3"/><text x="${(X(nm) + 3).toFixed(1)}" y="${T + 50}" font-size="10" font-weight="bold" fill="${c}">${l}</text><title>${t} (${nm.toFixed(0)} NM)</title></g>`).join('') : '';
     // nuit aéronautique : zone sombre à partir du point où l'on passerait après coucher + 30 min
@@ -142,7 +152,7 @@
     }).join('');
     const ac = opts.pos ? `<g transform="translate(${X(opts.pos.nm).toFixed(1)},${Y(opts.pos.ft).toFixed(1)})"><circle r="6" fill="#00e5ff" stroke="#000"/><line x1="0" x2="0" y1="6" y2="${(H - B - Y(opts.pos.ft)).toFixed(1)}" stroke="#00e5ff" stroke-dasharray="2 2"/></g>` : '';
     return `<svg ${opts.id ? `id="${opts.id}" data-h="${esc(store.get('vpHide', []).join(' '))}"` : ''} viewBox="0 0 ${W} ${H}" width="100%" xmlns="http://www.w3.org/2000/svg" style="background:${C.bg};border-radius:6px;display:block;touch-action:pan-y" font-family="Helvetica, Arial, sans-serif">
-      <rect width="${W}" height="${H}" fill="${C.bg}"/>${grid.join('')}${night}<g class="L-cld">${clouds}</g><g class="L-asp">${asp}</g><g class="L-cld">${iso}</g><g class="L-rr">${rain}</g><path d="${ter}" fill="#8d6e63"/>${cruise}${best}<g class="L-wind">${wind}</g><g class="L-obs">${obs}</g>${calls}${tb}${ppm}${(b.fields || []).map((x) => `<path d="M${X(x.along).toFixed(1)},${H - B - 1} l-5,-9 h10 z" fill="#2ecc40"><title>Champ ${x.L} × ${x.W} m à ${x.along.toFixed(0)} NM</title></path>`).join('')}${glideGaps(b).map((g) => `<rect x="${X(g.from).toFixed(1)}" y="${H - B - 4}" width="${Math.max(2, X(g.to) - X(g.from)).toFixed(1)}" height="4" fill="#ff3b30"><title>Hors de portée de plané d'un terrain de ${g.from.toFixed(0)} à ${g.to.toFixed(0)} NM (il faudrait ${g.need} ft)</title></rect>`).join('')}${b.osmObst ? b.osmObst.turbines.filter((t) => t.top).map((t) => `<line x1="${X(t.along).toFixed(1)}" x2="${X(t.along).toFixed(1)}" y1="${Y(t.top - t.ft).toFixed(1)}" y2="${Y(t.top).toFixed(1)}" stroke="#00e5ff" stroke-width="2"><title>Éolienne ${t.ft} ft (sommet ~${t.top} ft) : OpenStreetMap, non officiel</title></line>`).join('') + b.osmObst.lines.map((l) => `<text x="${X(l.along).toFixed(1)}" y="${(Y(l.gnd) - 4).toFixed(1)}" font-size="13" text-anchor="middle">⚡<title>Ligne haute tension${l.kv ? ' ' + l.kv + ' kV' : ''} à ${l.along.toFixed(0)} NM : OpenStreetMap, non officiel</title></text>`).join('') : ''}${mk.join('')}<g class="L-wx">${wx}</g>${ac}
+      <rect width="${W}" height="${H}" fill="${C.bg}"/>${grid.join('')}${night}<g class="L-cld">${clouds}</g><g class="L-asp">${asp}</g><g class="L-cld">${iso}</g><g class="L-rr">${rain}</g><path d="${ter}" fill="#8d6e63"/>${cruise}${best}<g class="L-wind">${wind}</g><g class="L-obs">${obs}</g>${calls}${tb}${va}${ppm}${(b.fields || []).map((x) => `<path d="M${X(x.along).toFixed(1)},${H - B - 1} l-5,-9 h10 z" fill="#2ecc40"><title>Champ ${x.L} × ${x.W} m à ${x.along.toFixed(0)} NM</title></path>`).join('')}${glideGaps(b).map((g) => `<rect x="${X(g.from).toFixed(1)}" y="${H - B - 4}" width="${Math.max(2, X(g.to) - X(g.from)).toFixed(1)}" height="4" fill="#ff3b30"><title>Hors de portée de plané d'un terrain de ${g.from.toFixed(0)} à ${g.to.toFixed(0)} NM (il faudrait ${g.need} ft)</title></rect>`).join('')}${b.osmObst ? b.osmObst.turbines.filter((t) => t.top).map((t) => `<line x1="${X(t.along).toFixed(1)}" x2="${X(t.along).toFixed(1)}" y1="${Y(t.top - t.ft).toFixed(1)}" y2="${Y(t.top).toFixed(1)}" stroke="#00e5ff" stroke-width="2"><title>Éolienne ${t.ft} ft (sommet ~${t.top} ft) : OpenStreetMap, non officiel</title></line>`).join('') + b.osmObst.lines.map((l) => `<text x="${X(l.along).toFixed(1)}" y="${(Y(l.gnd) - 4).toFixed(1)}" font-size="13" text-anchor="middle">⚡<title>Ligne haute tension${l.kv ? ' ' + l.kv + ' kV' : ''} à ${l.along.toFixed(0)} NM : OpenStreetMap, non officiel</title></text>`).join('') : ''}${mk.join('')}<g class="L-wx">${wx}</g>${ac}
       <line class="vp-cur" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="#ffd60a" stroke-width="1" visibility="hidden"/></svg>`;
   }
   function profileSvg(v, b, sfx = '') {
@@ -384,5 +394,5 @@
     return t.join(' · ') + '.';
   }
 
-  Object.assign(PV, { drawGramet, gramet, grametSummary, ogimetUrl, bindProfile, cursorOn, cutGeom, cutSvg, nightAlong, profileSvg, verticalProfile });
+  Object.assign(PV, { drawGramet, flightPath, gramet, grametSummary, ogimetUrl, bindProfile, cursorOn, cutGeom, cutSvg, nightAlong, profileSvg, verticalProfile });
 })();

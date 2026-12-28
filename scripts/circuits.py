@@ -13,7 +13,7 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-LECTEUR = 3   # à augmenter quand la lecture change : les cartes sont alors relues
+LECTEUR = 4   # à augmenter quand la lecture change : les cartes sont alors relues
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COUL = {(14, 12, 13): 'noir', (55, 10, 56): 'violet', (0, 65, 31): 'vert', (9, 44, 75): 'bleu', (41.57, 66.87, 88.25): 'bande'}
 ECART_MAX = 90   # m entre la piste dessinée et la piste connue
@@ -180,15 +180,15 @@ def courbe(s):
 
 
 def nature(s, ronds, bandes, cadre):
-    """'zone' : contour à éviter ; 'limite' : bord d'un espace aérien (longe une bande bleue, trait droit, ou plus grand que la carte) ; 'doute' : coupé et illisible. ronds : le trait a des courbes"""
+    """'zone' : contour à éviter ; 'limite' : bord d'un espace aérien (longe une bande bleue, trait droit, ou plus grand que la carte) ; 'doute' : coupé et illisible. ronds : nombre de courbes du trait. Une zone à éviter est arrondie, en peu de courbes : un grand contour droit ou une frontière dentelée est douteux"""
     L, H = cadre[2] - cadre[0], cadre[3] - cadre[1]
     xs, ys = [p[0] for p in s], [p[1] for p in s]
     E = [(a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n) for a, b in zip(s, s[1:]) for n in [max(1, int(math.dist(a, b) / 6))] for j in range(n)]
     if max(xs) - min(xs) > 1.3 * L or max(ys) - min(ys) > 1.3 * H or sum(any(distance(p, q) < 2 for q in bandes) for p in E) > .6 * len(E):
         return 'limite'
     if math.dist(s[0], s[-1]) < 1:
-        return 'zone'
-    return 'limite' if courbe(s) < 8 else 'zone' if ronds and courbe(s) >= 60 else 'doute'
+        return 'doute' if not ronds and aire(s) > .1 * L * H else 'zone'
+    return 'limite' if courbe(s) < 8 else 'zone' if 0 < ronds < 12 and courbe(s) >= 60 else 'doute'
 
 
 def aire(P):
@@ -508,7 +508,7 @@ def lis_page(pdf, page, la0, lo0, pistes, longs, elev):
                 xs, ys = [p[0] for p in s], [p[1] for p in s]
                 if max(max(xs) - min(xs), max(ys) - min(ys)) < 11 or not any(dedans(p) for p in s):
                     continue
-                sorte = nature(s, 'C' in c['d'], bandes, (x0, y0, x1, y1))
+                sorte = nature(s, c['d'].count('C'), bandes, (x0, y0, x1, y1))
                 if sorte == 'limite':
                     continue
                 z = contour(s, (x0, y0, x1, y1)) if sorte == 'zone' else None
@@ -656,8 +656,8 @@ def essai():
     z, coupe = contour([(0, 40), (30, 50), (0, 60)], (0, 0, 100, 100))
     assert coupe and len(z) == 4 and contour([(40, 0), (30, 30), (0, 40)], (0, 0, 100, 100))[0][3] == (0, 0) and contour([(20, 20), (40, 20), (30, 40)], (0, 0, 100, 100)) is None
     rond = [(50 + 30 * math.cos(math.radians(a)), 100 - 30 * math.sin(math.radians(a))) for a in range(0, 181, 15)]
-    N = lambda q, ronds=True, B=(): nature(q, ronds, B, (0, 0, 100, 100))
-    assert N(rond) == 'zone' and N(rond, False) == 'doute' and N(rond, True, [rond]) == 'limite' and N([(0, 20), (50, 21), (100, 20)]) == 'limite' and N([(0, 0), (200, 0), (200, 50), (0, 0)]) == 'limite' and N([(20, 20), (40, 20), (30, 40), (20, 20)]) == 'zone' and aire([(0, 0), (2, 0), (2, 2), (0, 2), (0, 0)]) == 4
+    N = lambda q, ronds=4, B=(): nature(q, ronds, B, (0, 0, 100, 100))
+    assert N(rond) == 'zone' and N(rond, 0) == N(rond, 15) == 'doute' and N(rond, 4, [rond]) == 'limite' and N([(0, 0), (90, 0), (90, 40), (0, 40), (0, 0)], 0) == 'doute' and N([(0, 20), (50, 21), (100, 20)]) == 'limite' and N([(0, 0), (200, 0), (200, 50), (0, 0)]) == 'limite' and N([(20, 20), (40, 20), (30, 40), (20, 20)]) == 'zone' and aire([(0, 0), (2, 0), (2, 2), (0, 2), (0, 0)]) == 4
     assert max(p[0] for p in contour([(80, 40), (120, 50), (80, 60), (80, 40)], (0, 0, 100, 100))[0]) == 100
     assert mots_verts('<g fill="rgb(0%, 65%, 31%)" fill-opacity="1">\n<use xlink:href="#glyph-0-1" x="10" y="20"/></g>', [(8, 12, 30, 22, '860'), (50, 12, 70, 22, '1600')]) == {0}
     P = [(142, 119, 143.5, 132, '160'), (148, 116, 152, 128, '0'), (141, 132.5, 147, 145.5, '(1'), (146, 130, 150, 142, '5'), (150.5, 126, 157.5, 140, '00'), (157, 125, 159, 137, ')')]

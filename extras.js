@@ -78,7 +78,7 @@
     }
   }
   // préparation de vol : fichiers lus dans cet ordre (chacun reprend les outils du premier) ; téléchargés ensemble (preload), exécutés l'un après l'autre ; un fichier absent arrête la suite
-  const PREP = ['data/aircraft.js', 'mes-avions.js', 'outils-vol.js', 'prepavol.js', 'prep-meteo.js', 'prep-resultat.js', 'prep-securite.js', 'prep-montagne.js', 'prep-ou.js', 'prep-complements.js', 'prep-suivi.js', 'prep-coupes.js', 'prep-envol.js', 'prep-docs.js'];
+  const PREP = ['data/aircraft.js', 'mes-avions.js', 'outils-vol.js', 'prepavol.js', 'prep-meteo.js', 'prep-resultat.js', 'prep-securite.js', 'prep-montagne.js', 'prep-vallee.js', 'prep-ou.js', 'prep-complements.js', 'prep-suivi.js', 'prep-coupes.js', 'prep-envol.js', 'prep-docs.js'];
   const lirePrep = () => { PREP.forEach((h) => { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = h; document.head.appendChild(l); }); return PREP.reduce((p, f) => p.then(() => addScript(f)), Promise.resolve()); };
   const loadPrep = window.AWW_loadPrep = () => window.AWW_PREP ? prepP || Promise.resolve() : swNew ? Promise.reject(new Error('nouvelle version : recharger la page')) : prepP || (prepP = window.AWW_LOG.task('Préparation de vol', () => lirePrep()
     .then(() => document.documentElement.dataset.skin === 'redesign' && addScript('redesign/sky.js').then(() => addScript('redesign/resultat.js')).then(() => addScript('redesign/preparer.js')).then(() => addScript('redesign/ou.js')).catch((e) => console.warn(e))))
@@ -535,9 +535,13 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 127, items: [
+  const NEWS = { v: 128, items: [
+    'Vol en vallée : le site mesure la place entre les versants et dit si ton demi-tour passe, où est le dernier endroit pour le faire, et où le relief dépasse ton altitude. Jamais vert : « possible, à surveiller » au mieux. Inclinaison réglable, 30° au départ. Dans « Répéter ce vol », « Vallée et demi-tour ».',
+    'Carte : couche « Relief par rapport à mon altitude ». Rouge : relief à moins de 500 ft sous toi, ou plus haut. Orange : à moins de 1000 ft.',
+    'Route de repli par les vallées : si le col est bouché, le site cherche le chemin le plus bas et le garde avec ton vol.',
+    'Coupe du vol et PDF : passages étroits en rouge, repère « dernier demi-tour », et une page « Briefing montagne ».',
     'Vues en 3D refaites : photo aérienne sur le vrai relief, ciel et soleil à l\'heure du vol, bâtiments, arbres, vraie piste, avion et tableau de bord. Pour le tour de piste et pour « Survoler la route ».',
-    'Tour de piste en 3D lu sur la carte VAC : le côté et la hauteur quand la carte les donne, et le tracé exact pour une cinquantaine de cartes, comme Luchon, Peyresourde ou Megève. Les zones à éviter sont en rouge, les départs en violet. Le site écrit toujours ce qui est lu et ce qui est type.',
+    'Tour de piste en 3D lu sur la carte VAC : le côté et la hauteur quand la carte les donne, et le tour complet pour une cinquantaine de cartes, comme Luchon, Peyresourde ou Megève. Les zones à éviter sont en rouge, les départs en violet. Le site écrit toujours ce qui est lu et ce qui est type.',
     'Vol de nuit : le site vérifie maintenant la hauteur réglementaire, 2000 ft au-dessus du relief à moins de 8 km en région accidentée ou montagneuse, 1500 ft ailleurs. Une altitude trop basse donne un verdict rouge.',
     'Parcs nationaux et réserves : 95 zones de l\'AIP avec leur hauteur minimale de survol. Si ta route passe trop bas, le site le dit et donne l\'altitude à tenir.',
     'Altiports : verdict rouge si ton profil n\'indique ni la qualification montagne, ni l\'autorisation d\'accès. À remplir dans « Moi », « Mon profil pilote ».',

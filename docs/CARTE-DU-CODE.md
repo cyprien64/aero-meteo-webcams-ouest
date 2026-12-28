@@ -32,6 +32,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `redesign/tdp.js`, `piste3d.js` | | Tour de piste et arrivée en 3D, panne autour du terrain : `piste3d.js` calcule (trajectoires, relief IGN, champs, plané), `tdp.js` affiche ; le côté du circuit vient de `circuits()` dans `collect.py`. |
 | `redesign/rex.js` | `map.js` (`rexDe`), `redesign/groupe.js` (`retours`, `retour`) | Retours d'expérience par terrain, privés ou partagés avec le groupe. |
 | `redesign/briefing.js` | `redesign/ecoute.js`, `prep-resultat.js` | Texte du briefing parlé : l'essentiel, puis les chapitres. |
+| `redesign/sortie.js` | `redesign/boite.js`, `prepavol.js` | Sortie à plusieurs avions : route commune, une ligne par pilote, ordre d'arrivée, dépassements. |
 | `redesign/montagne.js` | `prepavol.js` (`mountainOf`, `creteHeures`, `reliefFin`, `COLS`) | Vol en montagne : coupe, vent et nuages heure par heure, cols. |
 | `redesign/survol.js`, `relief.js`, `relief-worker.js`, `reco.js`, `blanc.js`, `examen.js`, `ecoute.js`, `voix.js` | | « Répéter ce vol » : relief 3D, reconnaissance, vol à blanc, examinateur, briefing lu. |
 | `redesign/trafic.js`, `connector/trafic.js`, `ogn.js`, `alertes.js`, `etat.js`, `volable.js`, `boite.js`, `suivi.js`, `panne.js` | | Service Cloudflare et ses écrans : avions reçus (ADS-B, FLARM), alertes site fermé, état des services, créneau volable, boîtes chiffrées, suivi d'un proche, pannes. Redéployé à la main (`wrangler deploy`). |

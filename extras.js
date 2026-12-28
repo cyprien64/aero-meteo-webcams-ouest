@@ -535,7 +535,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 124, items: [
+  const NEWS = { v: 125, items: [
+    'Sortie à plusieurs avions : pose la route, l\'heure et les avions, puis envoie à chaque pilote son lien. Chacun prépare son vol, corrige sa ligne et envoie son résultat. Tu vois qui est prêt, l\'ordre d\'arrivée et qui en double un autre. Dans « Moi », « Sortie à plusieurs ».',
     'Retours d\'expérience : après un vol, note en une phrase ce que tu aurais aimé savoir sur ce terrain. Un point d\'attention revient à chaque préparation. Tout reste privé, et tu peux partager une note avec « Mon groupe ».',
     'Briefing à écouter : l\'essentiel en deux minutes environ, puis un chapitre par sujet : météo, NOTAM, terrains, carburant, relief… Les caps et les pistes sont lus chiffre par chiffre, et l\'écran reste allumé.',
     'Altitude de sécurité corrigée : le site lit maintenant tout le relief à 5 NM autour de la route, terrains compris. Avant, un sommet entre deux points lus pouvait manquer : en montagne, l\'altitude affichée était jusqu\'à 1300 ft trop basse (Pau vers Luchon : 9500 ft au lieu de 8300 ft). Refais tes préparations gardées.',

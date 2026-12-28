@@ -26,3 +26,6 @@
   .ecoute-compteur { margin-top: auto; }
 }
 .ecoute-vitesse { white-space: nowrap; }
+.ecoute-chapitre { justify-content: flex-start; flex-wrap: wrap; font-weight: 600; } .ecoute-chapitre select { font-weight: 600; max-width: 100%; }
+.aww-ecoute .ecoute-carte { gap: 16px; } .aww-ecoute .ecoute-vitesse { margin: 0; align-items: center; } .aww-ecoute .ecoute-vitesse select { margin: 0; min-height: 48px; border: 0; background-color: var(--aww-panneau-2); color: var(--aww-texte); }
+@media (max-width: 600px) { .aww-ecoute .ecoute-chapitre { flex-wrap: nowrap; } .aww-ecoute .ecoute-vitesse select { flex: 1; min-width: 0; } }

@@ -1,0 +1,6 @@
+/* Retours d'expérience (redesign/rex.js) : mêmes cartes que « Mon groupe ». */
+.g-l .r-note { grid-template-columns: 1fr; } .r-note.r-grave > b { color: var(--aww-verifier-texte); } .r-note .p-actes { margin-top: 8px; }
+.r-ad { margin: 22px 0 0; } .r-ad small { font-weight: 400; color: var(--aww-texte-2); }
+.u-form textarea { width: 100%; box-sizing: border-box; padding: 14px 16px; border: 0; border-radius: 18px; background: var(--aww-panneau-2); color: var(--aww-texte); font: inherit; font-size: 17px; font-weight: 400; resize: vertical; }
+.r-filtre { display: grid; gap: 6px; margin-top: 16px; font-weight: 600; } .r-filtre input { box-sizing: border-box; width: 100%; min-height: 52px; padding: 0 16px; border: 0; border-radius: 18px; background: var(--aww-panneau-2); color: var(--aww-texte); font-size: 17px; }
+.r-vieille { margin-top: 16px; padding: 14px 16px; border-radius: 18px; background: var(--aww-panneau-2); white-space: pre-line; }

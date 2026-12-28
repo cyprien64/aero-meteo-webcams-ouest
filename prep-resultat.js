@@ -471,6 +471,11 @@
   }
   // ---------- notes personnelles par terrain (47), gardées sur l'appareil
   const adNote = (id) => (store.get('adnotes', {})[id] || '');
+  // points d'attention des retours d'expérience, puis le nombre des autres ; un avis de pilote, sans effet sur le verdict
+  function rexHtml(b) {
+    const L = [...new Set([b.f.dep, b.f.arr, b.f.alt].filter(Boolean))].map((id) => [id, A.rexDe(id)]).filter(([, l]) => l.length);
+    return L.map(([id, l]) => { const g = l.filter((x) => x.grave), n = l.length - g.length; return `<div class="okk">📝 <b>Retours d'expérience, ${esc(id)}</b>${g.map((x) => `<br><b>Attention, ${esc(x.th)}</b> : ${esc(x.txt)}${x.nom ? ` <small>(${esc(x.nom)})</small>` : ''}`).join('')}<br><button type="button" class="btn" data-rex="${esc(id)}">${n ? `Lire ${g.length ? `${n} autre${n > 1 ? 's' : ''}` : n > 1 ? `les ${n} retours` : 'le retour'}` : 'Voir le détail'}</button></div>`; }).join('');
+  }
   function notesHtml(b) {
     const ids = [...new Set([b.f.dep, b.f.arr, b.f.alt].filter(Boolean))].filter((id) => adNote(id));
     return ids.length ? `<div class="okk">📝 <b>Tes notes</b> : ${ids.map((id) => `<b>${esc(id)}</b> ${esc(adNote(id))}`).join(' · ')}</div>` : '';
@@ -795,7 +800,7 @@
     return tabsHtml({
       res: `
       ${PV.changesHtml(b)}
-      ${notesHtml(b)}
+      ${notesHtml(b)}${rexHtml(b)}
       <div class="row send-row" style="margin:6px 0"><button class="btn primary" id="pf-send${sfx}" title="SDVFR Next, SkyDemon : fichier GPX · ForeFlight, Garmin Pilot : fichier .fpl · Mach7 : route copiée à coller">📤 Envoyer vers mon appli</button><label class="send-app">vers <select id="pf-app${sfx}" aria-label="Appli de vol">${APPS.map(([k, l]) => `<option value="${k}"${k === store.get('sendApp', 'sdvfr') ? ' selected' : ''}>${l}</option>`).join('')}</select></label><button class="btn" id="pf-gps${sfx}">Mode en vol (GPS)</button><button class="btn" id="pf-share${sfx}">Partager</button>${b.f.pil && (!b.stage || b.stage === 1) ? `<button class="btn" id="pf-logit${sfx}">Vol effectué : ajouter au carnet</button>` : ''}</div>
       <details class="more-act"${ETAT.watch ? ' open' : ''}><summary>Plus d'actions</summary><div class="row" style="margin:6px 0"><button class="btn" id="pf-update${sfx}">Mettre à jour (mêmes paramètres)</button><button class="btn" id="pf-ics${sfx}">Rappels J-1 / J</button><button class="btn" id="pf-knee${sfx}">Fiche de genou A5</button>${!b.stage || b.stage === 1 ? `<button class="btn" id="pf-routes${sfx}">Comparer 3 routes</button>` : ''}${(!b.stage || b.stage === 1) && b.depT > Date.now() && b.depT - Date.now() < 48 * 3600e3 ? `<button class="btn" id="pf-watch${sfx}" title="Recalcule la nav toutes les 30 min tant que la page est ouverte et prévient si la météo se dégrade">${ETAT.watch ? '🔕 Arrêter la surveillance' : '🔔 Surveiller jusqu\'au départ'}</button>` : ''}</div></details>
       <h4>Route ${b.ids.join(' → ')}</h4>
@@ -868,7 +873,7 @@
   }
 
   Object.assign(PV, {
-    activeZones, adCheck, adCheckHtml, alertsOf, applyRes, arrivalPlan, bindWhatIf, drawRoute, finalRes, freqTimeline, fuelLines, isNightFlight, kneeboard, localPrep,
+    activeZones, degradedSectors, sectorTxt, adCheck, adCheckHtml, alertsOf, applyRes, arrivalPlan, bindWhatIf, drawRoute, finalRes, freqTimeline, fuelLines, isNightFlight, kneeboard, localPrep,
     pdfAlerts, pdfVerdictAlerts, rang, refuelHtml, routeMarks, sourcesOf, summaryHtml, turnBacks, verdict, verdictHtml, zoneCross,
   });
 })();

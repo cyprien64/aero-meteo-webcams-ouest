@@ -6,7 +6,7 @@
   if (!PV) return;
   const {
     $, adH, adNear, bearing, destPt, distNm, esc, ETAT, inPoly, isGrass, loadAip, localInput, OM_TTL, omCache, omFetch, omSeen, outsideHours, parseAlt, r3,
-    rad, roundHour, run, rwyLength, showForm, utc, vacAt, wxDays,
+    rad, roundHour, run, pisteMax, showForm, utc, vacAt, wxDays,
   } = PV;
 
   // ================================================================== « Où voler ? » : terrains atteignables, classés par météo (milieu de route + arrivée), horaires, piste, zones P
@@ -86,7 +86,7 @@
       x.mins = minsSet ? whereMinima(x, mins, (e.qfu || []).map(Number).filter((q) => q > 0)) : [];
       const line = Array.from({ length: Math.ceil(x.d / 2) + 1 }, (_, k) => destPt(P0, bearing(P0, [+x.a.la, +x.a.lo]), Math.min(x.d, k * 2)));
       x.pz = pz.find((z) => line.some((p) => inPoly(p, z.poly)));
-      x.closed = outsideHours(vacAt(x.a.icao), x.eta); x.rwy = PV.adCheck(x.a.icao, f.T); x.fee = A.feeFor ? A.feeFor(x.a.icao) : null; x.piste = rwyLength(vacAt(x.a.icao)); x.herbe = isGrass(vacAt(x.a.icao));
+      x.closed = outsideHours(vacAt(x.a.icao), x.eta); x.rwy = PV.adCheck(x.a.icao, f.T); x.fee = A.feeFor ? A.feeFor(x.a.icao) : null; x.piste = pisteMax(vacAt(x.a.icao)).lda; x.herbe = isGrass(vacAt(x.a.icao));
       x.score = whereScore(x);
       // temps d'aller avec le vent prévu au milieu de la route (composante de face), s'il est connu
       if (x.wm && Number.isFinite(x.wm.wspd) && Number.isFinite(x.wm.wdir)) x.min = whereMin(x.d, f.tas, x.wm.wspd, x.wm.wdir, bearing(P0, [+x.a.la, +x.a.lo]));

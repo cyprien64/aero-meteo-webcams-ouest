@@ -187,6 +187,7 @@
       else if (x.pmax != null && w > x.pmax) al.push(`${x.t.id} : vent traversier ${how} : le pire cas dépasse ta limite personnelle de ${x.pmax} kt.`);
       if (x.max && w > x.max) al.push(`${x.t.id} : vent traversier ${how}, au-delà du vent traversier démontré de l'avion (${x.max} kt, manuel de vol). Ce n'est pas une limite réglementaire : à juger selon ton expérience, l'état de la piste et tes minimums.`);
       else if (x.max && w >= x.max * .8) al.push(`${x.t.id} : vent traversier ${how}, proche du vent traversier démontré de l'avion (${x.max} kt, manuel de vol, pas une limite réglementaire).`);
+      if (b.f.T.perso && !x.max && x.pmax == null && w >= 10) al.push(`${x.t.id} : vent traversier ${how}, à comparer à ton manuel de vol : vent traversier démontré non saisi pour cet avion, et pas de limite personnelle.`);
       if (x.head != null && x.head < -5) al.push(`${x.t.id} : vent arrière ${Math.round(-x.head)} kt même sur la meilleure piste (${x.qfu}).`);
     }
     for (const t of [b.depInfo, b.arrInfo]) {
@@ -269,7 +270,7 @@
       const pt = W && W.pts.find((x) => x.id === t.id && x.h), day = new Date(t.when);   // point sans prévision (aucune source joignable) : on garde la température du terrain
       const tMax = pt ? Math.max(t.temp, ...pt.h.time.map((x, i) => (x.slice(0, 10) === day.toISOString().slice(0, 10) ? pt.h.temperature_2m[i] : -99))) : t.temp;
       const rainy = pt ? pt.h.time.some((x, i) => Math.abs(Date.parse(x + 'Z') - t.when) <= 6 * 3600e3 && pt.h.precipitation[i] >= 0.3) : false;
-      const tb = b.f.T[tk] && b.f.T[tk].table, pc = { elev: t.elev, temp: tMax, grass: t.grass, head: Math.min(0, t.rw ? t.rw.best.head || 0 : 0), mass };
+      const tb = b.f.T[tk] && b.f.T[tk].table, pc = { elev: t.zp ?? t.elev, temp: tMax, grass: t.grass, head: Math.min(0, t.rw ? t.rw.best.head || 0 : 0), mass };
       const base = tb ? perfDist(tb, pc) : t[k] ? Math.round(t[k] * (1 + 0.01 * Math.max(0, tMax - t.temp))) : null;
       const worst = base ? Math.round(base * (t.grass && rainy ? wet : 1) / 5) * 5 : null, need = worst ? Math.round(worst * fac / 5) * 5 : null;
       const isa = 15 - 2 * t.elev / 1000, da = Math.round((t.elev + 118.8 * (tMax - isa)) / 100) * 100;

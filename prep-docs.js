@@ -116,7 +116,12 @@
       sh.set('E35', T.label); sh.set('E15', T.mtow);
       const armCells = [['I6', T.arms.pilot], ['I7', T.arms.copilot], ['I8', T.arms.pax], ['I9', T.arms.pax], ['I10', T.arms.bag], ['I11', T.fuel.tanks[0].arm]];
       armCells.forEach(([c, v]) => sh.set(c, typeof v === 'number' ? v : null));
+      if (b.f.aux && T.fuel.tanks[1]) {   // une seule case carburant : les deux réservoirs ensemble, bras de levier moyen
+        const [p, s] = T.fuel.tanks.map((t) => t.arm), ok = typeof p === 'number' && typeof s === 'number', L = b.f.fuel + b.f.aux;
+        sh.set(m.fuel, L); sh.set('I11', ok ? (b.f.fuel * p + b.f.aux * s) / L : null);
+      }
       sh.formula('H11', `=G11*${T.fuel.density}`);
+      if (!b.mb.known) ['I14', 'I15'].forEach((c) => sh.set(c, 'non calculé'));   // un bras de levier manque : la feuille compterait 0
       const env = T.envelope && T.envelope.length <= 5 ? T.envelope : [];   // la feuille n'a que 5 points : une enveloppe plus fine reste vide plutôt que coupée
       for (let i = 0; i < 5; i++) { sh.set(`H${18 + i}`, env[i] ? env[i][0] : null); sh.set(`I${18 + i}`, env[i] ? env[i][1] : null); }
       for (let r = 41; r <= 52; r++) ['G', 'H', 'I', 'J'].forEach((c) => sh.set(`${c}${r}`, r === 41 || r === 42 ? null : null));

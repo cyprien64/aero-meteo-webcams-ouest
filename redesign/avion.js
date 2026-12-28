@@ -3,6 +3,7 @@
   const A = window.AWW, V = window.AWW_AVIONS; if (!A || !V) return;
   const { esc } = A;
   window.AWW_avion = (z, reg, ferme) => {
+    const dePreparer = document.body.classList.contains('aww-preparer');   // ouvert depuis « Préparer » : l'avion saisi y est choisi ; depuis « Moi », le choix du formulaire ne bouge pas
     const s = V.lit()[reg] || {}, connu = !!V.lit()[reg], corrige = connu && Object.keys(A.store.get(`prep2.arms.${reg}`, {})).length;
     const cas = (n, l, u, o, x = '') => `<label><span>${esc(l)}${u ? ` <small>(${esc(u)})</small>` : ''}${o ? '' : ' <small>facultatif</small>'}</span><input name="${esc(n)}" value="${esc(s[n] ?? '')}" autocomplete="off" ${x}></label>`;
     const nombre = (min) => (min < 0 ? '' : 'inputmode="decimal"');   // clavier de l'iPhone : le pavé décimal n'a pas le signe moins
@@ -22,13 +23,14 @@
       <div class="p-carte"><ul class="u-l u-non" role="alert" hidden></ul><div class="i-actes"><button type="submit" class="i-btn i-pri">Enregistrer</button>${connu ? '<button type="button" class="i-btn" data-av="retire">Retirer cet avion</button>' : ''}</div></div></form>`;
     const f = z.querySelector('form'), faute = f.querySelector('[role="alert"]'), dit = (L) => { faute.innerHTML = L.map((x) => `<li>${esc(x)}</li>`).join(''); faute.hidden = !L.length; };
     const fini = (r) => {   // formulaire « Préparer » resté ouvert : sa liste d'avions suit
-      const l = document.querySelector('#pf-reg'); if (l) { l.innerHTML = A.prep.avionOptions(r || l.value); l.dispatchEvent(new Event('change', { bubbles: true })); }
+      const l = document.querySelector('#pf-reg'); if (l) { const la = l.value, suit = r && (dePreparer || la === reg) ? r : la; l.innerHTML = A.prep.avionOptions(suit); if (suit === r || la === reg) l.dispatchEvent(new Event('change', { bubbles: true })); }
       document.dispatchEvent(new CustomEvent('aww-avions', { detail: r })); ferme();
     };
-    f.addEventListener('submit', (e) => {
+    f.addEventListener('submit', async (e) => {
       e.preventDefault(); const x = Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, String(v).trim()]).filter(([, v]) => v)), r = V.fiche(x);
       if (!r.err.length && r.ac.reg !== reg && V.lit()[r.ac.reg]) r.err.push(`${r.ac.reg} existe déjà dans tes avions`);
       if (r.err.length) { dit(r.err); return; }
+      if (r.doute.length && !(await window.AWW_confirm(`Vérifie ces chiffres, ils paraissent improbables :\n\n${r.doute.map((y) => `• ${y}`).join('\n')}\n\nEnregistrer quand même ?`))) { dit(r.doute); return; }
       if (V.garde(x, connu ? reg : '')) fini(r.ac.reg); else dit(['Enregistrement impossible : le stockage de cet appareil est plein ou bloqué.']);
     });
     const oter = f.querySelector('[data-av="retire"]');

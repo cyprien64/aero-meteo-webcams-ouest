@@ -100,13 +100,14 @@
   // oxygène (NCO.OP.190) : temps passé au-dessus de 10 000 ft depuis le début du vol. o : { ms, t }, modifié ici ; altitude GPS perdue entre deux points hauts : le temps compte quand même
   // nm 999 : à gravité égale, le relief s'affiche avant l'oxygène
   function oxygene(o, alt, now) {
-    if (alt != null) { if (alt > 1e4) { if (o.t) o.ms += now - o.t; o.t = now; } else o.t = 0; }
+    if (alt != null) { if (alt > (o.t ? 9800 : 1e4)) {   // 200 ft d'écart : une altitude qui oscille ne fait pas sonner sans cesse
+      if (o.t) o.ms += now - o.t; o.t = now; } else o.t = 0; }
     const m = Math.floor(o.ms / 6e4), D = 'Maux de tête, euphorie, ongles bleus : descends', al = [];
     if (alt > 13000) al.push({ k: 'o2h', nm: 999, lv: 2, mot: 'Oxygène', t: 'Au-dessus de 13 000 ft', f: 'Oxygène pour tous, ou descends', d: D, dit: 'Au-dessus de treize mille pieds. Oxygène pour tous à bord, ou descends.' });
-    else if (alt > 1e4) al.push(m >= 30 ? { k: 'o2', nm: 999, lv: 2, mot: 'Oxygène', t: `${m} min au-dessus de 10 000 ft`, f: 'Oxygène, ou descends', d: D, dit: 'Trente minutes au-dessus de dix mille pieds. Oxygène, ou descends.' } : { k: 'o2', nm: 999, lv: 1, mot: 'Oxygène', t: 'Au-dessus de 10 000 ft', f: `${30 - m} min au plus sans oxygène`, d: D, dit: `Au-dessus de dix mille pieds. ${30 - m} minutes au plus sans oxygène.` });
+    else if (alt > 1e4 || (alt != null && o.t)) al.push(m >= 30 ? { k: 'o2', nm: 999, lv: 2, mot: 'Oxygène', t: `${m} min au-dessus de 10 000 ft`, f: 'Oxygène, ou descends', d: D, dit: 'Trente minutes au-dessus de dix mille pieds. Oxygène, ou descends.' } : { k: 'o2', nm: 999, lv: 1, mot: 'Oxygène', t: 'Au-dessus de 10 000 ft', f: `${30 - m} min au plus sans oxygène`, d: D, dit: `Au-dessus de dix mille pieds. ${30 - m} minutes au plus sans oxygène.` });
     return { m, al };
   }
-  console.assert((() => { const o = { ms: 0, t: 0 }, a = oxygene(o, 9000, 1e6), b = oxygene(o, 10500, 2e6), c = oxygene(o, null, 2.5e6), d = oxygene(o, 10500, 2e6 + 18e5), e = oxygene(o, 13500, 2e6 + 18e5), f = oxygene(o, 9000, 5e6); return !a.al.length && b.al[0].lv === 1 && b.m === 0 && !c.al.length && d.m === 30 && d.al[0].lv === 2 && e.al[0].k === 'o2h' && !f.al.length && o.t === 0 && f.m === 30; })(), 'oxygène en vol');
+  console.assert((() => { const o = { ms: 0, t: 0 }, a = oxygene(o, 9000, 1e6), b = oxygene(o, 10500, 2e6), c = oxygene(o, null, 2.5e6), d = oxygene(o, 10500, 2e6 + 18e5), e = oxygene(o, 13500, 2e6 + 18e5), f = oxygene(o, 9000, 5e6); return !a.al.length && oxygene({ ms: 0, t: 1 }, 9900, 2).al.length === 1 && !oxygene({ ms: 0, t: 0 }, 9900, 2).al.length && b.al[0].lv === 1 && b.m === 0 && !c.al.length && d.m === 30 && d.al[0].lv === 2 && e.al[0].k === 'o2h' && !f.al.length && o.t === 0 && f.m === 30; })(), 'oxygène en vol');
   // terrains de la vallée qu'on rejoint tout droit au-dessus du relief : libres depuis les deux points de la route qui encadrent l'avion. null : non calculé ici
   function vallee(M, x, ecart, c, p) {
     if (!M.V || c == null || ecart > .25) return null;

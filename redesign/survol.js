@@ -3,7 +3,7 @@
    Image pour se repérer avant le vol. Un morceau de relief manquant reste vide et il est dit : jamais un sol plat qui ferait croire à un terrain dégagé. */
 (function () {
   const A = window.AWW, PV = A && A.prep; if (!PV) return;
-  const { esc } = A, R = Math.PI / 180, FT = 1 / 6076.12, M_FT = 3.28084, CASE = 2, N = 256 / CASE, TAUX = 500, MIL = 1852, PIED = .3048;   // CASE : pixels d'altitude par maille ; la plus haute altitude de la maille est gardée, un sommet n'est jamais raboté
+  const { esc } = A, R = Math.PI / 180, FT = 1 / 6076.12, M_FT = 3.28084, CASE = 2, N = 256 / CASE, MIL = 1852, PIED = .3048;   // CASE : pixels d'altitude par maille ; la plus haute altitude de la maille est gardée, un sommet n'est jamais raboté
   const URL_T = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png', TUILES = 42;
 
   // ---------- fonctions pures : tuiles, altitude, plan local, hauteur prévue

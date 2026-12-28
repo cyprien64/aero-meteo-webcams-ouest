@@ -535,7 +535,9 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 130, items: [
+  const NEWS = { v: 131, items: [
+    'Prêt pour la montagne : une note de difficulté de 1 à 5 avec ses raisons, l\'équipement à cocher, et la fiche « posé d\'urgence » (191, balise, signaux au sol). Dans « Répéter ce vol » et dans « Moi ».',
+    'Profil pilote : date de ton dernier vol en montagne. Guide : les 11 règles du vol en montagne, d\'après la DGAC.',
     'En vol en montagne : une alerte 5 minutes avant le relief, avec l\'altitude qu\'il faut et celle que tu auras, et une autre avant le dernier demi-tour.',
     'Bouton « Relief » du mode en vol : montée réelle comparée à la montée prévue, terrains de la vallée rejoints sans crête à passer, et message prêt à lire sur 123.065.',
     'Conditions réelles en montagne : le vent mesuré par les balises autour du passage, comparé à la prévision, et les webcams du trajet rangées par étage. Dans « Répéter ce vol », « Conditions réelles ».',

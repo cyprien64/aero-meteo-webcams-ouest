@@ -701,7 +701,7 @@
         h2('Route de mauvais temps');
         para(b.bis ? `${b.bis.noms.join(' -> ')} : ${b.bis.nm} NM, ${hhmm(b.bis.min)}${b.bis.relief != null ? `, relief le plus haut ${b.bis.relief} ft` : ''}. Choisie sur le relief seul : espaces, NOTAM, météo et demi-tour non vérifiés.` : 'Aucune gardée. Demi-tour vers le départ ou le dernier terrain passé.', { size: 8.5 });
         h2('Radio et urgence');
-        para(`Fréquence montagne ${PV.FREQ_MONTAGNE}. Détresse 121.500, transpondeur 7700.`, { size: 8.5 });
+        para(`Fréquence montagne ${PV.FREQ_MONTAGNE}. Détresse 121.500, transpondeur 7700. Au sol : 191, secours aériens, gratuit, jour et nuit.`, { size: 8.5 });
         h2('À garder en tête'); MOUNTAIN_RULES.forEach((r) => para('- ' + r, { size: 8, gap: .6 }));
         newPage('portrait', 'BRIEFING ROUTE');
       }

@@ -536,7 +536,7 @@
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
   const NEWS = { v: 123, items: [
-    'Altitude de sécurité corrigée : le site lit maintenant tout le relief à 5 NM autour de la route, terrains compris. Avant, un sommet entre deux points lus pouvait manquer : en montagne, l\'altitude affichée était jusqu\'à 1500 ft trop basse (Pau vers Luchon : 9500 ft au lieu de 8300 ft). Refais tes préparations gardées.',
+    'Altitude de sécurité corrigée : le site lit maintenant tout le relief à 5 NM autour de la route, terrains compris. Avant, un sommet entre deux points lus pouvait manquer : en montagne, l\'altitude affichée était jusqu\'à 1300 ft trop basse (Pau vers Luchon : 9500 ft au lieu de 8300 ft). Refais tes préparations gardées.',
     'Vol en montagne : dans « Répéter ce vol », la coupe du passage, le vent sur la crête, les nuages et l\'altitude à tenir, heure par heure. Le site dit si tu arrives côté au vent ou sous le vent.',
     'Cols des Pyrénées : 47 cols, position et altitude contrôlées avec l\'IGN (le col du Portillon était placé 5 km trop à l\'ouest). Un bouton ajoute le col à ta route.',
     'Marge au-dessus des crêtes plus prudente : 2000 ft dès 20 kt de vent (1500 ft avant), et vol déconseillé au-delà de 25 kt (30 kt avant).',

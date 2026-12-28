@@ -32,7 +32,7 @@
       const titre = n === null ? 'Relief non lu' : n === 2 ? 'Demi-tour impossible par endroits' : n === 1 ? 'Possible, à surveiller' : 'Pas de vol entre deux versants';
       const mot = n === null ? 'La place pour un demi-tour n\'est pas vérifiée. Recalcule avec du réseau.' : n === 0 ? 'À l\'altitude prévue, aucun versant ne te serre des deux côtés. <b>Non jugé</b> à moins de 3 NM des terrains. Le passage du relief est dans « Vol en montagne ».' : `${v.vallee >= 1 ? `${Math.round(v.vallee)} NM entre deux versants. ` : ''}${v.autour ? '<b>Départ ou arrivée entre deux versants, non jugé à moins de 3 NM des terrains :</b> vois la carte VAC.' : ''}`;
       const L = ((v && v.ko) || []).map((k) => `<li><b>${nm1(k.from)} à ${nm1(k.to + .25)} NM</b> : ${k.col ? `passage étroit, ${nb(k.L)} m libres. Décide avant de t'y engager.` : k.bloque ? `${k.sousPied < 0 ? 'relief plus haut que' : 'relief à moins de 500 ft sous'} ton altitude prévue (${cent(k.alt)} ft).` : `${nb(k.L)} m libres, il en faut ${nb(k.besoin)} à ${cent(k.alt)} ft.`} ${k.dernier != null ? `<b class="v-der">Dernier demi-tour : ${nm1(k.dernier)} NM</b>` : 'Aucun point de demi-tour juste avant.'}</li>`).join('');
-      t.innerHTML = `<h3>${titre}</h3>${mot ? `<p>${mot}</p>` : ''}${v && v.P && v.P.length ? dessus(b(), v) : ''}${L ? `<ul class="v-l">${L}</ul>` : ''}`;
+      t.innerHTML = `<h3>${titre}</h3>${mot ? `<p>${mot}</p>` : ''}${v && v.P && v.P.length ? dessus(b(), v) : ''}${L ? `<ul class="v-l">${L}</ul>` : ''}${n ? '<div class="p-actes"><button type="button" class="p-bt" data-a="voir">Voir depuis le poste de pilotage</button></div>' : ''}`;
       const tas = R.vit || b().f.tas, d = PV.demiTour(tas, R.incl, 0), x = PV.demiTour(tas, R.incl, null);
       $('.v-place').innerHTML = `Il te faut <b>${nb(d.besoin)} m</b> de large à ${Math.round(tas)} kt, et <b>${nb(x.besoin)} m</b> si le vent est inconnu : le virage, sa dérive et 150 m de marge.${R.incl > 30 ? ` À ${R.incl}°, la vitesse de décrochage monte de ${Math.round((1 / Math.sqrt(Math.cos(R.incl * Math.PI / 180)) - 1) * 100)} %.` : ''}`;
     }
@@ -54,6 +54,7 @@
     });
     z.addEventListener('click', async (e) => {
       const a = (e.target.closest('[data-a]') || { dataset: {} }).dataset.a; if (!a) return;
+      if (a === 'voir') { const v = b().vallee, k = v.ko[0]; K.ouvre('survol', { trip, vers: { et: trip.indexOf(b()), nm: Math.max(0, (k ? k.dernier ?? k.from : v.P[0].along) - 2) } }); }   // 2 NM avant le dernier demi-tour, ou à l'entrée de la vallée
       if (a === 'garde') { PV.gardeBis(b(), trouve); trouve = null; bis(); PV.redessine(); }
       if (a === 'oublie') { PV.gardeBis(b(), null); bis(); PV.redessine(); }
       if (a === 'prends') { K.prepare({ ...A.store.get('prep2.form', {}), dep: b().f.dep, arr: b().f.arr, wps: (trouve || b().bis).wps }); }

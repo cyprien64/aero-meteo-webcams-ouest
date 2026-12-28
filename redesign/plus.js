@@ -12,7 +12,7 @@
     vols: { t: 'Mes vols enregistrés', fichier: 'apres', css: 1, va: (z) => mesVols(z) },
     terrains: { seul: true, css: 1, va: (z, carnet) => { window.AWW_terrains(null, carnet); } },
     repeter: { t: 'Répéter ce vol', fichier: '', va: (z, trip) => repeter(z, trip) },
-    survol: { t: 'Survoler la route', css: 1, large: true, avant: ['decor3d'], va: (z, trip) => window.AWW_survol(z, trip) },
+    survol: { t: 'Survoler la route', css: 1, large: true, avant: ['decor3d'], va: (z, x) => window.AWW_survol(z, x.trip || x, x.vers) },
     tdp: { t: 'Tour de piste en 3D', css: 1, large: true, avant: ['prep', 'survol', 'decor3d', 'piste3d'], style: ['survol'], va: (z, x) => window.AWW_tdp(z, x) },
     montagne: { t: 'Vol en montagne', css: 1, avant: ['prep', 'decor3d'], va: (z, trip) => window.AWW_montagne(z, trip) },
     vallee: { t: 'Vallée et demi-tour', css: 1, avant: ['prep'], va: (z, trip) => window.AWW_vallee(z, trip) },

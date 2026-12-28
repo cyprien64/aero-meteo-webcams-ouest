@@ -75,7 +75,7 @@
     function dessine() {
       const { b, m } = T[i], h = H[k], n = val(k), C = cols(), f = b.f, v = h.wind ? pousse(h.wind, m.lg.tm ?? m.lg.tc) : null, dep = +(AW.aptByIcao[f.dep] || {}).elev || 0, nm = m.hi.along, mt = monteeNm(f.T, dep, n.min);
       const titre = n.lv === 0 ? 'Rien de gênant dans la prévision' : n.lv === 1 ? 'À surveiller' : n.lv === 2 ? 'À éviter' : 'Prévision incomplète';
-      $('.m-tete').dataset.lv = n.lv ?? 'x'; $('.m-tete').innerHTML = `<p class="m-quand">${esc(PV.utc(new Date(h.t)))}${k === T[i].prevu ? ', heure prévue du passage' : ''}</p><h3>${titre}</h3>${n.why.length ? `<p>${esc(n.why.join(' · '))}</p>` : ''}${b.elevErr ? `<p><b>${esc(b.elevErr)}</b></p>` : ''}${coupe(b, m, h, n, C)}`;
+      $('.m-tete').dataset.lv = n.lv ?? 'x'; $('.m-tete').innerHTML = `<p class="m-quand">${esc(PV.utc(new Date(h.t)))}${k === T[i].prevu ? ', heure prévue du passage' : ''}</p><h3>${titre}</h3>${n.why.length ? `<p>${esc(n.why.join(' · '))}</p>` : ''}${b.elevErr ? `<p><b>${esc(b.elevErr)}</b></p>` : ''}${coupe(b, m, h, n, C)}<div class="p-actes"><button type="button" class="p-bt" data-voir>Voir depuis le poste de pilotage</button></div>`;
       const da = h.T != null && h.ft != null ? b.f.ft + 118.8 * (h.T - 1.98 * (f.ft - h.ft) / 1000 - (15 - 1.98 * f.ft / 1000)) : null, L = [];
       L.push(['Altitude à tenir', `${nb(n.min)} ft`, `${nb(PV.margeCrete(kt(h)))} ft au-dessus du relief (${nb(m.hi.ft)} ft)${h.wind ? '' : ', la marge des jours de vent : il est inconnu'}${m.perte ? `, plus ${nb(m.perte)} ft : l'air est froid ou la pression basse, tu es plus bas que ce qu'affiche l'altimètre` : ''}. Ta croisière : ${nb(f.ft)} ft.`]);
       L.push(['Vent sur la crête', h.wind ? `${PV.r3(h.wind.dir)}° / ${Math.round(h.wind.spd)} kt` : 'prévision absente', v == null ? 'À vérifier avant de partir.' : Math.abs(v) < 8 ? (travers(h.wind, m.lg.tm ?? m.lg.tc) >= 8 ? '<b>Il souffle en travers de ta route : si tu longes la chaîne, un des deux côtés est sous le vent.</b> Vole du côté au vent, ou écarte-toi du relief.' : 'Faible : l\'effet dépend de chaque vallée.') : v > 0 ? 'Il te pousse : tu montes côté au vent, les rabattants t\'attendent après la crête.' : '<b>Il est de face : tu arrives côté sous le vent. Les rabattants sont avant la crête, prends ton altitude bien plus tôt.</b>']);
@@ -97,6 +97,7 @@
     z.addEventListener('change', (e) => { if (e.target.dataset.m === 'branche') { i = +e.target.value; branche(); } if (e.target.dataset.m === 'vz') { vz = +e.target.value; AW.store.set('vzMont', vz); dessine(); $('[data-m="vz"]').focus(); } });
     z.addEventListener('click', (e) => {
       const x = e.target.closest('button'); if (!x) return;
+      if ('voir' in x.dataset) { const { b, m, k: et } = T[i]; window.AWW_kit.ouvre('survol', { trip, vers: { et, nm: Math.max(0, m.hi.along - 4) } }); }   // 4 NM avant le point haut
       if (x.dataset.h) { k = +x.dataset.h; z.querySelectorAll('[data-h]').forEach((q) => q.setAttribute('aria-pressed', q === x)); dessine(); }
       if (x.dataset.col) { const c = T[i].C[+x.dataset.col], f = AW.store.get('prep2.form', {}), W = String(T[i].b.f.wps || '').split(/[\s,;]+/).filter(Boolean); W.splice(c.rang, 0, `${c.la.toFixed(4)}/${c.lo.toFixed(4)}`); window.AWW_kit.prepare({ ...f, wps: W.join(' ') }); }
     });

@@ -47,9 +47,13 @@
   const poteaux = (L) => { const o = []; for (const [x, y, a, b] of L) for (let k = 0; k < 7; k++) { const u = a + (b - a) * k / 7, w = a + (b - a) * (k + 1) / 7, c = k % 2 ? [.95, .95, .95] : [.88, .12, .08]; for (const [i, j] of [[1.4, 0], [0, 1.4], [-1.4, 0], [0, -1.4]]) for (const [s, z, n] of [[-1, u, 0], [1, u, 0], [1, w, 0], [-1, u, 0], [1, w, 0], [-1, w, 0]]) o.push(x + i * s, y + j * s, z, j, i, n, ...c); } return new Float32Array(o); };
   console.assert(dateVac('02 NOV 23') === '02/11/2023' && dateVac('') === '' && poteaux([[0, 0, 100, 170]]).length === 7 * 4 * 6 * 9, 'tour de piste 3D : date de la carte, mâts');
 
-  window.AWW_tdp = async (z, x) => {
-    const ids = [...new Set(typeof x === 'string' ? [x] : x.flatMap((b) => [b.f.arr, b.f.dep]))].filter((i) => A.aptByIcao[i]), trip = typeof x === 'string' ? null : x; let id = ids[0], fini = false, raf = 0, tour = 0;
-    if (!id) { z.innerHTML = '<p class="p-vide" role="alert">Terrain inconnu du site.</p>'; return null; }
+  // reco : indicatif du terrain à reconnaître. Même décor, sans circuit : vue d'ensemble, et chaque finale vue de l'axe
+  const DFIN = 2778, reculDe = (v) => 500 + (1 - v / 1000) * 8760, curseurDe = (d) => Math.round((1 - (d - 500) / 8760) * 1000);   // du curseur à la distance du seuil (m) : 5 NM à gauche, 500 m à droite
+  console.assert(reculDe(0) === 9260 && reculDe(1000) === 500 && Math.abs(reculDe(curseurDe(DFIN)) - DFIN) < 6, 'reconnaissance : distance au seuil');
+
+  window.AWW_tdp = async (z, x, reco) => {
+    const ids = [...new Set(typeof x === 'string' ? [x] : x.flatMap((b) => [b.f.arr, b.f.dep]))].filter((i) => A.aptByIcao[i]), trip = typeof x === 'string' ? null : x; let id = reco || ids[0], fini = false, raf = 0, tour = 0;
+    if (!A.aptByIcao[id]) { z.innerHTML = '<p class="p-vide" role="alert">Terrain inconnu du site.</p>'; return null; }
     const DIRS = ['le nord', 'le nord-est', 'l\'est', 'le sud-est', 'le sud', 'le sud-ouest', 'l\'ouest', 'le nord-ouest'];
     z.innerHTML = `<div class="s-vue t3" tabindex="0" role="img" aria-label="Vue en relief du terrain. Flèches : tourner la vue."><canvas></canvas><div class="s-tab" hidden></div><div class="s-noms"></div><p class="s-etat" role="status">Chargement du relief…</p><div class="s-info"></div><button type="button" class="p-bt t3-regard" data-s="regard" aria-pressed="false" hidden>Regarder la piste</button><div class="t3-q" hidden></div></div>
       <div class="s-bas"><div class="s-ligne"><button type="button" class="p-bt p-fort" data-s="lire">Lire</button><input type="range" min="0" max="1000" value="0" aria-label="Avancement"><button type="button" class="p-bt" data-s="vitesse" aria-label="Vitesse : 5 fois le temps réel. Changer">× 5</button></div>
@@ -57,6 +61,7 @@
       <div class="s-ligne s-opt" role="group" aria-label="Vue"><button type="button" data-v="poste" aria-pressed="false">Cockpit</button><button type="button" data-v="suite" aria-pressed="false">Suivre</button><button type="button" data-v="libre" aria-pressed="true">Libre</button><button type="button" data-s="photo" aria-pressed="true">Photo</button><button type="button" data-s="panne" aria-pressed="false">Panne</button></div>
       <p class="s-mot"></p></div>`;
     const V = z.querySelector('.s-vue'), cv = z.querySelector('canvas'), etat = z.querySelector('.s-etat'), info = z.querySelector('.s-info'), noms = z.querySelector('.s-noms'), tab = z.querySelector('.s-tab'), curs = z.querySelector('input'), carte = z.querySelector('.t3-q'), mot = z.querySelector('.s-mot'), $ = (s) => z.querySelector(s), $k = (k) => $(`[data-k="${k}"]`);
+    if (reco) { z.classList.add('t3-reco'); if ($k('id')) $k('id').value = id; $('[data-v="libre"]').textContent = 'Ensemble'; curs.setAttribute('aria-label', 'Distance au seuil'); curs.hidden = true; }
     const gl = cv.getContext('webgl', { antialias: true, alpha: false, stencil: true }); if (!gl) { z.innerHTML = '<p class="p-vide" role="alert">Cet appareil ne permet pas la vue en 3D.</p>'; return null; }
     const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let W3 = null, D = null, S = [], iS = 0, T = null, sols = [], tex = [null, null, null, null], tableau = null, objets = {}, X = 0, lit = false, vit = 5, vue = 'libre', az = 0, inc = 0, zoom = 1, avecPhoto = A.store.get('tdpPhoto', true), panne = false, regard = false, dernier = 0, M = null, sec = null, secT = 0, C = null, champsEtat = '';
@@ -117,8 +122,11 @@
     }
 
     // ---------- parcours choisi : trajectoire, ruban et rideau
+    // point d'où l'on voit la finale choisie : sur l'axe, pente de 5 %, jamais sous le relief
+    const oeil = () => { const s = S[iS], d = reculDe(+curs.value), a = s.cap * R, p = [s.t[0] - Math.sin(a) * d, s.t[1] - Math.cos(a) * d], zs = D.sol(...s.t) || D.z0, h = zs + 15 + d * .05, g = D.sol(...p); return { o: [...p, Math.max(h, (Number.isNaN(g) ? 0 : g) + 30)], c: s.cap, d, h: zs, bas: g + 30 > h }; };
     const cle = () => `${id} ${S[iS].nom}`, cote = () => coteDe((A.store.get('circuits', {}) || {})[cle()], S[iS].vac.cote);
     function parcours() {
+      if (reco) { z.querySelectorAll('[data-v="finale"]').forEach((b) => b.remove()); $('[data-v="libre"]').insertAdjacentHTML('afterend', S.map((s, i) => `<button type="button" data-v="finale" data-i="${i}" aria-pressed="false">Finale ${esc(s.nom)}</button>`).join('')); voir('libre'); textes(); return; }
       T = null; X = 0; curs.value = 0; sec = null; objets.ruban = objets.mur = objets.zones = objets.departs = null; const lu = !!S.length && cote().c === (S[iS].vac.pc === 'G' ? 1 : S[iS].vac.pc ? -1 : 9), plein = lu && !!S[iS].vac.p, og = $k('genre').querySelector('[value="vac"]'); og.hidden = og.disabled = !(plein && S[iS].vac.va > 0); if (og.hidden && $k('genre').value === 'vac') $k('genre').value = 'tdp'; if (!og.hidden && S[iS].monte > PENTE && $k('genre').value === 'tdp') $k('genre').value = 'vac'; const g = $k('genre').value; $k('d0').hidden = g === 'tdp' || g === 'vac'; const bc = $('[data-s="cote"]'); bc.disabled = !S.length; $('[data-s="lire"]').disabled = curs.disabled = !S.length; if (!S.length) { bc.textContent = 'Côté'; textes(); redessine(); return; }
       const s = S[iS], c = cote(); bc.textContent = c.c ? `Main ${c.c > 0 ? 'gauche' : 'droite'}` : 'Choisir le côté'; $('[data-s="lire"]').disabled = curs.disabled = !c.c; if (!c.c) { demande(); textes(); redessine(); return; } carte.hidden = true;
       D.tdp = hauteurDe(D.v, D.elev, s.vac, lu); D.h = Math.max(300 * FT, (D.tdp.alt - D.elev) * FT);
@@ -137,6 +145,7 @@
     }
     function textes(plus = '') {
       if (!D) return; const s = S[iS], g = $k('genre').value, c = s && cote(), ph = [plus];
+      if (reco) { ph.push(S.length ? 'Appuie sur une finale pour voir la piste depuis l\'axe, puis avance le curseur vers le seuil. Pente de 5 %, type : la VAC peut en demander une autre.' : '<b>Pistes non trouvées pour ce terrain : seul le relief est montré.</b>', `Relief à l'échelle. Obstacles incomplets : la VAC fait foi. Arbres, ciel et lumière sont une illustration, pas la météo.${D.ign ? '' : ' Relief moins précis : celui de l\'IGN n\'est pas disponible ici.'}`); mot.innerHTML = ph.filter(Boolean).join(' '); return; }
       if (!s) ph.push('Pistes non trouvées pour ce terrain : seul le relief est montré.');
       else if (panne) ph.push(champsEtat === 'non' ? '<b>Champs non chargés : ce n\'est pas une absence de champ.</b>' : `${esc(avion.label || 'Avion non choisi')}, moteur coupé : finesse ${String(fin).replace('.', ',')}${avion.glide ? '' : ' par défaut, à vérifier au manuel'}, 4 s pour réagir, ${D.vent ? 'vent compté' : '<b>sans vent : il est inconnu ou variable</b>'}. Champs d'au moins ${Q.COURT} m ; ${besoinA(D.elev) ? `orange : moins des ${Math.round(besoinA(D.elev) / 10) * 10} m qu'il faut à cet avion sur herbe` : '<b>distance d\'atterrissage de cet avion inconnue</b>'}. Hors lignes à haute tension, d'après les cultures d'une année passée : clôtures, fossés et sol restent à voir. Les lignes sur le chemin ne sont pas comptées. De nuit, rien de tout cela ne se voit.`);
       else {
@@ -157,6 +166,7 @@
     const en = (d) => { const L = T.P, i = (() => { let a = 0, b = L.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (L[m].d <= d) a = m; else b = m; } return a; })(), p = L[i], q = L[Math.min(L.length - 1, i + 1)], f = Math.max(0, Math.min(1, (d - p.d) / (q.d - p.d || 1))), av = L[Math.min(L.length - 1, i + 9)], ar = L[Math.max(0, i - 9)], pt = (av.a - ar.a) / ((av.d - ar.d) || 1); return { ...p, x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f, a: p.a + (q.a - p.a) * f, cap: p.cap + Q.ecart(q.cap, p.cap) * f, roulis: p.sol ? 0 : Math.max(-28, Math.min(28, Q.ecart(av.cap, ar.cap) / ((av.d - ar.d) || 1) * 150)), pt: p.sol ? 0 : pt, ass: p.sol ? 0 : Math.atan(pt) / R + 1.5 }; };
     function camera(q, asp) {
       const auSol = (o, m = 3) => { const h = D.sol(o[0], o[1]); return (Number.isNaN(h) ? 0 : h) + m; }, large = asp < 1 ? 1.2 : 1;
+      if (vue === 'finale') { const e = oeil(), c = (e.c + az) * R, p = Math.atan2(e.h - e.o[2], e.d) + inc * R; return { o: e.o, c: [e.o[0] + Math.sin(c), e.o[1] + Math.cos(c), e.o[2] + Math.tan(p)], roulis: 0, fov: 30 * large, pres: 2, loin: 45000 }; }
       if (vue === 'libre' || !q) { const c = T ? T.mi : [0, 0], m = [...c, D.sol(...c) || 0], a = ((S[iS] || { cap: 0 }).cap + 150 + az) * R, i = Math.min(88, Math.max(5, 30 + inc)) * R, l = (T ? T.taille * 1.05 : 6000) * (asp < 1 ? 1.5 : 1) * zoom, o = [m[0] - Math.sin(a) * l * Math.cos(i), m[1] - Math.cos(a) * l * Math.cos(i), m[2] + l * Math.sin(i)]; o[2] = Math.max(o[2], auSol(o)); return { o, c: m, roulis: 0, fov: 46 * large, pres: Math.max(2, l / 400), loin: 60000 }; }
       if (vue === 'poste') { const vise = regard ? Q.cap(-q.x, -q.y) : q.cap, c = (vise + az) * R, l = Math.max(300, Math.hypot(q.x, q.y)), o = [q.x, q.y, Math.max(q.a + .4, auSol([q.x, q.y], 1.6))], p = regard ? Math.atan2(D.sol(0, 0) - q.a, l) + inc * R : (inc + Math.max(-7, Math.min(4, q.ass)) - 9) * R; return { o, c: [o[0] + Math.sin(c), o[1] + Math.cos(c), o[2] + Math.tan(p)], roulis: calme || regard ? 0 : q.roulis, fov: 62 * large, pres: .8, loin: 45000 }; }
       const r = calme ? q : en(Math.max(0, X - 70)), c = (r.cap + az) * R, d = [Math.sin(c), Math.cos(c)], l = 24 * zoom, i = Math.min(80, Math.max(-6, 13 + inc)) * R, o = [q.x - d[0] * l * Math.cos(i), q.y - d[1] * l * Math.cos(i), q.a + l * Math.sin(i)]; o[2] = Math.max(o[2], auSol(o, 1.2)); return { o, c: [q.x + d[0] * 14, q.y + d[1] * 14, q.a + 1.2], roulis: calme ? 0 : q.roulis * .25, fov: 52 * large, pres: 1.2, loin: 45000 };   // la caméra tourne un peu après l'avion
@@ -164,7 +174,7 @@
     const rampe = (a, b, l, dz) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], r = []; for (let i = 0; i <= 12; i++) { const p = [a[0] + (b[0] - a[0]) * i / 12, a[1] + (b[1] - a[1]) * i / 12], h = D.sol(...p) + dz; r.push(p[0] - u[1] * l, p[1] + u[0] * l, h, 1, p[0] + u[1] * l, p[1] - u[0] * l, h, 1); } return r; };
     function dessine() {
       raf = 0; if (fini || !W3 || !D || gl.isContextLost()) return; const r = V.getBoundingClientRect(), dp = Math.min(2, devicePixelRatio || 1), W = Math.round(r.width * dp), H = Math.round(r.height * dp); if (!W || !H) return; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-      const q = T ? en(X) : null, asp = W / H, C0 = camera(q, asp), libre = vue === 'libre' || !q; M = W3.debut({ ...C0, W, H, sun: D.sun, vis: libre ? 42000 : 26000 });
+      const q = T ? en(X) : null, asp = W / H, C0 = camera(q, asp), libre = vue === 'libre' || (!q && vue !== 'finale'); M = W3.debut({ ...C0, W, H, sun: D.sun, vis: libre ? 42000 : 26000 });
       W3.sol(sols.map((m) => ({ ...m, tex: avecPhoto ? tex : [] })), { vol: D.tdp.alt * FT, bande: 500 * FT, teinte: libre ? 1 : .6, pres: T ? [...T.mi, T.taille * .95 + 600] : [0, 0, 4000], base: D.z0 }); objets.pistes.forEach((p) => W3.peint(p));
       W3.objet(objets.bat); if (C0.o[2] < D.z0 + 6000) W3.objet(objets.arbres); W3.objet(objets.poteaux);
       if (C) { W3.teinte(objets.ht, gl.LINES, [.95, .25, .1, .95]); W3.objet(objets.mats); }
@@ -189,6 +199,7 @@
       const L = s.limite.map((p) => [...p, D.sol(...p) + 6, 1]).filter((p) => !Number.isNaN(p[2])); if (L.length > 2) volant([...(s.max < 90 ? [[q.x, q.y, q.g + 6, 1]] : []), ...L].flat(), gl.LINE_LOOP, [1, .85, .2, 1]);
     }
     function ecrit(q) {
+      if (vue === 'finale') { const e = oeil(); info.innerHTML = `<b>${esc(id)}, finale ${esc(S[iS].nom)}</b><span>À ${nm(e.d)} NM du seuil, ${ft(e.o[2] - e.h)} ft au-dessus</span>${e.bas ? '<span><b>Relief au-dessus d\'une pente de 5 % ici</b></span>' : ''}`; return; }
       if (!q) { info.innerHTML = `<b>${esc(id)}</b><span>${esc(D.a.name || '')}</span><span>Altitude ${Math.round(D.elev)} ft</span>`; return; }
       const s = S[iS], f = D.vent ? face(s.cap, D.vent) : 0, h = Math.max(0, ft(q.a - D.z0)), tete = `<b>${esc(q.n)}</b><span>${q.sol ? 'Au sol' : `${h} ft au-dessus du terrain, ${ft(q.a)} ft`}</span>${q.non ? '<span><b>Zone à éviter sur la carte</b></span>' : ''}`;
       if (!panne) { info.innerHTML = `${tete}<span>${esc(D.ventTxt)}${D.vent ? ` : ${Math.abs(Math.round(f))} kt ${f >= -.5 ? 'de face' : '<b>arrière</b>'}, ${Math.abs(Math.round(D.vent[1] * Math.sin((D.vent[0] - s.cap) * R)))} kt de travers` : ''}</span>`; return; }
@@ -202,27 +213,27 @@
     }
     function etiquettes(q, r) {
       const L = [], s = panne && sec && sec.r; if (s) s.champs.slice(0, 3).forEach((x, i) => { const m = [(x.a[0] + x.b[0]) / 2, (x.a[1] + x.b[1]) / 2]; L.push([[...m, D.sol(...m) + 8], String(i + 1), 't3-c']); });
-      S.map((x, i) => [x, i]).sort((x, y) => (y[1] === iS) - (x[1] === iS)).forEach(([x, i]) => L.push([[...x.t, D.sol(...x.t) + 6], x.nom, i === iS ? 's-ad' : ''])); if (T && vue === 'libre' && !panne) { const vus = new Set(); T.P.forEach((p, i) => { if (!vus.has(p.n) && !p.sol) { vus.add(p.n); const f = T.P.findIndex((y, j) => j > i && y.n !== p.n), m = T.P[Math.floor((i + (f < 0 ? T.P.length : f)) / 2)]; L.push([[m.x, m.y, m.a], p.n, 't3-p']); } }); }
-      (objets.zones || []).forEach((o) => L.push([[...o.c, D.sol(...o.c) + 115], 'À éviter', 't3-o'])); if (vue === 'libre' && !panne) (objets.departs || []).slice(0, 2).forEach((o) => L.push([[...o.c, D.sol(...o.c) + 10], 'Départ', 't3-d'])); objets.vac.forEach((o) => L.push([[...o.p, o.h], o.n, 't3-o'])); const vus = []; let h = '';
+      S.map((x, i) => [x, i]).sort((x, y) => (y[1] === iS) - (x[1] === iS)).forEach(([x, i]) => vue !== 'finale' && L.push([[...x.t, D.sol(...x.t) + 6], x.nom, i === iS ? 's-ad' : ''])); if (T && vue === 'libre' && !panne) { const vus = new Set(); T.P.forEach((p, i) => { if (!vus.has(p.n) && !p.sol) { vus.add(p.n); const f = T.P.findIndex((y, j) => j > i && y.n !== p.n), m = T.P[Math.floor((i + (f < 0 ? T.P.length : f)) / 2)]; L.push([[m.x, m.y, m.a], p.n, 't3-p']); } }); }
+      if (reco && vue === 'libre') L.push([[0, 3500, D.sol(0, 3500) + 6], 'Nord', '']); (objets.zones || []).forEach((o) => L.push([[...o.c, D.sol(...o.c) + 115], 'À éviter', 't3-o'])); if (vue === 'libre' && !panne) (objets.departs || []).slice(0, 2).forEach((o) => L.push([[...o.c, D.sol(...o.c) + 10], 'Départ', 't3-d'])); objets.vac.forEach((o) => L.push([[...o.p, o.h], o.n, 't3-o'])); const vus = []; let h = '';
       L.forEach(([p, t, c]) => { const e = projette(M, p); if (!e || Math.abs(e[0]) > .97 || Math.abs(e[1]) > .95 || (vue !== 'libre' && e[2] > 9000)) return; const px = (e[0] + 1) / 2 * r.width, py = (1 - e[1]) / 2 * r.height, l = 8 + t.length * 3.8; if (vus.some((v) => Math.abs(v[0] - px) < v[2] + l && Math.abs(v[1] - py) < 28)) return; vus.push([px, py, l]); h += `<span class="${c}" style="transform:translate(${px.toFixed(1)}px,${py.toFixed(1)}px) translate(-50%,-130%)">${esc(t)}</span>`; }); noms.innerHTML = h;
     }
     const redessine = () => { if (!raf && !fini) raf = requestAnimationFrame(boucle); };
     function boucle(t) { raf = 0; if (lit && T) { const d = dernier ? Math.min(.1, (t - dernier) / 1000) : 0; dernier = t; X = Math.min(T.long, X + d * vit * 38); curs.value = X / T.long * 1000; if (X >= T.long) lecture(false); } dessine(); if (lit) redessine(); }   // image fixe quand rien ne bouge
     function lecture(on) { lit = on && !!T; dernier = 0; if (lit && X >= T.long) X = 0; $('[data-s="lire"]').textContent = lit ? 'Pause' : 'Lire'; redessine(); }
-    const presse = (c, on) => c.setAttribute('aria-pressed', String(on)), voir = (v) => { vue = v; az = inc = 0; zoom = 1; z.querySelectorAll('[data-v]').forEach((y) => presse(y, y.dataset.v === v)); $('[data-s="regard"]').hidden = v !== 'poste'; redessine(); };
+    const presse = (c, on) => c.setAttribute('aria-pressed', String(on)), voir = (v) => { vue = v; az = inc = 0; zoom = 1; z.querySelectorAll('[data-v]').forEach((y) => presse(y, y.dataset.v === v && (!y.dataset.i || +y.dataset.i === iS))); if (reco) curs.hidden = v !== 'finale'; $('[data-s="regard"]').hidden = v !== 'poste'; redessine(); };
 
     z.addEventListener('click', (e) => { const c = e.target.closest('button'); if (!c) return; const s = c.dataset.s;
-      if (c.dataset.c) { A.store.set('circuits', { ...A.store.get('circuits', {}), [cle()]: +c.dataset.c }); parcours(); V.focus({ preventScroll: true }); } else if (c.dataset.v) voir(c.dataset.v);
+      if (c.dataset.c) { A.store.set('circuits', { ...A.store.get('circuits', {}), [cle()]: +c.dataset.c }); parcours(); V.focus({ preventScroll: true }); } else if (c.dataset.v) { if (c.dataset.i) { iS = +c.dataset.i; curs.value = curseurDe(DFIN); } voir(c.dataset.v); }
       else if (s === 'lire') { if (!lit && vue === 'libre' && X === 0) voir('poste'); lecture(!lit); } else if (s === 'vitesse') { vit = { 5: 10, 10: 20, 20: 2, 2: 5 }[vit]; c.textContent = `× ${vit}`; c.setAttribute('aria-label', `Vitesse : ${vit} fois le temps réel. Changer`); }
       else if (s === 'cote' && D && S.length) { if (carte.hidden) demande(); else if (cote().c) carte.hidden = true; } else if (s === 'regard') { regard = !regard; az = inc = 0; presse(c, regard); redessine(); }
       else if (s === 'photo') { avecPhoto = !avecPhoto; A.store.set('tdpPhoto', avecPhoto); presse(c, avecPhoto); if (avecPhoto && D) lumieres(tour, D.pl); redessine(); }
       else if (s === 'panne') { panne = !panne; sec = null; presse(c, panne); if (panne) lisChamps(); textes(); redessine(); } });
     z.addEventListener('change', (e) => { const k = e.target.dataset.k; if (!k) return; if (k === 'id') { id = e.target.value; charge(); } else { if (k === 'piste') iS = +e.target.value; lecture(false); if (D) parcours(); } });
-    curs.addEventListener('input', () => { if (T) { X = curs.value / 1000 * T.long; redessine(); } });
+    curs.addEventListener('input', () => { if (T) { X = curs.value / 1000 * T.long; redessine(); } else if (reco) redessine(); });
     const doigts = new Map(); let pince = 0; const incline = (d) => { inc = Math.max(-40, Math.min(60, inc + d)); }, loupe = (k) => { zoom = Math.min(vue === 'suite' ? 14 : 3, Math.max(vue === 'suite' ? .4 : .05, zoom * k)); };
     V.addEventListener('pointerdown', (e) => { if (e.target.closest('.t3-q, button')) return; doigts.set(e.pointerId, [e.clientX, e.clientY]); V.setPointerCapture(e.pointerId); pince = 0; });
     V.addEventListener('pointermove', (e) => { const p = doigts.get(e.pointerId); if (!p) return; const n = [e.clientX, e.clientY]; doigts.set(e.pointerId, n);
-      if (doigts.size === 2) { const [u, w] = [...doigts.values()], d = Math.hypot(u[0] - w[0], u[1] - w[1]); if (pince) loupe(pince / d); pince = d; } else { az += (n[0] - p[0]) * (vue === 'poste' ? -.15 : .3); incline((n[1] - p[1]) * (vue === 'poste' ? .15 : .25)); } redessine(); });
+      if (doigts.size === 2) { const [u, w] = [...doigts.values()], d = Math.hypot(u[0] - w[0], u[1] - w[1]); if (pince) loupe(pince / d); pince = d; } else { az += (n[0] - p[0]) * (vue === 'poste' || vue === 'finale' ? -.15 : .3); incline((n[1] - p[1]) * (vue === 'poste' || vue === 'finale' ? .15 : .25)); } redessine(); });
     ['pointerup', 'pointercancel'].forEach((k) => V.addEventListener(k, (e) => { doigts.delete(e.pointerId); pince = 0; }));
     V.addEventListener('wheel', (e) => { if (e.target.closest('.t3-q')) return; e.preventDefault(); loupe(Math.exp(e.deltaY * .0015)); redessine(); }, { passive: false });
     V.addEventListener('keydown', (e) => { const k = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[e.key]; if (!k || e.target !== V) return; e.preventDefault(); az += k[0]; incline(k[1]); redessine(); });

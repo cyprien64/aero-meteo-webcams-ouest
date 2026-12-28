@@ -242,9 +242,11 @@ def _metar_categorie(metar):
     etat = {'vis': None, 'plafond': None, 'inconnu': False, 'lisible': False}
     tokens = brut.replace('=', ' ').split()
     _maj_conditions(etat, tokens)
-    if etat.get('inconnu') or (etat['vis'] is None and etat.get('plafond', 99999) >= 3000):
-        return None
-    return _categorie(etat)
+    # visibilité ou plafond absent : la vraie catégorie peut être plus basse, seule LIFR est déjà sûre
+    complet = etat['vis'] is not None and etat['plafond'] is not None
+    cat = _categorie({**etat, 'vis': 10.0 if etat['vis'] is None else etat['vis'],
+                      'plafond': 99999 if etat['plafond'] is None else etat['plafond']})
+    return cat if complet or cat == 'LIFR' else None
 
 
 def _jour_compte(jours, cible, echeance, resultat):

@@ -1,8 +1,9 @@
-/* Survoler la route : le relief réel (tuiles d'altitude Terrarium, comme redesign/relief.js), la route à l'altitude prévue, les points et les espaces traversés, en 3D (WebGL, sans bibliothèque).
+/* Survoler la route : le relief réel (tuiles d'altitude Terrarium, comme redesign/relief.js) sous la photo de l'IGN, la route à l'altitude prévue, les points et les espaces traversés, en 3D (WebGL, sans bibliothèque ; décor : redesign/decor3d.js).
+   Hauteurs à l'échelle, sans étirement. Calculs en NM et en pieds, dessin en mètres.
    Image pour se repérer avant le vol. Un morceau de relief manquant reste vide et il est dit : jamais un sol plat qui ferait croire à un terrain dégagé. */
 (function () {
   const A = window.AWW, PV = A && A.prep; if (!PV) return;
-  const { esc } = A, R = Math.PI / 180, FT = 1 / 6076.12, M_FT = 3.28084, CASE = 4, N = 256 / CASE, TAUX = 500;   // CASE : pixels d'altitude par maille ; la plus haute altitude de la maille est gardée, un sommet n'est jamais raboté
+  const { esc } = A, R = Math.PI / 180, FT = 1 / 6076.12, M_FT = 3.28084, CASE = 2, N = 256 / CASE, TAUX = 500, MIL = 1852, PIED = .3048;   // CASE : pixels d'altitude par maille ; la plus haute altitude de la maille est gardée, un sommet n'est jamais raboté
   const URL_T = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png', TUILES = 42;
 
   // ---------- fonctions pures : tuiles, altitude, plan local, hauteur prévue
@@ -31,127 +32,131 @@
   console.assert((() => { const M = mul(persp(1, 1, .1, 100), regarde([0, -10, 0], [0, 0, 0])), c = projette(M, [0, 0, 0]), d = projette(M, [1, 0, 0]), h = projette(M, [0, 0, 1]); return Math.abs(c[0]) < 1e-6 && Math.abs(c[1]) < 1e-6 && d[0] > 0 && h[1] > 0 && projette(M, [0, -20, 0]) === null; })(), 'survol : la droite est à droite, le haut en haut, rien derrière');
 
   // ---------- relief : une maille par tuile, sommet = plus haute altitude de sa case
-  async function lisTuile(z, x, y) {
+  async function lisTuile(z, x, y, n = N) {
     const r = await fetch(URL_T.replace('{z}', z).replace('{x}', x).replace('{y}', y)); if (!r.ok) throw new Error(`altitude ${r.status}`);
-    const im = await createImageBitmap(await r.blob()), c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, 256, 256); const d = g.getImageData(0, 0, 256, 256).data, H = new Float32Array(N * N).fill(-1e4);
-    for (let i = 0, j = 0; i < d.length; i += 4, j++) { const k = (j >> 8 >> 2) * N + ((j & 255) >> 2), v = alt(d[i], d[i + 1], d[i + 2]); if (v > H[k]) H[k] = v; }
+    const im = await createImageBitmap(await r.blob()), c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, 256, 256); const d = g.getImageData(0, 0, 256, 256).data, H = new Float32Array(n * n).fill(-1e4), c0 = 256 / n;
+    for (let i = 0, j = 0; i < d.length; i += 4, j++) { const k = Math.floor((j >> 8) / c0) * n + Math.floor((j & 255) / c0), v = alt(d[i], d[i + 1], d[i + 2]); if (v > H[k]) H[k] = v; }
     return H;
   }
-  // assemble : hauteur au centre des cases, reliée aux tuiles voisines ; pas de triangle là où une tuile manque
+  // assemble : un sommet à chaque coin de case, à la plus haute altitude des cases qui le touchent (un sommet n'est jamais raboté, deux tuiles voisines se rejoignent) ; pas de triangle là où une tuile manque
   function maille(G, z, T, loc) {
-    const h = (X, Y) => { const x = Math.floor(X / N), y = Math.floor(Y / N), H = G.get(`${x}/${y}`); return H ? H[(Y - y * N) * N + X - x * N] : null; }, out = [];
+    const h = (X, Y) => { const x = Math.floor(X / N), y = Math.floor(Y / N), H = G.get(`${x}/${y}`); return H ? H[(Y - y * N) * N + X - x * N] : -1e4; }, out = [], n1 = N + 1;
     for (const [x, y] of T) {
-      if (!G.get(`${x}/${y}`)) continue; const P = new Float32Array((N + 1) * (N + 1) * 3), Q = new Float32Array((N + 1) * (N + 1) * 3), I = [], ok = new Uint8Array((N + 1) * (N + 1));
-      for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
-        const X = x * N + i, Y = y * N + j, v = h(X, Y), k = (j * (N + 1) + i) * 3; if (v == null) continue; ok[k / 3] = 1; const p = loc(lat((Y + .5) / N, z), lon((X + .5) / N, z)); P[k] = p[0]; P[k + 1] = p[1]; P[k + 2] = Math.max(0, v) * M_FT;
-        const e = h(X + 1, Y) ?? v, o = h(X - 1, Y) ?? v, n = h(X, Y - 1) ?? v, s = h(X, Y + 1) ?? v, pas = 360 / 2 ** z / N * 60 * Math.cos(lat((Y + .5) / N, z) * R) * 1852; const q = norme([(o - e) / (2 * pas) * 2, (s - n) / (2 * pas) * 2, 1]); Q[k] = q[0]; Q[k + 1] = q[1]; Q[k + 2] = q[2];
-      }
-      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1; if (ok[a] && ok[b] && ok[c] && ok[d]) I.push(a, c, b, b, c, d); }
-      out.push({ P, Q, I: new Uint16Array(I) });
+      if (!G.get(`${x}/${y}`)) continue; const P = new Float32Array(n1 * n1 * 3), Q = new Float32Array(n1 * n1 * 3), I = [], Z = new Float32Array((N + 3) * (N + 3)); const v = (i, j) => Z[(j + 1) * (N + 3) + i + 1];
+      for (let j = -1; j <= N + 1; j++) for (let i = -1; i <= N + 1; i++) { const X = x * N + i, Y = y * N + j, m = Math.max(h(X - 1, Y - 1), h(X, Y - 1), h(X - 1, Y), h(X, Y)); Z[(j + 1) * (N + 3) + i + 1] = m < -9e3 ? NaN : Math.max(0, m); }
+      const a = loc(lat(y, z), lon(x, z)), b = loc(lat(y + 1, z), lon(x + 1, z)), pas = (b[0] - a[0]) * MIL / N;
+      for (let j = 0; j <= N; j++) { const py = loc(lat(y + j / N, z), 0)[1] * MIL; for (let i = 0; i <= N; i++) { const k = (j * n1 + i) * 3, c = v(i, j), d = (q) => (Number.isNaN(q) ? c : q); P[k] = (a[0] + (b[0] - a[0]) * i / N) * MIL; P[k + 1] = py; P[k + 2] = c; const q = norme([(d(v(i - 1, j)) - d(v(i + 1, j))) / (2 * pas), (d(v(i, j + 1)) - d(v(i, j - 1))) / (2 * pas), 1]); Q[k] = q[0]; Q[k + 1] = q[1]; Q[k + 2] = q[2]; } }
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const e = j * n1 + i; I.push(e, e + n1, e + 1, e + 1, e + n1, e + n1 + 1); }
+      const cote = [a[0] * MIL, b[1] * MIL, 1 / ((b[0] - a[0]) * MIL), 1 / ((a[1] - b[1]) * MIL)]; out.push({ x, y, P, Q, I: new Uint16Array(I), cote, c: [(a[0] + b[0]) / 2 * MIL, (a[1] + b[1]) / 2 * MIL] });
     }
     return out;
   }
+  console.assert((() => { const z = 11, x = 1021, y = 750, H = (v) => new Float32Array(N * N).fill(v), G = new Map([[`${x}/${y}`, H(100)], [`${x + 1}/${y}`, H(300)]]), loc = plan(lat(y, z), lon(x, z)), m = maille(G, z, [[x, y], [x + 1, y], [x + 2, y]], loc); return m.length === 2 && m[0].P[2] === 100 && m[0].P[N * 3 + 2] === 300 && Math.abs(m[0].P[N * 3] - m[1].P[0]) < 1 && m[0].Q[2] === 1 && m[0].cote[2] > 0; })(), 'survol : tuiles jointes, relief jamais raboté');
 
   // ---------- dessin
-  const VS = 'attribute vec3 p;attribute vec3 q;uniform mat4 M;uniform float ex;uniform vec3 o;varying float h;varying vec3 n;varying float d;void main(){h=p.z;n=q;vec3 w=vec3(p.xy,p.z*ex);d=distance(w,o);gl_Position=M*vec4(w,1.);}';
-  const FS = `precision mediump float;varying float h;varying vec3 n;varying float d;uniform vec3 ciel;uniform float vol;uniform float nuit;uniform float loin;
-    vec3 r(float x){vec3 a=vec3(.58,.70,.45),b=vec3(.72,.76,.50),c=vec3(.74,.64,.47),e=vec3(.62,.58,.55),f=vec3(.97,.98,1.);return x<600.?mix(a,b,x/600.):x<2500.?mix(b,c,(x-600.)/1900.):x<6000.?mix(c,e,(x-2500.)/3500.):mix(e,f,clamp((x-6000.)/2500.,0.,1.));}
-    void main(){vec3 c=h<=.5?vec3(.36,.56,.76):r(h);float l=clamp(dot(normalize(n),normalize(vec3(-.6,.5,.65))),0.,1.);c*=.45+.72*l;
-    if(h>.5){if(h>vol)c=mix(c,vec3(.80,.12,.10),.62);else if(h>vol-1000.)c=mix(c,vec3(.95,.55,.10),.48);}
-    c*=mix(1.,.55,nuit);gl_FragColor=vec4(mix(c,ciel,smoothstep(loin*.45,loin,d)),1.);}`;
-  const VL = 'attribute vec3 p;uniform mat4 M;uniform float ex;void main(){gl_Position=M*vec4(p.xy,p.z*ex,1.);}', FL = 'precision mediump float;uniform vec4 c;void main(){gl_FragColor=c;}';
   function programme(gl, v, f) { const p = gl.createProgram(); [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].forEach(([t, s]) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); gl.attachShader(p, x); }); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; }
   const tampon = (gl, d, t = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, gl.STATIC_DRAW); return b; };
 
   window.AWW_3d = { mul, persp, norme, regarde, projette, programme, tampon, lisTuile, tx, ty };   // repris par redesign/piste3d.js et redesign/tdp.js
   window.AWW_survol = async (z, trip) => {
     const b = { legs: trip.flatMap((x) => x.legs) }; let fini = false, raf = 0;
-    z.innerHTML = `<div class="s-vue" tabindex="0" role="img" aria-label="Vue en relief de la route. Flèches : tourner la vue."><canvas></canvas><div class="s-noms"></div><p class="s-etat" role="status">Chargement du relief…</p><div class="s-info"></div></div>
-      <div class="s-bas"><div class="s-ligne"><button type="button" class="p-bt p-fort" data-s="lire">Lire</button><input type="range" min="0" max="1000" value="0" aria-label="Avancement sur la route"><button type="button" class="p-bt" data-s="vitesse" aria-label="Vitesse : normale. Changer">× 1</button></div>
-      <div class="s-ligne s-opt" role="group" aria-label="Vue"><button type="button" data-v="suite" aria-pressed="true">Derrière</button><button type="button" data-v="poste" aria-pressed="false">Cockpit</button><button type="button" data-v="haut" aria-pressed="false">Ensemble</button><button type="button" data-s="espaces" aria-pressed="true">Espaces</button></div>
-      <p class="s-mot">Orange : relief à moins de 1 000 ft sous ton altitude prévue. Rouge : au-dessus. Hauteurs étirées 1,5 fois. Relief simplifié, sans obstacles ni nuages.</p></div>`;
-    const V = z.querySelector('.s-vue'), cv = z.querySelector('canvas'), etat = z.querySelector('.s-etat'), info = z.querySelector('.s-info'), noms = z.querySelector('.s-noms'), curs = z.querySelector('input'), $ = (s) => z.querySelector(s);
-    const gl = cv.getContext('webgl', { antialias: true, alpha: false }); if (!gl) { z.innerHTML = '<p class="p-vide" role="alert">Cet appareil ne permet pas la vue en 3D.</p>'; return null; }
+    z.innerHTML = `<div class="s-vue" tabindex="0" role="img" aria-label="Vue en relief de la route. Flèches : tourner la vue."><canvas></canvas><div class="s-tab" hidden></div><div class="s-noms"></div><p class="s-etat" role="status">Chargement du relief…</p><div class="s-info"></div></div>
+      <div class="s-bas"><div class="s-ligne"><button type="button" class="p-bt p-fort" data-s="lire">Lire</button><input type="range" min="0" max="1000" value="0" aria-label="Avancement sur la route"><button type="button" class="p-bt" data-s="vitesse" aria-label="Vitesse : 20 fois le temps réel. Changer">× 20</button></div>
+      <div class="s-ligne s-opt" role="group" aria-label="Vue"><button type="button" data-v="suite" aria-pressed="true">Suivre</button><button type="button" data-v="poste" aria-pressed="false">Cockpit</button><button type="button" data-v="haut" aria-pressed="false">Route</button><button type="button" data-s="espaces" aria-pressed="true">Espaces</button><button type="button" data-s="photo" aria-pressed="true">Photo</button></div>
+      <p class="s-mot">Orange : relief à moins de 1 000 ft sous ton altitude prévue. Rouge : au-dessus. Relief simplifié à l'échelle, sans obstacles. Le ciel est une illustration, pas la météo.</p></div>`;
+    const V = z.querySelector('.s-vue'), cv = z.querySelector('canvas'), etat = z.querySelector('.s-etat'), info = z.querySelector('.s-info'), noms = z.querySelector('.s-noms'), tab = z.querySelector('.s-tab'), curs = z.querySelector('input'), $ = (s) => z.querySelector(s);
+    const gl = cv.getContext('webgl', { antialias: true, alpha: false, stencil: true }); if (!gl) { z.innerHTML = '<p class="p-vide" role="alert">Cet appareil ne permet pas la vue en 3D.</p>'; return null; }
 
     // route : un point tous les 0,25 NM, avec l'altitude prévue
-    const elev = (id) => { const v = PV.vacAt(id) || {}, a = A.aptByIcao[id] || {}; return +v.alt || +a.elev || 0; }, milieu = b.legs[Math.floor(b.legs.length / 2)].a, loc = plan(milieu[0], milieu[1]), S = [], PTS = [];
+    const elev = (id) => { const v = PV.vacAt(id) || {}, a = A.aptByIcao[id] || {}; return +v.alt || +a.elev || 0; }, milieu = b.legs[Math.floor(b.legs.length / 2)].a, loc = plan(milieu[0], milieu[1]), S = [], PTS = [], BOUTS = [];
     let base = 0; trip.forEach((x) => { const tot = x.legs.reduce((s, l) => s + l.dist, 0), gs = tot / x.legs.reduce((s, l) => s + l.dist / l.gs, 0), e0 = elev(x.f.dep), e1 = elev(x.f.arr); let a = 0;
       x.legs.forEach((l, i) => { const n = Math.max(1, Math.ceil(l.dist / .25)); for (let k = i || S.length ? 1 : 0; k <= n; k++) { const d = l.dist * k / n, p = PV.destPt(l.a, l.tc, d), h = hauteur(a + d, tot, gs, x.f.ft, e0, e1), q = loc(p[0], p[1]); S.push({ x: base + a + d, p: [q[0], q[1], h], la: p[0], lo: p[1], tc: l.tc, l, ft: x.f.ft }); }
-        if (!i && !PTS.length) PTS.push({ n: l.from, x: 0, t: 1 }); a += l.dist; PTS.push({ n: l.to, x: base + a, t: i === x.legs.length - 1 }); }); base += tot; });
+        if (!i && !PTS.length) PTS.push({ n: l.from, x: 0, t: 1 }); a += l.dist; PTS.push({ n: l.to, x: base + a, t: i === x.legs.length - 1 }); }); BOUTS.push([x.f.dep, e0], [x.f.arr, e1]); base += tot; });
     const TOT = base, en = (x) => { const i = Math.min(S.length - 1, Math.max(0, S.findIndex((q) => q.x >= x - 1e-6))); if (i <= 0) return S[Math.max(0, i)]; const a = S[i - 1], c = S[i], f = Math.min(1, Math.max(0, (x - a.x) / (c.x - a.x || 1))); return { ...c, x, p: a.p.map((v, k) => v + (c.p[k] - v) * f) }; };
     PTS.forEach((q) => { q.p = en(q.x).p; });
 
     const { z: zm, T } = tuiles(S.filter((_, i) => i % 6 === 0 || i === S.length - 1).map((q) => [q.la, q.lo])), G = new Map(); let manque = 0, lus = 0;
     const file = T.slice(), ouvrier = async () => { while (file.length && !fini) { const [x, y] = file.shift(); try { G.set(`${x}/${y}`, await lisTuile(zm, x, y)); } catch (e) { manque++; } lus++; if (!fini) etat.textContent = `Chargement du relief… ${Math.round(lus / T.length * 100)} %`; } };
-    let P, PL, sols = [], ruban, esp = [], M = null, X = 0, lit = false, vit = 1, vue = 'suite', az = 0, inc = 0, zoom = 1, avecEsp = true, ex = 1.5, dernier = 0;
-    const nuit = document.documentElement.dataset.theme !== 'light', ciel = nuit ? [.09, .13, .25] : [.74, .85, .95];
+    // position lissée : virages arrondis aux points tournants, cap et inclinaison qui en découlent
+    const vol = (x) => { const O = [-.35, -.2, 0, .2, .35].map((e) => en(Math.max(0, Math.min(TOT, x + e))).p), m = [0, 1].map((k) => O.reduce((s, q) => s + q[k], 0) / O.length); return [m[0] * MIL, m[1] * MIL, en(x).p[2] * PIED]; };
+    const D3 = window.AWW_decor3d, avion = (x) => { const q = en(x), a = vol(Math.max(0, x - .06)), c = vol(Math.min(TOT, x + .06)), d = vol(Math.max(0, x - .3)), e = vol(Math.min(TOT, x + .3)), p = vol(x), cp = (u, v) => Math.atan2(v[0] - u[0], v[1] - u[1]) / R, ec = (u, v) => ((v - u + 540) % 360) - 180, pt = (c[2] - a[2]) / (Math.hypot(c[0] - a[0], c[1] - a[1]) || 1); return { ...q, m: p, cap: cp(a, c), roulis: Math.max(-22, Math.min(22, ec(cp(d, p), cp(p, e)) * .9)), ass: Math.atan(pt) / R + 1.5, vz: pt * q.l.gs * 101.27 }; };
+    let W3 = null, sols = [], ruban = null, trace = null, mur = null, esp = [], pistes = [], tableau = null, M = null, X = 0, lit = false, vit = 20, vue = 'suite', az = 0, inc = 0, zoom = 1, avecEsp = true, avecPhoto = A.store.get('tdpPhoto', true), dernier = 0; const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const t0 = trip[0].f.time ? new Date(trip[0].f.time) : new Date(), sun = (() => { const s = D3.soleil(t0, milieu[0], milieu[1]); if (s[2] < -.07 || s[2] > .17) return s; const m = new Date(t0); m.setUTCHours(s[0] < 0 ? 13 : 10, 0, 0, 0); return D3.soleil(m, milieu[0], milieu[1]); })();   // lever et coucher : lumière de jour, plus lisible ; nuit : nuit
 
     const solA = (la, lo) => { const X0 = tx(lo, zm), Y0 = ty(la, zm), H = G.get(`${Math.floor(X0)}/${Math.floor(Y0)}`); return H ? Math.max(0, H[Math.floor((Y0 % 1) * N) * N + Math.floor((X0 % 1) * N)]) * M_FT : null; };
-    function construit() {
-      P = programme(gl, VS, FS); PL = programme(gl, VL, FL); sols = maille(G, zm, T, loc).map((m) => ({ p: tampon(gl, m.P), q: tampon(gl, m.Q), i: tampon(gl, m.I, gl.ELEMENT_ARRAY_BUFFER), n: m.I.length }));
-      const r = [], L = Math.max(.05, TOT / 700); S.forEach((q, i) => { const a = S[Math.max(0, i - 1)].p, c = S[Math.min(S.length - 1, i + 1)].p, d = norme([c[0] - a[0], c[1] - a[1], 0]); q.sol = solA(q.la, q.lo); r.push(q.p[0] - d[1] * L, q.p[1] + d[0] * L, q.p[2], q.p[0] + d[1] * L, q.p[1] - d[0] * L, q.p[2]); });
-      ruban = { b: tampon(gl, new Float32Array(r)), n: r.length / 3 };
+    // sol dessiné (m) au point [x, y] en mètres : même surface que l'image
+    const solM = (x, y) => { const la = milieu[0] + y / MIL / 60, lo = milieu[1] + x / MIL / 60 / Math.cos(milieu[0] * R), m = parTuile.get(`${Math.floor(tx(lo, zm))}/${Math.floor(ty(la, zm))}`); if (!m) return NaN; const u = (tx(lo, zm) % 1) * N, v = (ty(la, zm) % 1) * N, i = Math.min(N - 1, Math.floor(u)), j = Math.min(N - 1, Math.floor(v)), a = u - i, b = v - j, k = j * (N + 1) + i, h = (e) => m.P[e * 3 + 2]; return (h(k) * (1 - a) + h(k + 1) * a) * (1 - b) + (h(k + N + 1) * (1 - a) + h(k + N + 2) * a) * b; }, parTuile = new Map();
+    async function construit() {
+      W3 = D3.pinceau(gl); sols = maille(G, zm, T, loc).map((m) => { parTuile.set(`${m.x}/${m.y}`, m); return { ...m, p: tampon(gl, m.P), q: tampon(gl, m.Q), i: tampon(gl, m.I, gl.ELEMENT_ARRAY_BUFFER), n: m.I.length, tex: [null, null, null, null] }; });
+      S.forEach((q) => { q.sol = solA(q.la, q.lo); }); const L = [], pas = Math.max(.05, TOT / 2500); for (let x = 0; x <= TOT; x += pas) { const p = vol(x), a = vol(Math.max(0, x - pas)), c = vol(Math.min(TOT, x + pas)); L.push({ x: p[0], y: p[1], a: p[2], cap: Math.atan2(c[0] - a[0], c[1] - a[1]) / R, d: x * MIL, g: solM(p[0], p[1]) }); }
+      ruban = W3.tracer(L); ruban.pas = pas; trace = W3.tracer(L.map((p) => ({ ...p, a: (Number.isNaN(p.g) ? 0 : p.g) + 14 }))); mur = W3.voile(L.flatMap((p) => [p.x, p.y, p.a, .5, p.x, p.y, Number.isNaN(p.g) ? p.a : p.g, .06]));
       // espaces de la préparation dont le plancher est sous 6 000 ft au-dessus de l'altitude prévue : murs transparents, du plancher au plafond
       const haut = Math.max(...trip.map((x) => x.f.ft)); esp = [...new Set(b.legs.flatMap((l) => l.airspaces || []))].filter((s) => s.poly && s.poly.length > 2 && s.kind !== 'SIV' && (PV.parseAlt(s.lower) ?? 0) < haut + 6000).slice(0, 24).map((s) => {
-        const lo = PV.parseAlt(s.lower) ?? 0, up = Math.min(PV.parseAlt(s.upper) ?? haut + 4000, haut + 4000), v = [], h = []; [...s.poly, s.poly[0]].forEach(([la, l2]) => { const q = loc(la, l2); v.push(q[0], q[1], up, q[0], q[1], lo); h.push(q[0], q[1], up); });
-        return { b: tampon(gl, new Float32Array(v)), n: v.length / 3, h: tampon(gl, new Float32Array(h)), m: h.length / 3, c: /^[CD]$/.test(s.cls) ? [.12, .42, .92] : s.kind === 'RMZ' || s.kind === 'TMZ' ? [.45, .25, .75] : [.35, .5, .65] }; });
+        const lo = (PV.parseAlt(s.lower) ?? 0) * PIED, up = Math.min(PV.parseAlt(s.upper) ?? haut + 4000, haut + 4000) * PIED, v = [], h = []; [...s.poly, s.poly[0]].forEach(([la, l2]) => { const q = loc(la, l2).map((e) => e * MIL); v.push(q[0], q[1], up, 1, q[0], q[1], lo, .5); h.push(q[0], q[1], up, 1); });
+        return { v: W3.voile(v), h: W3.voile(h), c: /^[CD]$/.test(s.cls) ? [.12, .42, .92] : s.kind === 'RMZ' || s.kind === 'TMZ' ? [.45, .25, .75] : [.35, .5, .65] }; });
+      const PR = await A.profils().catch(() => null) || {}; if (fini) return; pistes = [...new Map(BOUTS).keys()].flatMap((id) => (PR[id] || []).map((q) => { const t = loc(...q.a).map((e) => e * MIL), e = loc(...q.b).map((k) => k * MIL), h = Math.max(solM(...t), solM(...e)); return Number.isNaN(h) ? null : D3.piste(W3, { t, e, l: Math.hypot(e[0] - t[0], e[1] - t[1]), w: Math.max(30, q.w || 30), nom: q.n[0], nom2: q.n[1], herbe: q.herbe, d0: 0, d1: 0 }, (x, y) => solM(x, y) + 2, (d) => tampon(gl, d)); }).filter(Boolean)); redessine();
     }
-    const trait = (o, mode, c) => { gl.bindBuffer(gl.ARRAY_BUFFER, o.b); const a = gl.getAttribLocation(PL, 'p'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 3, gl.FLOAT, false, 0, 0); gl.uniform4fv(gl.getUniformLocation(PL, 'c'), c); gl.drawArrays(mode, 0, o.n); };
-    const focale = (asp, loin) => persp((vue === 'poste' ? 66 : 52) * R * (asp < 1 ? 1.12 : 1), asp, .01, loin);
+    // photo : une image moyenne sur chaque tuile du relief, puis fine autour de l'avion (cinq au plus en mémoire)
+    const fines = []; let enCours = 0;
+    async function image(m, k, e) { const n = 2 ** e, c = document.createElement('canvas'); c.width = c.height = 256 * n; const g = c.getContext('2d'); g.fillStyle = '#5d6b4c'; g.fillRect(0, 0, c.width, c.width); let vus = 0; const L = Array.from({ length: n * n }, (_, i) => [i % n, Math.floor(i / n)]);
+      await Promise.all(Array.from({ length: e > 1 ? 6 : 2 }, async () => { while (L.length && !fini) { const [i, j] = L.shift(); try { await D3.tuile(g, zm + e, m.x * n + i, m.y * n + j, i * 256, j * 256, 256); vus++; } catch (x) { manquePhoto++; } } })); if (fini || !W3 || gl.isContextLost() || !vus) { c.width = 0; return false; } m.tex[k] = { t: W3.texture(c), c: m.cote }; c.width = 0; V.dataset.photo = String(+(V.dataset.photo || 0) + 1); redessine(); return true; }
+    let manquePhoto = 0, basses = false;
+    async function photos() { if (!avecPhoto || basses || !W3) return; basses = true; const o = vol(X), L = sols.slice().sort((a, c) => Math.hypot(a.c[0] - o[0], a.c[1] - o[1]) - Math.hypot(c.c[0] - o[0], c.c[1] - o[1])); await Promise.all(Array.from({ length: 4 }, async () => { while (L.length && !fini) { const m = L.shift(); if (!m.tex[1]) await image(m, 1, 1); } })); if (!fini && !sols.some((m) => m.tex[1])) $('.s-mot').insertAdjacentText('beforeend', ' Photo de l\'IGN non disponible : relief dessiné.'); }
+    async function affine() {   // tuile sous l'avion, puis celles qu'il voit devant
+      if (!avecPhoto || vue === 'haut' || enCours || !W3) return; const q = avion(X), d = [Math.sin(q.cap * R), Math.cos(q.cap * R)], cible = [0, 7000, 14000].map((a) => [q.m[0] + d[0] * a, q.m[1] + d[1] * a]), m = cible.map((c) => sols.find((s) => c[0] >= s.cote[0] && c[1] >= s.cote[1] && (c[0] - s.cote[0]) * s.cote[2] < 1 && (c[1] - s.cote[1]) * s.cote[3] < 1)).find((s) => s && !s.tex[0] && !s.rate); if (!m) return;
+      enCours = 1; const ok = await image(m, 0, 3); enCours = 0; if (fini) return; if (!ok) { m.rate = true; return; } fines.push(m); while (fines.length > 5) { const v = fines.shift(); gl.deleteTexture(v.tex[0].t); v.tex[0] = null; } affine();
+    }
     function camera(q, asp) {
-      const Z = (h) => h * FT * ex, tc = q.tc + az, d = [Math.sin(tc * R), Math.cos(tc * R)], p = [q.p[0], q.p[1], Z(q.p[2])];
+      const auSol = (o, m) => { const h = solM(o[0], o[1]); return (Number.isNaN(h) ? 0 : h) + m; }, large = asp < 1 ? 1.12 : 1, p = q.m, focale = 52 * large;
       if (vue === 'haut') {   // toute la route dans l'image : dans la longueur sur téléphone, de côté sur grand écran ; on recule jusqu'à ce que chaque point y soit
-        const xs = PTS.map((y) => y.p[0]), ys = PTS.map((y) => y.p[1]), m = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, 0], u = S[0].p, v = S[S.length - 1].p, cap = Math.hypot(v[0] - u[0], v[1] - u[1]) > 2 ? Math.atan2(v[0] - u[0], v[1] - u[1]) : 0;
-        const a = (asp < 1 ? cap : cap - Math.sign(Math.sin(cap) || 1) * Math.PI / 2) + az * R, i = Math.min(88, Math.max(12, 48 + inc)) * R, oeil = (l) => [m[0] - Math.sin(a) * l * Math.cos(i), m[1] - Math.cos(a) * l * Math.cos(i), l * Math.sin(i)];
-        let l = 6; while (l < 4000 && PTS.some((y) => { const s = projette(mul(focale(asp, 9000), regarde(oeil(l), m)), [y.p[0], y.p[1], Z(y.p[2])]); return !s || Math.abs(s[0]) > .78 || Math.abs(s[1]) > .62; })) l *= 1.08; return [oeil(l * zoom), m, l * zoom]; }
-      const sol = (o) => { const la = milieu[0] + o[1] / 60, lo = milieu[1] + o[0] / 60 / Math.cos(milieu[0] * R); return Z(solA(la, lo) ?? 0) + .04; };   // la caméra ne passe jamais sous le relief
-      if (vue === 'poste') { const o = [p[0], p[1], Math.max(p[2] + .01, sol(p))]; return [o, [o[0] + d[0], o[1] + d[1], o[2] + Math.tan((inc - 6) * R)]]; }
-      const l = 2.6 * zoom, i = Math.min(80, Math.max(3, 16 + inc)) * R, o = [p[0] - d[0] * l * Math.cos(i), p[1] - d[1] * l * Math.cos(i), p[2] + l * Math.sin(i)]; o[2] = Math.max(o[2], sol(o)); return [o, [p[0] + d[0] * .6, p[1] + d[1] * .6, p[2]]];
+        const E = PTS.map((y) => [y.p[0] * MIL, y.p[1] * MIL, y.p[2] * PIED]), xs = E.map((y) => y[0]), ys = E.map((y) => y[1]), m = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, 0], u = S[0].p, v = S[S.length - 1].p, cap = Math.hypot(v[0] - u[0], v[1] - u[1]) > 2 ? Math.atan2(v[0] - u[0], v[1] - u[1]) : 0;
+        const a = (asp < 1 ? cap : cap - Math.sign(Math.sin(cap) || 1) * Math.PI / 2) + az * R, i = Math.min(88, Math.max(8, 38 + inc)) * R, oeil = (l) => [m[0] - Math.sin(a) * l * Math.cos(i), m[1] - Math.cos(a) * l * Math.cos(i), l * Math.sin(i)];
+        let l = 11000; while (l < 7e6 && E.some((y) => { const s = projette(mul(persp(focale * R, asp, l / 200, l * 20), regarde(oeil(l), m)), y); return !s || Math.abs(s[0]) > .78 || Math.abs(s[1]) > .62; })) l *= 1.08; return { o: oeil(l * zoom), c: m, roulis: 0, fov: focale, pres: l * zoom / 60, loin: l * zoom * 5, vis: Math.max(9e4, l * zoom * 2.2) }; }
+      if (vue === 'poste') { const c = (q.cap + az) * R, o = [p[0], p[1], Math.max(p[2] + .5, auSol(p, 2))]; return { o, c: [o[0] + Math.sin(c), o[1] + Math.cos(c), o[2] + Math.tan((inc - 9 + Math.max(-5, Math.min(5, q.ass))) * R)], roulis: calme ? 0 : q.roulis, fov: 62 * large, pres: 3, loin: 9e4, vis: 25000 }; }
+      const c = (q.cap - (calme ? 0 : q.roulis * .35) + az) * R, d = [Math.sin(c), Math.cos(c)], l = 26 * zoom, i = Math.min(80, Math.max(-6, 13 + inc)) * R, o = [p[0] - d[0] * l * Math.cos(i), p[1] - d[1] * l * Math.cos(i), p[2] + l * Math.sin(i)]; o[2] = Math.max(o[2], auSol(o, 2)); return { o, c: [p[0] + d[0] * 14, p[1] + d[1] * 14, p[2] + 1.2], roulis: calme ? 0 : q.roulis * .25, fov: focale, pres: 4, loin: 9e4, vis: 25000 };
     }
     function dessine() {
-      raf = 0; if (fini || !P) return; const r = V.getBoundingClientRect(), dp = Math.min(2, devicePixelRatio || 1), W = Math.round(r.width * dp), H = Math.round(r.height * dp); if (!W || !H) return; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-      const q = en(X), [o, c, l] = camera(q, W / H), loin = l ? l * 4 : 26; M = mul(focale(W / H, loin * 1.6), regarde(o, c));
-      gl.viewport(0, 0, W, H); gl.clearColor(...ciel, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
-      gl.useProgram(P); const u = (k) => gl.getUniformLocation(P, k), ap = gl.getAttribLocation(P, 'p'), aq = gl.getAttribLocation(P, 'q'); gl.uniformMatrix4fv(u('M'), false, M); gl.uniform1f(u('ex'), FT * ex); gl.uniform3fv(u('o'), o); gl.uniform3fv(u('ciel'), ciel); gl.uniform1f(u('vol'), q.ft); gl.uniform1f(u('nuit'), nuit ? 1 : 0); gl.uniform1f(u('loin'), loin);
-      gl.enableVertexAttribArray(ap); gl.enableVertexAttribArray(aq);
-      sols.forEach((m) => { gl.bindBuffer(gl.ARRAY_BUFFER, m.p); gl.vertexAttribPointer(ap, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, m.q); gl.vertexAttribPointer(aq, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.i); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); });
-      gl.disableVertexAttribArray(aq); gl.useProgram(PL); gl.uniformMatrix4fv(gl.getUniformLocation(PL, 'M'), false, M); gl.uniform1f(gl.getUniformLocation(PL, 'ex'), FT * ex); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      if (vue !== 'poste') trait(ruban, gl.TRIANGLE_STRIP, [.76, .09, .55, 1]); gl.depthMask(false);   // du cockpit, la route cacherait le sol : seule sa trace au sol reste trait(ombre, gl.TRIANGLE_STRIP, vue === 'poste' ? [.76, .09, .55, .75] : [.05, .06, .15, .45]); if (vue !== 'poste') trait(mur, gl.TRIANGLE_STRIP, [.76, .09, .55, .16]);
-      if (avecEsp) esp.forEach((e) => { trait(e, gl.TRIANGLE_STRIP, [...e.c, .13]); trait({ b: e.h, n: e.m }, gl.LINE_STRIP, [...e.c, .9]); }); gl.depthMask(true);
+      raf = 0; if (fini || !W3 || gl.isContextLost()) return; const r = V.getBoundingClientRect(), dp = Math.min(2, devicePixelRatio || 1), W = Math.round(r.width * dp), H = Math.round(r.height * dp); if (!W || !H) return; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      const q = avion(X), C = camera(q, W / H), haut = vue === 'haut'; M = W3.debut({ ...C, W, H, sun });
+      const vus = haut ? sols : sols.filter((m) => Math.hypot(m.c[0] - q.m[0], m.c[1] - q.m[1]) < 75000); W3.sol(vus.map((m) => (!avecPhoto ? { ...m, tex: [] } : haut ? { ...m, tex: [null, m.tex[1]] } : m)), { vol: q.ft * PIED, bande: 1000 * PIED, teinte: haut ? 1 : .7, base: 0, fondu: 0 }); if (!haut) pistes.forEach((p) => W3.peint(p));
+      if (vue === 'suite') { const g = solM(q.m[0], q.m[1]), dist = 26 * zoom, k = Math.max(1, dist / 60); W3.vole(W3.pose(...q.m, q.cap, q.roulis, q.ass, k), { solz: g }); if (!Number.isNaN(g)) W3.mouvant([...q.m, .7, q.m[0], q.m[1], g, .7], gl.LINES, [1, 1, 1, .7]); }
+      if (haut) W3.teinte(mur, gl.TRIANGLE_STRIP, [.93, .16, .62, .4]); W3.ruban(trace, { larg: haut ? Math.max(40, TOT * 5) : 22, col: haut ? [.05, .06, .15] : [.93, .16, .62], pas: 900, fort: haut ? .45 : .75 }); const i = Math.ceil((X + .25) / ruban.pas) * 2; if (haut) W3.ruban(ruban, { larg: Math.max(60, TOT * 9), X: X * MIL, pas: TOT * 60 }); else W3.ruban(ruban, { larg: 7, de: i, fort: .55, pas: 260 });
+      if (avecEsp) esp.forEach((e) => { W3.teinte(e.v, gl.TRIANGLE_STRIP, [...e.c, .16]); W3.teinte(e.h, gl.LINE_STRIP, [...e.c, .9]); });
+      tab.hidden = vue !== 'poste'; if (vue === 'poste') { tableau = tableau || D3.poste(tab); tableau({ alt: q.p[2], cap: q.cap - (q.l.tc - q.l.tm), roulis: q.roulis, ass: q.ass, vz: q.vz }); }
       etiquettes(q, r); const h = q.p[2], s = q.sol, reste = PTS.find((y) => y.x > X + .05), proche = s == null ? '' : `<span>Sol ${Math.round(s / 10) * 10} ft, ${Math.max(0, Math.round((h - s) / 10) * 10)} ft plus bas</span>`;
-      info.innerHTML = `<b>${esc(q.l.from)} → ${esc(q.l.to)}</b><span>Altitude prévue ${Math.round(h / 10) * 10} ft</span>${proche || '<span>Sol inconnu ici</span>'}${reste ? `<span>${esc(reste.n)} dans ${(reste.x - X).toFixed(reste.x - X < 10 ? 1 : 0)} NM</span>` : ''}`; V.dataset.x = X.toFixed(2);
+      info.innerHTML = `<b>${esc(q.l.from)} → ${esc(q.l.to)}</b><span>Altitude prévue ${Math.round(h / 10) * 10} ft</span>${proche || '<span>Sol inconnu ici</span>'}${reste ? `<span>${esc(reste.n)} dans ${(reste.x - X).toFixed(reste.x - X < 10 ? 1 : 0)} NM</span>` : ''}`; V.dataset.x = X.toFixed(2); affine();
     }
     function etiquettes(q, r) {   // noms des points : les plus proches d'abord, jamais l'un sur l'autre
-      const vus = []; PTS.filter((y) => vue === 'haut' || Math.abs(y.x - X) < 16).map((y) => ({ y, s: projette(M, [y.p[0], y.p[1], y.p[2] * FT * ex]) })).filter((e) => e.s && Math.abs(e.s[0]) < 1 - 80 / r.width && Math.abs(e.s[1]) < .92).sort((a, c) => !!c.y.t - !!a.y.t || a.s[2] - c.s[2])
+      const E = (p) => projette(M, [p[0] * MIL, p[1] * MIL, p[2] * PIED]), vus = []; PTS.filter((y) => vue === 'haut' || Math.abs(y.x - X) < 16).map((y) => ({ y, s: E(y.p) })).filter((e) => e.s && Math.abs(e.s[0]) < 1 - 80 / r.width && Math.abs(e.s[1]) < .92).sort((a, c) => !!c.y.t - !!a.y.t || a.s[2] - c.s[2])
         .forEach((e) => { const px = (e.s[0] + 1) / 2 * r.width, py = (1 - e.s[1]) / 2 * r.height; if (!vus.some((v) => Math.abs(v[0] - px) < 74 && Math.abs(v[1] - py) < 30)) vus.push([px, py, e.y]); });
-      const a = vue === 'poste' ? null : projette(M, [q.p[0], q.p[1], q.p[2] * FT * ex]);
+      const a = vue === 'haut' ? projette(M, q.m) : null;
       noms.innerHTML = vus.map(([x, y, n]) => `<span class="${n.t ? 's-ad' : ''}" style="transform:translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-130%)">${esc(n.n)}</span>`).join('') + (a ? `<i style="transform:translate(${((a[0] + 1) / 2 * r.width).toFixed(1)}px,${((1 - a[1]) / 2 * r.height).toFixed(1)}px) translate(-50%,-50%)"></i>` : '');
     }
     const redessine = () => { if (!raf && !fini) raf = requestAnimationFrame(boucle); };
-    function boucle(t) { raf = 0; if (lit) { const d = dernier ? Math.min(.1, (t - dernier) / 1000) : 0; dernier = t; X = Math.min(TOT, X + d * vit * .55); curs.value = X / TOT * 1000; if (X >= TOT) lecture(false); } dessine(); if (lit) redessine(); }   // image fixe quand rien ne bouge : pas de batterie dépensée
+    function boucle(t) { raf = 0; if (lit) { const d = dernier ? Math.min(.1, (t - dernier) / 1000) : 0; dernier = t; X = Math.min(TOT, X + d * vit * en(X).l.gs / 3600); curs.value = X / TOT * 1000; if (X >= TOT) lecture(false); } dessine(); if (lit) redessine(); }   // image fixe quand rien ne bouge : pas de batterie dépensée
     const lecture = (on) => { lit = on; dernier = 0; if (on && X >= TOT) X = 0; $('[data-s="lire"]').textContent = on ? 'Pause' : 'Lire'; redessine(); };
 
     z.addEventListener('click', (e) => { const c = e.target.closest('button'); if (!c) return;
       if (c.dataset.v) { vue = c.dataset.v; az = inc = 0; zoom = 1; z.querySelectorAll('[data-v]').forEach((y) => y.setAttribute('aria-pressed', String(y === c))); redessine(); }
-      else if (c.dataset.s === 'lire') lecture(!lit); else if (c.dataset.s === 'vitesse') { vit = { 1: 3, 3: 8, 8: 1 }[vit]; c.textContent = `× ${vit}`; c.setAttribute('aria-label', `Vitesse : ${vit} fois. Changer`); }
-      else if (c.dataset.s === 'espaces') { avecEsp = !avecEsp; c.setAttribute('aria-pressed', String(avecEsp)); redessine(); } });
+      else if (c.dataset.s === 'lire') lecture(!lit); else if (c.dataset.s === 'vitesse') { vit = { 5: 20, 20: 60, 60: 150, 150: 5 }[vit]; c.textContent = `× ${vit}`; c.setAttribute('aria-label', `Vitesse : ${vit} fois le temps réel. Changer`); }
+      else if (c.dataset.s === 'photo') { avecPhoto = !avecPhoto; A.store.set('tdpPhoto', avecPhoto); c.setAttribute('aria-pressed', String(avecPhoto)); photos(); redessine(); } else if (c.dataset.s === 'espaces') { avecEsp = !avecEsp; c.setAttribute('aria-pressed', String(avecEsp)); redessine(); } });
     curs.addEventListener('input', () => { X = curs.value / 1000 * TOT; redessine(); });
     const doigts = new Map(); let ecart = 0;
     V.addEventListener('pointerdown', (e) => { doigts.set(e.pointerId, [e.clientX, e.clientY]); V.setPointerCapture(e.pointerId); ecart = 0; });
     V.addEventListener('pointermove', (e) => { const p = doigts.get(e.pointerId); if (!p) return; const n = [e.clientX, e.clientY]; doigts.set(e.pointerId, n);
-      if (doigts.size === 2) { const [u, w] = [...doigts.values()], d = Math.hypot(u[0] - w[0], u[1] - w[1]); if (ecart) zoom = Math.min(4, Math.max(.35, zoom * ecart / d)); ecart = d; } else { az += (n[0] - p[0]) * (vue === 'poste' ? -.15 : .3); inc = Math.max(-40, Math.min(60, inc + (n[1] - p[1]) * (vue === 'poste' ? .15 : .25))); } redessine(); });
+      if (doigts.size === 2) { const [u, w] = [...doigts.values()], d = Math.hypot(u[0] - w[0], u[1] - w[1]); if (ecart) zoom = Math.min(vue === 'suite' ? 14 : 4, Math.max(.35, zoom * ecart / d)); ecart = d; } else { az += (n[0] - p[0]) * (vue === 'poste' ? -.15 : .3); inc = Math.max(-40, Math.min(60, inc + (n[1] - p[1]) * (vue === 'poste' ? .15 : .25))); } redessine(); });
     ['pointerup', 'pointercancel'].forEach((k) => V.addEventListener(k, (e) => { doigts.delete(e.pointerId); ecart = 0; }));
-    V.addEventListener('wheel', (e) => { e.preventDefault(); zoom = Math.min(4, Math.max(.35, zoom * Math.exp(e.deltaY * .0015))); redessine(); }, { passive: false });
+    V.addEventListener('wheel', (e) => { e.preventDefault(); zoom = Math.min(vue === 'suite' ? 14 : 4, Math.max(.35, zoom * Math.exp(e.deltaY * .0015))); redessine(); }, { passive: false });
     V.addEventListener('keydown', (e) => { const k = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[e.key]; if (!k) return; e.preventDefault(); az += k[0]; inc = Math.max(-40, Math.min(60, inc + k[1])); redessine(); });
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lecture(false); P = null; etat.hidden = false; etat.textContent = 'La vue s\'est arrêtée (mémoire de l\'appareil). Ferme cet écran, puis rouvre-le.'; });
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lecture(false); W3 = null; etat.hidden = false; etat.textContent = 'La vue s\'est arrêtée (mémoire de l\'appareil). Ferme cet écran, puis rouvre-le.'; });
     const RO = new ResizeObserver(redessine); RO.observe(V);
 
     (async () => {
       await Promise.all(Array.from({ length: 6 }, ouvrier)); if (fini) return;
       if (manque > T.length / 2) { etat.textContent = 'Relief non chargé : vérifie le réseau, puis rouvre cet écran.'; etat.classList.add('s-non'); return; }
-      try { construit(); } catch (e) { console.error('survol', e); etat.textContent = 'La vue en 3D n\'a pas pu démarrer sur cet appareil.'; return; }
+      $('[data-s="photo"]').setAttribute('aria-pressed', String(avecPhoto)); try { await construit(); } catch (e) { console.error('survol', e); etat.textContent = 'La vue en 3D n\'a pas pu démarrer sur cet appareil.'; return; }
       if (manque) { etat.classList.add('s-non'); etat.textContent = `Relief incomplet : ${manque} morceau${manque > 1 ? 'x' : ''} sur ${T.length} manque${manque > 1 ? 'nt' : ''} (zones vides).`; } else etat.hidden = true;
-      V.dataset.pret = '1'; if (matchMedia('(prefers-reduced-motion: reduce)').matches) redessine(); else lecture(true);
+      if (fini) return; V.dataset.pret = '1'; photos(); if (matchMedia('(prefers-reduced-motion: reduce)').matches) redessine(); else lecture(true);
     })();
     return () => { fini = true; cancelAnimationFrame(raf); RO.disconnect(); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); };
   };

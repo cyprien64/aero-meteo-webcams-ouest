@@ -49,6 +49,7 @@
     PV.glideGaps(b).forEach((g) => { const q = []; for (let a = g.from; a <= g.to + 0.01; a += 1) q.push(PV.routePosAt(b, a).p);
       if (q.length > 1) L.polyline(q, { color: '#ff3b30', weight: 10, opacity: .4 }).bindTooltip(`Hors de portée de plané d'un terrain (${g.from.toFixed(0)}-${g.to.toFixed(0)} NM) : il faudrait ${g.need} ft`, { className: 'tip', sticky: true }).addTo(routeLayer); });
     PV.firesNear(b).forEach((x) => L.circleMarker(x.p, { radius: 6, color: '#fff', weight: 1, fillColor: '#ff6d00', fillOpacity: .95 }).bindTooltip(`🔥 Feu détecté par satellite (${esc(x.t)} UTC, ${x.frp} MW)`, { className: 'tip' }).addTo(routeLayer));
+    PV.dessineVallee(b, routeLayer);
     // trait cerclé (sombre, puis blanc, puis magenta) : lisible sur la carte OACI, déjà pleine de magenta et de bleu, comme sur fond sombre
     [['#000', 12, .45], ['#fff', 9, 1], ['#ff2bd6', 5, 1]].forEach(([color, weight, opacity]) => L.polyline(b.pts, { color, weight, opacity, interactive: false }).addTo(routeLayer));
     const mk = routeMarks(b);

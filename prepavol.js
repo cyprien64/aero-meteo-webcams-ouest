@@ -735,27 +735,6 @@
     const r2 = nameDetours(mk(), [{ z: { poly: sq } }], [], [['Ville', 0.05, 0.14, 3000]]);
     return r1.ids[1] === 'XX-E' && r1.detours[0].name === 'pont' && r2.ids[1] === 'DT1' && r2.detours[0].name === 'sur Ville'; })(), 'nameDetours');
 
-  // route de vallée : dans un couloir de ±15 NM (grille 3 NM), chemin dont le point le plus haut est le plus bas possible ; départ et arrivée au centre
-  function lowPath(el, V) {   // el[colonne][j] en ft
-    const c0 = V.indexOf(0);
-    let best = V.map((_, j) => (j === c0 ? { max: el[0][c0], d: 0, path: [c0] } : null));
-    for (let u = 1; u < el.length; u++) best = V.map((_, j) => {
-      let o = null;
-      for (const k of [j - 1, j, j + 1]) { const p = best[k]; if (!p) continue; const m = Math.max(p.max, el[u][j]), d = p.d + Math.abs(V[j] - V[k]); if (!o || m < o.max - 50 || (m <= o.max + 50 && d < o.d)) o = { max: m, d, path: [...p.path, j] }; }
-      return o;
-    });
-    return best[c0];
-  }
-  console.assert((() => { const r = lowPath([[0, 0, 0], [0, 0, 0], [100, 5000, 9000], [0, 0, 0], [0, 0, 0]], [-3, 0, 3]); return r.max === 100 && r.path[2] === 0 && r.path[4] === 1; })(), 'lowPath');
-  async function valleyRoute(a, b) {
-    const D = distNm(a, b), tc = bearing(a, b), nu = Math.max(4, Math.round(D / 3)), V = [-15, -12, -9, -6, -3, 0, 3, 6, 9, 12, 15];
-    const grid = []; for (let u = 0; u <= nu; u++) { const c = destPt(a, tc, D * u / nu); grid.push(V.map((v) => (v ? destPt(c, tc + 90, v) : c))); }
-    const flat = await elevations(grid.flat()), r = lowPath(grid.map((row, u) => row.map((_, j) => (flat[u * V.length + j] || 0) * 3.281)), V);
-    if (!r) return null;
-    const pts = [];   // points tournants : changements de direction du chemin, espacés d'au moins 6 NM
-    for (let u = 1; u < nu; u++) { const [p0, p1, p2] = r.path.slice(u - 1, u + 2), q = grid[u][p1]; if (p1 - p0 !== p2 - p1 && (!pts.length || distNm(q, pts[pts.length - 1]) >= 6)) pts.push(q); }
-    return { pts: pts.slice(0, 10), maxFt: Math.round(r.max) };
-  }
   const pointVallee = (p) => { const id = `VL${++customN}`, t = townNear(p, (ETAT.LANDM && ETAT.LANDM.towns) || []); CUSTOM[id] = { la: p[0], lo: p[1], name: t && t.d <= 5 ? `vallée, vers ${t.n}` : 'vallée', token: `${p[0].toFixed(4)}/${p[1].toFixed(4)}` }; return id; };
   // clairances de la route facile : pour chaque espace C / D / CTR (ou A) coupé à l'altitude prévue, passer dessous si le relief le permet, sinon appeler à 5 NM
   function clearancesOf(b) {
@@ -1716,7 +1695,7 @@
   function drawTrip(trip) {
     if (routeLayer) map.removeLayer(routeLayer);
     routeLayer = L.layerGroup().addTo(map);
-    trip.forEach((b) => PV.drawRoute(b, routeLayer, trip.length === 1 || b.stage === 1));
+    trip.forEach((b) => PV.drawRoute(b, routeLayer, trip.length === 1 || b.stage === 1)); document.dispatchEvent(new Event('aww-route'));
     trip.forEach((b) => PV.activeZones(b).forEach((z) => L.polygon(z.poly, { color: z.col, weight: 2, fillColor: z.col, fillOpacity: .22, dashArray: z.sure ? null : '6 4' })
       .bindTooltip(`${esc(z.name)}<br>${esc(z.lim)}<br>${esc(z.why)}`, { sticky: true }).addTo(routeLayer)));
     const phone = innerWidth <= 700;   // route visible entre le panneau (gauche), la fiche (droite), la barre (haut) et le curseur horaire (bas)
@@ -2052,7 +2031,7 @@
       ? wxRoute.pts.filter((x) => x.low >= 50 && x.baseAmsl != null && legs[x.leg] && legs[x.leg].safe && legs[x.leg].safe.terrain >= 1500 && legs[x.leg].safe.alt > x.baseAmsl) : [];
     if (lowWx.length && res.vprofile) {
       const k = userPts.slice(1).reduce((m, p, i) => (distNm(userPts[i], p) > distNm(userPts[m], userPts[m + 1]) ? i : m), 0);   // branche principale (hors points d'entrée / sortie)
-      const vr = await valleyRoute(userPts[k], userPts[k + 1]).catch(() => null);
+      const vr = await PV.valleyRoute(userPts[k], userPts[k + 1]).catch(() => null);
       if (vr && vr.pts.length && vr.maxFt < res.vprofile.maxTer - 500) {
         const vids = vr.pts.map(pointVallee);
         const alt = await compute({ ...f, _valley: true }, [...userIds.slice(0, k + 1), ...vids, ...userIds.slice(k + 1)]).catch(() => null);
@@ -2176,7 +2155,7 @@
       ${m.legs.map((x) => `${x.cols.length ? `<p class="meta"><b>Cols près de ${esc(x.lg.from)}→${esc(x.lg.to)}</b> : ${x.cols.map((c) => `${esc(c.n)} ${c.ft} ft`).join(' · ')}</p>` : ''}
         <p class="meta"><b>Dégagements en vallée</b> depuis le point haut${x.verifie ? ', joignables tout droit en palier' : ' (en ligne droite, relief non vérifié)'} : ${x.valley.map((v) => `${esc(v.a.icao)} ${esc(v.a.name)} (${v.a.elev} ft) ${r3(v.brg)}° ${v.d.toFixed(0)} NM${x.verifie ? `, relief ${v.crete} ft` : ''}`).join(' · ') || (x.verifie ? 'aucun à moins de 30 NM' : 'aucun terrain bas à moins de 30 NM')}</p>`).join('')}
       <details><summary class="meta">Règles de base du vol en montagne</summary><ul class="meta">${MOUNTAIN_RULES.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></details>
-      <div class="row"><button type="button" class="btn" data-montagne>Voir le passage du relief, heure par heure</button></div>
+      <div class="row"><button type="button" class="btn" data-montagne>Voir le passage du relief, heure par heure</button> <button type="button" class="btn" data-vallee>Vallée et demi-tour</button></div>
       <p class="meta small-print">Cols : OpenStreetMap et IGN, à vérifier sur la carte OACI. Fréquence montagne : ${PV.FREQ_MONTAGNE} MHz si l'information de vol ne répond pas. Une formation montagne est fortement recommandée (DGAC) ; la qualification est obligatoire pour les altisurfaces, et pour les altiports sans autorisation d'accès.</p>`;
   }
 
@@ -2261,7 +2240,7 @@
   A.prepCalc = { legsPlan, climbExtra, massBalance, fuelLines: (...a) => PV.fuelLines(...a), outsideHours, fuelAt, whereOublie: () => PV.wherePts.clear() };   // pour le vol de référence de tests/test_site.js
   // outils repris par prep-coupes.js, prep-envol.js et prep-docs.js (chargés juste après) ; VAC est chargé plus tard, d'où une fonction
   Object.assign(PV, {
-    tuilesAlt, pilotOf, compute, pointVallee, valleyRoute,   // prep-montagne.js, prep-vallee.js
+    tuilesAlt, pilotOf, compute, pointVallee,   // prep-montagne.js, prep-vallee.js
     avecAvion, avionOptions, pisteDe, massBalance, nightAt, recentAlerts, rwyLength, pisteMax, localInput, shiftDay,   // redesign/preparer.js, redesign/ou.js
     $, bearing, destPt, distNm, esc, hhmm, icaoRoute, inPoly, isGrass, latin, MOUNTAIN_RULES, omFetch, parseAlt, polyRouteDist, r3, rad, resolvePt, routeDist, semiCircular, store, sunTimes, tafGroups, TAXI_L, utc, vacAt, vfrOf, 
     vac: () => ETAT.VAC, offlineTiles, saveOfflineMap, saveVac,   // offlineTiles… : redesign/depart.js

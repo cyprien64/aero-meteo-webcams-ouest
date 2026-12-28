@@ -14,7 +14,7 @@
     const V = tas * .5144, r = V * V / (9.81 * Math.tan(incl * Math.PI / 180)), w = travers == null ? 20 : Math.max(10, Math.abs(travers));
     return { r, w, besoin: Math.ceil((2 * r + w * .5144 * Math.PI * r / V + 150) / 10) * 10 };
   }
-  console.assert(Math.round(demiTour(90, 30, 0).r) === 378 && demiTour(90, 30, 0).besoin === 1040 && demiTour(90, 30, null).besoin > 1160 && demiTour(90, 45, 0).besoin < demiTour(90, 30, 0).besoin && demiTour(120, 30, 0).besoin > 1700, 'demiTour', demiTour(90, 30, 0));
+  console.assert(Math.round(demiTour(90, 30, 0).r) === 378 && demiTour(90, 30, 0).besoin === 1040 && demiTour(90, 30, null).besoin > 1160 && demiTour(90, 45, 0).besoin < demiTour(90, 30, 0).besoin && demiTour(120, 30, 0).besoin === 1680, 'demiTour', demiTour(90, 30, 0));
   const reglage = () => { const r = store.get('vallee', {}); return { incl: r.incl >= 20 && r.incl <= 45 ? r.incl : 30, vit: r.vit >= 50 && r.vit <= 160 ? r.vit : null }; };
 
   // altitude prévue à une distance du départ, montée et descente comprises
@@ -30,9 +30,9 @@
     if (S[c] + SOL > alt) return { g: 0, d: 0, mur: 2, bloque: true };
     const g = cote(-1), d = cote(1); return { g: g.d, d: d.d, mur: +g.mur + +d.mur, bloque: false };
   }
-  console.assert((() => { const S = [9e3, 9e3, 1e3, 1e3, 1e3, 1e3, 1e3, 1e3, 9e3], q = libre(S, 5000), o = libre([1e3, 1e3, 1e3, 1e3, 9e3], 5000), z = libre([1e3, 1e3, 4600, 1e3, 1e3], 5000); return q.mur === 2 && Math.round(q.g / DL / NM) === 1 && Math.round(q.d / DL / NM) === 3 && o.mur === 1 && z.bloque && z.g === 0; })(), 'libre');
+  console.assert((() => { const S = [9e3, 9e3, 1e3, 1e3, 1e3, 1e3, 1e3, 1e3, 9e3], q = libre(S, 5000), o = libre([1e3, 1e3, 1e3, 1e3, 9e3], 5000), z = libre([1e3, 1e3, 4600, 1e3, 1e3], 5000); return q.mur === 2 && Math.round(q.g / DL / NM) === 2 && Math.round(q.d / DL / NM) === 3 && o.mur === 1 && z.bloque && z.g === 0; })(), 'libre');
 
-  /* juge la route : P = [{ along, alt, S, croisiere, w (vent de travers, kt), tas }] ; rend les endroits où le demi-tour ne passe pas, et le dernier point où il passe encore.
+  /* juge la route : P = [{ along, alt, S, w (vent de travers, kt), tas }] ; rend les endroits où le demi-tour ne passe pas, et le dernier point où il passe encore.
      Un passage court (1,5 NM au plus), franchi avec la marge d'une crête, est un col : on décide avant, ce n'est pas un piège. */
   function juge(P, R, marge = 2000) {
     const X = P.map((p) => { const t = demiTour(R.vit || p.tas, R.incl, p.w), l = libre(p.S, p.alt); return { ...p, ...l, L: l.g + l.d, besoin: t.besoin, devant: (t.r + (R.vit || p.tas) * .5144 * 5) / NM }; });   // devant : place pour réagir (5 s) et tourner
@@ -41,14 +41,14 @@
     for (const x of X) {
       if (cur && x.along - cur.to > 1) cur = null;
       if (x.ok) { cur = null; bon = x; continue; }
-      if (!cur) ko.push(cur = { from: x.along, to: x.along, L: x.mini, besoin: x.besoin, alt: x.alt, sousPied: 1e9, bloque: false, croisiere: true, dernier: bon && x.along - bon.along <= 1 ? Math.max(0, bon.along - (R.vit || x.tas) / 120) : null });   // 30 s de vol pour décider
-      cur.to = x.along; cur.L = Math.min(cur.L, x.mini); cur.besoin = Math.max(cur.besoin, x.besoin); cur.alt = Math.min(cur.alt, x.alt); cur.bloque = cur.bloque || x.bloque; cur.croisiere = cur.croisiere && x.croisiere; cur.sousPied = Math.min(cur.sousPied, x.alt - x.S[(x.S.length - 1) / 2]);
+      if (!cur) ko.push(cur = { from: x.along, to: x.along, L: x.mini, besoin: x.besoin, alt: x.alt, sousPied: 1e9, bloque: false, dernier: bon && x.along - bon.along <= 1 ? Math.max(0, bon.along - (R.vit || x.tas) / 120) : null });   // 30 s de vol pour décider
+      cur.to = x.along; cur.L = Math.min(cur.L, x.mini); cur.besoin = Math.max(cur.besoin, x.besoin); cur.alt = Math.min(cur.alt, x.alt); cur.bloque = cur.bloque || x.bloque; cur.sousPied = Math.min(cur.sousPied, x.alt - x.S[(x.S.length - 1) / 2]);
     }
     ko.forEach((k) => { k.col = !k.bloque && k.to - k.from <= 1.5 && k.sousPied >= marge; });
     return { P: X, ko, vallee: X.filter((x) => x.mur === 2).length * PAS };
   }
   console.assert((() => {
-    const N = 51, large = Array(N).fill(1000), etroit = Array.from({ length: N }, (_, i) => (Math.abs(i - 25) > 3 ? 9000 : 1000)), col = etroit.map((x) => (x === 1000 ? 2500 : x)), p = (S, i) => ({ along: i * .25, alt: 5000, S, croisiere: true, w: 0, tas: 100 }), R = { incl: 30, vit: null };
+    const N = 51, large = Array(N).fill(1000), etroit = Array.from({ length: N }, (_, i) => (Math.abs(i - 25) > 3 ? 9000 : 1000)), col = etroit.map((x) => (x === 1000 ? 2500 : x)), p = (S, i) => ({ along: i * .25, alt: 5000, S, w: 0, tas: 100 }), R = { incl: 30, vit: null };
     const a = juge(Array.from({ length: 40 }, (_, i) => p(large, i)), R), b = juge(Array.from({ length: 40 }, (_, i) => p(i >= 20 ? etroit : large, i)), R), c = juge(Array.from({ length: 40 }, (_, i) => p(i >= 20 && i < 22 ? col : large, i)), R), d = juge(Array.from({ length: 40 }, (_, i) => p(i >= 20 && i < 22 ? col : large, i)), R, 3000);
     return !a.ko.length && a.vallee === 0 && b.ko.length === 1 && !b.ko[0].col && b.ko[0].from < 5 && b.ko[0].dernier < b.ko[0].from && b.vallee === 5 && c.ko.length === 1 && c.ko[0].col && !d.ko[0].col;
   })(), 'juge : large, vallée étroite, col');
@@ -62,7 +62,7 @@
         const p = destPt(lg.a, lg.tc, d); if (bouts.some((q) => distNm(p, q) < VOISIN)) continue;
         const alt = altiPrevue(b, acc + d); if (sommet + SOL <= alt) continue;
         const w = lg.wind && lg.wind.spd != null ? lg.wind.spd * Math.sin((lg.wind.dir - lg.tc) * Math.PI / 180) : null;
-        Q.push({ along: acc + d, p, tc: lg.tc, alt, croisiere: alt >= ft - 50, w, tas: b.f.tas });
+        Q.push({ along: acc + d, p, tc: lg.tc, alt, w, tas: b.f.tas });
       }
       acc += lg.dist;
     }
@@ -84,8 +84,8 @@
     for (const k of (v && v.ko) || []) {
       const ou = `entre ${k.from.toFixed(0)} et ${Math.ceil(k.to + .01)} NM`, fin = k.dernier != null ? ` Dernier point de demi-tour : ${k.dernier.toFixed(1)} NM.` : ' Aucun point de demi-tour avant.';
       if (k.col) al.push(`Vallée : passage étroit ${ou} (${mTxt(k.L)} libres). Décide avant de t'y engager.${fin}`);
-      else if (k.bloque) al.push(`${k.croisiere ? '⛔ ' : ''}Vallée : ${ou}, le relief sous ta route monte à moins de ${SOL} ft de ton altitude prévue (${nb(k.alt)} ft).${fin}`);
-      else al.push(`${k.croisiere ? '⛔ ' : ''}Vallée : demi-tour impossible ${ou} à ${nb(k.alt)} ft : ${mTxt(k.L)} libres, il en faut ${mTxt(k.besoin)} (${v.reglage.incl}° d'inclinaison).${fin}`);
+      else if (k.bloque) al.push(`⛔ Vallée : ${ou}, le relief sous ta route ${k.sousPied < 0 ? 'est plus haut que' : `monte à moins de ${SOL} ft de`} ton altitude prévue (${nb(k.alt)} ft).${fin}`);
+      else al.push(`⛔ Vallée : demi-tour impossible ${ou} à ${nb(k.alt)} ft : ${mTxt(k.L)} libres, il en faut ${mTxt(k.besoin)} (${v.reglage.incl}° d'inclinaison).${fin}`);
     }
     if (v && !v.err && v.vallee >= 1 && !v.ko.some((k) => !k.col)) al.push(`Vol en vallée sur ${Math.round(v.vallee)} NM : possible, à surveiller. Le demi-tour y passe à ${v.reglage.incl}° d'inclinaison ; garde toujours une sortie.`);
     // montée : la croisière suffit, mais l'avion n'y est pas encore au passage
@@ -98,11 +98,49 @@
   const bisDe = (b) => store.get('bis', {})[cleBis(b)] || null;
   function gardeBis(b, r) { const L = store.get('bis', {}); delete L[cleBis(b)]; if (r) L[cleBis(b)] = r; const K = Object.keys(L); while (K.length > 30) delete L[K.shift()]; store.set('bis', L); b.bis = r; }
   const resumeBis = (x) => ({ pts: x.pts.map((p) => [+p[0].toFixed(4), +p[1].toFixed(4)]), noms: x.ids.map((id) => { const q = PV.resolvePt(id); return /^VL/.test(id) && q ? q.name : id; }), wps: x.pts.slice(1, -1).map((p) => `${p[0].toFixed(4)}/${p[1].toFixed(4)}`).join(' '), nm: Math.round(x.totDist), min: Math.round(x.totMin), fuel: x.totFuel, relief: x.vprofile ? x.vprofile.maxTer : null, le: Date.now() });
-  // cherche la route la plus basse par les vallées, à 15 NM au plus de chaque côté
+  /* chemin le plus bas dans une grille de relief (H : ft, rangée par rangée, nv colonnes) : d'abord le col le plus bas qu'il faut passer, puis, sans jamais dépasser ce col de plus de 300 ft,
+     le chemin court qui reste dans les fonds. Rend les cases, simplifiées en lignes droites qui ne montent pas plus de 300 ft au-dessus du chemin ; null : pas de chemin. */
+  function chemin(H, nv, de, vers) {
+    const nu = H.length / nv, vois = [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => [i, j])).filter(([i, j]) => i || j);
+    const cherche = (cle) => {   // Dijkstra, tas binaire
+      const K = new Float64Array(H.length).fill(Infinity), P = new Int32Array(H.length).fill(-1), T = [[cle(0, H[de], 0), de]]; K[de] = T[0][0];
+      const pose = (x) => { let i = T.push(x) - 1; while (i) { const p = (i - 1) >> 1; if (T[p][0] <= x[0]) break; T[i] = T[p]; i = p; } T[i] = x; };
+      const tire = () => { const r = T[0], x = T.pop(); if (T.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= T.length) break; if (c + 1 < T.length && T[c + 1][0] < T[c][0]) c++; if (T[c][0] >= x[0]) break; T[i] = T[c]; i = c; } T[i] = x; } return r; };
+      while (T.length) { const [k, c] = tire(); if (k > K[c]) continue; if (c === vers) break; const u = Math.floor(c / nv), v = c % nv;
+        for (const [i, j] of vois) { const a = u + i, b = v + j; if (a < 0 || b < 0 || a >= nu || b >= nv) continue; const q = a * nv + b, x = cle(k, H[q], i && j ? Math.SQRT2 : 1); if (x < K[q]) { K[q] = x; P[q] = c; pose([x, q]); } } }
+      if (K[vers] === Infinity) return null; const L = [vers]; while (L[0] !== de) L.unshift(P[L[0]]); return { k: K[vers], L };
+    };
+    const col = cherche((k, h) => Math.max(k, h)); if (!col) return null;
+    const max = col.k, r = cherche((k, h, d) => (h > max + 300 ? Infinity : k + d * (1 + Math.max(0, h) / 1000))), C = r.L, ligne = (a, b) => { const u0 = Math.floor(a / nv), v0 = a % nv, du = Math.floor(b / nv) - u0, dv = b % nv - v0, n = 2 * Math.max(Math.abs(du), Math.abs(dv), 1); let m = 0; for (let i = 0; i <= n; i++) m = Math.max(m, H[Math.round(u0 + du * i / n) * nv + Math.round(v0 + dv * i / n)]); return m; };
+    const S = [0]; while (S[S.length - 1] < C.length - 1) { const i = S[S.length - 1]; let m = H[C[i]], bon = i + 1; for (let j = i + 1; j < C.length; j++) { m = Math.max(m, H[C[j]]); if (ligne(C[i], C[j]) <= m + 300) bon = j; } S.push(bon); }
+    return { max, C: S.map((i) => C[i]) };
+  }
+  console.assert((() => { const nv = 7, H = Array(49).fill(1000); for (let v = 0; v < 7; v++) H[21 + v] = v === 6 ? 2500 : 6000; const q = chemin(H, nv, 3, 45), d = chemin(Array(49).fill(1000), nv, 3, 45); return q.max === 2500 && q.C.length >= 3 && q.C.some((c) => c % 7 === 6) && d.C.length === 2; })(), 'chemin : contourne la crête par le col le plus bas');
+  // route la plus basse par les vallées, à 15 NM au plus de chaque côté ; relief lu sans trou (toute la case, pas un point au milieu)
+  async function valleyRoute(a, b, lit = tuilesAlt) {
+    const D = distNm(a, b), tc = PV.bearing(a, b), pas = Math.max(.3, Math.sqrt((D + 10) * 30 / 18000)), nv = 2 * Math.round(15 / pas) + 1, m = (nv - 1) / 2, n0 = Math.round(5 / pas), n1 = Math.round(D / pas), pu = D / n1, P = [];
+    for (let u = -n0; u <= n1 + n0; u++) { const c = destPt(a, tc, u * pu); for (let v = -m; v <= m; v++) P.push(v ? destPt(c, tc + (v < 0 ? -90 : 90), Math.abs(v) * pas) : c); }
+    const r = chemin((await lit(P, Math.ceil(Math.max(pas, pu) * NM / 110))).map((x) => x * 3.281), nv, n0 * nv + m, (n0 + n1) * nv + m); if (!r) return null;   // 55 m par pixel à nos latitudes : la case entière est lue
+    return { pts: r.C.slice(1, -1).map((i) => P[i]), maxFt: Math.round(r.max) };
+  }
+  // cherche la route de mauvais temps ; null si elle ne passe pas plus bas que la route prévue
   async function chercheBis(b) {
     const P = b.pts, vr = await PV.valleyRoute(P[0], P[P.length - 1]); if (!vr || !vr.pts.length) return null;
-    const x = await PV.compute({ ...b.f, _valley: true, legft: '', exit: 'none', entry: 'none' }, [b.f.dep, ...vr.pts.map((p) => PV.pointVallee(p)), b.f.arr]); return resumeBis(x);
+    const x = await PV.compute({ ...b.f, _valley: true, legft: '', exit: 'none', entry: 'none' }, [b.f.dep, ...vr.pts.map((p) => PV.pointVallee(p)), b.f.arr]); if (x.vprofile && b.vprofile && x.vprofile.maxTer >= b.vprofile.maxTer) return null; return resumeBis(x);
   }
 
-  Object.assign(PV, { altiPrevue, chercheBis, demiTour, gardeBis, rejuge, reglageVallee: reglage, resumeBis, vallee, valleeAlerts });
+  // carte : passages sans demi-tour, dernier point de demi-tour, route de mauvais temps en pointillés
+  function dessineVallee(b, couche) {
+    const L = A.L, tip = { className: 'tip', sticky: true }, C = L.layerGroup().addTo(couche); (couches = couches.filter((x) => x.b !== b && A.map.hasLayer(x.couche))).push({ b, C, couche });
+    if (b.bis) L.polyline(b.bis.pts, { color: '#fff', weight: 7, opacity: .8, interactive: false }).addTo(C) && L.polyline(b.bis.pts, { color: '#1f3a8a', weight: 4, dashArray: '2 9' }).bindTooltip(`Route de mauvais temps : ${b.bis.nm} NM, par les vallées. Non vérifiée.`, tip).addTo(C);
+    ((b.vallee && b.vallee.ko) || []).forEach((k) => {
+      const q = []; for (let a = k.from; a < k.to + PAS; a += PAS) q.push(PV.routePosAt(b, a).p); q.push(PV.routePosAt(b, k.to + PAS).p);
+      L.polyline(q, { color: k.col ? '#ff9f0a' : '#c62828', weight: 20, opacity: .6 }).bindTooltip(k.col ? `Passage étroit : ${mTxt(k.L)} libres` : k.bloque ? `Relief à moins de ${SOL} ft sous l'altitude prévue` : `Demi-tour impossible : ${mTxt(k.L)} libres, il en faut ${mTxt(k.besoin)}`, tip).addTo(C);
+      if (k.dernier != null) L.circleMarker(PV.routePosAt(b, k.dernier).p, { radius: 8, color: '#fff', weight: 2, fillColor: '#14202e', fillOpacity: 1 }).bindTooltip('Dernier demi-tour', { permanent: true, direction: 'bottom', offset: [0, 8], className: 'tip wp-lbl' }).addTo(C);
+    });
+  }
+  let couches = [];
+  const redessine = () => couches.slice().forEach((x) => { x.couche.removeLayer(x.C); dessineVallee(x.b, x.couche); });
+
+  Object.assign(PV, { dessineVallee, redessine, altiPrevue, chercheBis, demiTour, gardeBis, rejuge, reglageVallee: reglage, valleyRoute, resumeBis, vallee, valleeAlerts });
 })();

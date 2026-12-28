@@ -1,5 +1,5 @@
 /* Préparation de vol — règles et calculs propres à la montagne : hauteur de nuit, altimètre par temps froid, parcs et réserves, altiports, oxygène,
- * terrains de repli et plané sans traverser une crête. Chargé après prep-securite.js (extras.js) ; ce qui vit ailleurs s'appelle par PV.nom. */
+ * terrains de repli et plané au-dessus du relief. Chargé après prep-securite.js (extras.js) ; ce qui vit ailleurs s'appelle par PV.nom. */
 (() => {
   'use strict';
   const A = window.AWW, PV = A && A.prep;
@@ -13,15 +13,26 @@
   // ---------- altiports (AIP AD 1.3-3) : altitude (ft), longueur × largeur (m), pente la plus forte publiée (%)
   const ALTIPORTS = {
     LFLJ: { n: 'Courchevel', ft: 6583, L: 536, l: 40, pente: 18.7 }, LFHU: { n: 'L\'Alpe d\'Huez', ft: 6103, L: 448, l: 30 }, LFHM: { n: 'Megève', ft: 4830, L: 520, l: 18 },
-    LFKX: { n: 'Méribel', ft: 5639, L: 406, l: 15 }, LFIP: { n: 'Peyresourde', ft: 5193, L: 470, l: 20 },
+    LFKX: { n: 'Méribel', ft: 5639, L: 406, l: 15 }, LFIP: { n: 'Peyresourde', ft: 5193, L: 470, l: 20 }, LFJD: { n: 'Corlier', ft: 2762, L: 350, l: 40 }, LFJE: { n: 'La Motte-Chalancon', ft: 2887, L: 534, l: 31 },
+  };
+  // aérodromes dont la VAC réserve l'accès aux avions : qualification montagne, ou l'autre condition écrite ici (relevé sur les 414 VAC, cycle de décembre 2026)
+  const INSTR = 'avoir été reconnu apte à utiliser ce terrain par un instructeur';
+  const ACCES = {
+    LFMG: ['Montagne Noire', 'une autorisation de site'], LFYS: ['Sainte-Léocadie', '200 h de vol et une reconnaissance avec un instructeur basé ; dans tous les cas, autorisation d\'atterrir du chef de centre'],
+    LFNQ: ['La Quillane', '100 h de vol et le terrain utilisé ou reconnu récemment ; terrain réservé aux avions basés ici, à Perpignan, Sainte-Léocadie ou Puivert, et aux seuls basés du 31 octobre au 31 mai'],
+    LFGX: ['Champagnole', 'être basé, ou plus de 250 h de commandant de bord avec une permission et une reconnaissance'], LFHL: ['Langogne', 'pistes 04 et 22 : être basé, ou reconnaissance avec un instructeur et atterrissage dans les 12 mois'],
+    LFJF: ['Aubenasson', `${INSTR} ; autorisation de l'exploitant dans tous les cas`], LFKA: ['Albertville', INSTR], LFKD: ['Sollières', 'être basé ici ou à côté et autorisé par un instructeur'], LFKE: ['Saint-Jean-en-Royans', INSTR], LFKH: ['Saint-Jean-d\'Avelanne', INSTR],
+    LFNJ: ['Aspres-sur-Buëch', 'être basé ici ou à côté'], LFTN: ['La Grand\'Combe', 'être basé ici ou à côté'], LFTM: ['Serres', 'être basé'],
   };
   // accès : qualification montagne, ou autorisation propre à cet altiport (arrêté du 21/06/2019, AIP AD 1.1.1.7)
-  const accesAltiport = (id, p) => !ALTIPORTS[id] || !!(p && (p.mont || String(p.altip || '').toUpperCase().split(/[\s,;]+/).includes(id)));
-  console.assert(accesAltiport('LFBP', {}) && !accesAltiport('LFIP', {}) && accesAltiport('LFIP', { mont: true }) && accesAltiport('LFIP', { altip: 'lflj, lfip' }) && !accesAltiport('LFLJ', { altip: 'LFIP' }) && !accesAltiport('LFIP', null), 'accès altiport');
+  const accesAltiport = (id, p) => !(ALTIPORTS[id] || ACCES[id]) || !!(p && (p.mont || String(p.altip || '').toUpperCase().split(/[\s,;]+/).includes(id)));
+  console.assert(accesAltiport('LFBP', {}) && !accesAltiport('LFIP', {}) && accesAltiport('LFIP', { mont: true }) && accesAltiport('LFIP', { altip: 'lflj, lfip' }) && !accesAltiport('LFLJ', { altip: 'LFIP' }) && !accesAltiport('LFIP', null) && !accesAltiport('LFMG', {}) && accesAltiport('LFMG', { mont: true }), 'accès altiport');
   function altiportAlerts(b) {
     const p = PV.pilotOf(b.f.pil), al = [];
     for (const [id, quoi] of [[b.f.dep, 'départ'], [b.f.arr, 'arrivée'], [b.f.alt, 'dégagement']]) {
-      const a = ALTIPORTS[id]; if (!a) continue;
+      const a = ALTIPORTS[id], c = ACCES[id];
+      if (c) al.push(accesAltiport(id, p) ? `${id} ${c[0]} (${quoi}) : accès réservé par la VAC (qualification montagne ou ${c[1]}). Vérifie que tu remplis toujours la condition.` : `⛔ ${id} ${c[0]} (${quoi}) : la VAC demande la qualification montagne, ou ${c[1]}. Rien n'est indiqué dans ton profil : lis la VAC, puis ajoute ${id} aux terrains autorisés dans « Moi » si tu remplis la condition.`);
+      if (!a) continue;
       const fiche = `${a.ft} ft, piste de ${a.L} × ${a.l} m${a.pente ? `, pente jusqu'à ${String(a.pente).replace('.', ',')} %` : ''}`;
       al.push(accesAltiport(id, p) ? `Altiport ${id} ${a.n} (${quoi}) : ${fiche}. Lis les consignes de la VAC et vérifie que ton expérience récente en montagne est valable.`
         : `⛔ Altiport ${id} ${a.n} (${quoi}) : qualification montagne ou autorisation d'accès propre à cet altiport obligatoire (arrêté du 21/06/2019), non indiquée dans ton profil. ${fiche}.`);
@@ -39,7 +50,7 @@
   }
   console.assert(perteAlti(6000, { T: 0, elev: 0, q: 1020 }) === 360 && perteAlti(6000, { T: 25, elev: 0, q: 1013 }) === 0 && perteAlti(4500, { T: 15, elev: 0, q: 993 }) === 0 && perteAlti(8500, { T: 15, elev: 0, q: 995 }) === 504 && perteAlti(6000, null) === 0 && perteAlti(9000, { T: null, elev: 0, q: null }) === 0, 'perteAlti');
   // la plus défavorable des stations du vol, à l'heure du passage ; QNH : METAR de moins de 3 h seulement, sinon inconnu
-  const stationsAlti = (b) => [b.depInfo, b.arrInfo].filter((t) => t && t.elev != null).map((t) => { const at = t.m && t.m.obsTime ? t.m.obsTime * 1e3 : NaN; return { T: t.temp ?? null, elev: +t.elev, q: t.m && t.m.altim && Math.abs(+t.when - at) < 3 * 36e5 ? Math.round(t.m.altim) : null }; });
+  const stationsAlti = (b) => [b.depInfo, b.arrInfo].filter((t) => t && t.elev != null).map((t) => { const at = t.m && t.m.obsTime ? t.m.obsTime * 1e3 : NaN; return { T: t.tempIsa ? null : t.temp ?? null, elev: +t.elev, q: t.m && t.m.altim && Math.abs(+t.when - at) < 3 * 36e5 ? Math.round(t.m.altim) : null }; });
   const perteDe = (b, ft) => Math.max(0, ...stationsAlti(b).map((s) => perteAlti(ft, s)));
 
   // ---------- hauteur minimale de nuit hors du voisinage d'un aérodrome (FRA.5005 c) 5), AIP ENR 1.2) : 2000 ft en région accidentée ou montagneuse, 1500 ft ailleurs
@@ -106,37 +117,43 @@
     if (N.length) al.push('Hauteur de nuit calculée sur le relief seul : ajoute les pylônes et antennes lus sur la carte.');
     const p = Math.max(0, ...b.legs.map((l) => (l.safe && l.safe.perte) || 0));
     if (p >= 100) al.push(`Altimètre : au-dessus du relief, l'avion peut être jusqu'à ${Math.round(p / 10) * 10} ft plus bas que l'altitude affichée (air froid ou pression basse). Les altitudes de sécurité en tiennent compte.`);
+    if (b.mountain && Math.max(...b.legs.map((l) => ftDe(b, l))) > 5000 && stationsAlti(b).every((s) => s.T == null)) al.push('Température inconnue : la correction d\'altimètre par temps froid n\'est pas comptée. Par temps froid, vole plus haut que les altitudes de sécurité affichées, et recalcule avec un METAR.');
     if (b.mountain && Math.max(...b.legs.map((l) => ftDe(b, l))) > 5000 && stationsAlti(b).every((s) => s.q == null)) al.push('QNH inconnu à l\'heure du vol : en niveau de vol, l\'avion est environ 28 ft plus bas par hPa sous 1013. À recalculer avec le METAR du départ.');
     return al;
   }
 
-  // ---------- relief entre deux points : le plus haut (ft) sur la ligne droite, sans le dernier NM (le terrain lui-même)
-  const PAS = .3;
-  const ligne = (p, q) => { const d = distNm(p, q), tc = bearing(p, q), n = Math.floor(Math.max(0, d - 1) / PAS); return Array.from({ length: n }, (_, k) => ({ p: destPt(p, tc, (k + 1) * PAS), s: (k + 1) * PAS })); };
-  // terrains de repli d'un point haut : d'abord ceux qu'on rejoint en palier sans traverser une crête (500 ft de marge)
+  // ---------- relief entre deux points : le plus haut (ft) sur la ligne droite, jusqu'à 0,3 NM du terrain
+  const PAS = .2;
+  const ligne = (p, q) => { const d = distNm(p, q), tc = bearing(p, q), n = Math.floor(Math.max(0, d - .3) / PAS); return Array.from({ length: n }, (_, k) => ({ p: destPt(p, tc, (k + 1) * PAS), s: (k + 1) * PAS })); };
+  // terrains de repli d'un point haut : d'abord ceux qu'on rejoint tout droit en palier, 500 ft au-dessus du relief, altimètre corrigé
   async function replis(b, lit = tuilesAlt) {
     for (const m of (b.mountain && b.mountain.legs) || []) {
       const C = m.cand || []; if (!C.length) continue;
       const L = C.map((c) => ligne(m.hi.p, [+c.a.la, +c.a.lo])), el = await lit(L.flat().map((x) => x.p), 1); let j = 0;
-      C.forEach((c, i) => { c.crete = Math.round(L[i].reduce((s) => Math.max(s, el[j++]), 0) * 3.281); c.libre = c.crete + 500 <= ftDe(b, m.lg); });
+      C.forEach((c, i) => { c.crete = Math.round(L[i].reduce((s) => Math.max(s, el[j++]), 0) * 3.281); c.libre = c.crete + 500 + (c.crete >= 3000 ? perteDe(b, c.crete + 500) : 0) <= ftDe(b, m.lg); });
       m.valley = C.filter((c) => c.libre).slice(0, 3); m.derriere = C.filter((c) => !c.libre).slice(0, 2); m.verifie = true;
     }
   }
-  // plané : terrains à portée en distance, mais cachés derrière un relief plus haut que la pente de plané ; clé « along|OACI »
+  // plané : altitude qu'il faut pour passer au-dessus du relief jusqu'à chaque terrain ; clé « along|OACI ».
+  // lu jusqu'à ESSAI ft au-dessus de la croisière, pour l'altitude essayée avec + / − ; au-delà, un terrain non lu n'est pas compté à portée
+  const ESSAI = 2000;
   const cleMur = (x, a) => `${x.along.toFixed(2)}|${a.icao}`;
   async function murs(b, lit = tuilesAlt) {
     const fin = b.f.T.glide || 9, Q = [];
     if (!(b.profile || []).some((p) => p.ft >= 2000)) return;
     for (const x of PV.routeSamples(b, 1)) for (const a of A.APTS || []) {
       const ft = ftDe(b, x.lg), d = a.la == null ? 99 : distNm(x.p, [+a.la, +a.lo]);
-      if (d <= 40 && PV.planeVers(ft, +a.elev || 0, d, fin).ok) Q.push({ k: cleMur(x, a), ft, L: ligne(x.p, [+a.la, +a.lo]) });
+      if (d <= 40 && PV.planeVers(ft + ESSAI, +a.elev || 0, d, fin).ok) Q.push({ k: cleMur(x, a), L: ligne(x.p, [+a.la, +a.lo]) });
     }
-    const el = await lit(Q.flatMap((q) => q.L.map((x) => x.p)), 0), mur = new Map(); let j = 0;   // valeur : altitude qui passerait par-dessus le relief
-    for (const q of Q) { let n = 0; for (const x of q.L) n = Math.max(n, el[j++] * 3.281 + 200 + x.s * 6076 / fin); if (n > q.ft) mur.set(q.k, n); }
+    const el = await lit(Q.flatMap((q) => q.L.map((x) => x.p)), 0), mur = new Map(); let j = 0;
+    for (const q of Q) { let n = 0; for (const x of q.L) n = Math.max(n, el[j++] * 3.281 + 200 + x.s * 6076 / fin); mur.set(q.k, n); }
     b.mur = mur;
   }
   // après le calcul d'une étape : lectures de relief en plus ; un échec réseau laisse les anciennes listes, dites « en ligne droite »
   const complete = (b) => Promise.all([replis(b), murs(b)].map((p) => p.catch((e) => console.warn('relief autour de la route', e))));
 
-  Object.assign(PV, { accesAltiport, ajusteSecu, ALTIPORTS, cleMur, complete, FREQ_MONTAGNE, montagneAlerts, oxygene, parcsDe, perteAlti, perteDe, replis });
+  Object.assign(PV, { ACCES, accesAltiport, ajusteSecu, ALTIPORTS, cleMur, complete, FREQ_MONTAGNE, montagneAlerts, oxygene, parcsDe, perteAlti, perteDe, replis });
+  console.assert((() => { const apt = { icao: 'T', la: 43, lo: .1, elev: 500 }, A0 = A.APTS, b = { f: { ft: 5000, T: { glide: 9 } }, legs: [{ a: [43, 0], b: [43, .01], tc: 90, dist: .44 }], totDist: .44 };
+    const x = PV.routeSamples(b, 1).map((q) => cleMur(q, apt)), trou = (ft, v) => { A.APTS = [apt]; b.f.ft = ft; b.mur = v == null ? new Map() : new Map(x.map((k) => [k, v])); try { return PV.glideGaps(b).length; } finally { A.APTS = A0; } };
+    return !trou(5000, 4000) && trou(3900, 4000) === 1 && trou(5000, null) === 1; })(), 'plané : relief relu à l\'altitude essayée, terrain non lu');
 })();

@@ -2025,7 +2025,7 @@
       const tod = enPente(f.T.takeoff && f.T.takeoff.table ? perfDist(f.T.takeoff.table, pc) : base ? Math.round(base * factor / 10) * 10 : null, 'tod');
       const ldg = enPente(f.T.landing && f.T.landing.table ? perfDist(f.T.landing.table, pc) : null, 'ldg');
       const cons = classifyConsignes(v);
-      return { id, role, a, v, m, rw, len, grass, doute, decl, nom, toda, lda, nuit, pente, elev, zp, temp, da, wdir, wspd, gust: useFc ? p.gust : m ? m.wgst : null, wxSrc: useFc ? 'prévision' : 'METAR', when, tod, ldg, factor, cons, infos: infosVac(v), notams: (adNotams.find((x) => x.id === id) || {}).list || [] };
+      return { id, role, a, v, m, rw, len, grass, doute, decl, nom, toda, lda, nuit, pente, elev, zp, temp, tempIsa: !(useFc && p.temp != null) && !(m && m.temp != null), da, wdir, wspd, gust: useFc ? p.gust : m ? m.wgst : null, wxSrc: useFc ? 'prévision' : 'METAR', when, tod, ldg, factor, cons, infos: infosVac(v), notams: (adNotams.find((x) => x.id === id) || {}).list || [] };
     };
     const depInfo = terrain(f.dep, 'DÉPART'), arrInfo = terrain(f.arr, 'ARRIVÉE'), altInfo = f.alt ? terrain(f.alt, 'DÉGAGEMENT') : null;
 
@@ -2172,7 +2172,7 @@
       <table class="legs"><tr><th>Branche</th><th>Relief max</th><th>Franchir à</th><th>Vent crêtes</th><th>0 °C</th></tr>
       ${m.legs.map((x) => `<tr><td>${esc(x.lg.from)}→${esc(x.lg.to)}</td><td>${x.hi.ft} ft (${Math.round(x.hi.along - x.along0)} NM)</td><td><b>${x.minAlt} ft</b></td><td>${x.wind ? `${r3(x.wind.dir)}/${Math.round(x.wind.spd)} kt` : '–'}</td><td>${x.iso0 != null ? Math.round(x.iso0 / 100) * 100 + ' ft' : '–'}</td></tr>`).join('')}</table>
       ${m.legs.map((x) => `${x.cols.length ? `<p class="meta"><b>Cols près de ${esc(x.lg.from)}→${esc(x.lg.to)}</b> : ${x.cols.map((c) => `${esc(c.n)} ${c.ft} ft`).join(' · ')}</p>` : ''}
-        <p class="meta"><b>Dégagements en vallée</b> depuis le point haut${x.verifie ? ', sans traverser de crête' : ' (en ligne droite, relief non vérifié)'} : ${x.valley.map((v) => `${esc(v.a.icao)} ${esc(v.a.name)} (${v.a.elev} ft) ${r3(v.brg)}° ${v.d.toFixed(0)} NM`).join(' · ') || (x.verifie ? 'aucun à moins de 30 NM' : 'aucun terrain bas à moins de 30 NM')}</p>`).join('')}
+        <p class="meta"><b>Dégagements en vallée</b> depuis le point haut${x.verifie ? ', joignables tout droit en palier' : ' (en ligne droite, relief non vérifié)'} : ${x.valley.map((v) => `${esc(v.a.icao)} ${esc(v.a.name)} (${v.a.elev} ft) ${r3(v.brg)}° ${v.d.toFixed(0)} NM${x.verifie ? `, relief ${v.crete} ft` : ''}`).join(' · ') || (x.verifie ? 'aucun à moins de 30 NM' : 'aucun terrain bas à moins de 30 NM')}</p>`).join('')}
       <details><summary class="meta">Règles de base du vol en montagne</summary><ul class="meta">${MOUNTAIN_RULES.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></details>
       <div class="row"><button type="button" class="btn" data-montagne>Voir le passage du relief, heure par heure</button></div>
       <p class="meta small-print">Cols : OpenStreetMap et IGN, à vérifier sur la carte OACI. Fréquence montagne : ${PV.FREQ_MONTAGNE} MHz si l'information de vol ne répond pas. Une formation montagne est fortement recommandée (DGAC) ; la qualification est obligatoire pour les altisurfaces, et pour les altiports sans autorisation d'accès.</p>`;

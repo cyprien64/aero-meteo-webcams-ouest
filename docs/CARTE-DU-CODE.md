@@ -15,7 +15,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `prep-meteo.js` | ~340 | Météo le long de la route, confiance des modèles, météo de la journée, TAF en clair. |
 | `prep-resultat.js` | ~840 | Route sur la carte, alertes (`alertsOf`), verdict, fiches du résultat, onglets, synthèse, sources. |
 | `prep-securite.js` | ~520 | Minima VFR, frontière, givrage, eau, agglomérations, obstacles, zones particulières, SIGMET. |
-| `prep-montagne.js` | ~160 | Règles de montagne : hauteur de nuit et altimètre (`ajusteSecu`), parcs et réserves (`parcsDe`, `data/parcs.json` fait par `scripts/parcs.py`), altiports (`ALTIPORTS`), oxygène, terrains de repli et plané sans traverser une crête (`replis`, `murs`). Alertes : `montagneAlerts`. |
+| `prep-montagne.js` | ~160 | Règles de montagne : hauteur de nuit et altimètre (`ajusteSecu`), parcs et réserves (`parcsDe`, `data/parcs.json` fait par `scripts/parcs.py`), altiports et accès réservés (`ALTIPORTS`, `ACCES`), oxygène, terrains de repli et plané au-dessus du relief (`replis`, `murs`). Alertes : `montagneAlerts`. |
 | `prep-ou.js` | ~140 | « Où voler ? » et mode entraînement. |
 | `prep-complements.js` | ~590 | Altitude optimale, vent traversier, repères, déroutement, centrage, règles, coût, radio, créneaux, plan B. |
 | `prep-suivi.js` | ~310 | Comparaison avec le briefing précédent, rappels, surveillance, historique, partage par lien. |

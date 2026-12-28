@@ -109,13 +109,13 @@ async function survol(name, br, o, fmt) {
   }
 }
 
-// tour de piste en 3D : IGN simulé (relief plat à 180 m, de chaque côté de Pau, une prairie libre et une autre sous une ligne à haute tension)
+// tour de piste en 3D : IGN simulé (relief plat à 180 m, au nord-est de Pau, une prairie libre et une autre sous une ligne à haute tension)
 async function tdp(name, br, o, fmt) {
   const dit = (ok, m) => { if (!ok) problems.push(`[${name} ${fmt}] tour de piste 3D : ${m}`); }, { ctx, p, errs } = await prepare(br, o); ctx.setDefaultTimeout(60000); const demandes = [];
   const parcelle = (la, lo, g) => ({ type: 'Feature', properties: { code_group: g, surf_parc: 12 }, geometry: { type: 'MultiPolygon', coordinates: [[[[lo, la], [lo + .009, la], [lo + .009, la + .002], [lo, la + .002], [lo, la]]]] } });
   await ctx.route(/data\.geopf\.fr/, (r) => { const u = r.request().url(), h = { 'Access-Control-Allow-Origin': '*' }; demandes.push(u);
     if (/wms-r/.test(u)) return r.fulfill({ contentType: 'image/x-bil', headers: h, body: Buffer.from(new Float32Array(255 * 255).fill(180).buffer) }); if (/wmts/.test(u)) return r.fulfill({ contentType: 'image/png', headers: h, body: TUILE });
-    const L = /RPG/.test(u) ? [parcelle(43.385, -.405, '18'), parcelle(43.376, -.445, '18'), parcelle(43.389, -.405, '19'), parcelle(43.372, -.445, '19'), parcelle(43.38, -.395, '21')] : /ligne_electrique/.test(u) ? [[[-.441, 43.35, 200], [-.441, 43.3735, 200]], [[-.401, 43.3885, 200], [-.401, 43.4, 200]]].map((c) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: c } })) : []; return r.fulfill({ contentType: 'application/json', headers: h, body: JSON.stringify({ features: L }) }); });
+    const L = /RPG/.test(u) ? [parcelle(43.391, -.42, '18'), parcelle(43.395, -.42, '19'), parcelle(43.4, -.42, '21')] : /ligne_electrique/.test(u) ? [[[-.4155, 43.3945, 200], [-.4155, 43.41, 200]]].map((c) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: c } })) : []; return r.fulfill({ contentType: 'application/json', headers: h, body: JSON.stringify({ features: L }) }); });
   await p.evaluate(() => window.AWW_kit.ouvre('tdp', 'LFBP')); if (await p.evaluate(() => !document.createElement('canvas').getContext('webgl'))) { dit(name !== 'chromium', 'Chromium sans WebGL : écran non vérifié'); await ctx.close(); return; }
   if (!await attend(p, () => !!document.querySelector('.t3[data-pret]'), 30000, 100)) { problems.push(`[${name} ${fmt}] tour de piste 3D : jamais prêt, « ${await T(p, '.s-etat')} » ${errs.join(' | ')}`); await ctx.close(); return; }
   // côté absent des données du dépôt : demandé, jamais deviné ; la réponse reste sur l'appareil

@@ -152,7 +152,7 @@
     const P = []; for (let a = 0; a < 360; a += 10) { if (Math.abs(ecart(a, o.cap)) > max) continue; const d = [Math.sin(a * R), Math.cos(a * R)]; let lo = 0, hi = 12000; for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2, c = [o.x + d[0] * m, o.y + d[1] * m], z = sol(...c); if (!Number.isNaN(z) && plane(o, c, z, sol, 360) > 0) lo = m; else hi = m; } P.push([o.x + d[0] * lo, o.y + d[1] * lo, a]); }
     return P.sort((p, q) => ecart(p[2], o.cap) - ecart(q[2], o.cap)).map((p) => p.slice(0, 2));
   }
-  /* où se poser d'ici. L : champs ; pistes : [{ a, b, l, z, cap, nom }] proposées seulement si piste est vrai. Sous 500 ft : droit devant, 45° au plus de chaque côté, jamais de demi-tour. */
+  /* où se poser d'ici. L : champs ; pistes : [{ a, b, cap, nom }] proposées seulement si piste est vrai. Sous 500 ft : droit devant, 45° au plus de chaque côté, jamais de demi-tour. */
   function secours(o, L, sol, { hauteur, pistes = [], piste = false }) {
     const max = hauteur < 500 * FT ? 45 : 360, out = [];
     for (const f of L) {
@@ -167,14 +167,15 @@
       }
     }
     const vus = new Set(), C = out.sort((x, y) => y.note - x.note).filter((x) => !vus.has(x.f) && vus.add(x.f));
-    const Pi = piste ? pistes.map((p) => ({ ...p, m: plane(o, p.a, p.z, sol, 360, p.cap) })).filter((p) => p.m >= 15).sort((x, y) => y.m - x.m) : [];
+    // piste longue : on peut toucher plus loin que le seuil, s'il reste 600 m
+    const Pi = piste ? pistes.flatMap((p) => { const l = Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]); for (const e of [0, .25, .5, .75]) { if (e && l * (1 - e) < 600) break; const a = [p.a[0] + (p.b[0] - p.a[0]) * e, p.a[1] + (p.b[1] - p.a[1]) * e], z = sol(...a), m = plane(o, a, z, sol, 360, p.cap); if (m >= 15) return [{ ...p, a, m, L: l * (1 - e) }]; } return []; }).sort((x, y) => y.L - x.L) : [];
     return { champs: C, pistes: Pi, max };
   }
   console.assert((() => {
     const sol = () => 0, o = { x: 0, y: 0, z: 300, cap: 0, v: 38, fin: 9, vent: [0, 0] }, dev = plane(o, [0, 1500], 0, sol), der = plane(o, [0, -1500], 0, sol), f = { a: [0, 900], b: [0, 1500], c: [0, 1200], L: 600, cap: 0, za: 0, zb: 0, pente: 0, rang: 0 }, g = { ...f, a: [0, -900], b: [0, -1500], c: [0, -1200], cap: 180 };
-    const bas = secours({ ...o, z: 140 }, [f, g], sol, { hauteur: 140, pistes: [{ a: [0, -900], z: 0, cap: 180 }] }), haut = secours(o, [f, g], sol, { hauteur: 300 });
+    const bas = secours({ ...o, z: 140 }, [f, g], sol, { hauteur: 140, pistes: [{ a: [0, -900], b: [0, -1700], cap: 180 }] }), haut = secours(o, [f, g], sol, { hauteur: 300 });
     return Math.abs(dev - (300 - 4 * 38 / 9 - 1500 / 9)) < 1 && der < dev - 80 && plane({ ...o, vent: [0, -10] }, [0, 1500], 0, sol) < dev && plane(o, [0, 1500], 0, (x, y) => (y > 600 && y < 900 ? 400 : 0)) === -Infinity
-      && bas.champs.length === 1 && bas.champs[0].f === f && !bas.pistes.length && haut.champs.length === 2 && secours({ ...o, z: 20 }, [f, g], sol, { hauteur: 20 }).champs.length === 0 && portee(o, sol, 360).length === 36;
+      && bas.champs.length === 1 && bas.champs[0].f === f && !bas.pistes.length && haut.champs.length === 2 && secours(o, [], sol, { hauteur: 300, piste: true, pistes: [{ a: [0, 3400], b: [0, 600], cap: 180 }] }).pistes.map((p) => Math.round(p.L)).join() === '700' && secours({ ...o, z: 20 }, [f, g], sol, { hauteur: 20 }).champs.length === 0 && portee(o, sol, 360).length === 36;
   })(), 'panne : plané, vent, relief, pas de demi-tour en dessous de 500 ft');
 
   window.AWW_piste3d = { plan, trajet, lisGrille, solDe, maille, obstacles, champs, secours, portee, cap, ecart, KT, FT, merc, COURT };

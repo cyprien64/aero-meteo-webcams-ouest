@@ -161,7 +161,7 @@
     // ---------- panne moteur : ce qui est à portée d'ici
     function calcule(q) {
       if (!C || !q || q.sol || Number.isNaN(q.g)) return null; const w = D.vent, h = q.a - q.g, O = { x: q.x, y: q.y, z: q.a, cap: q.cap, v: vf * KT, fin, vent: w ? [-Math.sin(w[0] * R) * w[1] * KT, -Math.cos(w[0] * R) * w[1] * KT] : [0, 0] };
-      const pistes = S.map((s) => { const d = s.lda && s.lda < s.l ? (s.l - s.lda) / s.l : 0, a = [s.t[0] + (s.e[0] - s.t[0]) * d, s.t[1] + (s.e[1] - s.t[1]) * d]; return { nom: s.nom, a, b: s.e, z: D.sol(...a), cap: s.cap }; });
+      const pistes = S.map((s) => { const d = s.lda && s.lda < s.l ? (s.l - s.lda) / s.l : 0, a = [s.t[0] + (s.e[0] - s.t[0]) * d, s.t[1] + (s.e[1] - s.t[1]) * d]; return { nom: s.nom, a, b: s.e, cap: s.cap }; });
       const r = Q.secours(O, C.L, D.sol, { hauteur: h, pistes, piste: $k('genre').value !== 'tdp' || q.k >= 2 }); return { ...r, h, o: O, limite: Q.portee(O, D.sol, r.max) };
     }
     function dessinePanne(q) {
@@ -176,7 +176,7 @@
       if (!panne) { info.innerHTML = `${tete}<span>${esc(D.ventTxt)}${D.vent ? ` : ${Math.abs(Math.round(f))} kt ${f >= -.5 ? 'de face' : '<b>arrière</b>'}, ${Math.abs(Math.round(D.vent[1] * Math.sin((D.vent[0] - s.cap) * R)))} kt de travers` : ''}</span>`; return; }
       const r = sec && sec.r, l = []; if (q.sol) l.push('<span>Panne au sol : réduis, freine, reste sur la piste.</span>'); else if (champsEtat === 'lit') l.push('<span>Lecture des champs…</span>'); else if (champsEtat === 'non') l.push('<span><b>Champs non chargés</b></span>');
       else if (r) {
-        if (r.max < 90) l.push('<span><b>Moins de 500 ft du sol : droit devant, 45° au plus.</b></span>'); if (r.pistes[0]) l.push(`<span><b>Piste ${esc(r.pistes[0].nom)} à portée</b>, ${ft(r.pistes[0].m, 50)} ft de marge</span>`);
+        if (r.max < 90) l.push('<span><b>Moins de 500 ft du sol : droit devant, 45° au plus.</b></span>'); if (r.pistes[0]) l.push(`<span><b>Piste ${esc(r.pistes[0].nom)} à portée</b>, ${Math.round(r.pistes[0].L / 50) * 50} m devant toi, ${ft(r.pistes[0].m, 50)} ft de marge</span>`);
         r.champs.slice(0, 3).forEach((x, i) => l.push(`<span><b>${i + 1}</b> ${heure(Q.cap(x.a[0] - q.x, x.a[1] - q.y) - q.cap)}, ${nm(Math.hypot(x.a[0] - q.x, x.a[1] - q.y))} NM : ${esc(x.f.txt)}, ${Math.round(x.L / 10) * 10} m${D.vent && Math.abs(x.face) >= 3 ? `, ${Math.round(Math.abs(x.face))} kt ${x.face > 0 ? 'de face' : 'arrière'}` : ''}${Math.abs(x.monte) >= 2 ? `, ${x.monte > 0 ? 'monte' : 'descend'} de ${Math.round(Math.abs(x.monte))} %` : ''}</span>`));
         if (!r.champs.length && !r.pistes.length) l.push(`<span><b>${D.ign && C.L.length ? 'Aucun champ déclaré à portée' : 'Parcelles inconnues ici'}</b> : devant toi, face au vent, l'endroit le plus dégagé.</span>`); else if (r.champs.length > 3) l.push(`<span>${r.champs.length} champs à portée</span>`);
       }

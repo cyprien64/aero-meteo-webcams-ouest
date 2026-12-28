@@ -535,7 +535,10 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 121, items: [
+  const NEWS = { v: 122, items: [
+    'Tour de piste en 3D : relief et photo de l\'IGN, piste réelle, circuit du bon côté et arrivée, vus du cockpit, de derrière ou librement. Dans la fiche de chaque terrain et « Répéter ce vol ». Si le côté n\'est pas lisible sur la VAC, le site te le demande.',
+    'Panne moteur : dans la vue 3D, « Panne » montre à chaque instant la piste et les champs à portée, tout autour du terrain, avec les lignes à haute tension.',
+    'Altitude de tour de piste : quand la VAC en donne plusieurs, celle des avions passe en premier. Avant, 24 terrains affichaient celle des hélicoptères ou des ULM (Aix : 900 ft au lieu de 1500 ft).',
     'Pente des pistes : profil en long de 556 pistes (altitudes IGN), dans la fiche du terrain et le résultat. Une pente défavorable allonge les distances ; une pente favorable ne raccourcit rien.',
     'De nuit, les distances déclarées propres à la nuit sont utilisées quand la VAC en publie (Aix-les-Milles).',
     'Ce que change la masse : dans « Performances », la marge de piste avec 30 L, un passager ou des bagages en moins, pour les avions dont le manuel donne un tableau par masse.',

@@ -164,6 +164,14 @@ async function tester(browserName, viewport, label) {
         dit(erreurs.length === before, `${prefix} : erreur JavaScript après Échap : ${erreurs.slice(before).join(' | ')}`);
       }
     }
+    // bouton « Fond de carte » : menu au clavier, choix gardé, un seul menu ouvert, rien sous le zoom
+    await page.locator('[data-rub="carte"]').click(); await page.locator('#aww-fond-btn').press('Enter');
+    dit(await page.locator('#aww-fond [data-fond]').count() === 8 && await page.locator('#aww-fond [aria-pressed="true"]').count() === 1, `${prefix} : menu « Fond de carte » incomplet`);
+    const hors = await page.locator('#aww-fond').evaluate((e) => { const r = e.getBoundingClientRect(), z = document.querySelector('.leaflet-control-zoom').getBoundingClientRect(), b = document.querySelector('#aww-outils-btn').getBoundingClientRect(); return r.left < 0 || r.bottom > innerHeight || r.top < 0 || (z.height > 0 && z.top < b.bottom); });   // zoom caché sur téléphone quand le panneau est ouvert
+    dit(!hors, `${prefix} : menu « Fond de carte » hors de l’écran, ou zoom sous les boutons`); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-fond-${viewport.width}.png` });
+    await page.locator('#aww-fond [data-fond="scanreg"]').press('Enter');
+    dit(await page.evaluate(() => document.querySelector('#aww-fond').hidden && document.querySelector('#basemap').value === 'scanreg' && JSON.parse(localStorage.getItem('aww.base')) === 'scanreg' && document.activeElement.id === 'aww-fond-btn'), `${prefix} : fond de carte non changé ou non gardé`);
+    await page.locator('#aww-fond-btn').click(); await page.locator('#aww-outils-btn').click(); dit(await page.evaluate(() => document.querySelector('#aww-fond').hidden && !document.querySelector('#aww-outils').hidden), `${prefix} : deux menus ouverts`); await page.keyboard.press('Escape');
     erreurs.forEach((e) => dit(false, `${prefix} : erreur JavaScript : ${e}`));
   } catch (e) {
     dit(false, `${prefix} : test interrompu : ${e.message.split('\n')[0]}`);

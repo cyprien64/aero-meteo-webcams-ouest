@@ -535,7 +535,9 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 132, items: [
+  const NEWS = { v: 133, items: [
+    'Carte : un bouton pour changer de fond en deux appuis (relief, OACI, photos, cartes IGN…), en haut à droite.',
+    'Survoler la route : le nom, la classe et les limites de chaque espace aérien, et celui où tu te trouves.',
     'Montagne : 1 760 cols des Alpes, de Corse, du Massif central, du Jura et des Vosges, à l\'altitude confirmée par l\'IGN. Dans « Vol en montagne », la masse à ne pas dépasser pour garder le taux de montée que tu choisis.',
     'Survoler la route : vue « Panne », les terrains et la zone que tu atteins moteur coupé, relief compris. Et le dernier demi-tour vu du poste de pilotage, depuis « Vol en montagne » et « Vallée et demi-tour ».',
     '« Que fais-tu ici ? » : huit décisions tirées d\'accidents réels en montagne, d\'après le BEA. Dans « Prêt pour la montagne ».',

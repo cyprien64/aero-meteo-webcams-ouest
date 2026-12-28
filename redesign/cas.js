@@ -36,7 +36,7 @@
       ['Un point, encore haut, après lequel je ne remets plus les gaz', 'Je remettrai les gaz au seuil si je suis trop haut', 'Je garderai les volets sortis pour remonter plus vite'],
       'La remise de gaz a été faite trop tard, tous volets sortis, face au relief : l\'avion a décroché. Sur la VAC, ce sens est réservé aux cas d\'extrême nécessité : relis-la avant d\'y aller.'],
   ];
-  const Q = C.map(([theme, url, q, L, dit]) => ({ theme, t: 'choix', q, v: L[0], L, dit, url: B + url }));
+  const u = (s) => s.replace(/(\d) (?=(?:ft|m|%)( |\.|,|$))/g, '$1\u00a0'), Q = C.map(([theme, url, q, [...L], dit]) => ({ theme, t: 'choix', q: u(q), v: u(L[0]), L: L.map(u), dit: u(dit), url: B + url }));
   console.assert(Q.length === 8 && Q.every((q) => q.L.length === 3 && new Set(q.L).size === 3 && q.dit), 'cas : une bonne réponse sur trois');
   window.AWW_cas = (z) => window.AWW_examen(z, null, { Q, titre: 'Que fais-tu ici ?', txt: `${Q.length} décisions tirées de six accidents réels en montagne, d'après les rapports du BEA. Une seule réponse est la plus sûre.`, bien: 'Tout est juste. Reste prudent : en vol, le temps manque pour réfléchir.' });
 })();

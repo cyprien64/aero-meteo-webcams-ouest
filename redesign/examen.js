@@ -78,7 +78,7 @@
     }
     function corrige(ok, rep) {
       const q = L[i]; R[i] = { ok, rep };
-      z.innerHTML = `<section class="p-carte e-q">${tete()}<h3>${esc(q.q)}</h3><div class="e-rep" data-ok="${ok ? 1 : 0}" role="status"><b>${ok ? 'Juste' : rep == null ? 'À revoir' : 'Pas tout à fait'}</b>${rep != null && !ok ? `<span>Ta réponse : ${esc(rep)}${q.t === 'choix' ? '' : ` ${esc(q.u === 'heure UTC' ? 'UTC' : q.u)}`}</span>` : ''}<span>${esc(q.dit)}</span></div><p class="p-mot">${q.url ? `<a href="${esc(q.url)}" target="_blank" rel="noopener">Lire le rapport du BEA</a>` : `Dans ta préparation : onglet ${esc(q.ou)}.`}</p></section><div class="p-actes"><button type="button" class="p-bt p-fort" data-e="suite">${i + 1 < L.length ? 'Question suivante' : 'Voir le bilan'}</button></div>`;
+      z.innerHTML = `<section class="p-carte e-q">${tete()}<h3>${esc(q.q)}</h3><div class="e-rep" data-ok="${ok ? 1 : 0}" role="status"><b>${ok ? 'Juste' : rep == null ? 'À revoir' : 'Pas tout à fait'}</b>${rep != null && !ok ? `<span>Ta réponse : ${esc(rep)}${q.t === 'choix' ? '' : ` ${esc(q.u === 'heure UTC' ? 'UTC' : q.u)}`}</span>` : ''}${q.url && !ok ? `<span><b class="e-sure">Le plus sûr :</b> ${esc(q.v)}.</span>` : ''}<span>${esc(q.dit)}</span></div><p class="p-mot">${q.url ? `<a class="e-lien" href="${esc(q.url)}" target="_blank" rel="noopener">Lire le rapport du BEA</a>` : `Dans ta préparation : onglet ${esc(q.ou)}.`}</p></section><div class="p-actes"><button type="button" class="p-bt p-fort" data-e="suite">${i + 1 < L.length ? 'Question suivante' : 'Voir le bilan'}</button></div>`;
       z.querySelector('[data-e="suite"]').focus({ preventScroll: true });
     }
     function voir() {

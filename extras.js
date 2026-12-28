@@ -535,7 +535,11 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 128, items: [
+  const NEWS = { v: 129, items: [
+    'Conditions réelles en montagne : le vent mesuré par les balises autour du passage, comparé à la prévision, et les webcams du trajet rangées par étage. Dans « Répéter ce vol », « Conditions réelles ».',
+    'Soleil et ombre : l\'heure où la crête cache le soleil au départ, dans la vallée et à l\'arrivée. Et dans « Vol en montagne », le meilleur créneau de la journée.',
+    'Câbles : une alerte si une remontée mécanique connue de l\'IGN est trop près de ta route. Sur la carte, couche « Câbles et lignes électriques ». Les slacklines et les câbles agricoles n\'y sont pas.',
+    'NOTAM de montagne mis à part : slacklines, câbles, tirs, héliportages, vol libre, rassemblements.',
     'Vol en vallée : le site mesure la place entre les versants et dit si ton demi-tour passe, où est le dernier endroit pour le faire, et où le relief dépasse ton altitude. Jamais vert : « possible, à surveiller » au mieux. Inclinaison réglable, 30° au départ. Dans « Répéter ce vol », « Vallée et demi-tour ».',
     'Carte : couche « Relief par rapport à mon altitude ». Rouge : relief à moins de 500 ft sous toi, ou plus haut. Orange : à moins de 1000 ft.',
     'Route de repli par les vallées : si le col est bouché, le site cherche le chemin le plus bas et le garde avec ton vol.',

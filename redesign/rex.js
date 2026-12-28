@@ -9,7 +9,7 @@
     const ad = typeof x === 'string' ? x : (x && x.ad) || ''; let form = x && x.saisir ? {} : null, filtre = '', dernier = '';
     const mes = () => store.get('rex', {}), g = () => store.get('groupe', null), pose = (o) => { store.set('rex', o); return JSON.stringify(store.get('rex', {})) === JSON.stringify(o); };
     const dit = (t, non) => { dernier = t; const e = z.querySelector('.u-etat'); if (e) { e.textContent = t; e.classList.toggle('u-non', !!non); } };
-    const envoie = async () => { if (!g()) return; try { await G.retours(); } catch (e) { dit(`${dernier} Le groupe la recevra plus tard : ${e.message}`.trim(), true); } };
+    const envoie = async (fait, rate) => { if (!g()) { dit(fait); return; } try { await G.retours(); dit(fait); } catch (e) { dit(`${rate} ${e.message}`, true); } };   // « retiré » ou « partagé » ne se dit qu'une fois le groupe à jour
     const note = (r) => { const m = r.k in mes(), p = m && g() && r.part === g().code;
       return `<li class="r-note${r.grave ? ' r-grave' : ''}"><b>${r.grave ? 'Attention, ' : ''}${esc(r.th)}${r.q ? `, piste ${esc(r.q)}` : ''}</b><span>${esc(r.txt)}</span><small>${m ? 'Moi' : esc(r.nom)}, le ${jour(r.t)}${Date.now() - r.t > 365 * 864e5 ? ', plus d\'un an : à vérifier' : ''}${p ? ', partagée avec le groupe' : ''}</small>${m ? `<div class="p-actes"><button type="button" class="p-bt" data-r="modifie" data-k="${esc(r.k)}">Modifier</button>${g() ? `<button type="button" class="p-bt" data-r="partage" data-k="${esc(r.k)}">${p ? 'Ne plus partager' : 'Partager'}</button>` : ''}<button type="button" class="p-bt" data-r="supprime" data-k="${esc(r.k)}">Supprimer</button></div>` : ''}</li>`; };
     const saisie = () => { const f = form, th = f.th || 'Arrivée et circuit';
@@ -34,14 +34,14 @@
       const r = G.retour({ ad: id, t: form.t || Date.now(), th: e.th.value, txt: e.txt.value, q: e.q.value.trim().toUpperCase(), grave: e.grave.checked, k: form.k || B.sort(9) }); if (!r) { dit('Écris ce qu\'il faut savoir.', true); return; }
       const { k, nom: _, ...reste } = r, avant = form.part; if (e.part ? e.part.checked : avant) reste.part = e.part ? g().code : avant;
       if (!pose({ ...mes(), [k]: reste })) { dit('Pas enregistré : le stockage de cet appareil est plein ou bloqué.', true); return; }   // la saisie reste à l'écran
-      form = null; dernier = 'Retour enregistré.'; dessine(); if (reste.part || avant) await envoie();
+      form = null; dernier = 'Retour enregistré.'; dessine(); if (reste.part || avant) await envoie(reste.part ? 'Retour enregistré et partagé.' : 'Retour enregistré, retiré du groupe.', reste.part ? 'Retour enregistré. Pas encore partagé :' : 'Retour enregistré. Pas encore retiré du groupe, qui le lit toujours :');
     });
     z.addEventListener('click', async (ev) => {
       const b = ev.target.closest('button[data-r]'); if (!b) return; const k = b.dataset.k, M = mes(), r = M[k];
       if (b.dataset.r === 'ajoute') { form = {}; dernier = ''; dessine(); z.querySelector('.u-form input, .u-form select').focus(); } else if (b.dataset.r === 'annule') { form = null; dernier = ''; dessine(); }
       else if (b.dataset.r === 'modifie' && r) { form = { ...r, k }; dernier = ''; dessine(); z.querySelector('[name="txt"]').focus(); }
-      else if (b.dataset.r === 'partage' && r) { const on = r.part === g().code; pose({ ...M, [k]: { ...r, part: on ? undefined : g().code } }); dernier = on ? 'Retour retiré du groupe.' : 'Retour partagé.'; dessine(); await envoie(); }
-      else if (b.dataset.r === 'supprime' && r) { if (!(await window.AWW_confirm('Supprimer ce retour d\'expérience ?'))) return; const { [k]: _, ...autres } = mes(); pose(autres); dernier = 'Retour supprimé.'; dessine(); if (r.part) await envoie(); }
+      else if (b.dataset.r === 'partage' && r) { const on = r.part === g().code; pose({ ...M, [k]: { ...r, part: on ? undefined : g().code } }); dernier = on ? 'Retrait du groupe…' : 'Envoi au groupe…'; dessine(); await envoie(on ? 'Retour retiré du groupe.' : 'Retour partagé.', on ? 'Pas encore retiré du groupe, qui le lit toujours. Il partira à ta prochaine visite :' : 'Pas encore partagé :'); }
+      else if (b.dataset.r === 'supprime' && r) { if (!(await window.AWW_confirm('Supprimer ce retour d\'expérience ?'))) return; const { [k]: _, ...autres } = mes(); pose(autres); dernier = r.part ? 'Retour supprimé de cet appareil…' : 'Retour supprimé.'; dessine(); if (r.part) await envoie('Retour supprimé, ici et dans le groupe.', 'Retour supprimé ici. Pas encore retiré du groupe, qui le lit toujours :'); }
     });
     dessine(); if (g()) G.retours().then(() => { if (!form && z.isConnected) dessine(); }).catch((e) => console.warn('retours', e.message));
   };

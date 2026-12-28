@@ -129,6 +129,9 @@ async function tdp(name, br, o, fmt) {
   await va(130); i = await T(p, '.s-info'); dit(/droit devant, 45° au plus/.test(i) && !/Piste \d\d à portée/.test(i), `montée initiale : ${i}`); dit(await p.$eval('.s-mot', (e) => /finesse/.test(e.innerText) && (/sans vent/.test(e.innerText) || /METAR/.test(e.innerText) || /vent compté/.test(e.innerText)) && /qu'il faut à cet avion|distance d'atterrissage de cet avion inconnue/.test(e.innerText)), `hypothèses du calcul absentes : ${await T(p, '.s-mot')}`);
   await p.selectOption('[data-k="genre"]', 'verticale'); dit(!await p.$eval('[data-k="d0"]', (e) => e.hidden) && /Arrivée à la verticale/.test(await (async () => { await va(100); return T(p, '.s-info'); })()), 'arrivée par la verticale');
   dit(!(await tailles(p, '.p-cadre:last-of-type')).length, `boutons : ${await tailles(p, '.p-cadre:last-of-type')}`); dit(demandes.every((u) => !/email|key=/.test(u)), 'demande inattendue'); await p.keyboard.press('Escape'); dit(!await p.$('.p-cadre'), 'Échap ne ferme pas l\'écran');
+  // Luchon : tracé, côté et hauteur lus sur la carte VAC (data/circuits.json), sans rien demander
+  await p.evaluate(() => window.AWW_kit.ouvre('tdp', 'LFCB')); dit(await attend(p, () => !!document.querySelector('.t3[data-pret]'), 30000, 100), 'Luchon : jamais prêt'); await p.selectOption('[data-k="piste"]', '0'); await p.selectOption('[data-k="genre"]', 'tdp'); i = await T(p, '.s-mot');
+  dit(await p.getAttribute('.t3', 'data-cote') === 'D' && /Tracé lu sur la carte VAC/.test(i) && /2800 ft/.test(i) && await p.$eval('.t3-q', (e) => e.hidden), `Luchon : circuit de la VAC non suivi, « ${i} »`); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-tdp-vac.png` }); await p.keyboard.press('Escape');
   if (errs.length) problems.push(`[${name} ${fmt}] tour de piste 3D, erreurs JS : ${[...new Set(errs)].join(' | ')}`); await ctx.close();
 }
 

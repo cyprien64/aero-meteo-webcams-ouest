@@ -57,7 +57,7 @@ STATUS = {}   # état de chaque fichier pour la surveillance (status.json)
 # tronquée ; on garde alors la version publiée plutôt que d'écraser de bonnes données par un fichier presque vide.
 MIN_ITEMS = {'metar.json': ('data', 5), 'taf.json': ('data', 3), 'notam.json': ('fir', 10), 'supaip.json': ('data', 10),
              'vac.json': ('data', 100), 'zones.json': ('data', 100), 'airspaces.json': ('data', 100), 'escale.json': ('data', 100), 'escale_idx.json': ('data', 100),
-             'special.json': ('act', 20), 'adwx.json': ('data', 200), 'runways.json': ('data', 300),
+             'special.json': ('act', 20), 'circuits.json': ('data', 200), 'adwx.json': ('data', 200), 'runways.json': ('data', 300),
              # 'ad' = terrains ayant au moins un NOTAM (dict : len = nombre de clés) : ~105 en temps normal, seuil prudent à 30
              'notam_ad.json': ('ad', 30), 'notam_idx.json': ('ad', 30)}
 
@@ -564,6 +564,26 @@ def ensure_vac_pdfs(folder, cycle, icaos):
             print('  VAC pdf', icao, e)
         time.sleep(0.2)
     print(f'  VAC en PDF : {n} téléchargées, {len([f for f in os.listdir(d) if f.endswith(".pdf")])} disponibles')
+
+
+def collect_tours(cycle):
+    """Tours de piste dessinés sur les VAC (scripts/circuits.py) : relus une fois par cycle ; si la lecture échoue, la dernière bonne reste, avec sa date."""
+    import circuits as tours
+    dest = os.path.join(OUT, 'circuits.json')
+    if FALLBACK_URL:
+        try:
+            prev = json.loads(get(f'{FALLBACK_URL}/data/live/circuits.json', timeout=30))
+            if prev.get('cycle') == cycle and prev.get('v') == tours.LECTEUR:
+                return save('circuits.json', prev, True)
+        except Exception as e:  # noqa: BLE001
+            print('  circuits publiés', e)
+    try:
+        subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'circuits.py'), VACDIR, dest, cycle], check=True, timeout=600)
+        save('circuits.json', json.load(open(dest, encoding='utf-8')))
+    except Exception as e:  # noqa: BLE001
+        print('  circuits : lecture impossible', e)
+        if not fallback('circuits.json'):
+            save('circuits.json', json.load(open(os.path.join(os.path.dirname(OUT), 'circuits.json'), encoding='utf-8')), True)
 
 
 def current_cycle():
@@ -1239,7 +1259,7 @@ def collect_aip():
                 save('vac.json', prev, True); save('zones.json', prevz, True); save('airspaces.json', preva, True)
                 print('  inchangé (même cycle)')
                 ensure_vac_pdfs(folder, cycle, list((prev.get('data') or {}).keys()))
-                return
+                return collect_tours(cycle)
         except Exception:  # noqa: BLE001
             pass
     collect_airspaces(cycle, folder)
@@ -1288,6 +1308,7 @@ def collect_aip():
                           'ids': sorted(tried)})
     else:
         fallback('vac.json')
+    collect_tours(cycle)
 
 
 # ---------------------------------------------------------------- zones à statut particulier (une fois par jour)
@@ -2022,7 +2043,7 @@ def write_status():
 
 # collecte lente (VAC, zones, OSM, webcams) : une fois par nuit et à chaque modification du code ;
 # la collecte rapide (toutes les 15 min) republie ses fichiers tels quels, sans toucher à leur date de dernier succès
-SLOW_FILES = ['vac.json', 'zones.json', 'airspaces.json', 'special.json', 'cams_status.json', 'osm_near.json', 'runways.json']
+SLOW_FILES = ['vac.json', 'circuits.json', 'zones.json', 'airspaces.json', 'special.json', 'cams_status.json', 'osm_near.json', 'runways.json']
 FAST = ['metar', 'notam', 'supaip', 'fees', 'pratique', 'vigilance', 'fires', 'adwx']
 
 

@@ -535,7 +535,9 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 126, items: [
+  const NEWS = { v: 127, items: [
+    'Vues en 3D refaites : photo aérienne sur le vrai relief, ciel et soleil à l\'heure du vol, bâtiments, arbres, vraie piste, avion et tableau de bord. Pour le tour de piste et pour « Survoler la route ».',
+    'Tour de piste en 3D lu sur la carte VAC : le côté et la hauteur quand la carte les donne, et le tracé exact pour une cinquantaine de cartes, comme Luchon, Peyresourde ou Megève. Les zones à éviter sont en rouge, les départs en violet. Le site écrit toujours ce qui est lu et ce qui est type.',
     'Vol de nuit : le site vérifie maintenant la hauteur réglementaire, 2000 ft au-dessus du relief à moins de 8 km en région accidentée ou montagneuse, 1500 ft ailleurs. Une altitude trop basse donne un verdict rouge.',
     'Parcs nationaux et réserves : 95 zones de l\'AIP avec leur hauteur minimale de survol. Si ta route passe trop bas, le site le dit et donne l\'altitude à tenir.',
     'Altiports : verdict rouge si ton profil n\'indique ni la qualification montagne, ni l\'autorisation d\'accès. À remplir dans « Moi », « Mon profil pilote ».',

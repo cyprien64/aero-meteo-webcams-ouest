@@ -62,6 +62,11 @@ jobs:
       - name: Dépendance (lecture des cartes VAC)
         run: python3 -m pip install --quiet pypdf==7.4.1   # version figée (dernière parue le 17/12/2026, avec laquelle les VAC ont été relues ce soir-là) : une nouvelle version ne s'installe pas seule dans un job qui publie le site
 
+      # collecte complète seulement : pdftotext lit les distances déclarées des VAC par position. S'il manque, le site garde la longueur totale
+      - name: Dépendance (tableaux des VAC)
+        if: github.event_name == 'push' || github.event.schedule == '7 3 * * *'
+        run: command -v pdftotext || { sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils; } || true
+
       # VAC en PDF (≈ 70 Mo) : téléchargées une fois par cycle AIRAC puis gardées dans le cache GitHub
       - name: Cycle AIRAC en vigueur
         id: cyc

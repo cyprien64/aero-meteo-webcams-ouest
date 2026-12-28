@@ -535,8 +535,9 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 118, items: [
-    'Pistes : décollage et atterrissage sont calculés avec la longueur de la piste face au vent, et non plus avec la plus longue du terrain. En cas de doute, la plus courte est prise et le site le dit.',
+  const NEWS = { v: 119, items: [
+    'Distances déclarées : le site lit TODA, ASDA et LDA dans la VAC, sens par sens, et compare ton atterrissage à la vraie distance disponible (seuil décalé compris). Elles sont aussi dans la fiche du terrain et le briefing PDF.',
+    'Pistes : le calcul prend la piste face au vent, et non plus la plus longue du terrain. En cas de doute, la plus courte est prise et le site le dit.',
     'Expérience récente : la règle affichée est complète (3 décollages, approches et atterrissages en 90 jours, même type ou même classe).',
     'Serveur météo saturé : le site le dit en quelques secondes au lieu de faire attendre.',
     'Guide et PDF refaits, avec un chapitre « Vie privée et sources » : ce qui reste sur ton appareil, ce qui en sort.',

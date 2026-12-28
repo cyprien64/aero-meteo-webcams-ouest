@@ -150,3 +150,22 @@ assert collect.escale_of('LFXX', {'escale': {'fuel': ['100LL']}, 'qfu': ['09']},
 collect.ppr_contacts = vrai
 assert collect.escale_of('LFXX', {'escale': {'fuel': ['100LL']}, 'qfu': ['09'], 'infos': ''}, {})['fuel'] == ['100LL']
 print('OK : fiche escale protégée')
+
+# 10. distances déclarées lues par position : La Réole (LDA 26 plus courte), puis une piste en herbe dont un sens est illisible
+entete = [(65, 100, 'RWY'), (95, 100, 'QFU'), (290, 100, 'TODA'), (335, 100, 'ASDA'), (380, 100, 'LDA')]
+
+
+def piste(y, a, qa, b, qb, longueur, da, db, nature):
+    m = [(65, y, a), (95, y, qa), (65, y + 10, b), (95, y + 10, qb), (120, y + 5, longueur), (132, y + 5, 'x'), (142, y + 5, '60')]
+    m += [(180 + 12 * k, y, t) for k, t in enumerate(nature.split())]
+    return m + [(x, y, t) for x, t in zip((290, 335, 380), da) if t] + [(x, y + 10, t) for x, t in zip((290, 335, 380), db) if t]
+
+
+p1 = piste(118, '08', '077', '26', '257', '962', ('962', '962', '962'), ('1100', '962', '778'), 'Revêtue')
+p2 = piste(140, '08L', '077', '26R', '257', '700', ('700', '700', ''), ('700', '700', '690'), 'Non revêtue')
+assert collect.distances(entete + p1 + p2) == [['08', 77, 962, 962, 962, 962, 0], ['26', 257, 962, 1100, 962, 778, 0], ['08L', 77, 700, 700, 700, None, 1], ['26R', 257, 700, 700, 700, 690, 1]], collect.distances(entete + p1 + p2)
+assert collect.distances(p1) == [] and collect.distances(entete) == []   # pas d'en-tête ou pas de piste : rien n'est deviné
+faux = piste(118, '08', '077', '26', '257', '962', ('962', '962', '1962'), ('96', '962', '778'), 'Revêtue')
+assert [d[2:6] for d in collect.distances(entete + faux)] == [[962, None, None, None], [962, None, 962, 778]]   # LDA plus longue que la piste, TODA absurde : écartées, mais les deux sens restent connus
+assert [d[:3] for d in collect.distances(entete + [m for m in p1 if m[2] != 'x'])] == [['08', 77, None], ['26', 257, None]]   # longueur illisible
+print('OK : distances déclarées')

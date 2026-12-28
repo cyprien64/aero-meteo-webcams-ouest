@@ -13,9 +13,9 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-LECTEUR = 2   # à augmenter quand la lecture change : les cartes sont alors relues
+LECTEUR = 3   # à augmenter quand la lecture change : les cartes sont alors relues
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-COUL = {(14, 12, 13): 'noir', (55, 10, 56): 'violet', (0, 65, 31): 'vert', (9, 44, 75): 'bleu'}
+COUL = {(14, 12, 13): 'noir', (55, 10, 56): 'violet', (0, 65, 31): 'vert', (9, 44, 75): 'bleu', (41.57, 66.87, 88.25): 'bande'}
 ECART_MAX = 90   # m entre la piste dessinée et la piste connue
 PAS = (5, 10, 15, 20, 30, 60, 120, 300, 600)   # secondes d’arc entre deux graduations
 
@@ -170,6 +170,29 @@ def contour(s, cadre):
         if not P:
             return None
     return P + P[:1], True
+
+
+def courbe(s):
+    """Degrés tournés par un trait, sans compter les points confondus"""
+    q = [s[0]] + [b for a, b in zip(s, s[1:]) if math.dist(a, b) > .01]
+    h = [math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) for a, b in zip(q, q[1:])]
+    return abs(sum(ecart(b, a) for a, b in zip(h, h[1:])))
+
+
+def nature(s, ronds, bandes, cadre):
+    """'zone' : contour à éviter ; 'limite' : bord d'un espace aérien (longe une bande bleue, trait droit, ou plus grand que la carte) ; 'doute' : coupé et illisible. ronds : le trait a des courbes"""
+    L, H = cadre[2] - cadre[0], cadre[3] - cadre[1]
+    xs, ys = [p[0] for p in s], [p[1] for p in s]
+    E = [(a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n) for a, b in zip(s, s[1:]) for n in [max(1, int(math.dist(a, b) / 6))] for j in range(n)]
+    if max(xs) - min(xs) > 1.3 * L or max(ys) - min(ys) > 1.3 * H or sum(any(distance(p, q) < 2 for q in bandes) for p in E) > .6 * len(E):
+        return 'limite'
+    if math.dist(s[0], s[-1]) < 1:
+        return 'zone'
+    return 'limite' if courbe(s) < 8 else 'zone' if ronds and courbe(s) >= 60 else 'doute'
+
+
+def aire(P):
+    return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(P, P[1:]))) / 2
 
 
 def rangs(T, pos):
@@ -478,13 +501,19 @@ def lis_page(pdf, page, la0, lo0, pistes, longs, elev):
             if q and q[0] < 9:
                 t['h'] = [[q[1], q[2]]]
     Z, coupees, flou = [], 0, 0
+    bandes = [q for c in C if 'bande' in (c['s'], c['f']) for q in points(c['d'], c['M']) if len(q) > 1]
     for c in C:
         if c['s'] == 'bleu' and .9 < c['w'] < 1.1 and not c['tirets'] and not c['plein']:
             for s in points(c['d'], c['M']):
                 xs, ys = [p[0] for p in s], [p[1] for p in s]
                 if max(max(xs) - min(xs), max(ys) - min(ys)) < 11 or not any(dedans(p) for p in s):
                     continue
-                z = contour(s, (x0, y0, x1, y1))
+                sorte = nature(s, 'C' in c['d'], bandes, (x0, y0, x1, y1))
+                if sorte == 'limite':
+                    continue
+                z = contour(s, (x0, y0, x1, y1)) if sorte == 'zone' else None
+                if z and z[1] and aire(z[0]) > .3 * (x1 - x0) * (y1 - y0):   # le tiers de la carte : sans doute pas une zone à éviter
+                    z = None
                 if z and min(max(p[k] for p in z[0]) - min(p[k] for p in z[0]) for k in (0, 1)) > (2 if z[1] else 11):
                     Z.append(z[0])
                     coupees += z[1]
@@ -626,6 +655,9 @@ def essai():
     assert circuit([{'c': 'noir', 't': False, 's': True, 'q': q} for q in (g, d)], t, e)['deux'] and 'deux' not in r
     z, coupe = contour([(0, 40), (30, 50), (0, 60)], (0, 0, 100, 100))
     assert coupe and len(z) == 4 and contour([(40, 0), (30, 30), (0, 40)], (0, 0, 100, 100))[0][3] == (0, 0) and contour([(20, 20), (40, 20), (30, 40)], (0, 0, 100, 100)) is None
+    rond = [(50 + 30 * math.cos(math.radians(a)), 100 - 30 * math.sin(math.radians(a))) for a in range(0, 181, 15)]
+    N = lambda q, ronds=True, B=(): nature(q, ronds, B, (0, 0, 100, 100))
+    assert N(rond) == 'zone' and N(rond, False) == 'doute' and N(rond, True, [rond]) == 'limite' and N([(0, 20), (50, 21), (100, 20)]) == 'limite' and N([(0, 0), (200, 0), (200, 50), (0, 0)]) == 'limite' and N([(20, 20), (40, 20), (30, 40), (20, 20)]) == 'zone' and aire([(0, 0), (2, 0), (2, 2), (0, 2), (0, 0)]) == 4
     assert max(p[0] for p in contour([(80, 40), (120, 50), (80, 60), (80, 40)], (0, 0, 100, 100))[0]) == 100
     assert mots_verts('<g fill="rgb(0%, 65%, 31%)" fill-opacity="1">\n<use xlink:href="#glyph-0-1" x="10" y="20"/></g>', [(8, 12, 30, 22, '860'), (50, 12, 70, 22, '1600')]) == {0}
     P = [(142, 119, 143.5, 132, '160'), (148, 116, 152, 128, '0'), (141, 132.5, 147, 145.5, '(1'), (146, 130, 150, 142, '5'), (150.5, 126, 157.5, 140, '00'), (157, 125, 159, 137, ')')]

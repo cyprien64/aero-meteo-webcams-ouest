@@ -41,6 +41,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `app.webmanifest` | — | Installation en application (PWA). |
 | `data/sources.js` | ~1030 | Sources fixes : aérodromes (`APTS`), webcams, observations, balises (`SOURCES`). |
 | `data/aircraft.js` | ~170 | Avions du club : tables de performances (`TYPES`, ex. `R3000-180`, `DR401-CDI`), masse et centrage. |
+| `mes-avions.js` | ~140 | « Mon avion » : contrôle la saisie du pilote (`fiche`), la garde sur l'appareil (`aww.prep2.avions`) et l'ajoute aux avions du club (`applique`). Formulaire : `redesign/avion.js`. |
 | `data/france.js`, `basemap.js` | — | Contours des départements, fond de carte (une ligne chacun, ne pas éditer à la main). |
 | `data/*.json` | — | `contacts.json` (contacts saisis à la main), `fees.json`, `landmarks.json`, `vfr_points.json`. |
 | `data/live/*` | — | **Générés** par `collect.py` (ne jamais committer). Voir §2. |

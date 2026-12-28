@@ -4,7 +4,7 @@
   const A = window.AWW, K = window.AWW_kit, B = window.AWW_boite; if (!A || !K || !B) return;
   const { esc, store } = A, VIE = 90 * 86400, JOUR = 864e5;
   // ce qui suit le pilote d'un appareil à l'autre ; pas les traces GPS, les photos ni l'affichage, propres à chaque appareil
-  const SUIT = /^aww\.(prep2\.(pilots|form|favs|hist|arms\..+)|favs|minima|adnotes|modeles\.vols|listes(\..+)?|groupe|suiviNom|suiviContact)$/;
+  const SUIT = /^aww\.(prep2\.(pilots|form|favs|hist|avions|arms\..+)|favs|minima|adnotes|modeles\.vols|listes(\..+)?|groupe|suiviNom|suiviContact)$/;
 
   // ---------- fonctions pures
   const objet = (x) => x !== null && typeof x === 'object' && !Array.isArray(x), pareil = (a, b) => a === b || JSON.stringify(range(a)) === JSON.stringify(range(b));

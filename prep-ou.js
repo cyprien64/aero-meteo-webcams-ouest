@@ -48,6 +48,7 @@
   const whereSort = (idx, key, now) => { const vus = [], neufs = []; idx.forEach((i) => { const c = wherePts.get(key(i)); (c && now - c.t < OM_TTL ? vus : neufs).push(i); }); return [vus, neufs]; };
   console.assert((() => { wherePts.set('a', { t: 1000 }); wherePts.set('b', { t: 1000 - OM_TTL }); const r = JSON.stringify(whereSort([0, 1, 2], (i) => 'abc'[i], 2000)); wherePts.clear(); return r === '[[0],[1,2]]'; })(), 'whereSort : seuls les points absents ou de plus de 30 min sont redemandés');
   async function whereToFly(f, maxMin, say) {
+    if (f.inconnu) throw new Error(f.inconnu);
     const a0 = A.aptByIcao[f.dep]; if (!a0) throw new Error('Indique un terrain de départ connu.');
     const depT = new Date(f.time); if (isNaN(depT)) throw new Error('Heure de départ invalide.');
     say('Chargement des terrains et des zones…'); await loadAip();

@@ -82,7 +82,7 @@
     // 2. avion et chargement, avec les bras de levier enregistrés sur l'appareil
     const x = (s) => Math.max(0, +val(s) || 0), f = PV.avecAvion({ reg: val('#pf-reg'), regime: +val('#pf-regime'), immat: '', empty: +val('#pf-empty'), m1: x('#pf-m1'), m2: x('#pf-m2'), m3: x('#pf-m3'), m4: x('#pf-m4'), fuel: x('#pf-fuel'), aux: x('#pf-aux') });
     const mb = PV.massBalance(f), [lv, mot] = etatMasse(mb.mass, f.T.mtow, mb.status(mb.cg, mb.mass)), cap = f.T.fuel.tanks[0].cap;
-    $('.p-direct').innerHTML = `<h4>En direct, au décollage</h4><p class="p-gros"><b>${Math.round(mb.mass)} / ${f.T.mtow} kg</b> masse / maximum</p>
+    $('.p-direct').innerHTML = f.inconnu ? `<h4>En direct, au décollage</h4><p class="p-att"><b>${ico('verifier')} ${esc(f.inconnu)}</b></p>` : `<h4>En direct, au décollage</h4><p class="p-gros"><b>${Math.round(mb.mass)} / ${f.T.mtow} kg</b> masse / maximum</p>
       <p class="p-etat" data-lv="${lv}">${ico(['aide', 'verifier', 'bloquant'][lv])} ${esc(mot)}${mb.cg != null ? ` · ${mb.cg.toFixed(3).replace('.', ',')} m` : ''}</p>${vuCharge ? '' : '<p class="p-att"><b>Avec les valeurs par défaut, non vérifiées</b></p>'}
       ${PV.cgSvg({ mb: { ...mb, ldgCg: null }, landMass: mb.mass, f })}<p>Atterrissage : non calculé avant la route.</p>`;
     $('.p-res').innerHTML = [false, true].map((nuit) => { const r = PV.finalRes(x('#pf-res'), nuit); return `${nuit ? 'de nuit' : 'De jour'} : ${r.raised ? `<b>relevée à ${r.min} min</b>` : `${r.min} min`}`; }).join(' ; ') + ' (minimum réglementaire appliqué).';
@@ -94,7 +94,7 @@
     const al = !nom ? ['Expérience récente non vérifiée : indique le nom du pilote.'] : !t ? ['Expérience récente non vérifiée : indique l\'heure du départ.'] : PV.recentAlerts({ f: { pil: nom, m2: f.m2, m3: f.m3, lic: val('#pf-lic') }, depT: t, night: null });
     $('.p-exp').innerHTML = `${nom && t && !al.some((y) => /Expérience récente/.test(y)) ? `<p><b>${log} atterrissage${log > 1 ? 's' : ''}</b> dans les 90 jours avant le vol, d'après le carnet de cet appareil (3 requis pour emporter des passagers).</p>` : ''}${al.map((y) => (/^⛔/.test(y) ? `<p class="p-rouge"><b>${ico('bloquant')} ${esc(y.replace(/^⛔\s*/, ''))}</b></p>` : `<p class="p-att">${esc(y)}</p>`)).join('')}`;
     // étapes : ✓ seulement si l'étape est remplie (1), ou relue et sans dépassement (2)
-    const ok = [D && (R || local), vuCharge && lv < 2 && !(f.fuel > cap)]; $$('.steps .step').forEach((b, i) => { b.classList.toggle('p-fait', !!ok[i] && !b.classList.contains('on')); if (b.classList.contains('on')) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
+    const ok = [D && (R || local), !f.inconnu && vuCharge && lv < 2 && !(f.fuel > cap)]; $$('.steps .step').forEach((b, i) => { b.classList.toggle('p-fait', !!ok[i] && !b.classList.contains('on')); if (b.classList.contains('on')) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
     direct(document.body.classList.contains('aww-preparer') && !local ? D : null, R);
   }
   let prevu = 0; const bientot = () => { if (!prevu) prevu = setTimeout(() => { prevu = 0; try { maj(); } catch (e) { console.error('écran Préparer', e); } }, 60); };
@@ -143,7 +143,8 @@
     s1.prepend(rac, ouC, ter('dep'), el('p', 'p-dist'), ter('arr'), $('#pf-adcheck'), q, esca, av);
     // 2. avion, chargement, centrage en direct, fiche de pesée repliée
     const lignes = (...x) => { const c = el('div', 'p-lignes'); c.append(...x); return c; };
-    const av2 = carte('p-avion', lignes(lab('#pf-reg'), lab('#pf-immat'), lab('#pf-regime'), lab('#pf-ft'), lab('#pf-fuel'), $('#pf-aux-l'), el('p', 'p-note p-cap'), lab('#pf-res'), el('p', 'p-note p-res'), lab('#pf-wxres')), $('#pf-acnote'));
+    const plusAv = el('button', 'p-pil', 'Ajouter mon avion'); plusAv.type = 'button'; plusAv.addEventListener('click', () => window.AWW_kit.ouvre('avion'));
+    const av2 = carte('p-avion', lignes(lab('#pf-reg'), lab('#pf-immat'), lab('#pf-regime'), lab('#pf-ft'), lab('#pf-fuel'), $('#pf-aux-l'), el('p', 'p-note p-cap'), lab('#pf-res'), el('p', 'p-note p-res'), lab('#pf-wxres')), $('#pf-acnote'), plusAv);
     const ch = el('div', 'p-masses'); ch.append(...[1, 2, 3, 4].map((n) => lab(`#pf-m${n}`)));
     const pes = plis($('#pf-arms-box'), 'p-pesee', 'Masse à vide, bras de levier et enveloppe'); pes.querySelector('summary').after(lab('#pf-empty'));
     s2.prepend(av2, carte('p-charge', el('h4', '', 'Chargement'), ch), carte('p-direct'), pes);

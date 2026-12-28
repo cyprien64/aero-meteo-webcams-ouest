@@ -194,6 +194,7 @@
     }
     [b.depInfo, b.arrInfo, b.altInfo].filter(Boolean).forEach((t) => { if (!t.len) al.push(`${t.id} : longueur de piste inconnue (pas de VAC lue) — performances non vérifiées, voir la VAC.`); else if (t.doute) al.push(`${t.id} : longueur de la piste ${t.rw ? `${t.rw.best.qfu}° ` : ''}non confirmée, ${t.len} m retenus (le plus court) — la lire sur la VAC.`); });
     if (b.depInfo && b.depInfo.tod == null) al.push(`Distances de décollage et d'atterrissage non calculables pour ${b.f.ac.reg || 'cet avion'} (pas de tableau de performances) — voir le manuel de vol.`);
+    else if (b.f.T.perso && b.arrInfo && b.arrInfo.ldg == null) al.push(`Distance d'atterrissage non calculable pour ${b.f.ac.reg} (pas saisie dans « Mon avion ») — voir le manuel de vol.`);
     const slow = b.legs.filter((lg) => lg.gs != null && lg.gs <= 0.5 * b.f.tas);
     if (slow.length) al.push(`Vitesse sol très faible (${slow.map((lg) => `${lg.from}→${lg.to} ${Math.round(lg.gs)} kt`).join(', ')}) : vent de face très fort annoncé, vérifier le vent et la durée.`);
     for (const t of [b.arrInfo, b.altInfo].filter(Boolean)) if (t.len && t.ldg && t.ldg > dispo(t, 'ldg') * 0.85) al.push(`${t.id} : distance d'atterrissage ${t.ldg} m pour ${dispoTxt(t, 'ldg')} — vérifier les performances.${t.decl ? '' : ' Seuil décalé non déduit : lire la LDA sur la VAC.'}`);
@@ -233,8 +234,8 @@
     const it = (t, k, lbl) => t && t[k] ? `${lbl} ${esc(t.id)} <b>${t[k]} m</b>${t.len ? ` / ${dispoTxt(t, k)}` : ''}${t.grass ? ' (herbe)' : ''} <span class="meta">(${Math.round(t.temp)} °C ${t.wxSrc}, altitude densité ${t.da} ft)</span>` : '';
     const s = [it(b.depInfo, 'tod', 'Décollage'), it(b.arrInfo, 'ldg', 'Atterrissage'), it(b.altInfo, 'ldg', 'Dégagement')].filter(Boolean);
     if (!s.length) return '';
-    const tab = b.f.T.takeoff && b.f.T.takeoff.table;
-    return `<p class="meta">🛫 ${s.join(' · ')} — ${tab ? 'tableaux du manuel de vol (altitude, température, masse, herbe ; vent de face compté seulement avec le METAR d\'un vol dans les 2 h)' : 'estimation'}, passage 15 m. ${[b.depInfo, b.arrInfo, b.altInfo].every((t) => !t || t.decl) ? 'Distances utilisables lues dans la VAC.' : 'Quand la LDA n\'est pas indiquée, c\'est la longueur totale : seuil décalé à lire sur la VAC.'} Montée : ${esc(b.climb.src)}.</p>
+    const tk = b.f.T.takeoff || b.f.T.landing, tab = tk && tk.table && !tk.estime;
+    return `<p class="meta">🛫 ${s.join(' · ')} — ${tab ? 'tableaux du manuel de vol (altitude, température, masse, herbe ; vent de face compté seulement avec le METAR d\'un vol dans les 2 h)'  : tk && tk.estime ? 'estimation à partir du chiffre saisi pour cet avion (altitude, température, herbe, vent arrière ; aucun gain pour le vent de face ou une masse plus faible)' : 'estimation'}, passage 15 m. ${[b.depInfo, b.arrInfo, b.altInfo].every((t) => !t || t.decl) ? 'Distances utilisables lues dans la VAC.' : 'Quand la LDA n\'est pas indiquée, c\'est la longueur totale : seuil décalé à lire sur la VAC.'} Montée : ${esc(b.climb.src)}.</p>
       <p class="meta">📝 Route plan de vol (case 15) : <code id="pf-icao${sfx}">${esc(icaoRoute(b))}</code> <button class="btn" id="pf-icao-copy${sfx}">Copier</button></p>`;
   }
   // ---------- réserve finale comptée (#123) : la plus grande entre le choix du pilote (pf-res) et le minimum réglementaire
@@ -440,7 +441,7 @@
   }
   function adCheckHtml() {
     const box = $('#pf-adcheck'); if (!box) return;
-    const ac = FLEET.find((x) => x.reg === $('#pf-reg').value) || FLEET[0], T = TYPES[ac.type];
+    const ac = FLEET.find((x) => x.reg === $('#pf-reg').value); if (!ac) { box.innerHTML = ''; return; } const T = TYPES[ac.type];
     const ids = [...new Set([$('#pf-dep').value, $('#pf-arr').value, $('#pf-alt').value, ...$('#pf-stages').value.split(/[\s,;]+/), ...$('#pf-wps').value.split(/[\s,;]+/)].map((x) => (x || '').trim().toUpperCase()).filter((x) => /^LF[A-Z]{2}$/.test(x)))];
     const bad = ids.map((id) => adCheck(id, T)).filter(Boolean);
     box.innerHTML = bad.length ? bad.map((x) => `<div class="warn" style="margin:2px 0">${esc(x.id)} pour ${esc(ac.reg)} : ${esc(x.why.join(' ; '))}</div>`).join('') : '';
@@ -464,6 +465,7 @@
   })(), 'applyRes : vol de nuit juste en carburant → insuffisant');
   // ---------- vol local (45) : pas de route, une zone de travail autour du terrain, durée, carburant, espaces, météo
   async function localPrep(f) {
+    if (f.inconnu) throw new Error(f.inconnu);
     await loadAip();
     const a = A.aptByIcao[f.dep], c = [+a.la, +a.lo], R = f.lrad || 15, dur = f.ldur || 60, t0 = new Date(f.time), t1 = new Date(t0.getTime() + dur * 6e4);
     const dark = [t0, t1].some((t) => (nightAt(t, c[0], c[1]) || {}).dark), RS = finalRes(f.res, dark);

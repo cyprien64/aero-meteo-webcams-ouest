@@ -506,6 +506,6 @@
 
   Object.assign(PV, { sunPos,
     airfieldPhoto, airQuality, borderAlerts, borderInfo, efatoPlan, firesNear, glideGaps, grametAt, icingAlerts, moreHtml, osmObstacles, paxBrief, planeVers,
-    rescueFields, routeCamsHtml, routeSamples, safetyAlerts, safetyHtml, sigmetAlerts, specialZones, vfrMinima, waterOf,
+    rescueFields, camImg, routeCamsHtml, routeSamples, safetyAlerts, safetyHtml, sigmetAlerts, specialZones, vfrMinima, waterOf,
   });
 })();

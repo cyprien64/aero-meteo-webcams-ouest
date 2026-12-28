@@ -304,7 +304,7 @@
   const sub = () => L.featureGroup.subGroup(ptsCluster);
   const layers = {
     metar: L.layerGroup(), apt: sub(), camAero: sub(), cam: sub(),
-    obs: sub(), wind: sub(), radar: L.layerGroup(), vig: L.layerGroup(), foudre: L.layerGroup(), trafic: L.layerGroup(), altitude: L.layerGroup(),
+    obs: sub(), wind: sub(), radar: L.layerGroup(), vig: L.layerGroup(), foudre: L.layerGroup(), trafic: L.layerGroup(), altitude: L.layerGroup(), cables: L.layerGroup(),
     notam: L.layerGroup(), supaip: sub(),
     asp: L.layerGroup(), siv: L.layerGroup(), zones: L.layerGroup(), rtba: L.layerGroup(), vfr: L.layerGroup(),
   };
@@ -718,6 +718,7 @@
       if (k === 'foudre') setFoudre(cb.checked);
       if (k === 'vig' && cb.checked) drawVig();
       if (k === 'altitude' && cb.checked) { if (window.AWW_altitude) window.AWW_altitude.maj(); else setTimeout(() => { if (window.AWW_altitude) return; const s = document.createElement('script'); s.src = 'redesign/altitude.js'; s.onerror = () => { s.remove(); $('#altitude-dit').textContent = 'Couche non chargée : réessaie avec du réseau.'; }; document.head.append(s); }); }   // après la fin de map.js : la couche lit window.AWW
+      if (k === 'cables' && cb.checked) { if (window.AWW_cables) window.AWW_cables.maj(); else setTimeout(() => { if (window.AWW_cables) return; const s = document.createElement('script'); s.src = 'redesign/cables.js'; s.onerror = () => { s.remove(); $('#cables-dit').textContent = 'Couche non chargée : réessaie avec du réseau.'; }; document.head.append(s); }); }
       if (k === 'radar') {
         $('#radar-ctrl').hidden = !cb.checked;
         if (cb.checked) loadRadar().then(() => radarLoop(map.hasLayer(layers.radar))); else { radarLoop(false); direImage('radar', ''); }   // relu à chaque ouverture : des images d'une ouverture précédente peuvent dater

@@ -756,6 +756,7 @@
     for (let u = 1; u < nu; u++) { const [p0, p1, p2] = r.path.slice(u - 1, u + 2), q = grid[u][p1]; if (p1 - p0 !== p2 - p1 && (!pts.length || distNm(q, pts[pts.length - 1]) >= 6)) pts.push(q); }
     return { pts: pts.slice(0, 10), maxFt: Math.round(r.max) };
   }
+  const pointVallee = (p) => { const id = `VL${++customN}`, t = townNear(p, (ETAT.LANDM && ETAT.LANDM.towns) || []); CUSTOM[id] = { la: p[0], lo: p[1], name: t && t.d <= 5 ? `vallée, vers ${t.n}` : 'vallée', token: `${p[0].toFixed(4)}/${p[1].toFixed(4)}` }; return id; };
   // clairances de la route facile : pour chaque espace C / D / CTR (ou A) coupé à l'altitude prévue, passer dessous si le relief le permet, sinon appeler à 5 NM
   function clearancesOf(b) {
     const v = b.vprofile; if (!v) return [];
@@ -1281,6 +1282,7 @@
         b.vigil = A.vigOnRoute(sp, b.depT.getTime(), b.eta.getTime());
       } catch (e) { console.warn('vigilance', e); }
       b.mountain = mountainOf(b); await PV.complete(b);
+      await PV.vallee(b);   // après le calcul du vent et du relief
       b.altCmp = await PV.altitudeCompare(b, b.mids, b.depElev).catch((e) => { console.warn('altitudes', e); return null; });
       b.optAlt = await PV.optimalAltitudes(b).catch((e) => { console.warn('altitude optimale', e); return null; });
       trip.push(b);
@@ -2052,7 +2054,7 @@
       const k = userPts.slice(1).reduce((m, p, i) => (distNm(userPts[i], p) > distNm(userPts[m], userPts[m + 1]) ? i : m), 0);   // branche principale (hors points d'entrée / sortie)
       const vr = await valleyRoute(userPts[k], userPts[k + 1]).catch(() => null);
       if (vr && vr.pts.length && vr.maxFt < res.vprofile.maxTer - 500) {
-        const vids = vr.pts.map((p) => { const id = `VL${++customN}`, t = townNear(p, (ETAT.LANDM && ETAT.LANDM.towns) || []); CUSTOM[id] = { la: p[0], lo: p[1], name: t && t.d <= 5 ? `vallée, vers ${t.n}` : 'vallée', token: `${p[0].toFixed(4)}/${p[1].toFixed(4)}` }; return id; });
+        const vids = vr.pts.map(pointVallee);
         const alt = await compute({ ...f, _valley: true }, [...userIds.slice(0, k + 1), ...vids, ...userIds.slice(k + 1)]).catch(() => null);
         if (alt && alt.vprofile && alt.vprofile.maxTer < res.vprofile.maxTer - 500 && alt.totDist <= res.totDist * 1.4) {
           return Object.assign(alt, { userPts, directNm, valley: { base: Math.min(...lowWx.map((x) => x.baseAmsl)), from: res.vprofile.maxTer, to: alt.vprofile.maxTer, nm: res.totDist } });
@@ -2259,7 +2261,7 @@
   A.prepCalc = { legsPlan, climbExtra, massBalance, fuelLines: (...a) => PV.fuelLines(...a), outsideHours, fuelAt, whereOublie: () => PV.wherePts.clear() };   // pour le vol de référence de tests/test_site.js
   // outils repris par prep-coupes.js, prep-envol.js et prep-docs.js (chargés juste après) ; VAC est chargé plus tard, d'où une fonction
   Object.assign(PV, {
-    tuilesAlt, pilotOf,   // prep-montagne.js
+    tuilesAlt, pilotOf, compute, pointVallee, valleyRoute,   // prep-montagne.js, prep-vallee.js
     avecAvion, avionOptions, pisteDe, massBalance, nightAt, recentAlerts, rwyLength, pisteMax, localInput, shiftDay,   // redesign/preparer.js, redesign/ou.js
     $, bearing, destPt, distNm, esc, hhmm, icaoRoute, inPoly, isGrass, latin, MOUNTAIN_RULES, omFetch, parseAlt, polyRouteDist, r3, rad, resolvePt, routeDist, semiCircular, store, sunTimes, tafGroups, TAXI_L, utc, vacAt, vfrOf, 
     vac: () => ETAT.VAC, offlineTiles, saveOfflineMap, saveVac,   // offlineTiles… : redesign/depart.js

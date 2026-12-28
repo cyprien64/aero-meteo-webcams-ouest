@@ -56,18 +56,27 @@
   console.assert((() => { const sg = { name: 'TMA', from: 20, to: 40, lower: 1500, upper: 6500, ter: [300], aglL: false, aglU: false }, ctr = { ...sg, from: 0, to: 6 };
     return conflictsOf([sg, ctr], 60, 2500).length === 1 && !conflictsOf([sg], 60, 1000).length && !conflictsOf([sg], 60, 7000).length; })(), 'conflictsOf');
   // profil de vol : altitude par branche avec montée (~400 ft/NM) et descente (~300 ft/NM) jusqu'au tour de piste d'arrivée
+  // montée : distance du tableau du manuel, sinon 400 ft par NM
+  function monteeEn(b, de, a) {
+    const t = b.f && b.f.T && b.f.T.climb && b.f.T.climb.table; if (!t) return (a - de) / 400;
+    const n = t.length - 1, at = (x) => { for (let i = 1; i <= n; i++) if (x <= t[i][0] || i === n) return t[i - 1][3] + (t[i][3] - t[i - 1][3]) * (Math.max(0, x) - t[i - 1][0]) / (t[i][0] - t[i - 1][0]); };
+    return at(a) - at(de);
+  }
+  console.assert(monteeEn({}, 0, 2000) === 5 && monteeEn({ f: { T: { climb: { table: [[0, 0, 0, 0], [2000, 3, 2, 4], [4000, 6, 3, 9]] } } } }, 1000, 5000) === 9.5, 'monteeEn');
   function flightPath(b, alts) {
     const arr = (b.arrInfo ? b.arrInfo.elev : 0) + 1000, out = [[0, b.depElev || 0]];
     let cur = b.depElev || 0, acc = 0;
     b.legs.forEach((lg, i) => {
       const a = alts[i], x1 = acc + lg.dist, next = i < b.legs.length - 1 ? alts[i + 1] : arr;
-      if (a > cur) out.push([Math.min(x1, acc + (a - cur) / 400), a]);
-      if (next < a) { out.push([Math.max(out[out.length - 1][0], x1 - (a - next) / 300), a]); out.push([x1, next]); cur = next; } else { out.push([x1, a]); cur = a; }
+      let h = a;   // altitude atteinte : plus basse que prévu si la branche est trop courte pour finir la montée, qui continue sur la suivante
+      if (a > cur) { const n = monteeEn(b, cur, a); if (n > lg.dist) h = Math.round(cur + (a - cur) * lg.dist / n); out.push([Math.min(x1, acc + n), h]); }
+      if (next < h) { out.push([Math.max(out[out.length - 1][0], x1 - (h - next) / 300), h]); out.push([x1, next]); cur = next; } else { out.push([x1, h]); cur = h; }
       acc = x1;
     });
     return out;
   }
-  console.assert(flightPath({ depElev: 0, arrInfo: { elev: 0 }, legs: [{ dist: 30 }] }, [2000]).map(([x, f]) => `${Math.round(x)}/${f}`).join(' ') === '0/0 5/2000 27/2000 30/1000', 'flightPath');
+  console.assert(flightPath({ depElev: 0, arrInfo: { elev: 0 }, legs: [{ dist: 30 }] }, [2000]).map(([x, f]) => `${Math.round(x)}/${f}`).join(' ') === '0/0 5/2000 27/2000 30/1000'
+    && flightPath({ depElev: 0, arrInfo: { elev: 0 }, legs: [{ dist: 5 }, { dist: 40 }] }, [6000, 6000]).map(([x, f]) => `${Math.round(x)}/${f}`).join(' ') === '0/0 5/2000 5/2000 15/6000 28/6000 45/1000', 'flightPath');
   // dessin de la coupe ; opts : light (impression), pos { nm, ft } (avion en mode GPS), id
   const CUT = { W: 1000, H: 330, L: 44, R: 10, T: 14, B: 34 };
   function cutGeom(v, b) {
@@ -384,5 +393,5 @@
     return t.join(' · ') + '.';
   }
 
-  Object.assign(PV, { drawGramet, gramet, grametSummary, ogimetUrl, bindProfile, cursorOn, cutGeom, cutSvg, nightAlong, profileSvg, verticalProfile });
+  Object.assign(PV, { drawGramet, flightPath, gramet, grametSummary, ogimetUrl, bindProfile, cursorOn, cutGeom, cutSvg, nightAlong, profileSvg, verticalProfile });
 })();

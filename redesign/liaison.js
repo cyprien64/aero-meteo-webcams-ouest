@@ -9,7 +9,7 @@
   // ---------- fonctions pures
   const objet = (x) => x !== null && typeof x === 'object' && !Array.isArray(x), pareil = (a, b) => a === b || JSON.stringify(range(a)) === JSON.stringify(range(b));
   function range(x) { return Array.isArray(x) ? x.map(range) : objet(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, range(x[k])])) : x; }
-  const cleDe = (x) => (objet(x) && (x.id ?? x.name) != null ? `${x.id ?? x.name}` : JSON.stringify(range(x)));
+  const cleDe = (x) => (objet(x) && (x.code ?? x.id ?? x.name) != null ? `${x.code ?? x.id ?? x.name}` : JSON.stringify(range(x)));
   // base : dernier échange ; ici, la : les deux appareils ; undefined : absent. prefere : qui garde la main quand les deux ont changé la même valeur. choc : reçoit le chemin de chaque désaccord
   function fusionne(base, ici, la, prefere, choc, ou = '') {
     if (pareil(ici, la) || pareil(base, la)) return ici; if (pareil(base, ici)) return la;
@@ -24,7 +24,7 @@
   }
   console.assert((() => { const f = (b, i, l, p = 'ici') => { const c = []; return JSON.stringify([fusionne(b, i, l, p, c), c.length]); };
     return f({ a: 1, b: 1 }, { a: 2, b: 1 }, { a: 1, b: 3 }) === '[{"a":2,"b":3},0]' && f({ a: 1 }, { a: 2 }, { a: 3 }) === '[{"a":2},1]' && f({ a: 1 }, { a: 2 }, { a: 3 }, 'la') === '[{"a":3},1]' && f(['x', 'y'], ['x'], ['x', 'y', 'z']) === '[["x","z"],0]'
-      && f([{ id: 1, v: 1 }], [{ id: 1, v: 2 }], []) === '[[{"id":1,"v":2}],0]' && f([{ id: 1, v: 1 }], [{ id: 1, v: 1 }], []) === '[[],0]' && f(undefined, { a: 1 }, { b: 2 }) === '[{"a":1,"b":2},0]' && f({ a: 1, b: 2 }, { b: 2, a: 1 }, { a: 5, b: 2 }) === '[{"a":5,"b":2},0]'; })(), 'fusionne : ajouts des deux côtés, suppression, désaccord');
+      && f([{ id: 1, v: 1 }], [{ id: 1, v: 2 }], []) === '[[{"id":1,"v":2}],0]' && f([{ id: 1, v: 1 }], [{ id: 1, v: 1 }], []) === '[[],0]' && f([], [{ code: 'A', id: 1 }, { code: 'B', id: 1 }], [{ code: 'C', id: 1 }]).match(/code/g).length === 3 && f(undefined, { a: 1 }, { b: 2 }) === '[{"a":1,"b":2},0]' && f({ a: 1, b: 2 }, { b: 2, a: 1 }, { a: 5, b: 2 }) === '[{"a":5,"b":2},0]'; })(), 'fusionne : ajouts des deux côtés, suppression, désaccord');
   // les fichiers d'un briefing (PDF, Excel) restent sur leur appareil : la préparation voyage sans eux
   const sansFichiers = (k, v) => (k === 'aww.prep2.hist' && Array.isArray(v) ? v.map((e) => ({ ...e, files: [] })) : v);
   const avecFichiers = (k, v, ici) => (k === 'aww.prep2.hist' && Array.isArray(v) ? v.map((e) => ({ ...e, files: ((ici || []).find((x) => x.id === e.id) || {}).files || [] })).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 25) : v);

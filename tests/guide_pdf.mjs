@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import pw from 'playwright';
+import pw from 'playwright-core';
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), ICI = path.join(RACINE, 'tests/guide_pdf'), T = path.resolve(process.argv[2] || 'travail');
 const QUOI = (process.argv[3] || 'guide,demarrage').split(','), lis = (f) => fs.readFileSync(f, 'utf8');
 const MAGICK = ['magick', 'convert'].find((c) => { try { execFileSync(c, ['-version'], { stdio: 'ignore' }); return true; } catch { return false; } });

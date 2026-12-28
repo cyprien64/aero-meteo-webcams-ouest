@@ -60,7 +60,7 @@ window.compose = (titre, SIGLES) => {
 window.reprends = (html, ids, ecrans, trois = ['onglets']) => {
   const d = new DOMParser().parseFromString(html, 'text/html'), sortie = [];
   for (const id of ids) {
-    let n = d.getElementById(id), seg = []; const segs = [seg];
+    let n = d.getElementById(id), seg = []; const segs = [seg], suite = [];   // suite : ce qui ne tient pas dans une colonne, en pleine largeur à la fin du chapitre
     do {
       const nu = seg.length && seg.every((e) => /^H/.test(e.tagName));
       if (n.tagName === 'H3' && seg.length && !nu) segs.push(seg = []);
@@ -75,6 +75,7 @@ window.reprends = (html, ids, ecrans, trois = ['onglets']) => {
       if (!f.length) { sortie.push(...s); continue; }
       if (trois.includes(id) && f.length === 1 && s[0].tagName === 'H3') {
         let t = sortie[sortie.length - 1]; if (!t || t.className !== 'trio' || t.children.length === 3) sortie.push(t = Object.assign(d.createElement('div'), { className: 'trio' }));
+        const long = s.filter((e) => e.tagName === 'P').slice(2); if (long.length) { suite.push(Object.assign(d.createElement('h3'), { textContent: `${s[0].textContent}, en détail` }), ...long); long.forEach((e) => s.splice(s.indexOf(e), 1)); }
         const k = d.createElement('div'); k.append(f[0], ...s.filter((e) => e !== f[0])); t.append(k); continue;
       }
       const duo = d.createElement('div'); duo.className = 'duo'; duo.innerHTML = '<div></div><div></div>';
@@ -82,6 +83,7 @@ window.reprends = (html, ids, ecrans, trois = ['onglets']) => {
       const l = Math.min(...f.map((e) => { const i = e.querySelector('img'), r = i.getAttribute('width') / i.getAttribute('height'); return e.matches('.tel') ? 47 : Math.min(72, 109 * r); }));
       duo.style.setProperty('--l', l.toFixed(1) + 'mm'); sortie.push(duo);
     }
+    sortie.push(...suite);
   }
   return sortie.map((e) => e.outerHTML).join('\n');
 };

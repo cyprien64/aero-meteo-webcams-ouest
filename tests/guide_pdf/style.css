@@ -38,8 +38,8 @@ table { border-collapse: collapse; width: 100%; margin: 1mm 0 4mm; } th, td { te
 .couv h1 { position: absolute; left: 18mm; top: 52mm; width: 150mm; font-size: 42pt; line-height: 1.08; } .couv .sous { position: absolute; left: 18mm; top: 99mm; width: 120mm; font-size: 14pt; line-height: 1.4; }
 .couv .ecr { position: absolute; border-radius: 6mm; border: 1.2mm solid #0B1B33; } .couv .pied { position: absolute; left: 18mm; bottom: 12mm; width: 70mm; font-size: 9.5pt; line-height: 1.45; font-weight: 500; color: #12202F; }
 /* sommaire */
-.som { columns: 2; column-gap: 12mm; font-size: 9.4pt; line-height: 1.3; } .som .c { break-after: avoid; display: flex; justify-content: space-between; font-weight: 700; margin: 4.2mm 0 1.2mm; font-size: 11pt; } .som .c:first-child { margin-top: 0; }
-.som .s { display: flex; justify-content: space-between; gap: 4mm; margin: 0 0 .8mm; } .som a { color: inherit; flex: 1; display: flex; justify-content: space-between; gap: 4mm; } .som i { font-style: normal; color: var(--doux); font-variant-numeric: tabular-nums; }
+.som { columns: 2; column-gap: 12mm; font-size: 9pt; line-height: 1.25; } .som .c { break-after: avoid; display: flex; justify-content: space-between; font-weight: 700; margin: 3.4mm 0 1mm; font-size: 10.6pt; } .som .c:first-child { margin-top: 0; }
+.som .s { display: flex; justify-content: space-between; gap: 4mm; margin: 0 0 .55mm; } .som a { color: inherit; flex: 1; display: flex; justify-content: space-between; gap: 4mm; } .som i { font-style: normal; color: var(--doux); font-variant-numeric: tabular-nums; }
 /* tutos */
 .tuto { margin: 0 0 6mm; } .tuto h2 { margin: 0 0 .8mm; } .tuto > p { color: var(--doux); font-size: 9.6pt; margin: 0 0 3mm; }
 .cartes { display: grid; gap: 4mm 5mm; } .cartes.q { grid-template-columns: repeat(4, 1fr); } .cartes.q img { width: 36mm; } .cartes.t { grid-template-columns: repeat(3, 1fr); gap: 5mm 8mm; } .cartes.t img { width: 41mm; }

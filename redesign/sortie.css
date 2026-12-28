@@ -1,0 +1,8 @@
+/* Sortie à plusieurs avions (redesign/sortie.js). */
+.s-avion { display: grid; gap: 14px; margin: 0; padding: 16px; border: 0; border-radius: 22px; box-shadow: inset 0 0 0 1px var(--aww-ligne); } .s-avion legend { float: left; padding: 0; font-weight: 700; } .s-avion legend + * { clear: both; } .s-avion .p-bt { justify-self: start; }
+.s-mes { display: grid; gap: 10px; margin-top: 12px; } .s-mes .p-bt { height: auto; padding: 12px 18px; text-align: left; } .s-mes small { font-weight: 400; }
+.s-temps { display: grid; gap: 8px; margin-top: 16px; } .s-temps > div { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 10px; font-size: 14px; } .s-temps span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-temps i { position: relative; height: 14px; border-radius: 7px; background: var(--aww-panneau-2); } .s-temps i b { position: absolute; top: 0; bottom: 0; border-radius: 7px; background: var(--aww-texte-2); } .s-temps [data-lv="0"] { background: var(--aww-ok-texte); } .s-temps [data-lv="1"] { background: var(--aww-verifier-texte); } .s-temps [data-lv="2"] { background: var(--aww-stop); }
+.s-temps .s-bouts i { display: flex; justify-content: space-between; height: auto; background: none; font-style: normal; color: var(--aww-texte-2); }
+.g-l .s-ligne { grid-template-columns: 1fr; } .s-ligne .s-h { font-weight: 600; } .s-h small { font-weight: 400; } .s-ligne .s-e { color: var(--aww-texte-2); } .s-ligne[data-lv="1"] .s-e { color: var(--aww-verifier-texte); } .s-ligne[data-lv="2"] .s-e { color: var(--aww-stop); font-weight: 600; } .s-ligne[data-lv="non"] { opacity: .6; }
+.s-alerte h3 { color: var(--aww-verifier-texte); }

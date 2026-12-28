@@ -18,6 +18,7 @@ import http.cookiejar
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import unicodedata
@@ -735,6 +736,66 @@ def decolle(txt):
     return re.sub(r'(?<!\d)(\d{5,8})(?= ?x ?\d{2,3}(?!\d))', coupe, txt)
 
 
+MOT_RE = re.compile(r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">(.*?)</word>')
+
+
+def distances(mots):
+    """Distances déclarées du tableau des pistes d'une page de VAC, lues par position. mots = [(x, y, texte)], y vers le bas.
+    Rend [désignation, QFU, longueur, TODA, ASDA, LDA, 1 si non revêtue] par sens ; un sens illisible ou incohérent est absent, jamais deviné."""
+    out = []
+    for _, y0, _ in [m for m in mots if m[2] == 'LDA']:
+        tete = {t: x for x, y, t in mots if t in ('RWY', 'QFU', 'TODA', 'ASDA', 'LDA') and abs(y - y0) < 9}
+        if not all(k in tete for k in ('RWY', 'TODA', 'ASDA', 'LDA')) or not tete['RWY'] < tete['TODA'] < tete['ASDA'] < tete['LDA']:
+            continue
+        corps, col = [m for m in mots if y0 + 5 < m[1] < y0 + 260], (tete['LDA'] - tete['TODA']) / 2
+
+        def nombre(k, y, motif=r'\d{3,4}', large=col * .45):
+            c = [m[2] for m in corps if abs(m[1] - y) < 3 and abs(m[0] - tete[k]) < large and re.fullmatch(motif, m[2])]
+            return int(c[0]) if len(c) == 1 else None
+        dims = []
+        for x, y, t in corps:   # « 962 x 60 » : trois mots sur une ligne
+            if t == 'x' and tete['RWY'] < x < tete['TODA']:
+                g = [m for m in corps if abs(m[1] - y) < 2 and 0 < x - m[0] < 25 and re.fullmatch(r'\d{3,4}', m[2])]
+                if g and any(abs(m[1] - y) < 2 and 0 < m[0] - x < 25 and re.fullmatch(r'\d{2,3}', m[2]) for m in corps):
+                    dims.append((y, int(max(g)[2])))
+        rang = sorted((m for m in corps if abs(m[0] - tete['RWY']) < 14 and re.fullmatch(r'(0[1-9]|[12]\d|3[0-6])[LRC]?', m[2])), key=lambda m: m[1])
+        paire = None
+        for m in rang:   # deux sens d'une piste, deux par deux : la fin d'une piste n'est jamais associée au début de la suivante
+            if paire is None or abs(int(paire[2][:2]) - int(m[2][:2])) != 18 or m[1] - paire[1] > 16:
+                paire = m
+                continue
+            a, b, paire = paire, m, None
+            long_ = [d for y, d in dims if a[1] - 5 < y < b[1] + 5]
+            if len(long_) != 1:
+                continue
+            nature = [m[2].lower() for m in corps if a[1] - 7 < m[1] < b[1] + 7 and tete['RWY'] < m[0] < tete['TODA']]
+            if not any(re.search('rev', m) for m in nature):
+                continue
+            for x, y, t in (a, b):
+                d = [nombre(k, y) for k in ('TODA', 'ASDA', 'LDA')]
+                if None in d or min(d) < .25 * long_[0] or max(d) > 1.6 * long_[0] or d[2] > long_[0] + 5:
+                    continue
+                cote = next((m[2] for m in corps if abs(m[1] - y) < 2 and 0 < m[0] - x < 14 and m[2] in ('L', 'R', 'C')), '')
+                q = nombre('QFU', y, r'[0-3]\d{2}', 14) if 'QFU' in tete else None
+                axe = int(t[:2]) * 10
+                out.append([t + cote, q if q and abs((q - axe + 180) % 360 - 180) <= 15 else axe, long_[0], *d, int('non' in nature)])
+    return out
+
+
+def lire_distances(icao, data):
+    """Même piste (désignation et longueur) lue deux fois avec des chiffres différents : retirée. Sans pdftotext : liste vide, le site garde la longueur totale."""
+    try:
+        txt = subprocess.run(['pdftotext', '-bbox', '-', '-'], input=data, capture_output=True, timeout=60, check=True).stdout.decode('utf-8', 'replace')
+    except (OSError, subprocess.SubprocessError) as e:
+        print('  distances', icao, ': non lues', type(e).__name__)
+        return []
+    lu = {}
+    for page in txt.split('<page ')[1:]:
+        for d in distances([((float(a) + float(c)) / 2, (float(b) + float(e)) / 2, html.unescape(t)) for a, b, c, e, t in MOT_RE.findall(page)]):
+            lu[(d[0], d[2])] = d if lu.get((d[0], d[2]), d) == d else None
+    return [d for d in lu.values() if d]
+
+
 def parse_vac(icao, data):
     import io
     import pypdf
@@ -793,7 +854,10 @@ def parse_vac(icao, data):
             qfus = [f'{int(m.group(1)) * 10:03d}', f'{int(m.group(2)) * 10:03d}']
     dims = list(dict.fromkeys(dims + [f'{a} x {b}' for a, b in re.findall(r'(\d{3,4}) ?x ?(\d{2,3})\b', chart) if 200 <= int(a) <= 4000]))
     surf = list(dict.fromkeys(surf + re.findall(r'(Non revêtue|Revêtue|Herbe)', chart)))
-    info['qfu'] = list(dict.fromkeys(qfus))[:6]
+    dist = lire_distances(icao, data)
+    if dist:
+        info['dist'] = dist
+    info['qfu'] = list(dict.fromkeys(qfus + [f'{d[1]:03d}' for d in dist]))[:8]
     info['rwy'] = list(dict.fromkeys(dims))[:4]
     if surf:
         info['surface'] = list(dict.fromkeys(surf))[:2]
@@ -858,7 +922,7 @@ def parse_vac(icao, data):
 
 OPENAIR_URL = 'https://planeur-net.github.io/airspace/france.txt'
 FUEL_SEASON_RE = re.compile(r"(?:pas d.avitaillement|no fuel)[^.]{0,80}?(?:\d{1,2}[/.]\d{1,2}|janv|f[ée]v|mars|avr|mai|juin|juil|ao[uû]t|sept|oct|nov|d[ée]c|jan\b|feb|apr|jun|jul|aug|sep|dec)", re.I)
-VAC_PARSER = 6   # à incrémenter quand l'analyse des VAC change (force une nouvelle analyse)
+VAC_PARSER = 7   # à incrémenter quand l'analyse des VAC change (force une nouvelle analyse)
 
 
 def _oa_coord(s):
@@ -1076,7 +1140,8 @@ def collect_aip():
     print(f'  {len(vac)} cartes VAC analysées')
     ensure_vac_pdfs(folder, cycle, [i for i in vac if i in (old.get('data') or {})])   # VAC reprises sans téléchargement : leur PDF doit rester publié
     if vac:
-        save('vac.json', {'generated': NOW.isoformat(), 'cycle': cycle, 'v': VAC_PARSER, 'source': 'SIA eAIP — Atlas VAC', 'data': vac,
+        lues = any('dist' in x for x in vac.values())   # aucune distance lue (pdftotext absent) : les VAC sont relues à la prochaine collecte complète
+        save('vac.json', {'generated': NOW.isoformat(), 'cycle': cycle, 'v': VAC_PARSER if lues else 0, 'source': 'SIA eAIP — Atlas VAC', 'data': vac,
                           'ids': sorted(tried)})
     else:
         fallback('vac.json')
@@ -1399,7 +1464,7 @@ assert ats_of({'infos': 'x\nHOR ETE : -1HR\nLocation :1 -\nLUN : 0700-1700.\nATS
 def escale_of(icao, v, osm):
     """Fiche escale d'un terrain ; une VAC mal lue ne fait pas échouer toute la collecte (fiche réduite à ce que la VAC donne sûrement)."""
     try:
-        return with_manual(icao, {**(v.get('escale') or {}), **ppr_contacts(v), 'qfu': v.get('qfu') or [], 'rwy': v.get('rwy') or [], 'surface': v.get('surface') or [], 'freqs': v.get('freqs') or [],
+        return with_manual(icao, {**(v.get('escale') or {}), **ppr_contacts(v), 'qfu': v.get('qfu') or [], 'rwy': v.get('rwy') or [], 'surface': v.get('surface') or [], 'dist': v.get('dist') or [], 'freqs': v.get('freqs') or [],
                                   'pratique': vie_pratique(v), 'osm': osm.get(icao, {})})
     except Exception as e:  # noqa: BLE001
         print('  escale', icao, ': fiche réduite', e)

@@ -129,6 +129,7 @@ Flux d'une préparation : `openForm` → `readForm` → `run` → `buildTrip` (�
 ## 5. Recettes rapides
 
 - **Ajouter une logique pure** : écrire la fonction, puis un `console.assert(…, 'nom')` juste dessous, avec des valeurs calculables à la main.
+- **Distances déclarées des pistes** : `distances()` / `lire_distances()` (`collect.py`, avec `pdftotext`) → `vac.json` et `escale.json`, champ `dist` = `[piste, QFU, longueur, TODA, ASDA, LDA, herbe]` ; lues par `pisteDe` et `pisteMax` (`prepavol.js`).
 - **Nouvelle donnée en direct** : fonction `collect_xxx` dans `collect.py` + entrée dans `FAST`/le `__main__` + `save('xxx.json', …)` ; ajouter le nom à `LIVE` dans `sw.js` ; lecture côté page avec `getLive('xxx.json')`.
 - **Nouvelle couche de carte** : case `data-layer` dans `map.html` ; le test de chargement les coche toutes.
 - **Modifier la fiche terrain** : `showAerodrome` (map.js ~807) ; ne pas toucher `minsHtml` sans coordination (une autre séance peut y travailler).

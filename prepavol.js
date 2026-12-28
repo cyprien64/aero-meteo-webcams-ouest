@@ -794,9 +794,12 @@
   const longueurs = (v) => ((v && v.rwy) || []).map((s) => +String(s).split(/\s*x\s*/)[0]).filter(Boolean);
   const rwyLength = (v) => { const m = longueurs(v); return m.length ? Math.max(...m) : null; };
   const isGrass = (v) => { const s = (v && v.surface) || []; return s.length > 0 && !s.some((x) => /^(Revêtue|Paved)$/i.test(x)); };
-  // longueur et revêtement de la piste d'axe qfu (défaut 7 de l'audit) : la VAC ne dit pas quelle longueur va avec quel axe, OurAirports (oa) fait le lien.
+  // v.dist (lu dans la VAC, sens par sens : [piste, QFU, longueur, TODA, ASDA, LDA, herbe]) passe avant tout le reste ; jamais plus que la longueur, même avec un prolongement dégagé.
+  // Sinon : longueur et revêtement de la piste d'axe qfu (défaut 7 de l'audit) : la VAC ne dit pas quelle longueur va avec quel axe, OurAirports (oa) fait le lien.
   // Deux pistes parallèles : la plus longue. Axe non relié alors que le terrain en a plusieurs, ou plus de 10 % d'écart avec OurAirports : la plus courte, et doute = true
   function pisteDe(v, qfu, oa) {
+    const D = ((v && v.dist) || []).filter((x) => qfu != null && Math.abs(((qfu - x[1] + 540) % 360) - 180) <= 12).sort((a, b) => b[2] - a[2])[0];
+    if (D) return { len: D[2], grass: !!D[6], doute: false, toda: Math.min(D[2], D[3], D[4]), lda: Math.min(D[2], D[5]) };
     const L = longueurs(v), herbe = isGrass(v), S = (v && v.surface) || [], mixte = !herbe && S.some((x) => /^(Non revêtue|Unpaved)$/i.test(x)), ecart = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
     if (!L.length) return { len: null, grass: herbe, doute: false };
     const P = (oa || []).filter((x) => !x.closed && x.l >= 200);
@@ -816,6 +819,12 @@
   console.assert((() => { const v = { qfu: [21, 201, 132, 312], rwy: ['1250 x 23', '900 x 100', '570 x 80'], surface: ['Revêtue', 'Non revêtue'] }, oa = [{ id: '02/20', h: [22, 202], l: 1250, s: 'CON' }, { id: '02L/20R', h: [24, 204], l: 899, s: 'Grass' }, { id: '13/31', h: [null, null], l: 573, s: 'Grass' }], f = (...x) => { const p = pisteDe(...x); return `${p.len}${p.grass ? 'h' : ''}${p.doute ? '?' : ''}`; };
     return f(v, 201, oa) === '1250' && f(v, 312, oa) === '570h' && f(v, 312, []) === '570h?' && f({ ...v, qfu: [21, 201] }, 21, []) === '1250' && f({ qfu: [90], rwy: ['800 x 30'], surface: ['Non revêtue'] }, 90, null) === '800h' && f(v, 21, [{ id: '02/20', h: [22, 202], l: 1500, s: 'ASP' }]) === '1250?' && f({}, null, null) === 'null'
       && f({ qfu: [77, 257], rwy: ['2962 x 60'] }, 77, [{ id: '08/26', h: [null, null], l: 950 }]) === '950?' && f({ rwy: ['1036 x 100', '692 x 100'] }, null, []) === '692?' && f({ rwy: ['900 x 30'] }, null, []) === '900' && f({ rwy: ['1801 x 30'] }, null, [{ id: '14/32', l: 1500 }]) === '1500?'; })(), 'pisteDe : longueur de l\'axe retenu');
+
+  console.assert((() => { const v = { qfu: [77, 257], rwy: ['962 x 60'], dist: [['08', 77, 962, 962, 962, 962, 1], ['26', 257, 962, 1100, 962, 778, 1]] }, a = pisteDe(v, 257, []), b = pisteDe(v, 77, []), c = pisteDe({ ...v, dist: [v.dist[0]] }, 257, []);
+    return a.toda === 962 && a.lda === 778 && a.grass && b.lda === 962 && c.len === 962 && c.lda === undefined; })(), 'pisteDe : distances déclarées');
+  // plus grandes distances utilisables du terrain, tous sens confondus (listes de terrains, avant de connaître la piste)
+  const pisteMax = (v) => { const D = (v && v.dist) || [], l = rwyLength(v); return D.length ? { toda: Math.max(...D.map((x) => Math.min(x[2], x[3], x[4]))), lda: Math.max(...D.map((x) => Math.min(x[2], x[5]))) } : { toda: l, lda: l }; };
+  console.assert(pisteMax({ dist: [['08', 77, 962, 962, 962, 700, 1], ['26', 257, 962, 900, 962, 778, 1]] }).lda === 778 && pisteMax({ rwy: ['900 x 30'] }).toda === 900 && pisteMax({}).lda === null, 'pisteMax');
 
   // ================================================================== formulaire
   const aptOptions = () => A.APTS.map((a) => `<option value="${a.icao}">${esc(a.name)}</option>`).join('');
@@ -1953,10 +1962,10 @@
       const p = fc[{ 'DÉPART': 0, 'ARRIVÉE': 1, 'DÉGAGEMENT': 2 }[role]], useFc = !!p && (!soon || !m);
       const wdir = useFc ? p.wdir : m && m.wdir !== 'VRB' ? +m.wdir : null, wspd = useFc ? p.wspd : m ? m.wspd : null;
       const rw = runwayFor(v, wdir, wspd);
-      const oa = (pistesOA || {})[id], lon = (q) => pisteDe(v, q, oa).len || 0;
+      const oa = (pistesOA || {})[id], lon = (q) => { const x = pisteDe(v, q, oa); return Math.min(x.toda ?? x.len, x.lda ?? x.len) || 0; };
       // vent sans direction (VRB, calme) : la piste la plus longue ; aucun vent connu : la plus courte
       if (rw && wdir == null) rw.best = rw.all.reduce((x, y) => ((wspd == null ? lon(y.qfu) < lon(x.qfu) : lon(y.qfu) > lon(x.qfu)) ? y : x));
-      const { len, grass, doute } = pisteDe(v, rw && rw.best.qfu, oa);
+      const { len, grass, doute, toda = len, lda } = pisteDe(v, rw && rw.best.qfu, oa), decl = lda != null;   // decl : distances déclarées lues dans la VAC
       const elev = elevOf(id);
       const tIsa = 15 - 2 * elev / 1000, temp = useFc && p.temp != null ? p.temp : m && m.temp != null ? m.temp : tIsa;
       const pa = elev + (!useFc && m && m.altim ? (1013.25 - m.altim) * 27 : 0), da = Math.round((pa + 118.8 * (temp - (15 - 2 * pa / 1000))) / 100) * 100;
@@ -1970,7 +1979,7 @@
       const tod = f.T.takeoff && f.T.takeoff.table ? perfDist(f.T.takeoff.table, pc) : base ? Math.round(base * factor / 10) * 10 : null;
       const ldg = f.T.landing && f.T.landing.table ? perfDist(f.T.landing.table, pc) : null;
       const cons = classifyConsignes(v);
-      return { id, role, a, v, m, rw, len, grass, doute, elev, zp, temp, da, wdir, wspd, gust: useFc ? p.gust : m ? m.wgst : null, wxSrc: useFc ? 'prévision' : 'METAR', when, tod, ldg, factor, cons, infos: infosVac(v), notams: (adNotams.find((x) => x.id === id) || {}).list || [] };
+      return { id, role, a, v, m, rw, len, grass, doute, decl, toda, lda: lda ?? len, elev, zp, temp, da, wdir, wspd, gust: useFc ? p.gust : m ? m.wgst : null, wxSrc: useFc ? 'prévision' : 'METAR', when, tod, ldg, factor, cons, infos: infosVac(v), notams: (adNotams.find((x) => x.id === id) || {}).list || [] };
     };
     const depInfo = terrain(f.dep, 'DÉPART'), arrInfo = terrain(f.arr, 'ARRIVÉE'), altInfo = f.alt ? terrain(f.alt, 'DÉGAGEMENT') : null;
 
@@ -2169,7 +2178,7 @@
   A.prepCalc = { legsPlan, climbExtra, massBalance, fuelLines: (...a) => PV.fuelLines(...a), outsideHours, fuelAt, whereOublie: () => PV.wherePts.clear() };   // pour le vol de référence de tests/test_site.js
   // outils repris par prep-coupes.js, prep-envol.js et prep-docs.js (chargés juste après) ; VAC est chargé plus tard, d'où une fonction
   Object.assign(PV, {
-    avecAvion, pisteDe, massBalance, nightAt, recentAlerts, rwyLength, localInput, shiftDay,   // redesign/preparer.js, redesign/ou.js
+    avecAvion, pisteDe, massBalance, nightAt, recentAlerts, rwyLength, pisteMax, localInput, shiftDay,   // redesign/preparer.js, redesign/ou.js
     $, bearing, destPt, distNm, esc, hhmm, icaoRoute, inPoly, isGrass, latin, MOUNTAIN_RULES, omFetch, parseAlt, polyRouteDist, r3, rad, resolvePt, routeDist, semiCircular, store, sunTimes, tafGroups, TAXI_L, utc, vacAt, vfrOf, 
     vac: () => ETAT.VAC, offlineTiles, saveOfflineMap, saveVac,   // offlineTiles… : redesign/depart.js
   });
@@ -2179,7 +2188,7 @@
     ETAT, FLEET, fplHtml, fuelAt, fuelAvail, hhmm, icaoRoute, inPoly, inPolyXY, isAgl, isClosure, isGrass, L, latin, legMinutes, loadAip, localInput, lvl,
     massBalance, metnoAt, mountainHtml, mountainOf, needLibs, nightAlerts, nightAt, nightInfo, notamAt, nuitAgreee, OM_TTL, omCache, omFetch, omSeen, openForm,
     outsideHours, pad, parseAlt, perfDist, pobOf, polyRouteDist, r3, rad, readForm, recentAlerts, regFt, regimeFor, resolvePt, roundHour, routeDist,
-    routeText, run, runwayFor, rwyLength, semiCircular, semiOk, showForm, slotOverlap, store, sunTimes, tafAt, tafGroups, TAXI_L, tokenOf, tripSummary,
+    routeText, run, runwayFor, rwyLength, pisteMax, semiCircular, semiOk, showForm, slotOverlap, store, sunTimes, tafAt, tafGroups, TAXI_L, tokenOf, tripSummary,
     TYPES, tzMismatch, tzWarn, utc, vacAt, waveRisk, what, windsAloft, wxDays, zoneStatus,
   });
 })();

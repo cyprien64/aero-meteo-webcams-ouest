@@ -536,7 +536,7 @@
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
   const NEWS = { v: 121, items: [
-    'Pente des pistes : profil en long de 558 pistes (altitudes IGN), dans la fiche du terrain et le résultat. Une pente défavorable allonge les distances ; une pente favorable ne raccourcit rien.',
+    'Pente des pistes : profil en long de 556 pistes (altitudes IGN), dans la fiche du terrain et le résultat. Une pente défavorable allonge les distances ; une pente favorable ne raccourcit rien.',
     'De nuit, les distances déclarées propres à la nuit sont utilisées quand la VAC en publie (Aix-les-Milles).',
     'Ce que change la masse : dans « Performances », la marge de piste avec 30 L, un passager ou des bagages en moins, pour les avions dont le manuel donne un tableau par masse.',
     'Mon avion : ajoute ton avion dans « Moi », « Mes avions », avec les chiffres de son manuel de vol. Il sert ensuite partout : route, carburant, centrage, distances, briefing. Il reste sur ton appareil.',

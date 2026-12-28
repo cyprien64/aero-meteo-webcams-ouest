@@ -78,7 +78,7 @@
     }
   }
   // préparation de vol : fichiers lus dans cet ordre (chacun reprend les outils du premier) ; téléchargés ensemble (preload), exécutés l'un après l'autre ; un fichier absent arrête la suite
-  const PREP = ['data/aircraft.js', 'mes-avions.js', 'outils-vol.js', 'prepavol.js', 'prep-meteo.js', 'prep-resultat.js', 'prep-securite.js', 'prep-montagne.js', 'prep-vallee.js', 'prep-reel.js', 'prep-ou.js', 'prep-complements.js', 'prep-suivi.js', 'prep-coupes.js', 'prep-envol.js', 'prep-docs.js'];
+  const PREP = ['data/aircraft.js', 'mes-avions.js', 'outils-vol.js', 'prepavol.js', 'prep-meteo.js', 'prep-resultat.js', 'prep-securite.js', 'prep-montagne.js', 'prep-vallee.js', 'prep-reel.js', 'prep-passage.js', 'prep-ou.js', 'prep-complements.js', 'prep-suivi.js', 'prep-coupes.js', 'prep-envol.js', 'prep-docs.js'];
   const lirePrep = () => { PREP.forEach((h) => { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = h; document.head.appendChild(l); }); return PREP.reduce((p, f) => p.then(() => addScript(f)), Promise.resolve()); };
   const loadPrep = window.AWW_loadPrep = () => window.AWW_PREP ? prepP || Promise.resolve() : swNew ? Promise.reject(new Error('nouvelle version : recharger la page')) : prepP || (prepP = window.AWW_LOG.task('Préparation de vol', () => lirePrep()
     .then(() => document.documentElement.dataset.skin === 'redesign' && addScript('redesign/sky.js').then(() => addScript('redesign/resultat.js')).then(() => addScript('redesign/preparer.js')).then(() => addScript('redesign/ou.js')).catch((e) => console.warn(e))))
@@ -535,7 +535,11 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 129, items: [
+  const NEWS = { v: 131, items: [
+    'Prêt pour la montagne : une note de difficulté de 1 à 5 avec ses raisons, l\'équipement à cocher, et la fiche « posé d\'urgence » (191, balise, signaux au sol). Dans « Répéter ce vol » et dans « Moi ».',
+    'Profil pilote : date de ton dernier vol en montagne. Guide : les 11 règles du vol en montagne, d\'après la DGAC.',
+    'En vol en montagne : une alerte 5 minutes avant le relief, avec l\'altitude qu\'il faut et celle que tu auras, et une autre avant le dernier demi-tour.',
+    'Bouton « Relief » du mode en vol : montée réelle comparée à la montée prévue, terrains de la vallée rejoints sans crête à passer, et message prêt à lire sur 123.065.',
     'Conditions réelles en montagne : le vent mesuré par les balises autour du passage, comparé à la prévision, et les webcams du trajet rangées par étage. Dans « Répéter ce vol », « Conditions réelles ».',
     'Soleil et ombre : l\'heure où la crête cache le soleil au départ, dans la vallée et à l\'arrivée. Et dans « Vol en montagne », le meilleur créneau de la journée.',
     'Câbles : une alerte si une remontée mécanique connue de l\'IGN est trop près de ta route. Sur la carte, couche « Câbles et lignes électriques ». Les slacklines et les câbles agricoles n\'y sont pas.',

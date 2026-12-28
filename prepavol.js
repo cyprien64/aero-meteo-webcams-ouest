@@ -1261,7 +1261,7 @@
         b.vigil = A.vigOnRoute(sp, b.depT.getTime(), b.eta.getTime());
       } catch (e) { console.warn('vigilance', e); }
       b.mountain = mountainOf(b); await PV.complete(b);
-      await PV.vallee(b); await PV.cables(b);   // après le calcul du vent et du relief
+      await PV.vallee(b); await PV.cables(b); await PV.descentes(b);   // après le calcul du vent et du relief
       b.altCmp = await PV.altitudeCompare(b, b.mids, b.depElev).catch((e) => { console.warn('altitudes', e); return null; });
       b.optAlt = await PV.optimalAltitudes(b).catch((e) => { console.warn('altitude optimale', e); return null; });
       trip.push(b);

@@ -26,8 +26,10 @@
         <div class="r-listes">${listes || `<p>${filtre ? 'Aucun terrain trouvé.' : `Aucun retour${ad ? ' sur ce terrain' : ''}. Note ce que tu aurais aimé savoir avant d'y aller.`}</p>`}</div>${vieille ? `<p class="r-vieille"><b>Ta note de préparation</b><br>${esc(vieille)}</p>` : ''}</section>
         <section class="p-carte"><h3>Ce qu'il faut savoir</h3><ul class="u-l"><li>Un point d'attention revient à chaque préparation vers ce terrain, et dans le briefing à écouter.</li><li>C'est l'avis d'un pilote : la VAC et les NOTAM passent avant. Il ne change jamais le résultat.</li><li>${g() ? 'Une note reste sur tes appareils. Tu choisis lesquelles partager : le groupe les garde 90 jours après ta dernière visite.' : 'Tes notes restent sur cet appareil. Pour en partager, crée « Mon groupe » dans l\'onglet Moi.'}</li></ul></section>`;
     }
+    // garde la recherche en cours : sinon le champ remplacé perd ce qui est en train d'être tapé
+    const redessine = () => { const a = document.activeElement, c = z.contains(a) && a.type === 'search' ? a.selectionStart : null; dessine(); if (c == null) return; const i = z.querySelector('[type="search"]'); i.focus(); i.setSelectionRange(c, c); };
     z.addEventListener('change', (ev) => { if (ev.target.name === 'th') z.querySelector('[name="txt"]').placeholder = AIDE[ev.target.value]; });
-    z.addEventListener('input', (ev) => { if (ev.target.type !== 'search') return; filtre = ev.target.value.trim().toLowerCase(); const c = ev.target.selectionStart; dessine(); const i = z.querySelector('[type="search"]'); i.focus(); i.setSelectionRange(c, c); });
+    z.addEventListener('input', (ev) => { if (ev.target.type !== 'search') return; filtre = ev.target.value.trim().toLowerCase(); redessine(); });
     z.addEventListener('submit', async (ev) => {
       ev.preventDefault(); const e = ev.target.elements, id = ad || e.ad.value.trim().toUpperCase(); if (!A.aptByIcao[id]) { dit('Terrain inconnu : écris son code, par exemple LFBP.', true); return; }
       if (e.q.value.trim() && !/^(0?[1-9]|[12]\d|3[0-6])[LRC]?$/i.test(e.q.value.trim())) { dit('Piste : écris deux chiffres, par exemple 27.', true); return; }
@@ -43,6 +45,6 @@
       else if (b.dataset.r === 'partage' && r) { const on = r.part === g().code; pose({ ...M, [k]: { ...r, part: on ? undefined : g().code } }); dernier = on ? 'Retrait du groupe…' : 'Envoi au groupe…'; dessine(); await envoie(on ? 'Retour retiré du groupe.' : 'Retour partagé.', on ? 'Pas encore retiré du groupe, qui le lit toujours. Il partira à ta prochaine visite :' : 'Pas encore partagé :'); }
       else if (b.dataset.r === 'supprime' && r) { if (!(await window.AWW_confirm('Supprimer ce retour d\'expérience ?'))) return; const { [k]: _, ...autres } = mes(); pose(autres); dernier = r.part ? 'Retour supprimé de cet appareil…' : 'Retour supprimé.'; dessine(); if (r.part) await envoie('Retour supprimé, ici et dans le groupe.', 'Retour supprimé ici. Pas encore retiré du groupe, qui le lit toujours :'); }
     });
-    dessine(); if (g()) G.retours().then(() => { if (!form && z.isConnected) dessine(); }).catch((e) => console.warn('retours', e.message));
+    dessine(); if (g()) G.retours().then(() => { if (!form && z.isConnected) redessine(); }).catch((e) => console.warn('retours', e.message));
   };
 })();

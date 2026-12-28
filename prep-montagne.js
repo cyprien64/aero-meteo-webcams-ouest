@@ -152,7 +152,7 @@
   // après le calcul d'une étape : lectures de relief en plus ; un échec réseau laisse les anciennes listes, dites « en ligne droite »
   const complete = (b) => Promise.all([replis(b), murs(b)].map((p) => p.catch((e) => console.warn('relief autour de la route', e))));
 
-  Object.assign(PV, { ACCES, accesAltiport, ajusteSecu, ALTIPORTS, cleMur, complete, FREQ_MONTAGNE, montagneAlerts, oxygene, parcsDe, perteAlti, perteDe, replis });
+  Object.assign(PV, { ACCES, accesAltiport, ajusteSecu, ALTIPORTS, cleMur, complete, FREQ_MONTAGNE, ligneRelief: ligne, montagneAlerts, oxygene, parcsDe, perteAlti, perteDe, replis });
   console.assert((() => { const apt = { icao: 'T', la: 43, lo: .1, elev: 500 }, A0 = A.APTS, b = { f: { ft: 5000, T: { glide: 9 } }, legs: [{ a: [43, 0], b: [43, .01], tc: 90, dist: .44 }], totDist: .44 };
     const x = PV.routeSamples(b, 1).map((q) => cleMur(q, apt)), trou = (ft, v) => { A.APTS = [apt]; b.f.ft = ft; b.mur = v == null ? new Map() : new Map(x.map((k) => [k, v])); try { return PV.glideGaps(b).length; } finally { A.APTS = A0; } };
     return !trou(5000, 4000) && trou(3900, 4000) === 1 && trou(5000, null) === 1; })(), 'plané : relief relu à l\'altitude essayée, terrain non lu');

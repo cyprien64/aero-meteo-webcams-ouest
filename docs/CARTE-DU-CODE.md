@@ -17,6 +17,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `prep-securite.js` | ~520 | Minima VFR, frontière, givrage, eau, agglomérations, obstacles, zones particulières, SIGMET. |
 | `prep-montagne.js` | ~160 | Règles de montagne : hauteur de nuit et altimètre (`ajusteSecu`), parcs et réserves (`parcsDe`, `data/parcs.json` fait par `scripts/parcs.py`), altiports et accès réservés (`ALTIPORTS`, `ACCES`), oxygène, terrains de repli et plané au-dessus du relief (`replis`, `murs`). Alertes : `montagneAlerts`. |
 | `prep-vallee.js` | ~150 | Vol en vallée : largeur d'un demi-tour (`demiTour`), place libre dans le relief (`juge`, `vallee`), chemin le plus bas (`chemin`, `valleyRoute`), route de mauvais temps gardée (`gardeBis`), tracé sur la carte (`dessineVallee`). Alertes : `valleeAlerts`. |
+| `prep-passage.js` | ~140 | Montagne en vol. Au sol : ce que le mode en vol garde (`montVol`, `descentes`). En vol (`PV.passage`) : relief devant, dernier demi-tour, montée (`juge`, `alerte`), terrains de la vallée (`vallee`), message radio (`message`). Écran : bouton « Relief » de `redesign/envol.js` |
 | `prep-reel.js` | ~110 | Conditions réelles en montagne : câbles IGN près de la route (`cables`, `cablesGenants`), NOTAM de montagne (`notamMontagne`), ombre des crêtes (`ombre`), meilleur créneau (`creneau`), balises winds.mobi (`balises`). Alertes : `reelAlerts`. |
 | `prep-ou.js` | ~140 | « Où voler ? » et mode entraînement. |
 | `prep-complements.js` | ~590 | Altitude optimale, vent traversier, repères, déroutement, centrage, règles, coût, radio, créneaux, plan B. |
@@ -37,6 +38,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `redesign/briefing.js` | `redesign/ecoute.js`, `prep-resultat.js` | Texte du briefing parlé : l'essentiel, puis les chapitres. |
 | `redesign/sortie.js` | `redesign/boite.js`, `prepavol.js` | Sortie à plusieurs avions : route commune, une ligne par pilote, ordre d'arrivée, dépassements. |
 | `redesign/vallee.js` | `prep-vallee.js` (`vallee`, `rejuge`, `chercheBis`) | Vallée et demi-tour : place de chaque côté, dernier demi-tour, montée, route de mauvais temps. |
+| `redesign/pret.js` | `prep-montagne.js`, `prep-vallee.js` | Prêt pour la montagne : note de difficulté (`note`), équipement (`sac`), fiche après un posé d'urgence. S'ouvre aussi depuis « Moi », sans vol. |
 | `redesign/reel.js` | `prep-reel.js`, `redesign/decor3d.js` (soleil) | Conditions réelles : vent mesuré, webcams par étage, soleil et ombre, câbles, NOTAM. |
 | `redesign/cables.js` | IGN BD TOPO | Couche de la carte « Câbles et lignes électriques ». |
 | `redesign/altitude.js` | `map.js` (case « Relief par rapport à mon altitude ») | Relief rouge ou orange selon l'altitude choisie. |

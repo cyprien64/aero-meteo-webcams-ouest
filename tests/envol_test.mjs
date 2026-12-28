@@ -1,6 +1,6 @@
 // Vol simulé du mode en vol (redesign/envol.js) : position GPS fabriquée, horloge avancée à la main, aucune requête extérieure (Open-Meteo répond 429).
 // Prouve : alerte d'espace (une sonnerie), perte puis retour du GPS, carburant lu aux jauges, reprise après rechargement, sortie protégée, bouton du résultat d'une vraie préparation, affichage de nuit rouge (aucun pixel clair ou d'une autre couleur, contrastes), avions du groupe (boîte simulée : rien ne part sans accord ni en vol à blanc), alertes parlées (synthèse simulée), batterie, terrains à portée de plané, mode urgence.
-// Usage : node tests/envol_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=vol,retour,libre,nuit,groupe,trafic,voix,batterie,plane,urgence,resultat,horsLigne ; SHOT=<préfixe> pour garder des captures.
+// Usage : node tests/envol_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=vol,retour,libre,nuit,groupe,trafic,voix,batterie,plane,montagne,urgence,resultat,horsLigne ; SHOT=<préfixe> pour garder des captures.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -340,6 +340,22 @@ async function batterie(name, br) {   // charge de l'appareil : lue toute seule 
   }
 }
 
+async function montagne(name, br) {   // relief devant, dernier demi-tour, montée, vallée et message radio ; préparation de montagne fabriquée
+  const dit = (ok, m) => { if (!ok) problems.push(`[${name}] montagne : ${m}`); }, { ctx, p, errs } = await page0(br, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'light' }, new Date(ROUTE[0].t));
+  const M = { P: [{ nm: 20, ft: 7000, min: 8000 }], T: Array.from({ length: 81 }, (_, i) => [14 + i / 4, i >= 40 && i <= 52 ? 9000 : 5000, 3000, 0]), Z: [[0, 8500], [67, 8500]], V: Array.from({ length: 60 }, (_, i) => [i, [['LFBC', la + .1, P(i - 12)[1], 6000]]]), marge: 1000, incl: 30, err: false };
+  await p.addInitScript((r) => { localStorage.setItem('aww.envolRoute', r); if (navigator.serviceWorker) navigator.serviceWorker.register = () => new Promise(() => {}); }, JSON.stringify([{ ...ROUTE[0], mont: M }]));
+  await p.goto(`http://localhost:${PORT}/map.html?skin=redesign`); await attend(p, () => !!document.querySelector('#aww-envol-btn')); await p.click('#aww-envol-btn'); await attend(p, () => !!document.querySelector('#envol [data-a="route"]')); await p.click('#envol [data-a="route"]'); await attend(p, () => !!window.AWW.AIR);
+  const F = async (along, ft, gs = 120) => { await p.evaluate(([x, y, a, k]) => window.__fix(x, y, 90, k, a), [...P(along - 12), ft, gs]); await p.clock.runFor(1000); return { ...await lit(p), m: (await p.innerText('.v-mont')).replace(/\s+/g, ' ') }; }, vu = async (re) => { for (let i = 0; i < 9 && (await lit(p)).al && !re.test((await lit(p)).al); i++) await p.click('#envol .v-alerte'); return (await lit(p)).al; };
+  let v = await F(9, 8700); dit(/^Relief 7 000 ft dans 5 min : il faut 8 000 ft$/.test(v.m), `ligne : ${v.m}`); dit(!/Relief|demi-tour/.test(v.al), `alerte trop tôt : ${v.al}`);
+  await F(10.5, 8700); let a = await vu(/^Relief/); dit(/^Relief dans 5 min Il faut 8 000 ft Relief 7 000 ft · tu y serais vers 8 500 ft au GPS/.test(a), `passage : ${a}`); if (await p.isVisible('.v-alerte')) await p.click('.v-alerte');
+  const s0 = (await lit(p)).sons; v = await F(11, 7500); dit(/^Trop bas pour le relief dans 4 min|^Trop bas pour le relief dans 5 min/.test(v.al) && v.sons === s0 + 1, `trop bas : ${v.al}, ${v.sons - s0} sonnerie`); dit(/monte à \d+ ft\/min/.test(v.m), `montée : ${v.m}`); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-montagne.png` });
+  await p.click('.v-alerte'); v = await F(21, 8700); a = await vu(/demi-tour/); dit(/^Dernier demi-tour dans moins d'une minute Décide maintenant/.test(a), `dernier demi-tour : ${a}`); await p.click('.v-alerte');
+  await p.click('#envol [data-a="montagne"]'); let f = (await p.innerText('.v-feuille')).replace(/\s+/g, ' '); dit(/Dernier demi-tour dans 1,?\.?\d NM, à 30°/.test(f) && /LFBC .*au-dessus de 6 000 ft/.test(f) && /123\.065/.test(f) && /Trafic montagne, F-TEST, .*altitude \[lis ton altimètre\].*F-TEST\./.test(f) && !/undefined|NaN/.test(f), `feuille : ${f}`);
+  dit(await p.$$eval('#envol button', (B) => B.every((b) => { const r = b.getBoundingClientRect(); return !r.width || (r.height >= 44 && r.right <= innerWidth + 1); })), 'bouton trop petit ou coupé'); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-montagne-feuille.png` }); await p.click('#envol .v-feuille [data-a="fermer"]');
+  await F(25, 8700); a = await vu(/ici/); await p.click('#envol [data-a="montagne"]'); f = await p.innerText('.v-feuille'); dit(/Demi-tour impossible ici/.test(f), `dans le passage : ${f}`); v = await F(25, null); f = await p.innerText('.v-feuille'); dit(/Non calculé ici/.test(f), `sans altitude : ${f}`);
+  errs.forEach((x) => problems.push(`[${name}] montagne : ${x}`)); await ctx.close();
+}
+
 async function horsLigne(name, br0) {   // sans réseau : service worker installé, puis réseau coupé et page rouverte. Chromium seulement ; tout site extérieur est introuvable pour ce navigateur
   if (name !== 'chromium') return;
   const dit = (ok, m) => { if (!ok) problems.push(`[${name}] hors ligne : ${m}`); }, br = await pw.chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost'] });
@@ -356,10 +372,10 @@ async function horsLigne(name, br0) {   // sans réseau : service worker install
 
 for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
   const br = await pw[name].launch(process.env.CHROMIUM_PATH && name === 'chromium' ? { executablePath: process.env.CHROMIUM_PATH } : {});
-  const F = [vol, nuit, libre, groupe, trafic, voix, resultat, batterie, plane, urgence, retour, horsLigne].filter((f) => !process.env.SEUL || process.env.SEUL.split(",").includes(f.name));
+  const F = [vol, nuit, libre, groupe, trafic, voix, resultat, batterie, plane, montagne, urgence, retour, horsLigne].filter((f) => !process.env.SEUL || process.env.SEUL.split(",").includes(f.name));
   while (F.length) await Promise.all(F.splice(0, 4).map((f) => f(name, br).catch((e) => problems.push(`[${name}] ${f.name} : ${e.message.split('\n')[0]} ${[...new Set(e.message.split('\n').filter((l) => /intercepts|not (visible|stable|enabled)|waiting for/.test(l)).map((l) => l.trim().slice(0, 200)))].slice(-3).join(' ')} ${(e.stack.match(/envol_test.mjs:\d+/) || [''])[0]}`))));
   await br.close();
 }
 server.close();
 if (problems.length) { console.log(`${problems.length} problème(s) :\n - ${problems.join('\n - ')}\nÉCHEC.`); process.exit(1); }
-console.log('OK : alerte d\'espace, perte et retour du GPS, jauges, reprise, sortie, résultat, affichage de nuit, avions du groupe, alertes parlées, batterie, plané et urgence vérifiés (position simulée).');
+console.log('OK : alerte d\'espace, perte et retour du GPS, jauges, reprise, sortie, résultat, affichage de nuit, avions du groupe, alertes parlées, batterie, plané, montagne et urgence vérifiés (position simulée).');

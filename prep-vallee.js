@@ -43,6 +43,11 @@
     }
     return null;
   }
+  // col : passage court franchi avec sa marge ; des cols qui s'enchaînent sont une vallée étroite. L : [{ from, to }] dans l'ordre, reçoit `col`
+  function cols(L, marge) {
+    L.forEach((k) => { k.col = k.to - k.from <= 1.5 && marge(k); });
+    for (let i = 0; i < L.length;) { let j = i; while (L[j + 1] && L[j + 1].from - L[j].to <= 1) j++; if (L[j].to - L[i].from > 1.5) for (let n = i; n <= j; n++) L[n].col = false; i = j + 1; }
+  }
   function juge(P, R, marge = 2000) {
     const X = P.map((p) => { const t = demiTour(R.vit || p.tas, R.incl, p.w), l = libre(p.S, p.alt); return { ...p, ...l, L: l.g + l.d, besoin: t.besoin, devant: (t.r + (R.vit || p.tas) * .5144 * 5) / NM }; });   // devant : place pour réagir (5 s) et tourner
     X.forEach((x, i) => { let m = x.L; for (let j = i + 1; j < X.length && X[j].along <= x.along + x.devant && X[j].along - X[j - 1].along < 1; j++) m = Math.min(m, X[j].L); x.mini = m; x.ok = m >= x.besoin; });
@@ -50,11 +55,12 @@
     for (const [i, x] of X.entries()) {
       if (cur && x.along - cur.to > 1) cur = null;
       if (x.ok) { cur = null; continue; }
-      if (!cur) ko.push(cur = { from: x.along, to: x.along, L: x.mini, besoin: x.besoin, alt: x.alt, sousPied: 1e9, bloque: false, dernier: recule(X, i, x.along - PAS - (R.vit || x.tas) / 120) });   // 30 s de vol pour décider
+      const av = ko[ko.length - 1], v30 = (R.vit || x.tas) / 120;
+      if (!cur) ko.push(cur = { from: x.along, to: x.along, L: x.mini, besoin: x.besoin, alt: x.alt, sousPied: 1e9, bloque: false, dernier: recule(X, i, x.along - PAS - v30) });
+      if (cur !== av && av && cur.dernier != null && cur.dernier < av.from && cur.dernier > av.from - PAS - v30) cur.dernier = av.dernier;   // à moins de 30 s du passage d'avant : c'est le même dernier demi-tour   // 30 s de vol pour décider
       cur.to = x.along; cur.L = Math.min(cur.L, x.mini); cur.besoin = Math.max(cur.besoin, x.besoin); cur.alt = Math.min(cur.alt, x.alt); cur.bloque = cur.bloque || x.bloque; cur.sousPied = Math.min(cur.sousPied, x.alt - x.S[(x.S.length - 1) / 2]);
     }
-    ko.forEach((k) => { k.col = !k.bloque && k.to - k.from <= 1.5 && k.sousPied >= marge; });
-    for (let i = 0; i < ko.length;) { let j = i; while (ko[j + 1] && ko[j + 1].from - ko[j].to <= 1) j++; if (ko[j].to - ko[i].from > 1.5) for (let n = i; n <= j; n++) ko[n].col = false; i = j + 1; }   // des cols qui s'enchaînent sont une vallée étroite
+    cols(ko, (k) => !k.bloque && k.sousPied >= marge);
     return { P: X, ko, vallee: X.filter((x) => x.mur === 2).length * PAS };
   }
   console.assert((() => {
@@ -62,7 +68,7 @@
     const a = juge(Array.from({ length: 40 }, (_, i) => p(large, i)), R), b = juge(Array.from({ length: 40 }, (_, i) => p(i >= 20 ? etroit : large, i)), R), c = juge(Array.from({ length: 40 }, (_, i) => p(i >= 20 && i < 22 ? col : large, i)), R), d = juge(Array.from({ length: 40 }, (_, i) => p(i >= 20 && i < 22 ? col : large, i)), R, 3000);
     return !a.ko.length && a.vallee === 0 && b.ko.length === 1 && !b.ko[0].col && b.ko[0].from < 5 && b.ko[0].dernier < b.ko[0].from && b.vallee === 5 && c.ko.length === 1 && c.ko[0].col && !d.ko[0].col
       && (() => { const m = (rouge, q) => juge(Array.from({ length: 40 }, (_, i) => ({ ...p(rouge(i) ? etroit : large, i), ...(q && !i ? q : {}) })), R).ko, e = m((i) => (i >= 16 && i < 20) || i > 21), f = m((i) => i < 2 || i > 4, { pres: true }), g = m((i) => i > 1), h = m((i) => i > 1, { pres: true }), s = juge(Array.from({ length: 40 }, (_, i) => p(i > 9 && i < 34 && i % 4 < 2 ? col : large, i)), R).ko;
-        return e.length === 2 && e[1].dernier < e[0].from && f[1].dernier === null && g[0].dernier === null && h[0].dernier === null && s.length > 3 && s.every((k) => !k.col); })();
+        return e.length === 2 && e[1].dernier < e[0].from && e[1].dernier === e[0].dernier && f[1].dernier === null && g[0].dernier === null && h[0].dernier === null && s.length > 3 && s.every((k) => !k.col); })();
   })(), 'juge : large, vallée étroite, col');
 
   // lit le relief de chaque côté de la route, seulement sur les branches où il monte à hauteur du vol
@@ -156,5 +162,5 @@
   let couches = [];
   const redessine = () => couches.slice().forEach((x) => { x.couche.removeLayer(x.C); dessineVallee(x.b, x.couche); });
 
-  Object.assign(PV, { dessineVallee, redessine, altiPrevue, chercheBis, demiTour, gardeBis, rejuge, reglageVallee: reglage, valleyRoute, resumeBis, vallee, valleeAlerts });
+  Object.assign(PV, { placeLibre: libre, recule, cols, margeVallee: (b) => PV.margeCrete(ventMax(b)), dessineVallee, redessine, altiPrevue, chercheBis, demiTour, gardeBis, rejuge, reglageVallee: reglage, valleyRoute, resumeBis, vallee, valleeAlerts });
 })();

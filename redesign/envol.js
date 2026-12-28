@@ -67,28 +67,31 @@
 
   // ---------- montagne (prep-passage.js) : seulement si la préparation a trouvé du relief sur l'étape
   const RADIO = '123.065';
+  let montUne = null;   // alerte de relief affichée, pour « vu »
   function montagne(q) {
     const l = legs.length ? legs[q.k ?? 0] : null, b = l && R[l.et], M = b && b.mont; if (!M) return null;
     const r = PV.routeDist(q.p, [l.a, l.b]), x = b.legs.slice(0, b.legs.indexOf(l)).reduce((s, y) => s + y.dist, 0) + Math.min(l.dist, Math.max(0, r.along)), loin = r.d > 2 || (fini(q.trk) && Math.abs(((q.trk - l.tc + 540) % 360) - 180) > 100);
     const j = q.gs > 30 && !loin ? PV.passage.juge(M, x, q) : null, c = q.alt == null ? null : q.alt - Math.max(200, q.prec || 0);
-    return { M, b, x, loin, j, al: j ? j.al.map((y) => ({ ...y, k: y.k + l.et })) : [], V: PV.passage.vallee(M, x, r.d, c, q.p) };
+    const cote = !loin && r.d > .5 ? r.d.toFixed(1).replace('.', ',') : '';   // calculs faits sur la route, pas sous l'avion
+    return { M, b, x, loin, cote, j, al: j ? j.al.map((y) => ({ ...y, k: y.k + l.et, d: cote ? `${y.d} · calculé sur ta route, à ${cote} NM` : y.d })) : [], V: PV.passage.vallee(M, x, r.d, c, q.p) };
   }
   const milliers = (x) => Math.round(x).toLocaleString('fr-FR');
   function montLigne(m) {   // une ligne sous les espaces, dans les 15 minutes avant un passage
     if (!m || (!m.j && !m.loin)) return ''; if (m.loin) return '<span class="v-att">Montagne : hors de ta route, relief et demi-tour non surveillés</span>';
-    const p = m.j.passage; if (!p || p.dans > 15) return '';
-    return `<span>Relief ${milliers(p.ft)} ft dans ${Math.round(p.dans)} min : <b class="${p.lv === 2 ? 'v-att' : ''}">il faut ${milliers(p.min)} ft${p.faut ? `, ${p.faut > 3000 ? 'montée impossible d\'ici là' : `monte à ${Math.ceil(p.faut / 10) * 10} ft/min`}` : ''}</b></span>`;
+    const p = m.j.passage, ec = m.cote ? `<span class="v-att">Montagne : à ${m.cote} NM de ta route, relief et demi-tour calculés sur la route</span>` : ''; if (!p || p.dans > 15) return ec;
+    return `${ec}<span>Relief ${milliers(p.ft)} ft dans ${Math.round(p.dans)} min : <b class="${p.lv === 2 ? 'v-att' : ''}">il faut ${milliers(p.min)} ft${p.faut ? `, ${p.faut > 3000 ? 'montée impossible d\'ici là' : `monte à ${Math.ceil(p.faut / 10) * 10} ft/min`}` : ''}</b></span>`;
   }
   function montFeuille(q, m, v) {
     const j = m.j, p = j && j.passage, t = j && j.tour, L = [];
     if (m.loin) L.push('Tu n\'es pas sur ta route : relief et demi-tour ne sont pas surveillés.');
+    if (m.cote) L.push(`<b>Tu es à ${m.cote} NM de ta route</b> : relief et demi-tour sont ceux de la route, pas ceux d'ici.`);
     if (m.M.err) L.push('Relief de chaque côté de la route non lu à la préparation : demi-tour non surveillé.');
-    if (p) L.push(`<b>Relief ${milliers(p.ft)} ft</b> dans ${Math.round(p.dans)} min : il faut ${milliers(p.min)} ft${p.y == null ? '. Altitude GPS inconnue.' : `, tu y serais vers ${milliers(Math.round(p.y / 50) * 50)} ft.`}`); else if (j) L.push('Plus de point haut devant sur cette étape.');
+    if (p) L.push(`<b>Relief ${milliers(p.ft)} ft</b> dans ${Math.round(p.dans)} min : il faut ${milliers(p.min)} ft${p.y == null ? '. Altitude GPS inconnue.' : `, tu y serais vers ${milliers(Math.round(p.y / 50) * 50)} ft.`}`); else if (j) L.push(j.reste ? `Plus de crête devant : relief de ${milliers(j.reste)} ft au plus sur cette étape.` : 'Plus de relief devant sur cette étape.');
     if (j && (q.vs > 0 || j.vsPrevu > 0)) L.push(`<b>Montée</b> ${milliers(Math.round(q.vs / 10) * 10)} ft/min au GPS, ${milliers(j.vsPrevu)} prévue${p && p.faut ? `, ${p.faut > 3000 ? 'impossible à temps' : `${milliers(Math.ceil(p.faut / 10) * 10)} nécessaire`}` : ''}.`);
     if (j && j.sous) L.push(`<b>${milliers(Math.round(j.sous / 50) * 50)} ft sous l'altitude prévue</b> : la vallée n'a été vérifiée qu'à cette altitude.`);
-    if (j && !m.M.err) L.push(!t ? 'Demi-tour : passe partout sur la partie lue devant toi.' : t.dedans ? '<b>Demi-tour impossible ici.</b>' : t.dernier == null ? '<b>Vallée sans demi-tour devant.</b>' : `<b>Dernier demi-tour</b> dans ${Math.max(0, t.dernier - m.x).toFixed(1)} NM, à ${m.M.incl}° d'inclinaison.`);
+    if (j && !m.M.err) L.push(!t ? `Demi-tour : passe partout sur la partie lue ${m.cote ? 'de ta route' : 'devant toi'}${q.alt == null ? ', <b>si tu es à l\'altitude prévue</b> (altitude GPS inconnue)' : ''}.` : t.dedans ? '<b>Demi-tour impossible ici.</b>' : t.dernier == null ? '<b>Vallée sans demi-tour devant.</b>' : `<b>Dernier demi-tour</b> dans ${Math.max(0, t.dernier - m.x).toFixed(1)} NM, à ${m.M.incl}° d'inclinaison.`);
     const suite = p ? `vers le relief dans ${Math.max(1, Math.round(p.dans))} minutes, route ${esc(m.b.arr)}` : `route ${esc(m.b.arr)}`, rep = [...m.b.legs.flatMap((l) => [{ nom: l.from, p: l.a }, { nom: l.to, p: l.b }]), ...proches(q.p, 2).map((x) => ({ nom: x.a.name, p: [x.a.la, x.a.lo] }))].map((x) => ({ ...x, nom: esc(x.nom) }));
-    return `${L.map((x) => `<p>${x}</p>`).join('')}<h3>Descendre vers la vallée</h3>${!m.V ? '<p>Non calculé ici : relief non lu, altitude inconnue ou avion à plus de 0,5 NM de la route.</p>' : m.V.length ? `<ul class="v-liste">${m.V.map((t) => `<li><b>${esc(t.i)}</b><strong>${cap(t.cap, v)} · ${t.d.toFixed(t.d < 10 ? 1 : 0)} NM</strong><span>Tout droit, sans crête à passer au-dessus de ${milliers(t.plancher)} ft : garde cette altitude jusqu'à voir le terrain.</span></li>`).join('')}</ul>` : '<p>Aucun terrain rejoint tout droit au-dessus du relief à cette altitude : suis la vallée ou monte.</p>'}
+    return `${L.map((x) => `<p>${x}</p>`).join('')}<h3>Descendre vers la vallée</h3>${!m.V ? '<p>Non calculé ici : relief non lu, altitude inconnue ou avion à plus de 0,25 NM de la route.</p>' : m.V.length ? `<ul class="v-liste">${m.V.map((t) => `<li><b>${esc(t.i)}</b><strong>${cap(t.cap, v)} · ${t.d.toFixed(t.d < 10 ? 1 : 0)} NM</strong><span>Tout droit, sans crête à passer au-dessus de ${milliers(t.plancher)} ft : garde cette altitude jusqu'à voir le terrain.</span></li>`).join('')}</ul>` : '<p>Aucun terrain rejoint tout droit au-dessus du relief à cette altitude : suis la vallée ou monte.</p>'}
       <h3>Message sur ${RADIO}</h3><p class="v-msg">${PV.passage.message(q.p, esc(m.b.reg), rep, suite)}</p><p>Fréquence montagne, si l'information de vol ne répond pas. Texte proposé par le site, à adapter.</p>`;
   }
 
@@ -270,7 +273,7 @@
     const ess = es && S.essence && !S.essence.ok && (now - S.essence.t > 6e4 || (es.j && now - es.j.t < 6e4));
     const dits = al.son && X ? [ditEspaces(D.filter((x) => !x.e.info && x.min <= 3 && !su.has(x.e.nom)), q)] : [];
     if (ess && !S.essence.son) { S.essence.son = true; al.son = true; dits.unshift(`Carburant. Réserve non couverte. ${Math.floor(Math.max(0, es.arr))} litres prévus à l'arrivée, réserve ${es.b.res} litres.${es.j ? '' : ' Jauges non lues.'}`); }
-    const m = montagne(q), mt = m && vol ? PV.passage.alerte(m.al, S.mont) : { neuves: [], une: null }; pose('.v-mont', montLigne(m));
+    const m = montagne(q), mt = m && vol ? PV.passage.alerte(m.al, S.mont, now) : { neuves: [], une: null }; montUne = mt.une; pose('.v-mont', montLigne(m));
     if (mt.neuves.length) { al.son = true; dits.unshift(...mt.neuves.sort((x, y) => y.lv - x.lv).map((x) => x.dit)); S.nAl = (S.nAl || 0) + 1; }
     if (al.une && S.derAl !== al.une.e.nom) { S.derAl = al.une.e.nom; S.nAl = (S.nAl || 0) + 1; }
     if (al.son) { bip([880, 1175, 880]); parle('danger', dits.join(' ')); sauve(true); }
@@ -347,7 +350,7 @@
     else if (a === 'nuit') choisitNuit(!rouge());
     else if (a === 'rouge' || a === 'couleurs') choisitNuit(a === 'rouge');
     else if (a === 'garder') { S.ciel = ciel(); sauve(true); affiche(); }
-    else if (a === 'vu') { if (b.dataset.k === 'essence') { if (S.essence) S.essence.ok = true; } else if (b.dataset.k === 'batterie') S.bat = 2; else if (b.dataset.k === 'mont') { const m = vue && montagne(vue), x = m && PV.passage.alerte(m.al, S.mont).une; if (x) x.e.ok = true; } else if (S.vu[b.dataset.k]) S.vu[b.dataset.k].ok = true; sauve(true); affiche(); }
+    else if (a === 'vu') { if (b.dataset.k === 'essence') { if (S.essence) S.essence.ok = true; } else if (b.dataset.k === 'batterie') S.bat = 2; else if (b.dataset.k === 'mont') { if (montUne) montUne.e.ok = true; } else if (S.vu[b.dataset.k]) S.vu[b.dataset.k].ok = true; sauve(true); affiche(); }
     else if (a === 'trafic') { A.store.set('envolTrafic', !A.store.get('envolTrafic', true)); trafic(); affiche(); }
     else if (a === 'sos') sos();
     else if (a === 'finurg') finUrgence();

@@ -11,7 +11,8 @@
     .replace(/\b(\d{4})Z\b/g, (_, heure) => `${heure.slice(0, 2)} heures ${heure.slice(2)} U T C`)
     .replace(/\b1[1-3]\d[.,]\d{2,3}\b/g, (n0) => n0.replace('.', ',')).replace(/\b\d{2,3},\d{2,3}\b/g, (nombre) => `${nombre.split(',')[0].split('').map((n) => chiffres[+n]).join(' ')} décimale ${nombre.split(',')[1].split('').map((n) => chiffres[+n]).join(' ')}`)
     .replace(/\b(?!RTBA|AZBA|OACI|SIGMET)([A-Z]{4})\b/g, (code) => code.split('').map((lettre) => alphabet[lettre]).join(' '))
-    .replace(/\bft\b/gi, 'pieds')
+    .replace(/\b(\d\d):(\d\d)Z\b/g, '$1 heures $2 U T C')
+    .replace(/(\d)ft\b/gi, '$1 ft').replace(/\bft\b/gi, 'pieds')
     .replace(/\bkt\b/gi, 'nœuds')
     .replace(/\bNM\b/g, 'nautiques')
     .replace(/→/g, 'vers')
@@ -25,7 +26,7 @@
 
   // durée de lecture estimée, en secondes : 2,6 mots par seconde et une courte pause entre deux phrases
   const duree = (P) => P.reduce((s, p) => s + aDire(p).split(/\s+/).length / 2.6 + .4, 0), minutes = (P) => { const s = duree(P); return s < 50 ? `${Math.max(10, Math.round(s / 10) * 10)} s` : `${Math.max(1, Math.round(s / 60))} min`; };
-  console.assert(aDire('cap 095, Piste probable 27, 12 kt') === 'cap zéro neuf cinq, Piste probable deux sept, 12 nœuds' && minutes([]) === '10 s' && minutes([Array(300).fill('mot').join(' ')]) === '2 min', 'écoute : chiffres épelés, durée');
+  console.assert(aDire('cap 095, Piste probable 27, 12 kt') === 'cap zéro neuf cinq, Piste probable deux sept, 12 nœuds' && aDire('à 13:05Z, 2000ft') === 'à 13 heures 05 U T C, 2000 pieds' && minutes([]) === '10 s' && minutes([Array(300).fill('mot').join(' ')]) === '2 min', 'écoute : chiffres épelés, durée');
 
   let fermeActif = null;
   window.AWW_ecoute = (boite, phrases, chapitres = []) => {   // chapitres : [{ t, P }], le premier est celui qui s'ouvre
@@ -47,7 +48,9 @@
     boite.innerHTML = `<section class="ecoute-carte" role="dialog" aria-modal="true" aria-labelledby="ecoute-titre" tabindex="-1">
       <header class="ecoute-entete"><div><p class="ecoute-surtitre">Préparation de vol</p><h2 id="ecoute-titre">Écouter le briefing</h2></div>
         <button class="i-btn ecoute-fermer" type="button" aria-label="Fermer l’écoute">Fermer</button></header>
-      ${CH.length > 1 ? `<div class="ecoute-chapitres" role="group" aria-label="Chapitres">${CH.map((c, i) => `<button class="i-btn" type="button" data-chapitre="${i}" aria-pressed="${!i}">${esc(c.t)} <small>${minutes(c.P)}</small></button>`).join('')}</div>` : ''}
+      ${CH.length > 1 ? `<label class="ecoute-vitesse ecoute-chapitre">Chapitre
+        <select data-ecoute-chapitre>${CH.map((c, i) => `<option value="${i}">${esc(c.t)}, ${minutes(c.P)}</option>`).join('')}</select>
+      </label>` : ''}
       <p class="ecoute-compteur" aria-live="polite"></p>
       <p class="ecoute-phrase" aria-live="polite"></p>
       <p class="ecoute-statut" role="status" aria-live="polite"></p>
@@ -70,7 +73,7 @@
     const lireBouton = boite.querySelector('[data-ecoute="lire"]');
     const precedent = boite.querySelector('[data-ecoute="precedent"]');
     const suivant = boite.querySelector('[data-ecoute="suivant"]');
-    const selectVitesse = boite.querySelector('select');
+    const selectVitesse = boite.querySelector('select[aria-label="Vitesse de lecture"]'), selectChapitre = boite.querySelector('[data-ecoute-chapitre]');
     selectVitesse.value = String(vitesse);
     boite.querySelector('.ecoute-fermer').focus();
 
@@ -133,12 +136,10 @@
       }
     };
     const action = (event) => {
-      const cible = event.target.closest('[data-ecoute], [data-chapitre], .ecoute-fermer');
+      const cible = event.target.closest('[data-ecoute], .ecoute-fermer');
       if (!cible || !boite.contains(cible)) return;
       if (cible.classList.contains('ecoute-fermer')) { fermer(); return; }
-      if (cible.dataset.chapitre) {
-        annule(); lignes = CH[+cible.dataset.chapitre].P.map(String); index = 0; boite.querySelectorAll('[data-chapitre]').forEach((b) => b.setAttribute('aria-pressed', b === cible)); affiche(); parle();
-      } else if (cible.dataset.ecoute === 'lire') {
+      if (cible.dataset.ecoute === 'lire') {
         if (demandeLecture && synthese) {
           try {
             if (synthese.paused) { synthese.resume(); statut.textContent = 'Lecture en cours.'; lireBouton.textContent = 'Pause'; }
@@ -148,6 +149,7 @@
       } else if (cible.dataset.ecoute === 'precedent' && index > 0) { annule(); index--; affiche(); parle(); }
       else if (cible.dataset.ecoute === 'suivant' && index < lignes.length - 1) { annule(); index++; affiche(); parle(); }
     };
+    if (selectChapitre) selectChapitre.addEventListener('change', () => { annule(); lignes = CH[+selectChapitre.value].P.map(String); index = 0; affiche(); parle(); });
     const changeVitesse = () => {
       const choix = Number(selectVitesse.value);
       if (!vitessePermise.includes(choix)) return;

@@ -553,13 +553,14 @@
     }
   }
   window.AWW_elevations = elevations;
-  /* relief de la route : plus haut point du couloir de ± 5 NM de chaque branche, tous les 0,25 NM (463 m) avec 525 m lus autour de chaque point, donc sans trou ;
+  /* relief de la route : plus haut point du couloir de ± 5 NM de chaque branche, et 5 NM autour de ses deux bouts, tous les 0,2 NM (370 m) avec 390 m au moins lus autour de chaque point ;
      profil sous la route tous les 1 NM, chaque point gardant le plus haut des 0,5 NM autour de lui. lit : points → altitudes (m) */
   async function reliefFin(pts, lit = tuilesAlt) {
     const S = [], C = [], F = []; let acc = 0;
     for (let i = 0; i < pts.length - 1; i++) {
-      const dst = distNm(pts[i], pts[i + 1]), tc = bearing(pts[i], pts[i + 1]), n = Math.max(2, Math.ceil(dst / .25)), N = Math.max(2, Math.ceil(dst));
-      for (let k = 0; k <= n; k++) { const c = destPt(pts[i], tc, dst * k / n); for (let off = -5; off <= 5; off += .25) { S.push(off ? destPt(c, tc + 90, off) : c); F.push(i); } C.push({ i, x: dst * k / n, j: S.length - 21 }); }
+      const dst = distNm(pts[i], pts[i + 1]), tc = bearing(pts[i], pts[i + 1]), n = Math.max(2, Math.ceil(dst / .2)), N = Math.max(2, Math.ceil(dst));
+      for (let k = 0; k <= n; k++) { const c = destPt(pts[i], tc, dst * k / n); for (let q = -25; q <= 25; q++) { S.push(q ? destPt(c, tc + 90, q / 5) : c); F.push(i); } C.push({ i, x: dst * k / n, j: S.length - 26 }); }
+      for (let k = 1; k <= 25; k++) for (let q = -25; q <= 25; q++) if (k * k + q * q <= 625) { S.push(destPt(destPt(pts[i], tc + 180, k / 5), tc + 90, q / 5), destPt(destPt(pts[i + 1], tc, k / 5), tc + 90, q / 5)); F.push(i, i); }   // demi-cercles des deux bouts
       for (let k = 0; k <= N; k++) C.push({ i, bac: true, x: dst * k / N, demi: dst / N / 2 + .001, along: acc + dst * k / N, p: destPt(pts[i], tc, dst * k / N) });
       acc += dst;
     }
@@ -570,6 +571,7 @@
   // un pic de 500 m de large entre deux anciens points (à 1,4 NM du départ, 3,7 NM à droite) est vu ; sous la route, son altitude n'entre pas dans le profil
   reliefFin([[43, 0], [43.1, 0]], async (P) => P.map((p) => (distNm(p, destPt([43, 3.7 / 60 / Math.cos(rad(43))], 0, 1.4)) < .2 ? 2000 : distNm(p, [43.05, 0]) < .2 ? 1000 : 100)))
     .then((r) => console.assert(Math.round(r.max[0]) === 6562 && Math.max(...r.profile.map((p) => p.ft)) === 3281 && r.profile[0].ft === 328 && r.profile.length === 8, 'reliefFin', r.max, r.profile.map((p) => p.ft)));
+  reliefFin([[43, 0], [43.1, 0]], async (P) => P.map((p) => (distNm(p, destPt([43.1, 0], 30, 4)) < .2 ? 2000 : 100))).then((r) => console.assert(Math.round(r.max[0]) === 6562, 'reliefFin : au-delà du bout de la branche'));
   const parseAlt = A.altFt;   // -> ft ; ASFC / AGL : valeur brute, le sol est ajouté par l'appelant
   console.assert(parseAlt('3300ft ASFC') === 3300 && parseAlt('( LFRJ ARP ) 500ft ASFC') === 500 && parseAlt('SFC') === 0 && parseAlt('FL 65') === 6500 && parseAlt('UNL') === 99999, 'parseAlt ASFC');
   const isAgl = (s) => /ASFC|AGL|SFC\b(?! *-)/i.test(s || '') && !/^SFC$|^GND$/i.test((s || '').trim());
@@ -2083,12 +2085,12 @@
     ['Port de Salau', 2086, 42.7395, 1.1305], ['Col de Latrape', 1111, 42.7955, 1.314], ["Col d'Agnes", 1570, 42.794, 1.3741],
     ['Port de Lers', 1517, 42.8064, 1.4116], ['Port de Cabús', 2311, 42.5464, 1.4197], ['Col de Port', 1250, 42.899, 1.4528],
     ["Port d'Envalira", 2408, 42.5402, 1.7194], ['Col de Puymorens', 1916, 42.5596, 1.8108], ['Col de Tosses', 1797, 42.336, 1.9911],
-    ['Port de Pailhères', 2001, 42.7336, 1.9925], ['Col de la Perche', 1579, 42.4965, 2.0923], ['Col du Pradel', 992, 42.8704, 2.0951],
+    ['Port de Pailhères', 2001, 42.7336, 1.9925], ['Col de la Perche', 1579, 42.4965, 2.0923], ['Col du Pradel', 1680, 42.7478, 1.9392],
     ['Col de la Quillane', 1714, 42.5488, 2.1137], ['Col de Jau', 1506, 42.6879, 2.2507], ['Col de Mantet', 1760, 42.4813, 2.314],
     ['Col de Panissars (Le Perthus)', 325, 42.4545, 2.8576], ['Col de Banyuls', 357, 42.4501, 3.0541],
   ];
   // marge à garder au-dessus d'une crête : 1000 ft, 2000 ft dès 20 kt de vent (FAA-P-8740-60 ; OFAC suisse : 1000 ft, 2000 ft par vent fort)
-  const margeCrete = (kt) => (kt >= 20 ? 2000 : 1000);
+  const margeCrete = (kt) => (kt != null && kt < 20 ? 1000 : 2000);   // vent inconnu : la plus grande
   function mountainOf(b) {
     const v = b.vprofile; if (!v || !v.profile.length || v.maxTer < 3000) return null;
     let acc = 0;
@@ -2109,7 +2111,7 @@
       const valley = A.APTS.filter((a) => a.elev !== '' && a.elev != null && +a.elev < 1500)
         .map((a) => ({ a, d: distNm(hi.p, [a.la, a.lo]), brg: bearing(hi.p, [a.la, a.lo]) })).filter((x) => x.d <= 30).sort((x, y) => x.d - y.d).slice(0, 3);
       const cols = COLS.map(([n, m, la, lo]) => ({ n, ft: Math.round(m * 3.281), d: routeDist([la, lo], [lg.a, lg.b]).d })).filter((x) => x.d <= 8).sort((x, y) => x.d - y.d);
-      const minAlt = Math.ceil((hi.ft + margeCrete(wind ? wind.spd : 0)) / 100) * 100;
+      const minAlt = Math.ceil((hi.ft + margeCrete(wind ? wind.spd : null)) / 100) * 100;
       return { lg, hi, along0, wind, iso0, valley, cols, minAlt };
     }).filter(Boolean);
     if (!legs.length) return null;
@@ -2135,17 +2137,17 @@
   }
   console.assert(/forte/.test(waveRisk({ wind: { dir: 200, spd: 35 }, hi: { ft: 8000, p: [42.8, 0] } }) || '') && /nord/.test(waveRisk({ wind: { dir: 200, spd: 35 }, hi: { ft: 8000, p: [42.8, 0] } })) && !waveRisk({ wind: { dir: 110, spd: 35 }, hi: { ft: 8000, p: [42.8, 0] } }), 'waveRisk');
   // au point haut d'une branche, heure par heure le jour du vol (5 h à 21 h UTC) : vent, nuages, température ; null : non prévu, jamais supposé bon
-  function creteHeures(b, m) {
-    const j = Date.UTC(b.depT.getUTCFullYear(), b.depT.getUTCMonth(), b.depT.getUTCDate()), g = b.gramet && !b.gramet.err && b.gramet.lis ? b.gramet : null, vise = m.hi.ft + 1000, avant = omFallback, out = [];
+  function creteHeures(b, m, passe = +b.depT) {   // passe : heure prévue du passage ; après 21 h UTC, la journée s'allonge jusqu'à elle
+    const j = Date.UTC(b.depT.getUTCFullYear(), b.depT.getUTCMonth(), b.depT.getUTCDate()), g = b.gramet && !b.gramet.err && b.gramet.lis ? b.gramet : null, vise = m.hi.ft + 1000, haut = Math.max(m.hi.ft + 2500, b.f.ft + 500), hp = Math.round((passe - j) / 36e5), avant = omFallback, out = [];
     const k = g ? g.cols.reduce((q, c, i) => (Math.abs(c.along - m.hi.along) < Math.abs(g.cols[q].along - m.hi.along) ? i : q), 0) : 0;
-    for (let h = 5; h <= 21; h++) {
+    for (let h = Math.min(5, hp); h <= Math.max(21, hp); h++) {
       const t = j + h * 36e5, r = { t, wind: null, nuage: null, iso0: null, T: null, ft: null }, c = g && g.lis(k, t);
       if (c && c.lv.length) {
-        const l = c.lv.reduce((q, x) => (Math.abs(x.z - vise) < Math.abs(q.z - vise) ? x : q)), D = c.lv.filter((x) => x.z >= m.hi.ft - 500 && x.z <= m.hi.ft + 2500);
-        if (l.ws != null && l.wd != null) r.wind = { dir: l.wd, spd: l.ws }; r.T = l.T; r.ft = l.z; r.iso0 = c.iso0; r.nuage = D.length ? D.some((x) => x.cc >= 50) : null;
+        const l = c.lv.reduce((q, x) => (Math.abs(x.z - vise) < Math.abs(q.z - vise) ? x : q)), D = c.lv.filter((x) => x.z >= m.hi.ft - 500 && x.z <= haut);
+        if (l.ws != null && l.wd != null) r.wind = { dir: l.wd, spd: l.ws }; r.T = l.T; r.ft = l.z; r.iso0 = c.iso0; r.nuage = D.some((x) => x.cc >= 50) ? true : !D.length || D.some((x) => x.ccLu == null) ? null : false;
       } else if (!g) {
         const n = adNear(m.hi.p, t, 40), w = n && adwxWindAt(n.h, n.k, n.elevFt, vise);
-        if (n) { const T = n.h.temperature_2m[n.k], d = n.h.dew_point_2m[n.k], cl = n.h.cloud_cover_low[n.k]; if (w) r.wind = { dir: w.dir, spd: w.spd }; if (T != null) { r.T = T - 1.98 * (vise - n.elevFt) / 1000; r.ft = vise; r.iso0 = Math.max(0, n.elevFt + T / 1.98 * 1000); if (d != null && cl != null) r.nuage = cl >= 50 && n.elevFt + (T - d) * 400 < m.hi.ft + 2500; } }
+        if (n) { const T = n.h.temperature_2m[n.k], d = n.h.dew_point_2m[n.k], cl = n.h.cloud_cover_low[n.k]; if (w) r.wind = { dir: w.dir, spd: w.spd }; if (T != null) { r.T = T - 1.98 * (vise - n.elevFt) / 1000; r.ft = vise; r.iso0 = Math.max(0, n.elevFt + T / 1.98 * 1000); if (d != null && cl != null) r.nuage = cl >= 50 && n.elevFt + (T - d) * 400 < haut ? true : haut > 6500 ? null : false; } }   // nuages bas seulement (sous 6500 ft) : plus haut, rien n'est prouvé
       }
       out.push(r);
     }

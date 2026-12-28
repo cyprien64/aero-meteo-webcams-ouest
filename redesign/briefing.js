@@ -54,7 +54,7 @@
       ES.push(...(cl.length ? cl : ['Aucun espace à autorisation relevé à ton altitude : vérifie sur la carte.'])); [...F].forEach(([c, q]) => ES.push(`${c} : ${q}.`));
 
       // branches, relief
-      b.legs.forEach((l) => NA.push(`De ${l.from} à ${l.to} : ${fini(l.hm) ? `cap ${PV.r3(l.hm)}` : `route ${PV.r3(l.tm)}`}, ${Math.round(l.dist)} NM, ${Math.round(l.min)} minutes.`));
+      b.legs.forEach((l) => NA.push(`De ${l.from} à ${l.to} : ${fini(l.hm) ? `cap ${PV.r3(l.hm)}` : `route ${PV.r3(l.tm)}`}, ${Math.round(l.dist)} NM, ${l.min < 1 ? 'moins d\'une minute' : `${Math.round(l.min)} minute${l.min < 1.5 ? '' : 's'}`}.`));
       const Z = b.legs.filter((l) => l.safe && fini(l.safe.alt)), h = Z.slice().sort((x, y) => y.safe.alt - x.safe.alt)[0], trou = b.legs.length - Z.length;
       const sec = `${h ? `Altitude de sécurité la plus haute : ${h.safe.alt} ft, entre ${h.from} et ${h.to}${h.safe.alt > f.ft ? '. Ta croisière est plus basse' : ''}` : 'Altitude de sécurité inconnue'}${h && trou ? `. Inconnue sur ${trou} branche${trou > 1 ? 's' : ''}` : ''}.`; E.push(sec); RE.push(sec);
       b.legs.forEach((l) => RE.push(`De ${l.from} à ${l.to}, altitude de sécurité ${l.safe && fini(l.safe.alt) ? `${l.safe.alt} ft` : 'inconnue'}.`));

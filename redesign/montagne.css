@@ -11,8 +11,5 @@
 .m-faits dl { display: grid; gap: 14px; margin: 10px 0 0; } .m-faits dl div { display: grid; grid-template-columns: 150px 1fr; gap: 4px 16px; } .m-faits dt { color: var(--aww-texte-2); } .m-faits dd { margin: 0; } .m-faits dd > b { display: block; font-size: 18px; } .m-faits dd span { font-size: 15px; } .m-regle { margin-top: 14px; font-weight: 600; }
 .m-liste { display: grid; gap: 14px; margin-top: 10px; } .m-liste div { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 14px; } .m-liste span { grid-column: 1; font-size: 15px; color: var(--aww-texte-2); } .m-liste button { grid-column: 2; grid-row: 1 / 3; } .m-regles { padding-left: 20px; display: grid; gap: 6px; margin-top: 10px; }
 @media (max-width: 700px) { .m-faits dl div { grid-template-columns: 1fr; } .m-liste div { grid-template-columns: 1fr; } .m-liste button { grid-column: 1; grid-row: auto; margin-top: 6px; } .m-t { font-size: 26px; } }
-<<<<<<< HEAD
 .m-vz { display: flex; align-items: center; gap: 10px; margin-top: 8px; } .m-vz select { min-height: 44px; font-size: 16px; padding: 0 10px; }
-=======
 .m-creneau { margin: 12px 4px; color: #E4EAF7; } [data-sun="1"] .m-creneau { color: var(--aww-texte); }
->>>>>>> montagne-e

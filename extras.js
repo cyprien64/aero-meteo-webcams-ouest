@@ -535,7 +535,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 134, items: [
+  const NEWS = { v: 135, items: [
+    'En vol : le bouton est maintenant dans la barre, à côté de « Préparer », et reste visible pendant la préparation.',
     'Reconnaître le terrain : refait en 3D avec la photo de l\'IGN et chaque piste vue en finale, même là où le cap des pistes manquait.',
     'Carte : un bouton pour changer de fond en deux appuis (relief, OACI, photos, cartes IGN…), en haut à droite.',
     'Survoler la route : le nom, la classe et les limites de chaque espace aérien, et celui où tu te trouves.',

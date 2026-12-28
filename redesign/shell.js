@@ -255,7 +255,7 @@
     const mapEl = $('#map');
     ['#panel', '#detail'].forEach((s) => { const x = $(s); if (x) mapEl.before(x); });
 
-    // barre des 5 rubriques : en bas sur téléphone, en haut sur iPad et Mac. Chaque entrée ouvre une fonction qui existe déjà.
+    // barre des 5 rubriques et du bouton « En vol » : en bas sur téléphone, en haut sur iPad et Mac. Chaque entrée ouvre une fonction qui existe déjà.
     const detailOpen = () => { const d = $('#detail'); return d && !d.hidden; };
     const carte = () => { if (detailOpen()) $('#detail-close').click(); const p = $('#panel'); if (p && p.classList.contains('collapsed')) $('#btn-layers').click(); };
     const R = [
@@ -274,6 +274,8 @@
       it.addEventListener('click', () => { nav.querySelectorAll('[aria-current]').forEach((x) => x.removeAttribute('aria-current')); it.setAttribute('aria-current', 'page'); go(); });
       nav.append(it);
     });
+    // « En vol » : dans la barre, visible partout. Pas de data-rub : ce n'est pas une rubrique, la page en cours ne change pas dessous
+    const vb = el('button', 'aww-nav__item', `${ico('avion')}<span>En vol</span>`); vb.type = 'button'; vb.id = 'aww-envol-btn'; vb.addEventListener('click', envol); nav.children[2].after(vb);
     nav.firstChild.setAttribute('aria-current', 'page');
     mapEl.before(nav);
 
@@ -296,8 +298,7 @@
     fb.type = 'button'; fb.id = 'aww-fond-btn'; fb.setAttribute('aria-label', 'Fond de carte'); fb.setAttribute('aria-expanded', 'false'); fm.id = 'aww-fond'; fm.hidden = true;
     deroule(fb, fm, () => { fm.innerHTML = Object.keys(FONDS).filter((k) => liste.querySelector(`option[value=${k}]`)).map((k) => `<button type="button" data-fond="${k}" aria-pressed="${k === liste.value}">${FONDS[k]}</button>`).join(''); });
     fm.addEventListener('click', (e) => { const x = e.target.closest('[data-fond]'); if (x) { liste.value = x.dataset.fond; liste.dispatchEvent(new Event('change', { bubbles: true })); fb.focus(); } });
-    const vb = el('button', 'aww-rond', '<b>En vol</b>'); vb.type = 'button'; vb.id = 'aww-envol-btn'; vb.style.cssText = 'position:absolute;top:0;right:calc(100% + 8px);width:auto;padding:0 18px;border-radius:22px;font-size:15px;white-space:nowrap'; vb.addEventListener('click', envol);
-    if (liste) ctl.append(fb, fm); ctl.append(tb, menu, vb); mapEl.before(ctl);
+    if (liste) ctl.append(fb, fm); ctl.append(tb, menu); mapEl.before(ctl);
     try { const v = JSON.parse(localStorage.getItem('aww.envol')); if ((v && v.on && Date.now() - v.t < 216e5) || localStorage.getItem('aww.envolOuvre') === '1') setTimeout(envol); } catch (e) { /* stockage bloqué */ }   // page rechargée en vol : le mode reprend seul
 
     // vues Météo / Navigation / Tout : en tête des couches, dans le panneau (arborescence 6.1)

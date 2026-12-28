@@ -897,6 +897,10 @@
   const tafHtml = (raw) => { const p = tafPlain(raw); return p.length ? `<ul class="taf-plain">${p.map((g) => `<li><b>${esc(g.k)}</b>${g.v.length ? ' : ' + esc(g.v.join(', ')) : ''}</li>`).join('')}</ul>` : `<p class="taf-plain">${esc(raw)}</p>`; };
 
   // Rubrique repliable de la fiche terrain : le titre <h4> du bloc devient la ligne cliquable
+  // retours d'expérience d'un terrain (redesign/rex.js) : les miens et ceux que le groupe partage, les points d'attention d'abord, puis les plus récents
+  const rexRecus = () => { const g = store.get('groupe', null), r = store.get('rexRecu', null); return g && r && r.code === g.code && Array.isArray(r.l) ? r.l : []; };
+  const rexDe = (id) => { const m = store.get('rex', {}); return [...Object.entries(m).map(([k, x]) => ({ ...x, k })), ...rexRecus().filter((x) => !(x.k in m))].filter((x) => x.ad === id).sort((a, b) => !!b.grave - !!a.grave || b.t - a.t); };
+  const rexHtml = (id) => { const L = rexDe(id); return `<h4>Retours d'expérience (${L.length})</h4>${L.slice(0, 5).map((x) => `<p class="meta"><b>${x.grave ? 'Attention, ' : ''}${esc(x.th)}</b> : ${esc(x.txt)} <small>(${esc(x.nom || 'moi')}, ${new Date(x.t).toLocaleDateString('fr-FR')})</small></p>`).join('')}<button type="button" class="btn" data-rex="${esc(id)}">${L.length ? 'Tout voir ou ajouter' : 'Noter ce que tu as appris ici'}</button>`; };
   function fold(key, html) {
     const m = /^\s*<h4>([\s\S]*?)<\/h4>/.exec(html || ''); if (!m) return html || '';
     return `<details class="ad-sec" data-sec="${key}"${store.get('adOpen', []).includes(key) ? ' open' : ''}><summary>${m[1]}</summary>${html.slice(m[0].length)}</details>`;
@@ -1149,6 +1153,7 @@
             <span>${x.s.dead ? '⛔ ' : x.s.frozen ? '⚠️ figée · ' : ''}${esc(x.s.n)} · ${x.d.toFixed(0)} km</span>
           </div>`).join('')}</div>` : '<p class="meta">Aucune webcam référencée à proximité.</p>'}`)],
       ['obs', 'Balises', others.length ? fold('obs', `<h4>Balises et observations à proximité (${others.length})</h4><div class="row">${others.map((x, i) => `<button class="btn" data-other="${i}">${x.s.t === 'obs' ? '🚩' : '💨'} ${esc(x.s.n.replace(/\s*\(.*$/, ''))} · ${x.d.toFixed(0)} km</button>`).join('')}</div>`) : ''],
+      ['rex', `Expérience ${rexDe(icao).length || ''}`.trim(), window.AWW_kit ? fold('rex', rexHtml(icao)) : ''],
       ['pratique', 'Pratique', pratiqueHtml(icao, a)],
       ['liens', 'Liens', fold('liens', `<h4>Autres sites météo</h4><div class="row">${links.map((l, i) => `<button class="btn" data-link="${i}">${esc(l[0])}</button>`).join('')}</div>`)],
     ].filter((s) => s[2]);
@@ -2117,7 +2122,7 @@
     showStack: (la, lo, t) => showStack(la, lo, t),
     get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, loadNotamAd, rtbaToday, vacOf: (icao) => VACD[icao] || null, pistes: () => loadRunways(), profils: () => loadProfils(), get profilsLus() { return PROFILS; }, pente, facteurPente, penteTxt, profilSvg, loadMetarTaf, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,
     showPanel(title, html) { showList(title, html); },
-    detailBody, detail, store, highlight,
+    detailBody, detail, store, highlight, rexDe, rexRecus,
     setPickOff(v) { pickOff = v; },
     get AIR() { return AIR; }, loadAirLayers,
     vigOnRoute(pts, a, b, min = 2) {   // départements traversés en vigilance orange / rouge pendant le vol

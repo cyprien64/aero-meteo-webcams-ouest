@@ -8,7 +8,7 @@
     listes: { t: 'Mes check-lists', css: 1, va: (z) => { window.AWW_listes(z); } },
     avion: { t: 'Mon avion', css: 1, avant: ['prep'], style: ['suivi'], va: (z, reg, ferme) => { window.AWW_avion(z, reg, ferme); } },
     metar: { t: 'S\'entraîner au METAR', css: 1, va: (z) => { window.AWW_metarJeu(z); } },
-    apres: { t: 'Après le vol', css: 1, va: (z, vol) => { window.AWW_apres(z, vol); images(z, vol); return () => { if (z.__awwApres) z.__awwApres(); }; } },
+    apres: { t: 'Après le vol', css: 1, va: (z, vol) => { window.AWW_apres(z, vol); appris(z, vol); images(z, vol); return () => { if (z.__awwApres) z.__awwApres(); }; } },
     vols: { t: 'Mes vols enregistrés', fichier: 'apres', css: 1, va: (z) => mesVols(z) },
     terrains: { seul: true, css: 1, va: (z, carnet) => { window.AWW_terrains(null, carnet); } },
     repeter: { t: 'Répéter ce vol', fichier: '', va: (z, trip) => repeter(z, trip) },
@@ -17,7 +17,8 @@
     montagne: { t: 'Vol en montagne', css: 1, avant: ['prep'], va: (z, trip) => window.AWW_montagne(z, trip) },
     blanc: { t: 'Vol à blanc', css: 1, va: (z, trip, ferme) => window.AWW_blanc(z, trip, ferme) },
     examen: { t: 'L\'examinateur', css: 1, va: (z, trip) => window.AWW_examen(z, trip) },
-    ecoute: { t: 'Écouter le briefing', css: 1, va: (z, trip) => { const b = el('div'); z.append(b); return window.AWW_ecoute(b, phrases(trip)); } },
+    ecoute: { t: 'Écouter le briefing', css: 1, avant: ['prep', 'briefing'], va: (z, trip) => { const b = el('div'), C = window.AWW_briefing(trip); z.append(b); return window.AWW_ecoute(b, C[0].P, C); } },
+    rex: { t: 'Retours d\'expérience', css: 1, avant: ['boite', 'groupe'], style: ['suivi', 'groupe'], va: (z, x) => { window.AWW_rex(z, x); } },
     reco: { t: 'Reconnaître le terrain', css: 1, va: (z, trip) => reco(z, trip[trip.length - 1].f.arr) },
     modeles: { t: 'Vols modèles', css: 1, va: (z) => { const f = A.store.get('prep2.form', {}); window.AWW_modeles(z, { actuel: f.dep && f.arr ? f : null, ouvrir: K.prepare }); } },
     souvenir: { t: 'Souvenir du vol', css: 1, va: (z, d) => { window.AWW_souvenir(z, d); } },
@@ -64,7 +65,6 @@
     if (f.length && (i < 0 || (ev.shiftKey ? i === 0 : i === f.length - 1))) { ev.preventDefault(); f[ev.shiftKey ? f.length - 1 : 0].focus(); }
   }, true);
 
-  document.addEventListener('click', (e) => { if (e.target.closest('[data-montagne]') && window.AWW_LASTTRIP) K.ouvre('montagne', window.AWW_LASTTRIP); });   // bouton de la rubrique montagne du résultat
   K.fermeTout = () => pile.slice().reverse().forEach((x) => x.ferme());
   // ouvre l'écran Préparer avec un trajet donné (vol modèle, retour d'un séjour)
   K.prepare = async (form) => {
@@ -74,22 +74,6 @@
   const nom = (id) => (A.aptByIcao[id] || {}).name || id;
 
   // résumé lu à voix haute : seulement des valeurs déjà calculées ; ce qui manque est dit
-  function phrases(trip) {
-    const PV = A.prep, P = [], dit = (t) => PV.utc(t).replace(':', ' h ').replace('Z', ' UTC');
-    trip.forEach((b, i) => {
-      const f = b.f, V = PV.verdict(b), S = new Map(); b.legs.forEach((l) => (l.airspaces || []).forEach((s) => { if (s.freq && /^(TMA|CTR|CTA|RMZ|TMZ|SIV)/.test(s.kind || '')) S.set(s.call || s.name, String(s.freq).split(' / ')[0]); }));
-      P.push(`${trip.length > 1 ? `Étape ${i + 1}. ` : ''}Vol de ${nom(f.dep)} à ${nom(f.arr)}, départ à ${dit(b.depT)}, durée ${Math.round(b.totMin)} minutes, ${Math.round(b.totDist)} NM.`);
-      P.push(`Bilan : ${['on peut partir', 'à surveiller', 'ne pas partir en l\'état'][V.lv]}.`); V.all.forEach((x) => P.push(`${x.replace(/\.$/, '')}.`));
-      if (!b.winds) P.push('Le vent en altitude n\'est pas chargé : les caps et les temps sont sans vent.');
-      b.legs.forEach((l) => P.push(`De ${l.from} à ${l.to} : ${Number.isFinite(l.hm) ? `cap ${PV.r3(l.hm)}` : `route ${PV.r3(l.tm)}`}, ${f.ft} ft, ${Math.round(l.min)} minutes${l.safe && Number.isFinite(l.safe.alt) ? `, altitude de sécurité ${l.safe.alt} ft` : ', altitude de sécurité inconnue'}.`));
-      if (S.size) P.push(`Fréquences en route : ${[...S].slice(0, 6).map(([c, q]) => `${c}, ${q}`).join(' ; ')}${S.size > 6 ? ` ; et ${S.size - 6} autres` : ''}.`);
-      P.push(`Carburant : ${Math.round(b.loaded)} litres au départ, ${Math.round(b.reqFuel)} litres nécessaires, ${Math.round(b.loaded - b.totFuel)} litres en arrivant.`);
-      if (b.arrInfo && b.arrInfo.rw) P.push(`Piste probable à ${nom(f.arr)} : ${String(Math.round(b.arrInfo.rw.best.qfu / 10) || 36).padStart(2, '0')}.`);
-      const n = ((b.adNotams || []).find((x) => x.id === f.arr) || {}).list; P.push(n ? `${n.length} NOTAM à ${nom(f.arr)}, à lire à l'écran.` : `NOTAM de ${nom(f.arr)} non chargés.`);
-      if (b.night && b.night.night) P.push(`La nuit commence à ${dit(b.night.night)}.`);
-    });
-    return P;
-  }
   async function reco(z, id) {
     const a = A.aptByIcao[id], v = (A.prep && A.prep.vacAt(id)) || {}, box = el('div'); z.append(box); let R = [], O = [];
     try { R = ((await A.getLive('runways.json')).data || {})[id] || []; } catch (e) { console.warn('pistes', e); }
@@ -103,6 +87,12 @@
   }
   const album = (vol) => `v${vol.trace[0][0]}`;
   K.effacePhotos = async (vol) => { if (!vol || !(vol.trace || []).length || !A.store.get('photos', []).some((p) => p && p.vol === album(vol))) return; await charge('photos'); await window.AWW_photos.efface(album(vol)); };
+  // sous le bilan d'un vol : noter ce qu'on a appris à chaque terrain
+  function appris(z, vol) {
+    const ids = [...new Set(((vol && vol.route) || []).flatMap((b) => [b.arr, b.dep]))].filter((id) => A.aptByIcao[id]); if (!ids.length) return;
+    const c = el('section', 'p-carte', `<h3>Qu'as-tu appris ?</h3><p>Une phrase suffit : elle reviendra à ta prochaine préparation vers ce terrain.</p><div class="p-actes">${ids.map((id) => `<button type="button" class="p-bt" data-ad="${A.esc(id)}">Noter ${A.esc(nom(id))}</button>`).join('')}</div>`); z.append(c);
+    c.addEventListener('click', (e) => { const b = e.target.closest('[data-ad]'); if (b) K.ouvre('rex', { ad: b.dataset.ad, saisir: true }); });
+  }
   // sous le bilan d'un vol : ses photos et l'image souvenir, chargées seulement si on les demande
   function images(z, vol) {
     const T = (vol && vol.trace) || []; if (!T.length) return;

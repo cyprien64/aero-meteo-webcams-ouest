@@ -26,3 +26,5 @@
   .ecoute-compteur { margin-top: auto; }
 }
 .ecoute-vitesse { white-space: nowrap; }
+.ecoute-chapitres { display: flex; gap: 8px; margin: 18px 0; overflow-x: auto; scrollbar-width: none; } .ecoute-chapitres .i-btn { flex: none; } .ecoute-chapitres small { font-weight: 400; opacity: .75; }
+.ecoute-chapitres [aria-pressed="true"] { color: var(--aww-action-texte); background: var(--aww-action); }

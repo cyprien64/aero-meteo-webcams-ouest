@@ -26,9 +26,13 @@ assert fiabilite.categorie_taf('texte illisible', datetime(2026, 12, 30, 18, tzi
 assert fiabilite.categorie_taf('TAF LFXX 301100Z 3012/0112 24010KT 8000 SCT030', datetime(2026, 12, 30, 18, tzinfo=utc)) == 'MVFR'
 assert fiabilite.categorie_taf('TAF LFXX 301100Z 3012/0112 24010KT 4799 SCT030', datetime(2026, 12, 30, 18, tzinfo=utc)) == 'IFR'
 assert fiabilite._metar_categorie({'rawOb': 'LFXX 301200Z 24010KT 9999 BKN///'}) is None
+# brouillard dense au plafond illisible = LIFR ; donnée manquante = écartée, sans planter (30/12/2026)
+for prevu, attendu in [('0500 FG VV///', 'LIFR'), ('3000 BR VV///', None), ('9999', None), ('FEW030', None),
+                       ('CAVOK BECMG 3012/3014 0600 FG VV///', 'LIFR'), ('0500 FG VV/// BECMG 3012/3014 CAVOK', 'VFR')]:
+    assert fiabilite.categorie_taf(f'TAF LFXX 301100Z 3012/0112 24010KT {prevu}', datetime(2026, 12, 30, 18, tzinfo=utc)) == attendu, prevu
 # plafond ou visibilité absent : mesure écartée, sauf si l'autre valeur donne déjà LIFR (panne du 28/12/2026)
 for brut, attendu in [('9999 06/05 Q1025', None), ('BKN020 06/05 Q1025', None), ('06/05 Q1025', None), ('0800 06/05 Q1025', 'LIFR'),
-                      ('OVC002 06/05 Q1025', 'LIFR'), ('9999 BKN020 06/05 Q1025', 'MVFR'), ('CAVOK 06/05 Q1025', 'VFR')]:
+                      ('OVC002 06/05 Q1025', 'LIFR'), ('9999 BKN020 06/05 Q1025', 'MVFR'), ('CAVOK 06/05 Q1025', 'VFR'), ('0500 FG VV/// 06/05 Q1025', 'LIFR')]:
     assert fiabilite._metar_categorie({'rawOb': f'LFXX 301200Z AUTO 24010KT {brut}'}) == attendu, brut
 
 

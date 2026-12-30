@@ -98,7 +98,6 @@ def _maj_conditions(etat, tokens):
             etat['lisible'] = True
         if token == 'CAVOK' or token in ('NSC', 'NCD', 'SKC', 'CLR'):
             etat['plafond'] = 99999
-            etat['inconnu'] = False
             etat['lisible'] = True
         nuage = re.match(r'^(FEW|SCT|BKN|OVC|VV)(\d{3}|///)', token)
         if nuage:
@@ -108,18 +107,17 @@ def _maj_conditions(etat, tokens):
     couches = [base for type_nuage, base in nuages if type_nuage in ('BKN', 'OVC', 'VV')]
     if nuages:
         inconnues = any(base == '///' for base in couches)
-        etat['inconnu'] = inconnues
         etat['plafond'] = (min((int(base) * 100 for base in couches if base != '///'), default=99999)
                            if not inconnues else None)
 
 
 def _categorie(etat):
-    if not etat.get('lisible') or etat.get('inconnu'):
-        return None
-    vis = etat.get('vis', 10.0)
-    plafond = etat.get('plafond', 99999)
-    if plafond < 500 or vis < 1.6:
+    vis, plafond = etat['vis'], etat['plafond']
+    if (plafond is not None and plafond < 500) or (vis is not None and vis < 1.6):
         return 'LIFR'
+    # visibilité ou plafond absent ou illisible (VV///) : la vraie catégorie peut être plus basse
+    if vis is None or plafond is None:
+        return None
     if plafond < 1000 or vis < 4.8:
         return 'IFR'
     if plafond <= 3000 or vis <= 8:
@@ -168,7 +166,7 @@ def categorie_taf(texte, quand):
             courant['tokens'].append(token)
         i += 1
 
-    etat = {'vis': None, 'plafond': None, 'inconnu': False, 'lisible': False}
+    etat = {'vis': None, 'plafond': None, 'lisible': False}
     _maj_conditions(etat, groupes[0]['tokens'])
     if not etat['lisible']:
         return None
@@ -239,14 +237,10 @@ def _metar_categorie(metar):
     brut = metar.get('rawOb') or metar.get('raw') or ''
     if not isinstance(brut, str):
         return None
-    etat = {'vis': None, 'plafond': None, 'inconnu': False, 'lisible': False}
+    etat = {'vis': None, 'plafond': None, 'lisible': False}
     tokens = brut.replace('=', ' ').split()
     _maj_conditions(etat, tokens)
-    # visibilité ou plafond absent : la vraie catégorie peut être plus basse, seule LIFR est déjà sûre
-    complet = etat['vis'] is not None and etat['plafond'] is not None
-    cat = _categorie({**etat, 'vis': 10.0 if etat['vis'] is None else etat['vis'],
-                      'plafond': 99999 if etat['plafond'] is None else etat['plafond']})
-    return cat if complet or cat == 'LIFR' else None
+    return _categorie(etat)
 
 
 def _jour_compte(jours, cible, echeance, resultat):

@@ -10,3 +10,4 @@
 .t-bon { color: var(--aww-ok-texte); } .t-bon::after { content: " ✓"; } .t-non { color: var(--aww-stop); }
 .t-al ul { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; } .t-al h3 + h3, .t-al ul + h3 { margin-top: 18px; } .t-al li :is(b, small) { display: block; } .t-al li small { font-size: 14px; } .t-al li { padding-left: 14px; border-left: 4px solid var(--aww-attention); } .t-al .r-non { border-color: var(--aww-stop); }
 .p-carte .t-lim { margin-top: 12px; padding-left: 14px; border-left: 4px solid var(--aww-attention); font-size: 15px; }
+.t-al .r-info { border-color: var(--aww-ligne); } .p-carte .t-avant { margin-top: 6px; font-size: 14px; color: var(--aww-texte-2); } .t-al .t-avant b { display: inline; }

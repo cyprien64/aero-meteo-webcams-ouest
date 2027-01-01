@@ -501,7 +501,11 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 137, items: [
+  const NEWS = { v: 138, items: [
+    'Accueil : ton vol habituel en un appui, avec ton jour et ton heure. Tu confirmes seulement le chargement et le carburant.',
+    'Résultat : « Je ne comprends pas » sous chaque alerte, l\'heure limite de départ avec sa raison, et un plan B de deux terrains, gardé pour le mode en vol (bouton « Terrains »).',
+    'Ce qui a changé depuis ta dernière préparation : météo, NOTAM et zones, en trois lignes.',
+    'Moi, Réglages : « J\'ai l\'habitude » enlève les conseils, jamais les alertes. « Widget météo » met le temps de ton terrain sur l\'écran de ton iPhone.',
     'Mon vol : cinq étapes toujours au même endroit (Préparer, Vérifier, Je pars, En vol, Après). Celle qui convient à l\'heure de ton vol est en bleu.',
     'Formulaire plus court : trajet et heure, puis l\'avion et le chargement en une ligne. Avant de calculer, le site te demande « C\'est bien ça ? » : lis bien les masses et le carburant.',
     'Une seule recherche, sur l\'Accueil et la Carte : « Biarritz », « carburant », « nuit » ou « fréquence » ouvrent la bonne page.',

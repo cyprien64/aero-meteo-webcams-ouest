@@ -22,7 +22,7 @@
   let jour = 'today';
 
   const S = el('section', 'aww-ciel'); S.id = 'aww-accueil'; S.dataset.ciel = 'neutre'; S.hidden = true; S.setAttribute('aria-label', 'Accueil');
-  S.innerHTML = '<h2>Accueil</h2><div class="h-cherche" role="search"><input type="search" aria-label="Chercher un terrain ou une fonction" placeholder="Chercher : Biarritz, carburant, nuit…" autocomplete="off" enterkeyhint="go"><div class="i-carte" aria-live="polite" hidden></div></div><div class="h-corps"><div class="h-col"><section class="i-carte" data-c="bienvenue" hidden></section><section class="i-carte" data-c="aller"></section><section class="i-carte" data-c="vol" hidden></section></div><div class="h-col"><section class="i-carte" data-c="attention"></section><section class="i-carte" data-c="terrains"></section><section class="i-carte" data-c="suite"></section></div></div>';
+  S.innerHTML = '<h2>Accueil</h2><div class="h-cherche" role="search"><input type="search" aria-label="Chercher un terrain ou une fonction" placeholder="Chercher : Biarritz, carburant, nuit…" autocomplete="off" enterkeyhint="go"><div class="i-carte" aria-live="polite" hidden></div></div><div class="h-corps"><div class="h-col"><section class="i-carte" data-c="bienvenue" hidden></section><section class="i-carte" data-c="habituel" hidden></section><section class="i-carte" data-c="aller"></section><section class="i-carte" data-c="vol" hidden></section></div><div class="h-col"><section class="i-carte" data-c="attention"></section><section class="i-carte" data-c="terrains"></section><section class="i-carte" data-c="suite"></section></div></div>';
   const z = (k) => S.querySelector(`[data-c="${k}"]`), pose = (k, h) => { const e = z(k); if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; } e.hidden = !h; };
 
   // ---------- première visite : trois questions, gardées sur l'appareil. « Plus tard » : le site marche quand même
@@ -59,6 +59,26 @@
     return h ? `<h3>Mon prochain vol</h3><p class="h-gros">${esc(h.title)}</p><p>${esc(quand(h.dep))}</p><div class="i-actes">${bt('refaire', 'Le préparer à nouveau', `data-id="${esc(h.id)}"`, 'i-pri')}</div><p class="i-note">La météo et les NOTAM ont pu changer depuis.</p>` : '';
   }
 
+  // vol habituel : un trajet gardé (« Trajets habituels »), sinon le même trajet préparé pour au moins deux dates. Jour et heure : les plus fréquents du passé ; jamais un trajet à escales deviné
+  function habituel(H, M, now = Date.now()) {
+    const cle = (f) => `${f.dep}>${f.arr}`, bon = (f) => f && f.dep && f.arr && !f.stages && !f.local, L = H.filter((e) => e && bon(e.form) && Number.isFinite(Date.parse(e.dep))), N = {};
+    L.forEach((e) => (N[cle(e.form)] = N[cle(e.form)] || new Set()).add(new Date(e.dep).toDateString()));
+    const top = L.filter((e) => N[cle(e.form)].size > 1).sort((a, b) => N[cle(b.form)].size - N[cle(a.form)].size || Date.parse(b.dep) - Date.parse(a.dep))[0], m = M.find((x) => x && x.form && x.form.dep && x.form.arr), f = m ? m.form : top && top.form;
+    if (!f || L.some((e) => cle(e.form) === cle(f) && Date.parse(e.dep) > now)) return null;   // déjà prévu : « Mon prochain vol » le montre
+    const E = L.filter((e) => cle(e.form) === cle(f)).map((e) => new Date(e.dep)).sort((a, b) => b - a), nb = (j) => E.filter((d) => d.getDay() === j).length, jour = E.length ? E.slice().sort((a, b) => nb(b.getDay()) - nb(a.getDay()) || b - a)[0] : null;
+    const h = m && /^\d\d:\d\d$/.test(m.hour || '') ? m.hour.split(':').map(Number) : jour ? [jour.getHours(), jour.getMinutes()] : [14, 0], d = new Date(now); d.setHours(h[0], h[1], 0, 0);
+    while (+d < now + 36e5 || (jour && d.getDay() !== jour.getDay())) d.setDate(d.getDate() + 1);
+    return { form: f, nom: m ? m.name : '', quand: d };
+  }
+  console.assert((() => {
+    const now = +new Date(2026, 5, 10, 9), e = (j, h, o = {}) => ({ dep: new Date(2026, 5, j, h).toISOString(), form: { dep: 'LFBP', arr: 'LFBZ', m1: 75, ...o } }), q = (x) => x && `${x.quand.getDate()}/${x.quand.getHours()}`;
+    return q(habituel([e(6, 14), e(9, 10), e(30 - 31, 14)], [], now)) === '13/14' && habituel([e(6, 14)], [], now) === null && habituel([e(6, 14), e(6, 15)], [], now) === null && habituel([e(6, 14), e(1, 9), e(20, 9)], [], now) === null && habituel([e(6, 14, { stages: 'LFBT' }), e(1, 14, { stages: 'LFBT' })], [], now) === null
+      && q(habituel([], [{ name: 'Mer', hour: '08:30', form: { dep: 'LFBP', arr: 'LFBZ' } }], now)) === '11/8';   // mercredi 10 juin 2026
+  })(), 'habituel : deux dates différentes, prochain même jour de la semaine');
+  const ditQuand = (d) => `${d.toLocaleDateString('fr-FR', { weekday: 'long' })} ${d.getHours()} h${d.getMinutes() ? ` ${String(d.getMinutes()).padStart(2, '0')}` : ''}`, trouveHab = () => { const M = store.get('modeles.vols', []), H = store.get('prep2.hist', []); return habituel(Array.isArray(H) ? H : [], Array.isArray(M) ? M : []); };
+  const titreHab = (x) => `${nomDe(x.form.dep)} → ${nomDe(x.form.arr)}, ${ditQuand(x.quand)}`;
+  function monHabituel() { const x = store.get('tourDone', 0) ? trouveHab() : null; return x ? `<h3>Ton vol habituel</h3>${rang('habituel', esc(titreHab(x)), esc([x.quand.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }), x.form.reg, 'chargement à confirmer'].filter(Boolean).join(', ')))}` : ''; }
+
   // ---------- tout ce qui demande l'attention, à un seul endroit ; ce qui n'a pas pu être vérifié est écrit
   function attention(now = Date.now()) {
     const F = A.favs().filter((i) => A.aptByIcao[i]), L = [], li = (t, s, a = '', x = '') => `<li>${ico('verifier')}<div><b>${esc(t)}</b>${s ? `<small>${esc(s)}</small>` : ''}${a ? bt(a, 'Voir', x) : ''}</div></li>`;
@@ -79,7 +99,7 @@
   }
   const suite = () => `<h3>Besoin d'aide ?</h3>${rang('aide', 'Comment faire ?', 'des réponses courtes, avec les vrais boutons')}${store.get('newsSeen', 0) < (window.AWW_aideKit || { version: 0 }).version ? rang('neuf', 'Nouveautés du site', 'ce qui a changé depuis ta dernière visite') : ''}
     <p class="i-note">Outil d'aide : la préparation officielle reste SOFIA-Briefing, le SIA et aviation.meteo.fr.</p>`;
-  const dessine = () => { pose('vol', vol()); pose('attention', attention()); pose('terrains', terrains()); pose('suite', suite()); };
+  const dessine = () => { pose('habituel', monHabituel()); pose('vol', vol()); pose('attention', attention()); pose('terrains', terrains()); pose('suite', suite()); };
 
   // une seule recherche : les terrains d'abord, puis les pages du site (redesign/recherche.js) ; un mot exact (« carburant ») passe devant
   const qui = S.querySelector('.h-cherche input'), trouves = qui.nextSibling; let pages = [];
@@ -104,6 +124,11 @@
     apt(b) { const a = A.aptByIcao[b.dataset.id]; if (!a) return; fiche = true; A.highlight(a.la, a.lo, a.icao); A.showAerodrome(a.icao); },
     meteo(b) { const o = b.dataset.id; $('#aww-nav [data-rub="meteo"]').click(); attend(() => $(`#m-t-${o}`)).then((t) => { if (t) { t.click(); t.focus(); } }); },   // le clavier suit : son bouton vient d'être caché
     aide() { const b = $('#aww-aide-btn'); b.click(); b.focus(); }, neuf() { store.set('newsSeen', window.AWW_aideKit.version); A.showPanel('Nouveautés', window.AWW_aideKit.nouveautes()); },
+    async habituel(b) {
+      const x = trouveHab(); if (!x) return; b.disabled = true;
+      try { await window.AWW_loadPrep(); window.AWW_PILOTE.redo({ form: { ...x.form, time: x.quand.toLocaleString('sv').replace(' ', 'T').slice(0, 16) } }); marque('preparer'); if (await attend(() => $('.p-barre') && window.AWW_confirmer)) window.AWW_confirmer(`${titreHab(x)} : c'est bien ça ?`); }
+      catch (e) { console.error('vol habituel', e); alert('La préparation n\'a pas pu se charger. Vérifie le réseau, puis réessaie.'); } finally { b.disabled = false; }
+    },
     exemple() { K.ouvre('exemple'); },
     plustard() { store.set('tourDone', 1); bienvenue(); },
   };

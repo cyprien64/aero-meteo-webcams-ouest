@@ -15,7 +15,7 @@
   const passe = () => {
     if (la && !vu(C[la.k][0])) { la.c.remove(); la = null; }
     const F = store.get('conseils', []); if (!la && Object.keys(C).every((k) => F.includes(k))) { clearInterval(h); return; }
-    if (!store.get('tourDone', 0) || document.hidden || vu('.t-bulle') || vu('.p-cadre') || vu('#envol') || vu('#aww-accueil') || vu('#aww-aide') || (vu('#detail') && !vu(C.resultat[0]) && !vu(C.preparer[0]))) return;
+    if (store.get('aide', '') === 'court' || !store.get('tourDone', 0) || document.hidden || vu('.t-bulle') || vu('.p-cadre') || vu('#envol') || vu('#aww-accueil') || vu('#aww-aide') || (vu('#detail') && !vu(C.resultat[0]) && !vu(C.preparer[0]))) return;
     const k = Object.keys(C).find((x) => vu(C[x][0])); if (!k || F.includes(k)) return;
     const c = K.el('aside', 'c-conseil', `<span><b>Conseil.</b> ${C[k][2]}</span><button type="button">Compris</button>`); c.lastChild.addEventListener('click', () => c.remove());
     store.set('conseils', [...F, k]); C[k][1](c); la = { k, c };

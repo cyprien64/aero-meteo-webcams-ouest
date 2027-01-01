@@ -193,6 +193,7 @@
     demande = (titre = 'C\'est bien ça ?') => {
       conf.innerHTML = `<p role="status"><b>${esc(titre)}</b> ${esc(PV.charge())}</p><button type="button" class="p-oui">Oui, calculer</button><button type="button" data-step="2">Changer</button>`; conf.hidden = false; conf.querySelector('.p-oui').focus({ preventScroll: true });
     };
+    window.AWW_confirmer = demande;   // vol habituel (redesign/accueil.js)
     // « Où voler ? » : choisir un terrain remplit l'arrivée ; sans confirmation, retour au formulaire au lieu de calculer
     $('#pf-out').addEventListener('click', (e) => {
       const x = e.target.closest('[data-goto]'); if (!x || !e.isTrusted || sur()) return; e.stopImmediatePropagation();

@@ -9,7 +9,7 @@
 
   // rubriques du futur guide (plan, partie 4) → chapitres de redesign/guide.html, par leur ancre
   const PLAN = [['Démarrer', ['debut', 'tutos', 'ecran']], ['Carte', ['reglette', 'couches', 'zones', 'vues', 'recherche', 'clicdroit', 'mesurer']], ['Météo', ['terrains', 'radar', 'comparer', 'fiche']],
-    ['Préparer', ['prep', 'verdict', 'onglets', 'pdf', 'relecture', 'envoyer', 'carte-route', 'depart', 'nuit', 'repeter', 'tdp3d', 'montagne', 'vallee', 'reel', 'pret', 'regles-montagne', 'ecouter', 'volable', 'sejour', 'envol', 'proche', 'apres', 'rex', 'actions', 'options']], ['Moi', ['historique', 'monavion', 'mesoutils', 'carnet', 'appareils', 'groupe', 'sortie', 'siri', 'donnees']], ['Aide et données', ['etat', 'vieprivee', 'aide', 'progresser', 'outils', 'probleme']]];
+    ['Préparer', ['prep', 'verdict', 'onglets', 'pdf', 'relecture', 'envoyer', 'carte-route', 'depart', 'nuit', 'repeter', 'tdp3d', 'montagne', 'vallee', 'reel', 'pret', 'regles-montagne', 'ecouter', 'volable', 'sejour', 'envol', 'proche', 'apres', 'rex', 'actions', 'options']], ['Moi', ['historique', 'monavion', 'mesoutils', 'carnet', 'appareils', 'groupe', 'sortie', 'siri', 'widget', 'donnees']], ['Aide et données', ['etat', 'vieprivee', 'aide', 'progresser', 'outils', 'probleme']]];
   function chapitres(doc) {
     const C = {}; let c = null;
     [...doc.querySelectorAll('main > *')].forEach((x) => { if (x.matches('h2[id]')) c = C[x.id] = { titre: x.textContent.replace(/^\d+\.\s*/, '').trim(), corps: [] }; else if (x.matches('footer, h2')) c = null; else if (c) c.corps.push(x); });
@@ -20,7 +20,7 @@
   const rang = (a, t, s) => `<button type="button" class="a-rang" data-a="${a}"><b>${t}</b><span>${s}</span><i aria-hidden="true">›</i></button>`;
   const ETAT = { ok: 'ok', mid: 'verifier', bad: 'panne' }, etat = (k, t) => `<span class="aww-etat" data-etat="${ETAT[k]}">${ico(ETAT[k])}${t}</span>`;
   // PDF fabriqués par tests/guide_pdf.mjs : pages et poids contrôlés par tests/test_site.js
-  const PDF = [['aero-meteo-memo', 'Débuter en deux pages', 2, '0,2'], ['aero-meteo-demarrage', 'Livret de démarrage', 19, '2,6'], ['aero-meteo-guide', 'Guide complet', 78, '11,8']];
+  const PDF = [['aero-meteo-memo', 'Débuter en deux pages', 2, '0,2'], ['aero-meteo-demarrage', 'Livret de démarrage', 19, '2,6'], ['aero-meteo-guide', 'Guide complet', 79, '11,9']];
   const BUTS = [['vol', 'Préparer un vol', 'du départ à la réponse'], ['resultat', 'Comprendre le résultat', 'le verdict, les alertes, les onglets'], ['meteo', 'Regarder la météo', 'tes terrains, les webcams, le radar'], ['carte', 'Me servir de la carte', 'avancer dans le temps, choisir la vue'], ['pars', 'Partir et voler', 'les derniers contrôles avant le départ']];   // petits tutos (redesign/tutos.js)
   const CARTES = {
     async etat() {

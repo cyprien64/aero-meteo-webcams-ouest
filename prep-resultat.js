@@ -352,17 +352,22 @@
       <label class="meta">📝 Mes notes sur ${esc(id)} (gardées sur cet appareil, rappelées à chaque préparation)<textarea id="pf-note-${esc(id)}${sfx}" rows="2" style="width:100%">${esc(adNote(id))}</textarea></label><button class="btn" data-note="${esc(id)}">Enregistrer la note</button></details>`;
   }
   // ---------- meilleur dégagement (28) : terrains à moins de 40 NM de l'arrivée, ouverts, sans fermeture NOTAM, TAF correct, piste assez longue, carburant
+  // ce qui va ou ne va pas sur un terrain de secours à une heure donnée (aussi : plan B, prep-complements.js)
+  function jugeTerrain(b, a, when) {
+    const need = b.arrInfo.ldg ? Math.round(b.arrInfo.ldg * 1.43) : 600, v = vacAt(a.icao), len = pisteMax(v).lda, why = [], good = [];
+    if (outsideHours(v, when)) why.push('fermé à cette heure');
+    if (((A.NOTAM || {}).ad || {})[a.icao] && A.NOTAM.ad[a.icao].some((n) => isClosure(n) && notamAt(n, when))) why.push('fermé par NOTAM');
+    const tf = tafAt(A.tafs[a.icao], when); if (tf && tf.bad && tf.bad.length) why.push('TAF défavorable'); else if (tf && !tf.out) good.push('TAF correct');
+    if (len && len < need) why.push(`piste ${len} m < ${need} m`);
+    const fu = fuelAvail(v.escale, b.f.T); if (fu) good.push('carburant'); else if (fu === false) why.push('pas de carburant');
+    if (/militaire|MIL\b/i.test((v.infos || '').slice(0, 300)) && !v.cap) why.push('militaire');
+    return { len, why, good };
+  }
   function bestAlternates(b) {
-    const arr = A.aptByIcao[b.f.arr], when = new Date(b.eta.getTime() + 20 * 6e4), need = b.arrInfo.ldg ? Math.round(b.arrInfo.ldg * 1.43) : 600;
+    const arr = A.aptByIcao[b.f.arr], when = new Date(b.eta.getTime() + 20 * 6e4);
     return A.APTS.filter((a) => a.icao !== b.f.arr && a.icao !== b.f.dep && a.icao.startsWith('LF') && vacAt(a.icao)).map((a) => {
       const d = distNm([+arr.la, +arr.lo], [+a.la, +a.lo]); if (d > 40) return null;
-      const v = vacAt(a.icao), len = pisteMax(v).lda, why = [], good = [];
-      if (outsideHours(v, when)) why.push('fermé à cette heure');
-      if (((A.NOTAM || {}).ad || {})[a.icao] && A.NOTAM.ad[a.icao].some((n) => isClosure(n) && notamAt(n, when))) why.push('fermé par NOTAM');
-      const tf = tafAt(A.tafs[a.icao], when); if (tf && tf.bad && tf.bad.length) why.push('TAF défavorable'); else if (tf && !tf.out) good.push('TAF correct');
-      if (len && len < need) why.push(`piste ${len} m < ${need} m`);
-      const fu = fuelAvail(v.escale, b.f.T); if (fu) good.push('carburant'); else if (fu === false) why.push('pas de carburant');
-      if (/militaire|MIL\b/i.test((v.infos || '').slice(0, 300)) && !v.cap) why.push('militaire');
+      const { len, why, good } = jugeTerrain(b, a, when);
       return { a, d, len, why, good, score: why.length * 100 + d - good.length * 5 };
     }).filter(Boolean).sort((x, y) => x.score - y.score).slice(0, 3);
   }
@@ -875,7 +880,7 @@
   }
 
   Object.assign(PV, {
-    activeZones, degradedSectors, sectorTxt, adCheck, adCheckHtml, alertsOf, applyRes, arrivalPlan, bindWhatIf, drawRoute, finalRes, freqTimeline, fuelLines, isNightFlight, kneeboard, localPrep,
+    activeZones, degradedSectors, sectorTxt, adCheck, adCheckHtml, alertsOf, applyRes, arrivalPlan, bestAlternates, jugeTerrain, bindWhatIf, drawRoute, finalRes, freqTimeline, fuelLines, isNightFlight, kneeboard, localPrep,
     pdfAlerts, pdfVerdictAlerts, rang, refuelHtml, routeMarks, sourcesOf, summaryHtml, turnBacks, verdict, verdictHtml, zoneCross,
   });
 })();

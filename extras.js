@@ -509,6 +509,7 @@
     'Aide : elle commence par « Que veux-tu faire ? ». Un vol d\'exemple est calculé puis expliqué, un conseil s\'affiche une seule fois par écran, et un guide de deux pages est à imprimer.',
     '« Préparer » s\'appelle « Mon vol ». Sous le résultat : s\'entraîner, en vol, après le vol, dans l\'ordre. « Répéter ce vol » s\'appelle « S\'entraîner sur ce vol ».',
     'Carte : trois vues (Météo, Espaces, Tout) ; les couches sont sous « Personnaliser ». Moi : ton profil et tes avions d\'abord, les outils rangés avec une phrase chacun.',
+    'Alertes : chacune commence par quoi faire, en gras, avec le texte complet dessous. « Je pars » les montre toutes, une par ligne. Dans Moi, un profil vide tient en un bouton.',
     'En vol : le bouton est maintenant dans la barre, à côté de « Mon vol », et reste visible pendant la préparation.',
     'Reconnaître le terrain : refait en 3D avec la photo de l\'IGN et chaque piste vue en finale, même là où le cap des pistes manquait.',
     'Carte : un bouton pour changer de fond en deux appuis (relief, OACI, photos, cartes IGN…), en haut à droite.',

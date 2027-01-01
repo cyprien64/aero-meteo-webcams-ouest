@@ -34,6 +34,67 @@
     && faire(2, ['raison jamais vue']) === 'Règle les points ci-dessous, puis recalcule.' && faire(2, ['masse 1120 kg > 1100 kg', 'raison jamais vue']) === 'Allège l\'avion. Règle aussi les autres points ci-dessous.' && /^Relance/.test(faire(2, ['Zones P / R / D non chargées (réseau) : contournement NON vérifié'])) && /^Choisis un autre terrain/.test(faire(2, ['NOTAM A1/26 LFBP : piste fermée à l\'heure du départ']))
     && faire(1, ['météo marginale sur la route']) === 'Lis les points ci-dessous avant de décider.' && /^Refais le calcul plus près/.test(faire(1, ['TAF LFBP : ne couvre pas l\'heure du vol'])) && /^Rien de bloquant/.test(faire(0, [])), 'faire : une action par raison');
 
+  // première ligne d'une alerte : l'action, en quelques mots, tirée de son propre texte. Le texte entier reste toujours écrit dessous. Alerte inconnue d'ici : '' (texte entier seul), jamais une action devinée
+  // jamais d'altitude chiffrée dans l'action : la règle semi-circulaire propose un niveau par branche, pas pour tout le vol
+  // rouge : raison bloquante du verdict. Ordre : la première règle qui reconnaît le texte gagne
+  const terrain = (id) => ((A.APTS || []).find((a) => a.icao === id) || {}).name || id, MTO = 'aviation.meteo.fr', SOFIA = 'sur SOFIA-Briefing avant le vol';
+  const ACTIONS = [
+    [/^.+ : assuré seulement hors des horaires ATS de (\w{4})/, (m) => `Contacte ${terrain(m[1])}, pas le SIV`],
+    [/ : tour de (\w{4}) fermée à l'heure de passage/, (m) => `Tour de ${m[1]} fermée : prévois l'auto-information ou le SIV`],
+    [/^NOTAM \S+ (\w{4}) : (piste fermée|terrain fermé|fermeture)/, (m) => `${{ 'piste fermée': 'Piste fermée', 'terrain fermé': 'Terrain fermé', fermeture: 'Fermeture' }[m[2]]} à ${m[1]} : change d'heure ou de terrain`],
+    [/^NOTAM de montagne/, () => 'Lis les NOTAM de montagne'], [/^NOTAM de (.+) non collectés/, (m) => `Lis les NOTAM de ${m[1]} ${SOFIA}`], [/^(NOTAM|SUP AIP) (:|connus seulement)/, (m) => `Lis les ${m[1]} ${SOFIA}`],
+    [/^TAF (\w{4}) : ne couvre pas/, (m) => `Relis le TAF de ${m[1]} avant de partir`], [/^TAF non chargés/, () => `Lis les TAF sur ${MTO}`], [/^TAF (\w{4}) vers .*Choisis un autre terrain de dégagement/, (m) => `Choisis un autre dégagement que ${m[1]}`],
+    [/^TAF (\w{4}) vers/, (m, r) => (r ? `Mauvais temps prévu à ${m[1]} : change d'heure ou de jour` : `Temps dégradé prévu à ${m[1]} : lis le TAF`)], [/^Pas de TAF pour (\w{4})/, (m) => `Regarde la météo des terrains voisins de ${m[1]}`],
+    [/^SIGMET (non disponibles|: collecte)/, () => `Lis les SIGMET sur ${MTO}`], [/^SIGMET \S+ sans zone lisible/, () => 'Lis ce SIGMET : sa zone est inconnue'], [/^SIGMET /, (m, r) => (r ? 'Phénomène dangereux sur ta route : change d\'heure ou de route' : '')],
+    [/^Météo de route non (chargée|actualisée)/, () => `Relance le calcul, sinon lis TEMSI, WINTEM et TAF`], [/^(Zones P \/ R \/ D|Espaces aériens) non charg/, () => 'Relance le calcul avec du réseau'], [/^Zone interdite (.+?) \(.*impossible de vérifier/, (m) => `Relance le calcul : passage sur ${m[1]} non vérifié`],
+    [/^Service météo Open-Meteo indisponible/, () => `Vérifie le vent et la météo sur ${MTO}`], [/^Météo de route complétée par MET Norway/, () => `Lis la visibilité et le vent en altitude sur ${MTO}`], [/Temps calculés sans vent\.$/, () => 'Ajoute le vent toi-même : il n\'est pas compté'],
+    [/^météo défavorable sur la route|^Météo en route : VFR défavorable/i, () => 'Change d\'heure ou de jour'], [/^météo marginale sur la route|^Météo en route : VFR marginal/i, () => 'Regarde où la météo baisse sur la route'],
+    [/^Vigilance Météo-France (\S+) sur (.+?) pendant/, (m) => `Vigilance ${m[1].toLowerCase()} sur ${m[2]} : lis-la avant de décider`], [/^Prévision incertaine/, () => 'Refais le calcul plus près du départ'], [/^Probabilité VFR faible/, () => 'Prévois une autre heure ou un autre jour'],
+    [/^GRAMET : givrage/, () => 'Reste hors des nuages : risque de givrage'], [/^GRAMET : instabilité/, () => 'Orages possibles : regarde le TEMSI'], [/^(\w{4}) : air presque saturé/, (m) => `Ne rentre pas tard à ${m[1]} : risque de brouillard`],
+    [/^Turbulence mécanique/, () => 'Passe haut au-dessus des crêtes'], [/^Brume sèche/, () => 'Vérifie la visibilité en route'], [/^Givrage carburateur fort probable/, () => 'Réchauffe le carburateur régulièrement'],
+    [/^(.+?) contournée à ([\d,]+) NM seulement/, (m) => `Tiens bien ta route : ${m[1]} est à ${m[2]} NM`], [/^ZRT activable : (.+?) \((?=[^()]*, )/, (m) => `Vérifie si ${m[1]} est active`], [/^ZRT active pendant le vol : (.+?) \((?=[^()]*, )/, (m) => `Contourne ${m[1]}`],
+    [/^Zone interdite (.+?) \(.*accord du gestionnaire nécessaire/, (m) => `Demande l'accord du gestionnaire de ${m[1]}`], [/^Zone interdite (.+?) \(/, (m) => `Contourne ${m[1]} ou change d'altitude`], [/^Zone (.+?) \(.*active pendant le vol/, (m) => `Contourne ${m[1]} ou change d'altitude`],
+    [/^AZBA : (.+?) active pendant/, (m) => `Couloir militaire ${m[1]} actif : évite-le`], [/^Créneaux AZBA non publiés/, () => 'Consulte l\'AZBA la veille et le jour du vol'], [/^Zone de parachutage/, () => 'Vérifie si la zone de parachutage est active'],
+    [/^Espace de classe A/, () => 'Change d\'altitude ou contourne : classe A interdite au VFR'], [/^Coupe verticale/, () => 'Demande une clairance ou change d\'altitude'], [/sans altitude possible/, () => 'Change la route, l\'altitude ou l\'heure'],
+    [/^« (.+?) » vers .*(interdit)/, (m, r) => (r ? `Passe plus haut au-dessus de « ${m[1]} »` : `Vérifie ta hauteur au-dessus de « ${m[1]} »`)], [/^Vallée : demi-tour impossible/, () => 'Change la route ou l\'altitude dans la vallée'],
+    [/^Altitude de croisière .* inférieure à l'alti sécu/, () => 'Croisière sous l\'altitude de sécurité : vérifie le relief'], [/^Règle semi-circulaire/, () => 'Vérifie ton altitude : règle semi-circulaire'], [/^Relief (indisponible|lu tous)/, () => 'Vérifie le relief sur la carte'],
+    [/^carburant insuffisant/i, () => 'Ajoute du carburant ou prévois une escale'], [/^Quantité de carburant supérieure/, () => 'Corrige la quantité de carburant'], [/^Réserve finale relevée à (\d+) min/, (m) => `Garde ${m[1]} min de réserve`],
+    [/^Pas de .+ à (\w{4}) \(VAC\) : pas de plein/, (m) => `Prévois le plein ailleurs qu'à ${m[1]}`], [/^À (\w{4}) : mettre .*non confirmé/, (m) => `Appelle ${m[1]} pour confirmer le carburant`], [/^(\w{4}) : carburant — /, (m) => `Appelle ${m[1]} pour le carburant, ou prévois un autre terrain`],
+    [/^masse( au décollage)? \d+ kg/i, () => 'Allège l\'avion'], [/^centrage hors limites/i, () => 'Revois le chargement'], [/^centrage non (vérifié|calculé)/i, () => 'Complète la fiche de pesée de ton avion'],
+    [/^vent traversier jusqu'à (\d+) kt à (\w{4})/, (m) => `Compare ${m[1]} kt de travers à tes limites, à ${m[2]}`], [/^(\w{4}) : vent traversier/, (m, r) => (r ? `Trop de vent de travers à ${m[1]} : change d'heure ou de terrain` : `Compare le vent de travers à ${m[1]} à tes limites`)], [/^(\w{4}) : vent arrière/, (m) => `Vent arrière à ${m[1]} : vérifie la distance de piste`],
+    [/^(\w{4}) : altitude-densité/, (m) => `Prévois un décollage plus long à ${m[1]}`], [/^(\w{4}) piste \S+ : pas de distance publiée/, (m) => `Lis la VAC de ${m[1]} : sens de piste peut-être interdit`], [/^(\w{4}) : longueur de piste inconnue/, (m) => `Lis la longueur de piste de ${m[1]} sur la VAC`],
+    [/^(\w{4}) : (piste juste|distance d|(décollage|atterrissage) au plus défavorable)/, (m) => `Vérifie les distances de piste à ${m[1]}`], [/^Distances? d.* non calculables?/, () => 'Calcule les distances avec ton manuel de vol'], [/^Vitesse sol très faible/, () => 'Vérifie le vent et la durée du vol'],
+    [/^(\w{4}) : (départ|arrivée|dégagement éventuel) .*(ATS)/, (m) => `Vérifie les horaires de ${m[1]} sur la VAC${/PPR mentionné/.test(m.input) ? ', et l\'accord à demander' : ''}`],
+    [/^(\w{4}) n'est pas agréé VFR de nuit/, (m) => `Pas de nuit à ${m[1]} : change d'heure ou de terrain`], [/^(\w{4}) : agré(é|ment) VFR de nuit/, (m) => `Lis la VAC de ${m[1]} pour la nuit`], [/^Vol de nuit : vérifier/, () => 'Vérifie l\'avion et le balisage pour la nuit'],
+    [/^Vol de nuit prévu et qualification/, () => 'Reste de jour, ou indique ta qualification de nuit'], [/^Arrivée après la nuit aéronautique|^Nuit aéronautique à partir/, () => 'Ce vol finit de nuit : pars plus tôt ou prépare la nuit'], [/^Départ avant le jour/, () => 'Ce vol commence de nuit : pars plus tard ou prépare la nuit'],
+    [/^Expérience récente :/, () => 'Vole seul ou avec un instructeur avant'], [/^Expérience récente non vérifiée/, () => 'Compte tes atterrissages des 90 derniers jours'], [/^Expérience de nuit/, (m, r) => (r ? 'N\'emmène personne de nuit avant d\'avoir refait un vol de nuit' : 'Vérifie ton expérience de nuit des 90 derniers jours')],
+    [/^(Licence|Certificat médical).* expiré/, (m) => `Renouvelle ${m[1] === 'Licence' ? 'ta licence' : 'ton certificat médical'} avant de voler`], [/^Prorogation SEP/, () => 'Prépare ta prorogation SEP'],
+    [/^Vallée : .*plus haut que ton altitude/, () => 'Change la route ou l\'altitude : le relief est plus haut que toi'], [/^Vallée : départ ou arrivée/, () => 'Regarde la place pour un demi-tour sur la VAC'], [/^Vol de nuit trop bas/, () => 'Prévois une altitude plus haute, ou pars de jour'],
+    [/^Altiport .*obligatoire/, (m, r) => (r ? 'N\'y va pas sans qualification montagne ou autorisation' : '')], [/^Montagne : .*sous l'altitude de franchissement/, () => 'Prévois plus haut pour franchir le relief'], [/^Montagne : .*vol montagne déconseillé/, () => 'Vent trop fort sur les crêtes : vol en montagne déconseillé'], [/^Montagne : .*descendances sous le vent/, () => 'Attends-toi à des descendances sous le vent'],
+    [/^Montagne : .*givrage|^Croisière au-dessus de l'isotherme/, () => 'Reste hors des nuages : risque de givrage'], [/^Montée trop courte/, () => 'Prends l\'altitude avant le relief'], [/^Survol d'agglomération trop bas/, () => 'Passe plus haut au-dessus des villes, ou contourne-les'], [/^ZSM gypaète/, () => 'Contourne la zone du gypaète, ou passe plus haut'],
+    [/^Hauteur de nuit calculée/, () => 'Ajoute les pylônes et antennes lus sur la carte'], [/^Altimètre : /, () => 'Garde une marge : tu peux être plus bas que l\'altimètre'], [/^QNH inconnu/, () => 'Recalcule avec le METAR du départ'],
+    [/^Variation magnétique inconnue/, () => 'Corrige les caps avec la carte OACI'], [/^L'appareil n'est pas à l'heure de Paris/, () => 'Vérifie l\'heure de départ'], [/^Régime « /, () => 'Revois la vitesse et la consommation']];
+  function action(x, rouge) {
+    const et = /^étape (\d+) : /.exec(x), t = x.slice(et ? et[0].length : 0).replace(/^⛔\s*/, '');
+    for (const [re, f] of ACTIONS) { const m = re.exec(t); if (m) { const a = f(m, rouge); return a && et ? `Étape ${et[1]} : ${a[0].toLowerCase()}${a.slice(1)}` : a; } }
+    return '';
+  }
+  console.assert(action('SIV BIARRITZ (119.180 / 126.525) : assuré seulement hors des horaires ATS de ZZZZ, ouvert à 13:15Z') === 'Contacte ZZZZ, pas le SIV' && action('P 4 LACQ contournée à 0,8 NM seulement (point BP-W à 1,0 NM de la zone).') === 'Tiens bien ta route : P 4 LACQ est à 0,8 NM'
+    && action('ZRT activable : ZRT SEYRESSE (2) (SUP 157/2026, SFC – 2000 ft AMSL) survolée à 2500 ft') === 'Vérifie si ZRT SEYRESSE (2) est active' && action('étape 2 : TAF LFBP : ne couvre pas 13:00Z') === 'Étape 2 : relis le TAF de LFBP avant de partir'
+    && action('Zone R 40 A DAX (SFC – 2000ft AMSL) active pendant le vol (NOTAM R354/26)', true) === 'Contourne R 40 A DAX ou change d\'altitude' && action('TAF LFBZ vers 14:00Z : TS.', true) !== action('TAF LFBZ vers 14:00Z : TS.') && !/\d/.test(action('Règle semi-circulaire : LFBT→BT-EA à 6500 ft, prendre un millier impair + 500 ft, par exemple 3500 ft.')) && action('Une alerte ajoutée plus tard') === '', 'action : tirée du texte, jamais devinée');
+  // action en gras, texte entier dessous ; sans action connue, le texte entier seul
+  const alerteHtml = (x, rouge) => { const a = action(x, rouge); return a ? `<b>${esc(a)}</b><small>${esc(x)}</small>` : esc(x); };
+
+  // alertes du vol, une seule liste pour l'écran Résultat et « Je pars » : rouges (bloquantes), puis tout ce qui est à surveiller
+  function points(trip) {
+    const V = trip.map(PV.verdict), al = trip.map(PV.alertsOf), et = (i) => (trip.length > 1 ? `étape ${i + 1} : ` : '');
+    const rouges = V.flatMap((v, i) => v.all.slice(0, v.red).map((x) => et(i) + x)), autres = V.flatMap((v, i) => v.all.slice(v.red).map((x) => et(i) + x)), pleins = trip.flatMap((b, i) => (b.fuelNote && !b.fuelNote.ok ? [et(i) + b.fuelNote.txt] : []));
+    const forts = [...new Set(al.flatMap((a, i) => a.filter((x) => forte(x) && !V[i].all.includes(x)).map((x) => (al.every((y) => y.includes(x)) ? '' : et(i)) + x)))];
+    const plusSur = [...new Set(al.flatMap((a, i) => a.filter((x) => PV.rang(x) === 1 && !V[i].all.includes(x)).map((x) => et(i) + x)).filter((x) => !forts.some((y) => x.endsWith(y))))];
+    return { V, al, et, rouges, autres, pleins, forts, plusSur };
+  }
+  window.AWW_points = { points, alerteHtml };   // redesign/depart.js
+
   // tronçons de la météo de route : un point tous les ~12 NM, chacun vaut jusqu'à mi-chemin du suivant ; point sans visibilité ni nuages : non calculé (-1), jamais vert
   const niveau = (p) => (p.level > 0 ? p.level : p.vis == null || p.low == null ? -1 : 0);
   function troncons(pts, total) {
@@ -177,12 +238,10 @@
   window.addEventListener('aww-clear', () => { vivant = false; });
 
   function range(trip, out) {
-    const V = trip.map(PV.verdict), al = trip.map(PV.alertsOf), lv = Math.max(...V.map((v) => v.lv)), et = (i) => (trip.length > 1 ? `étape ${i + 1} : ` : '');
-    const rouges = V.flatMap((v, i) => v.all.slice(0, v.red).map((x) => et(i) + x)), autres = V.flatMap((v, i) => v.all.slice(v.red).map((x) => et(i) + x));
-    const vus = visibles(autres, rouges.length), vusR = autres.filter((x) => !vus.includes(x)), pleins = trip.flatMap((b, i) => (b.fuelNote && !b.fuelNote.ok ? [et(i) + b.fuelNote.txt] : [])), forts = [...new Set(al.flatMap((a, i) => a.filter((x) => forte(x) && !V[i].all.includes(x)).map((x) => (al.every((y) => y.includes(x)) ? '' : et(i)) + x)))], 
-      // un seul classement, celui du verdict : à régler (raisons rouges), à surveiller (le reste du verdict et des alertes), bon à savoir
-      plusSur = al.flatMap((a, i) => a.filter((x) => PV.rang(x) === 1 && !V[i].all.includes(x)).map((x) => et(i) + x)).filter((x) => !forts.some((y) => x.endsWith(y))), reste = [...vusR, ...new Set(plusSur)], stop = rouges.length, sur = autres.length + pleins.length + new Set(plusSur).size + forts.filter((x) => PV.rang(x.replace(/^étape \d+ : /, '')) === 1).length, info = al.flat().filter((x) => !PV.rang(x)).length;
-    const vieux = out.querySelector('.verdict'), li = (c) => (x) => `<li class="${c}">${esc(x)}</li>`;
+    const { V, al, et, rouges, autres, pleins, forts, plusSur } = points(trip), lv = Math.max(...V.map((v) => v.lv));
+    // un seul classement, celui du verdict : à régler (raisons rouges), à surveiller (le reste du verdict et des alertes), bon à savoir
+    const vus = visibles(autres, rouges.length), reste = [...autres.filter((x) => !vus.includes(x)), ...plusSur], stop = rouges.length, sur = autres.length + pleins.length + plusSur.length + forts.filter((x) => PV.rang(x.replace(/^étape \d+ : /, '')) === 1).length, info = al.flat().filter((x) => !PV.rang(x)).length;
+    const vieux = out.querySelector('.verdict'), li = (c) => (x) => `<li class="${c}">${alerteHtml(x, c === 'r-non')}</li>`;
     const r = el('div', 'aww-r'), haut = el('div', 'r-haut'), ciel = window.AWW_sky.skyOf({ sources: sources(trip), night: trip.some((b) => b.night && (b.night.late || b.night.firstDark || b.night.early)), personalWind: +PV.store.get('minima', {}).wind || null });
     haut.innerHTML = `<section class="r-verdict" data-lv="${lv}"><span class="r-rond" aria-hidden="true">${['✓', '!', '✕'][lv]}</span><div><h2>${esc(vieux.querySelector('.vd-txt > b').textContent)}</h2>
         <p class="r-faire">${esc(faire(lv, lv === 2 ? rouges : autres))}</p></div>

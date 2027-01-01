@@ -1,5 +1,6 @@
 /* Écran Résultat : ce qui s'ajoute à skin.css (quatre chiffres, détail replié sur téléphone, menu « Plus » par groupes, mots expliqués). Lu avec redesign/resultat.js. */
 html[data-skin="redesign"] .r-verdict .r-faire { margin-top: 6px; font-size: 16px; line-height: 1.35; font-weight: 600; color: var(--aww-texte); }
+html[data-skin="redesign"] .r-verdict li { padding-block: 6px; } html[data-skin="redesign"] .r-verdict li > b { display: block; font-weight: 700; } html[data-skin="redesign"] .r-verdict li > small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; font-weight: 400; color: var(--aww-texte-2); }
 html[data-skin="redesign"] .r-cases { order: -1; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 html[data-skin="redesign"] .r-case:nth-child(4) { border-left: 1px solid color-mix(in srgb, var(--aww-texte) 14%, transparent); }
 html[data-skin="redesign"] .r-actions[data-lv="2"] [data-a="depart"] { background: none; color: var(--aww-texte); }

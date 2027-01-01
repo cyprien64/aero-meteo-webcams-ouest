@@ -152,10 +152,11 @@ async function run(name) {
         await prep.setViewportSize({ width: w, height: h }); await prep.waitForTimeout(700);
         const e = await prep.evaluate(() => {
           const out = [], q = (s) => document.querySelector(s), vu = (x) => !!x && x.getClientRects().length > 0, V = window.AWW.prep.verdict(window.AWW_LASTTRIP[0]), v = q('.r-verdict'), b = q('#detail-body');
+          const texte = (x) => (x.querySelector('small') || x).textContent;   // texte entier de l'alerte, sous l'action en gras
           if (!document.body.classList.contains('aww-resultat') || !vu(v)) return ['écran Résultat absent'];
           if (v.querySelector('h2').textContent !== q('#pf-out > .verdict .vd-txt > b').textContent) out.push('verdict différent de celui du calcul');
-          const li = [...v.querySelectorAll('li.r-non')].filter(vu).map((x) => x.textContent); V.all.slice(0, V.red).forEach((x) => { if (!li.includes(x)) out.push(`raison bloquante non visible : ${x}`); });
-          const tout = [...v.querySelectorAll('li')].map((x) => x.textContent); V.all.forEach((x) => { if (!tout.includes(x)) out.push(`raison absente : ${x}`); });
+          const li = [...v.querySelectorAll('li.r-non')].filter(vu).map(texte); V.all.slice(0, V.red).forEach((x) => { if (!li.includes(x)) out.push(`raison bloquante non visible : ${x}`); });
+          const tout = [...v.querySelectorAll('li')].map(texte); V.all.forEach((x) => { if (!tout.includes(x)) out.push(`raison absente : ${x}`); });
           if ([...document.querySelectorAll('.r-case')].filter(vu).length !== 4) out.push('4 chiffres attendus');
           if (!vu(q('.r-dessin svg'))) out.push('frise absente'); else if ([...document.querySelectorAll('.r-dessin text')].some((t) => parseFloat(getComputedStyle(t).fontSize) < 11)) out.push('frise : texte sous 11 px');
           [...document.querySelectorAll('.r-actions button, #detail-close, #pf-edit, .r-alertes')].filter(vu).forEach((x) => { const r = x.getBoundingClientRect(); if (r.height < 44 || r.left < 0 || r.right > innerWidth) out.push(`bouton « ${x.textContent} » trop petit ou hors de l'écran`); });
@@ -234,7 +235,7 @@ async function run(name) {
             cles.forEach(([k]) => localStorage.removeItem(k));
             q('#aww-nav [data-rub=moi]').click(); for (let i = 0; i < 40 && (q('#aww-moi') || { hidden: true }).hidden; i++) await wait(250);
             if (!q('#i-corps > *')) return ['écran absent'];
-            taille('vide'); ok(/Aucune sauvegarde/.test(tx('alerte')), 'absence de sauvegarde non signalée'); ok((tx('profil').match(/non indiqu/g) || []).length === 6 && /non vérifiée : carnet vide/.test(tx('profil')), 'profil vide : valeurs absentes non écrites'); ok((tx('mins').match(/non réglé/g) || []).length === 4, 'minimums vides non écrits');
+            taille('vide'); ok(/Aucune sauvegarde/.test(tx('alerte')), 'absence de sauvegarde non signalée'); ok(/Remplir mon profil/.test(tx('profil')) && !/non indiqu/.test(tx('profil')), 'profil vide : un seul bouton attendu'); ok((tx('mins').match(/non réglé/g) || []).length === 4, 'minimums vides non écrits');
             await clic('[data-a=profil]'); taille('saisie'); const f = q('#aww-moi form'); f.nom.value = 'Pilote Exemple'; f.med.value = '2020-01-31'; f.requestSubmit(); await wait(150);
             ok((lit('prep2.pilots', '{}')['Pilote Exemple'] || {}).med === '2020-01-31' && lit('prep2.form', '{}').pil === 'Pilote Exemple', 'profil non enregistré'); ok(/expirée depuis le 31\/01\/2020/.test(tx('profil')), 'certificat médical expiré non signalé');
             await clic('[data-a=carnet]'); const c = q('#aww-moi form'); c.n.value = '2'; c.requestSubmit(); await wait(150); ok(/2 atterrissages[^.]*3 décollages, approches et atterrissages requis/.test(tx('profil')), 'carnet : 2 atterrissages non comptés ou manque non dit');

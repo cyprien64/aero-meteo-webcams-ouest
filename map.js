@@ -401,7 +401,8 @@
     const g = {}; l.forEach(([n, ms]) => (g[t(ms)] ||= []).push(n.replace(/\.json$/, '')));   // regroupées par heure de copie
     return `📦 Copie gardée sur l'appareil (hors ligne ou réseau lent) : ${Object.entries(g).map(([w, ns]) => `${ns.join(', ')} de ${w}`).join(' · ')}`;
   }
-  const agoMin = (ms) => (ms < 36e5 ? `${Math.max(0, Math.round(ms / 6e4))} min` : `${Math.round(ms / 36e5)} h`);
+  const agoMin = (ms) => (ms < 72e5 ? `${Math.max(0, Math.round(ms / 6e4))} min` : ms < 1728e5 ? `${Math.round(ms / 36e5)} h` : `${Math.round(ms / 864e5)} jours`);
+  console.assert(agoMin(-5) === '0 min' && agoMin(91 * 6e4) === '91 min' && agoMin(5 * 36e5) === '5 h' && agoMin(63679 * 6e4) === '44 jours', 'agoMin');
   console.assert(copyText({}) === '' && copyText({ 'metar.json': Date.parse('2026-11-26T10:05:00Z') }, Date.parse('2026-11-26T12:05:00Z')) === '📦 Copie gardée sur l\'appareil (hors ligne ou réseau lent) : metar de 10:05 UTC, il y a 2 h'
     && /taf de heure inconnue/.test(copyText({ 'taf.json': NaN })) && /: metar, taf de 10:05/.test(copyText({ 'metar.json': 1795687500000, 'taf.json': 1795687500000 }, 1795687500000)), 'copyText');
   function noteCopy(url, cp) {
@@ -751,7 +752,7 @@
     const rows = [];
     if (m.obsTime) {
       const age = Math.round((Date.now() / 1000 - m.obsTime) / 60);
-      rows.push(['Observé', `${new Date(m.obsTime * 1000).toISOString().slice(11, 16)} UTC (il y a ${age} min)`]);
+      rows.push(['Observé', `${new Date(m.obsTime * 1000).toISOString().slice(11, 16)} UTC (il y a ${agoMin(age * 6e4)})`]);
     }
     if (m.wdir != null) rows.push(['Vent', `${m.wdir === 'VRB' ? 'Variable' : m.wdir + '°'} ${m.wspd ?? 0} kt${m.wgst ? ' rafales ' + m.wgst + ' kt' : ''}`]);
     if (m.visib != null) {
@@ -974,7 +975,7 @@
   // catégorie expliquée et âge du METAR (« ancien » au-delà de 90 min)
   function nowHead(icao, m) {
     const cat = CAT_TXT[m.fltCat] ? m.fltCat : 'UNK', age = m.obsTime ? Math.max(0, Math.round((Date.now() / 1000 - m.obsTime) / 60)) : null;
-    const ago = age == null ? '' : age < 60 ? `${age} min` : `${(age / 60).toFixed(1).replace('.', ',')} h`;
+    const ago = age == null ? '' : agoMin(age * 6e4);
     return `<div class="ad-now"><span class="ad-cat c-${cat}">${cat === 'UNK' ? '?' : cat}</span><div><b>${CAT_TXT[cat][0]}</b><small>${CAT_TXT[cat][1]}</small>
       ${age == null ? '' : `<small${age > 90 ? ' class="old"' : ''}>METAR de ${new Date(m.obsTime * 1000).toISOString().slice(11, 16)} UTC, il y a ${ago}${age > 90 ? ' : ancien, à vérifier' : ''}</small>`}</div>${rwyDiagram(icao, m)}</div>`;
   }
@@ -1083,7 +1084,7 @@
     if (!m) return { ...o, age: 'pas de METAR', wind: '—', vis: '—', ceil: '—', rwy: '—' };
     const age = Math.round((now / 1000 - m.obsTime) / 60), cl = m.clouds || [];
     const c = cl.filter((x) => ['BKN', 'OVC', 'OVX'].includes(x.cover)).sort((x, y) => (x.base ?? -1) - (y.base ?? -1))[0];
-    o.age = `${new Date(m.obsTime * 1000).toISOString().slice(11, 16)} UTC, il y a ${age} min${age > 90 ? ' (ancien)' : ''}`;
+    o.age = `${new Date(m.obsTime * 1000).toISOString().slice(11, 16)} UTC, il y a ${agoMin(age * 6e4)}${age > 90 ? ' (ancien)' : ''}`;
     o.wind = m.wdir == null ? 'non indiqué' : m.wdir === 'VRB' ? `variable ${m.wspd ?? 0} kt` : !m.wspd ? 'calme' : `${String(m.wdir).padStart(3, '0')}° ${m.wspd} kt${m.wgst ? ` rafales ${m.wgst}` : ''}`;
     o.vis = m.visib == null ? 'non indiquée' : String(m.visib).includes('+') ? '≥ 10 km' : `${String(Math.round(parseFloat(m.visib) * 16.09) / 10).replace('.', ',')} km`;
     o.ceil = c ? (c.base != null ? `${c.base} ft` : 'inconnu') : cl.length || /\b(CAVOK|NSC|SKC|CLR|NCD)\b/.test(m.rawOb) ? 'aucun' : 'non indiqué';
@@ -2117,7 +2118,7 @@
   console.assert(levelFor(2500) === 925 && levelFor(4500) === 850 && levelFor(0) === 1000 && MODELS.length === 4, 'levelFor / MODELS');
   window.AWW = {
     bases, setBase, frOutline,   // fonds de carte et contour de la France : le nouveau graphisme ajoute son fond et allège le contour (redesign/relief.js)
-    map, L, esc, openWin, getLive, getJSON, distKm, IS_EXT, fmtT, fl, isActive, notamColor, altFt,
+    map, L, esc, rankHits, agoMin, openWin, getLive, getJSON, distKm, IS_EXT, fmtT, fl, isActive, notamColor, altFt,
     metars, tafs, metHist, tafHours, layers, drawAerodromes, aptByIcao, APTS, SOURCES, minimaCheck, xwWorst, airac, MODELS, PLEVELS, levelFor, cmpCells, metarTrend, tafBarHtml, tafHtml, favs, drawFavs, favAlertList, showAerodrome: (i) => showAerodrome(i),
     get camStatus() { return camSt; },
     get vigilance() { return VIG; }, depOf: (la, lo) => (depAt(la, lo) || { properties: {} }).properties.n,

@@ -81,7 +81,7 @@
     },
     reglages() {
       const t = window.AWW_theme.choix();
-      return `<h3>Réglages</h3><div class="i-seg" role="group" aria-label="Thème">${[['light', 'Clair'], ['dark', 'Sombre'], ['', 'Auto']].map(([k, l]) => `<button type="button" data-a="theme" data-id="${k}" aria-pressed="${t === k}">${l}</button>`).join('')}</div><p class="i-note">« Auto » suit le réglage de l'appareil.</p>`;
+      return `<h3>Réglages</h3><div class="i-seg" role="group" aria-label="Thème">${[['light', 'Clair'], ['dark', 'Sombre'], ['', 'Auto']].map(([k, l]) => `<button type="button" data-a="theme" data-id="${k}" aria-pressed="${t === k}">${l}</button>`).join('')}</div><p class="i-note">« Auto » suit le réglage de l'appareil.</p><p class="i-suite">Écran au démarrage</p><div class="i-seg" role="group" aria-label="Écran au démarrage">${[['', 'Accueil'], ['carte', 'Carte']].map(([k, l]) => `<button type="button" data-a="debut" data-id="${k}" aria-pressed="${store.get('debut', '') === k}">${l}</button>`).join('')}</div>`;
     },
   };
   const COLS = () => (mac.matches ? [['alerte', 'vols', 'outils', 'carnet'], ['profil', 'mins', 'donnees'], ['avions', 'reglages']] : tab.matches ? [['alerte', 'vols', 'outils', 'carnet', 'donnees'], ['profil', 'mins', 'avions', 'reglages']] : [['alerte', 'vols', 'outils', 'profil', 'mins', 'avions', 'carnet', 'donnees', 'reglages']]);
@@ -128,6 +128,7 @@
     async saut(d) { const e = carnet()[+d.n]; if (!e || !(await window.AWW_confirm(`Retirer le vol du ${fr(e.d)} du carnet récent ?`))) return; const P = pilotes(), k = JSON.stringify(e), l = P[nom].log, i = l.findIndex((x) => JSON.stringify(x) === k); if (i >= 0) { l.splice(i, 1); ecrit(P); } dessine(); },
     carnet() { if (!nom) { alert('Remplis d\'abord ton nom dans « Mon profil pilote ».'); edite = 'profil'; dessine('[data-f] input'); return; } edite = 'carnet'; dessine('[data-f] input'); },
     enligne() { $('#btn-carnet').click(); },
+    debut(d) { store.set('debut', d.id); dessine(`[data-a="debut"][data-id="${d.id}"]`); },
     theme(d) { window.AWW_theme.set(d.id); dessine(`[data-a="theme"][data-id="${d.id}"]`); },
     profil() { edite = 'profil'; dessine('[data-f] input'); }, mins() { edite = 'mins'; dessine('[data-f] input'); },
     annuler() { const k = edite; edite = ''; dessine(`[data-a="${k}"]`); },

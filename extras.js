@@ -104,7 +104,7 @@
     if (swNew) { reloadFirst(s); return; }
     loadPrep().then(() => $(s).click(), () => {});
   }, true));
-  let reopen = null; try { reopen = sessionStorage.getItem('aww.reopen'); sessionStorage.removeItem('aww.reopen'); } catch { /* ignore */ }
+  let reopen = null; try { reopen = window.AWW_rouvre = sessionStorage.getItem('aww.reopen'); sessionStorage.removeItem('aww.reopen'); } catch { /* ignore */ }
   if (reopen === '#btn-prep' || reopen === '#btn-hist') loadPrep().then(() => $(reopen).click(), () => {});
   else if (location.hash === '#prep') {   // raccourci « Préparer un vol » de l'application installée
     history.replaceState(null, '', location.pathname + location.search);
@@ -410,7 +410,7 @@
   cbs().forEach((c) => c.addEventListener('change', markPreset));
   markPreset();
 
-  // ================================================================ Visite guidée (au premier lancement, puis bouton « ? »)
+  // ================================================================ Adresse du guide
   // guide illustré (guide.html) : adresse du site publié dans l'extension Chrome ou une page hors http (même règle que le lien de partage, prepavol.js) ;
   // sans adresse du site connue, lien relatif (jamais « /guide.html », qui viserait la racine)
   const guideUrl = (ext, proto, live) => ((ext || !/^https?:/.test(proto)) && live ? live.replace(/\/?$/, '/') : '') + 'guide.html';
@@ -418,40 +418,6 @@
     && guideUrl(false, 'file:', 'https://a.io/s/') === 'https://a.io/s/guide.html' && guideUrl(true, 'chrome-extension:', '') === 'guide.html', 'lien du guide');
   const GUIDE = guideUrl(A.IS_EXT, location.protocol, (window.AWW_CONFIG || {}).liveUrl);
   const guideLink = (txt, cls = '') => `<a${cls ? ` class="${cls}"` : ''} href="${esc(GUIDE)}" target="_blank" rel="noopener">${txt}</a>`;
-  // visite courte (3 étapes) : l'essentiel d'abord, le reste est dans l'aide (bouton ?)
-  const STEPS = [
-    ['#hello', 'Bienvenue', 'Carte de préparation des vols pour toute la France métropolitaine : webcams, METAR / TAF en direct, NOTAM, vigilance, espaces aériens, briefing PDF et log de nav. <b>C\'est un outil d\'aide</b> : il ne remplace pas la préparation réglementaire sur SOFIA-Briefing, le site du SIA et aviation.meteo.fr. Les avions proposés sont ceux de l\'aéroclub du Béarn. <a href="redesign/guide.html#vieprivee" target="_blank" rel="noopener">Vie privée et sources</a>'],
-    ['#aww-nav [data-rub=preparer]', 'Préparer un vol', 'Départ, arrivée, avion : la route est calculée avec le vent, le relief, les zones, les NOTAM et la nuit. Tu obtiens un briefing PDF, le log de nav Excel du club et l\'envoi de la route vers ton appli de vol. Le bouton 📍 permet de choisir les terrains sur la carte.'],
-    ['#aww-nav', 'Les rubriques', '<b>Carte</b> : les couches et tes terrains. <b>Météo</b> : terrains, webcams, radar et comparaison. <b>Préparer</b> : la préparation du vol. <b>Moi</b> : préparations, profil, minimums, avions et carnet. <b>Aide</b> : état des données, guide et liens utiles.'],
-    ['#map', 'Sur la carte', '<b>Clic</b> sur un point : sa fiche (METAR, webcams, NOTAM, carburant…). <b>Clic droit</b> (ou appui long) : les espaces aériens au-dessus et leurs règles. Les <b>pastilles numérotées</b> regroupent des points : clique ou zoome. <b>Météo / Navigation / Tout</b> changent l\'affichage, la recherche trouve un terrain (LFCP) ou une ville. Un souci ? <b>Signaler un problème</b> prépare le journal ; ' + 'la rubrique <b>Aide</b>' + ' relance cette visite. Chaque fonction est expliquée pas à pas, avec des images, dans le ' + guideLink('<b>guide d\'utilisation</b>') + '.'],
-  ];
-  let tourI = -1;
-  function tourShow() {
-    let hl = $('#tour-hl'), bub = $('#tour-bub');
-    if (tourI < 0 || tourI >= STEPS.length) { if (hl) hl.remove(); if (bub) bub.remove(); A.store.set('tourDone', 1); tourI = -1; return; }
-    const [sel, title, txt] = STEPS[tourI];
-    const el = $(sel); if (!el) { tourI++; tourShow(); return; }
-    const panel = $('#panel'); if (sel !== '#map' && panel.classList.contains('collapsed')) $('#collapse').click();
-    el.scrollIntoView({ block: 'nearest' });
-    if (!hl) { hl = document.createElement('div'); hl.id = 'tour-hl'; document.body.appendChild(hl); }
-    if (!bub) { bub = document.createElement('div'); bub.id = 'tour-bub'; document.body.appendChild(bub); }
-    let r = el.getBoundingClientRect();
-    if (sel === '#map') { const p = $('#panel').getBoundingClientRect(), tel = innerWidth - p.right < 220;   // téléphone : le panneau prend toute la largeur, la carte est au-dessus
-      r = tel ? { left: 12, top: 70, width: innerWidth - 24, height: Math.max(160, p.top - 80) } : { left: p.right + 20, top: 70, width: Math.max(200, innerWidth - p.right - 60), height: Math.max(160, innerHeight - 140) }; r.right = r.left + r.width; r.bottom = r.top + r.height; }
-    Object.assign(hl.style, { left: r.left - 5 + 'px', top: r.top - 5 + 'px', width: r.width + 10 + 'px', height: r.height + 10 + 'px' });
-    bub.innerHTML = `<b class="t">${title}</b>${txt}<div class="act"><span style="color:#789">${tourI + 1} / ${STEPS.length}</span><span><button class="sk">${tourI === STEPS.length - 1 ? 'Fermer' : 'Passer'}</button> ${tourI < STEPS.length - 1 ? '<button class="nx">Suivant →</button>' : ''}</span></div>`;
-    const bw = bub.offsetWidth, bh = bub.offsetHeight;
-    let left = r.right + 14, top = r.top;
-    if (left + bw > innerWidth - 8) { left = Math.max(8, Math.min(innerWidth - bw - 8, r.left)); top = r.bottom + 12; }
-    if (sel === '#map') { left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + 20)); top = r.top + 20; }
-    if (top + bh > innerHeight - 8) top = Math.max(8, r.top - bh - 12);
-    Object.assign(bub.style, { left: left + 'px', top: top + 'px' });
-    bub.querySelector('.sk').onclick = () => { tourI = -1; tourShow(); };
-    const nx = bub.querySelector('.nx'); if (nx) nx.onclick = () => { tourI++; tourShow(); };
-  }
-  const startTour = () => { tourI = 0; tourShow(); };
-  addEventListener('resize', () => { if (tourI >= 0) tourShow(); });
-
   // ================================================================ Aide : comment préparer une nav (bouton « ? »)
   const icon = (sel) => { const i = $(sel + ' .ico'); return i ? `<span class="help-ico">${i.outerHTML}</span>` : ''; };
   // ---------- données du pilote (carnet de vol, profils, bras de levier, notes, taxes saisies) : seulement sur l'appareil.
@@ -483,7 +449,7 @@
   if (navigator.storage && navigator.storage.persist && backupKeys().some((k) => /pilots|arms\.|note/.test(k))) navigator.storage.persisted().then((p) => p || navigator.storage.persist()).catch(() => {});
   function showHelp() {
     A.showPanel('Comment préparer une nav', `
-      <div class="row"><button class="btn primary" id="help-tour">Visite guidée des boutons</button> ${guideLink('Guide d\'utilisation illustré', 'btn')} <button class="btn" id="help-news">Nouveautés</button> <button class="btn" id="help-state">État des données</button></div>
+      <div class="row">${guideLink('Guide d\'utilisation illustré', 'btn')} <button class="btn" id="help-news">Nouveautés</button> <button class="btn" id="help-state">État des données</button></div>
       <h4>1. Remplir le formulaire</h4>
       <p>${icon('#btn-prep')} <b>Préparer un vol</b>, puis 3 étapes : <b>Trajet</b> (départ, arrivée, points tournants ; 📍 pour choisir sur la carte), <b>Avion et chargement</b> (immatriculation, masses, carburant), <b>Pilote</b>. Le bouton <b>Calculer la route</b> lance le calcul.</p>
       <h4>2. Lire le briefing</h4>
@@ -504,7 +470,6 @@
       <p class="meta">${esc(window.AWW_LOG.omText())}</p>
       <div class="warn">Outil d'aide : la préparation réglementaire reste SOFIA-Briefing, le SIA et aviation.meteo.fr.</div>
       <figure class="sign"><img src="icons/signature.jpg" width="200" height="135" alt="Insigne de Cyprien Agulhon"><figcaption>Conçu et réalisé par <b>Cyprien Agulhon</b></figcaption></figure>`);
-    $('#help-tour').addEventListener('click', () => { $('#detail-close').click(); startTour(); });
     $('#help-news').addEventListener('click', () => showNews());
     $('#help-state').addEventListener('click', dashGo('state'));
     $('#help-backup').addEventListener('click', () => window.AWW_backup());
@@ -535,7 +500,10 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 135, items: [
+  const NEWS = { v: 136, items: [
+    'Nouvel accueil : écris où tu vas, lis ce qui demande ton attention et le temps sur tes terrains, au même endroit. La carte peut rester l\'écran de départ (Moi, Réglages).',
+    'Terrains : écris le nom de la ville, une liste te propose les terrains.',
+    'L\'aide est derrière le bouton « ? », en haut de chaque écran. La météo détaillée s\'ouvre de l\'accueil.',
     'En vol : le bouton est maintenant dans la barre, à côté de « Préparer », et reste visible pendant la préparation.',
     'Reconnaître le terrain : refait en 3D avec la photo de l\'IGN et chaque piste vue en finale, même là où le cap des pistes manquait.',
     'Carte : un bouton pour changer de fond en deux appuis (relief, OACI, photos, cartes IGN…), en haut à droite.',
@@ -697,10 +665,9 @@
       <div class="row"><button class="btn primary" id="news-help">Comment ça marche ?</button></div>`);
     $('#news-help').addEventListener('click', showHelp);
   }
-  window.AWW_aideKit = { version: NEWS.v, guide: GUIDE, nouveautes: () => newsHtml(NEWS.items), points: showHelp, visite: startTour, etapes: STEPS.length, donnees: loadDash };   // écran Aide du nouveau graphisme (redesign/aide.js)
+  window.AWW_aideKit = { version: NEWS.v, guide: GUIDE, nouveautes: () => newsHtml(NEWS.items), points: showHelp, donnees: loadDash };   // écran Aide du nouveau graphisme (redesign/aide.js)
   const firstVisit = !A.store.get('tourDone', 0);
-  if (firstVisit) A.store.set('newsSeen', NEWS.v);   // un nouveau venu a la visite guidée, pas les nouveautés
+  if (firstVisit) A.store.set('newsSeen', NEWS.v);   // un nouveau venu a l'accueil et ses trois questions (redesign/accueil.js), pas les nouveautés
   if (location.hash.startsWith('#vol=')) { /* lien partagé : on ouvre la préparation, rien d'autre */ }
-  else if (firstVisit) setTimeout(startTour, 1200);
-  else if (A.store.get('newsSeen', 0) < NEWS.v) setTimeout(() => { if (!document.querySelector('#aww-nav [aria-current]:not([data-rub="carte"])')) showNews(); }, 1500);   // nouveau graphisme : ne ferme pas une rubrique déjà ouverte, montré à la visite suivante
+  else if (!firstVisit && A.store.get('newsSeen', 0) < NEWS.v) setTimeout(() => { if (!document.querySelector('#aww-nav [aria-current]:not([data-rub="carte"])')) showNews(); }, 1500);   // nouveau graphisme : ne ferme pas une rubrique déjà ouverte, montré à la visite suivante
 })();

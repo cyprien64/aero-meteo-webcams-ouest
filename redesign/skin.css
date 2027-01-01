@@ -250,14 +250,15 @@ html[data-skin="redesign"] #topbar { display: none; }   /* ses boutons sont dép
 
 /* barre des 5 rubriques */
 html[data-skin="redesign"] #aww-nav { position: fixed; z-index: 1200; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); height: var(--aww-nav-h);
-  padding: 0 4px; align-items: center; border-radius: 33px; grid-template-columns: repeat(6, 1fr); }
+  padding: 0 4px; align-items: center; border-radius: 33px; }
+html[data-skin="redesign"] #aww-nav [hidden] { display: none; } html[data-skin="redesign"] #aww-nav:has([data-rub="meteo"][aria-current]) [data-rub="accueil"] { color: var(--aww-action-barre); }
 html[data-skin="redesign"] #aww-nav .aww-nav__item { min-height: var(--aww-cible); border: 0; outline: 0; background: none; cursor: pointer; font-size: 11px; white-space: nowrap; }
 html[data-skin="redesign"] #aww-nav .aww-nav__item::before { display: none; }
 html[data-skin="redesign"] #aww-nav .aww-nav__item--principal .aww-ico { width: 30px; height: 30px; padding: 4px; border-radius: 50%; background: var(--aww-action); color: var(--aww-action-texte); margin-top: -6px; }   /* Préparer : plein et surélevé, jamais orange */
 @media (min-width: 701px) {
   html[data-skin="redesign"] #aww-nav { display: flex; gap: 2px; top: 24px; bottom: auto; left: 444px; right: 92px; width: max-content; max-width: calc(100% - 536px); margin: 0 auto;
     height: 52px; padding: 0 4px 0 4px; border-radius: 26px; }
-  html[data-skin="redesign"] #aww-nav #aww-etat { position: static; margin-left: 6px; min-height: 40px; box-shadow: none; }
+  html[data-skin="redesign"] #aww-nav #aww-haut { position: static; margin-left: 6px; } html[data-skin="redesign"] #aww-nav #aww-haut > * { box-shadow: none; }
   html[data-skin="redesign"] #aww-nav .aww-nav__item { font-size: 14px; padding: 0 16px; }
   html[data-skin="redesign"] #aww-nav .aww-nav__item[aria-current="page"] { background: color-mix(in srgb, var(--aww-action-barre) 14%, transparent); color: var(--aww-action-barre); }
   html[data-skin="redesign"] #aww-nav .aww-nav__item--principal .aww-ico { width: 24px; height: 24px; padding: 3px; margin: 0; }
@@ -275,7 +276,8 @@ html[data-skin="redesign"] #aww-nav .aww-nav__item--principal .aww-ico { width: 
 html[data-skin="redesign"] :is(.aww-rond, .aww-pastille, #aww-nav button, #aww-outils button):focus-visible { outline: 3px solid var(--aww-action); outline-offset: 2px; }
 
 /* pastille d'état avec l'heure UTC : symbole + mot */
-html[data-skin="redesign"] #aww-etat { position: fixed; z-index: 1150; right: 12px; top: calc(12px + env(safe-area-inset-top, 0px)); display: inline-flex; align-items: center; gap: 6px;
+#aww-haut { position: fixed; z-index: 1150; right: 12px; top: calc(12px + env(safe-area-inset-top, 0px)); display: flex; gap: 8px; align-items: center; } html[data-skin="redesign"] #aww-aide-btn { width: 40px; height: 40px; font: 700 17px/1 var(--aww-ff); }
+html[data-skin="redesign"] #aww-etat { display: inline-flex; align-items: center; gap: 6px;
   min-height: 40px; padding: 0 14px 0 10px; border-radius: 20px; font: 600 12px/1 var(--aww-ff); cursor: pointer; }
 html[data-skin="redesign"] #aww-etat[data-etat="ok"] .aww-etat__ico { color: var(--aww-ok-texte, #0E5B26); }
 html[data-skin="redesign"] #aww-etat[data-etat="verifier"] { background: var(--aww-verifier-fond); color: var(--aww-verifier-texte); }
@@ -344,7 +346,7 @@ html[data-skin="redesign"] .aww-plus { margin-left: 6px; padding: 2px 8px; borde
 }
 @media (min-width: 701px) {
   html[data-skin="redesign"] :is(#update-bar, #remind-bar, #loadbar) { left: calc(50% + 210px); bottom: 40px; transform: translateX(-50%); max-width: min(560px, calc(100% - 470px)); width: max-content; }
-  html[data-skin="redesign"] body:has(#tslider):not(:is(.aww-aide, .aww-moi, .aww-meteo)) :is(#update-bar, #remind-bar, #loadbar) { bottom: 180px; }   /* au-dessus du « Départ simulé », jamais sur ses boutons */
+  html[data-skin="redesign"] body:has(#tslider):not(:is(.aww-aide, .aww-moi, .aww-meteo, .aww-accueil)) :is(#update-bar, #remind-bar, #loadbar) { bottom: 180px; }   /* au-dessus du « Départ simulé », jamais sur ses boutons */
 }
 
 /* ===== B3 : écran Carte (shell.js carteEcran) — arborescence 3.7, écarts du Graphisme sur B2 ===== */
@@ -561,7 +563,7 @@ html[data-skin="redesign"] .r-plus .btn { min-height: 44px; } html[data-skin="re
 html[data-skin="redesign"] .aww-r button:focus-visible { outline: 3px solid var(--aww-action); outline-offset: 2px; }
 @media (max-width: 1200px) { html[data-skin="redesign"] .r-actions [data-a="send"] { display: none; } }   /* aussi dans « Plus » */
 @media (max-width: 700px) {
-  html[data-skin="redesign"] body.aww-resultat #aww-nav, html[data-skin="redesign"] body.aww-resultat #aww-etat { display: none; }
+  html[data-skin="redesign"] body.aww-resultat #aww-nav, html[data-skin="redesign"] body.aww-resultat #aww-haut { display: none; }
   html[data-skin="redesign"] body.aww-resultat #detail-body { margin-top: calc(64px + env(safe-area-inset-top, 0px)); height: calc(100% - 64px - env(safe-area-inset-top, 0px)); padding: 0 10px calc(84px + env(safe-area-inset-bottom, 0px)); }
   html[data-skin="redesign"] body.aww-resultat #pf-sumbar { left: 10px; right: 112px; top: calc(10px + env(safe-area-inset-top, 0px)); gap: 8px; } html[data-skin="redesign"] body.aww-resultat #pf-sumbar b { font-size: 12px; }
   html[data-skin="redesign"] body.aww-resultat #detail-close { top: calc(10px + env(safe-area-inset-top, 0px)); right: 10px; }
@@ -655,4 +657,4 @@ html[data-skin="redesign"] .r-dessin .r-nr { fill: var(--aww-stop); }
 }
 @media (min-width: 1341px) { html[data-skin="redesign"] body.aww-preparer #aww-nav { left: 500px; max-width: calc(100% - 592px); } }   /* panneau plus large que celui de la carte */
 @media (min-width: 1341px) and (max-width: 1400px) { html[data-skin="redesign"] #aww-nav .aww-nav__item { padding: 0 10px; font-size: 13px; } }
-html[data-skin="redesign"] body:is(.aww-aide, .aww-moi, .aww-meteo) #tslider { display: none; }   /* il parle de la carte : jamais par-dessus Aide, Moi ou Météo */
+html[data-skin="redesign"] body:is(.aww-aide, .aww-moi, .aww-meteo, .aww-accueil) #tslider { display: none; }   /* il parle de la carte : jamais par-dessus Aide, Moi ou Météo */

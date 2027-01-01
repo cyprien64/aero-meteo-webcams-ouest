@@ -1,5 +1,5 @@
 /* Écran « Aide et données » du nouveau graphisme (refonte #80, arborescence 5). Lu au premier appui sur « Aide » (shell.js), seulement en redesign.
-   Tout vient de l'existant : état de la collecte (sec-dash.js), aide, visite et nouveautés (extras.js), liens (map.js), et les chapitres de redesign/guide.html rangés selon docs/refonte/guide-plan.md.
+   Tout vient de l'existant : état de la collecte (sec-dash.js), aide et nouveautés (extras.js), liens (map.js), et les chapitres de redesign/guide.html rangés selon docs/refonte/guide-plan.md.
    Le guide n'est pas recopié : une correction dans redesign/guide.html se voit ici aussi. */
 (function () {
   const A = window.AWW, K = window.AWW_kit, X = window.AWW_aideKit; if (!A || !K || !X) return;
@@ -56,7 +56,7 @@
     },
     tutos: () => `${rang('tutos', 'Montre-moi comment faire', 'une bulle te montre les vrais boutons, un par un')}<details class="a-films"><summary>Regarder en vidéo, sans le son</summary><div class="a-films__l"><p class="i-note">Chargement…</p></div></details>`,
     pdf: () => PDF.map(([f, t, n, mo]) => `<a class="a-rang" href="redesign/guide/${f}.pdf" download="${f}.pdf"><b>${t}</b><span>PDF, ${n} pages, ${mo} Mo</span><i aria-hidden="true">↓</i></a>`).join('') + '<p class="i-note">À lire sans réseau ou à imprimer. Images avec une météo simulée.</p>',
-    aide: () => rang('points', 'Comment ça marche', 'l\'essentiel en quelques points') + rang('visite', 'Visite guidée', `${X.etapes} étapes sur la carte`),
+    aide: () => rang('points', 'Comment ça marche', 'l\'essentiel en quelques points'),
     entrainement: () => rang('metar', 'S\'entraîner au METAR', 'des questions sur les vrais messages du moment') + rang('fiabilite', 'La prévision disait vrai ?', 'les TAF des 60 derniers jours, comparés aux METAR'),
     neuf: () => X.nouveautes(),
     liens() {
@@ -84,7 +84,7 @@
   const COLS = () => (mac.matches ? [['tutos', 'pdf', 'etat', 'guide'], ['aide', 'entrainement', 'neuf', 'liens', 'probleme', 'propos']] : [['tutos', 'pdf', 'etat', 'aide', 'entrainement', 'guide', 'neuf', 'liens', 'probleme', 'propos']]);
 
   const S = el('section', 'aww-ciel'); S.id = 'aww-aide'; S.dataset.ciel = 'neutre'; S.hidden = true; S.setAttribute('aria-label', 'Aide et données');
-  S.innerHTML = '<h2>Aide et données</h2><div id="a-corps"></div>'; const corps = S.querySelector('#a-corps'), Z = {};
+  S.innerHTML = '<h2>Aide</h2><div id="a-corps"></div>'; const corps = S.querySelector('#a-corps'), Z = {};
   Object.entries(TITRES).forEach(([k, t]) => { Z[k] = el('section', 'i-carte', `<h3>${t}</h3><div class="a-z"></div>`); Z[k].dataset.c = k; });
   const range = () => corps.replaceChildren(...COLS().map((c) => { const d = el('div', 'i-col'); d.append(...c.map((k) => Z[k])); return d; }));   // les cartes sont déplacées, jamais refaites : un chapitre ouvert le reste
   async function remplit(k) { const z = Z[k].lastChild; if (!z.childNodes.length) z.innerHTML = '<p class="i-note">Chargement…</p>'; const h = await CARTES[k](); if (typeof h === 'string') z.innerHTML = h; else z.replaceChildren(h); Z[k].dataset.ok = '1'; }
@@ -92,9 +92,8 @@
   const marque = (r) => document.querySelectorAll('#aww-nav [data-rub]').forEach((x) => (x.dataset.rub === r ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')));
   const montre = (on) => { S.hidden = !on; document.body.classList.toggle('aww-aide', on); ['#map', '#panel'].forEach((s) => { const x = $(s); if (x) x.inert = on; }); };
   const ouvre = (k) => { const d = corps.querySelector(`[data-ch="${k}"]`); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); d.firstChild.focus({ preventScroll: true }); } };
-  const quitte = (f) => () => { montre(false); marque('carte'); f(); };
   const ACTES = {
-    journal: () => X.donnees().then(() => window.AWW_DASH.state()), points: () => X.points(), visite: quitte(() => X.visite()), signaler: () => $('#btn-log').click(), zip: () => $('#btn-zip').click(), panne: () => window.AWW_kit.ouvre('panne'), services: () => window.AWW_kit.ouvre('services'), airac: () => window.AWW_kit.ouvre('airac'), metar: () => window.AWW_kit.ouvre('metar'), tutos: () => window.AWW_kit.ouvre('tutos'), fiabilite: () => window.AWW_kit.ouvre('fiabilite'),
+    journal: () => X.donnees().then(() => window.AWW_DASH.state()), points: () => X.points(), signaler: () => $('#btn-log').click(), zip: () => $('#btn-zip').click(), panne: () => window.AWW_kit.ouvre('panne'), services: () => window.AWW_kit.ouvre('services'), airac: () => window.AWW_kit.ouvre('airac'), metar: () => window.AWW_kit.ouvre('metar'), tutos: () => window.AWW_kit.ouvre('tutos'), fiabilite: () => window.AWW_kit.ouvre('fiabilite'),
     lien: (b) => document.querySelectorAll('#tools button')[+b.dataset.n].click(), relire: (b) => remplit(b.closest('[data-c]').dataset.c), film,
   };
   S.addEventListener('click', (e) => {

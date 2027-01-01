@@ -19,7 +19,7 @@ async function lance(nav, w) {
       return r.abort(); });
     const cyc = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10); let idx = { avant: '2026-11-26', cycle: cyc, compares: ['LFBP', 'LFAI', 'LFBT'], rates: ['LFBT'], nouveaux: [], retires: [], data: { LFAI: [{ p: 2, n: 3, chg: 'QFU <b>', av: 'LFAI-2-av.webp', ap: 'LFAI-2-ap.webp' }] } };
     await ctx.route('**/data/airac/**', (r) => (/index\.json/.test(r.request().url()) ? r.fulfill({ status: 200, json: idx }) : r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="85"/>' })));
-    p.on('console', (m) => { if (m.type() === 'assert') dit(false, m.text()); }); await ctx.addInitScript(() => { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.newsSeen', '999'); });
+    p.on('console', (m) => { if (m.type() === 'assert') dit(false, m.text()); }); await ctx.addInitScript(() => { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.debut', '"carte"'); localStorage.setItem('aww.newsSeen', '999'); });
     await p.goto(`http://localhost:${PORT}/map.html?skin=redesign`); await p.waitForSelector('#aww-nav'); const T = () => p.evaluate(() => document.querySelector('.p-cadre').innerText.replace(/\s+/g, ' ')), leve = (m) => p.evaluate((x) => { setTimeout(() => { throw new Error(x); }, 0); }, m);
     await leve('avant accord'); await p.waitForTimeout(300); dit(!envois.length, 'panne envoyée sans accord');
     await p.evaluate(() => window.AWW_kit.ouvre('trafic', ['LFBP', 'LFBZ'])); await p.waitForSelector('.f-plan'); let t = await T();

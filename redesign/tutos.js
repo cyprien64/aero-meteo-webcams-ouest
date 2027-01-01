@@ -56,7 +56,7 @@
       { s: '.o-dep', long: 1, t: 'Choisis le <b>jour</b>, l\'<b>heure</b> et le <b>temps de vol</b> maximum.' },
       { s: '.o-liste, .o-sans', t: 'Les terrains sont rangés du <b>meilleur au moins bon</b>. Appuie sur l\'un d\'eux pour préparer le vol.' }] },
     meteo: { t: 'Regarder la météo', d: 'Mes terrains, webcams, radar', e: [
-      rub('meteo', 'Appuie sur <b>Météo</b>.'),
+      rub('accueil', 'Appuie sur <b>Accueil</b>.'), { s: '#aww-accueil [data-a="meteo"][data-id="terrains"]', t: 'Descends un peu, puis appuie sur <b>Toute la météo</b>.', f: 'appui' },
       { s: '#m-t-terrains', t: '<b>Mes terrains</b> : le temps qu\'il fait maintenant, et les heures qui viennent.', f: 'appui' },
       { s: '#m-t-webcams', t: 'Appuie sur <b>Webcams</b> : rien ne vaut un coup d\'œil.', f: 'appui' },
       { s: '#m-t-radar', t: 'Appuie sur <b>Radar et alertes</b> : la pluie qui arrive, les vigilances, les orages.', f: 'appui' },
@@ -133,7 +133,7 @@
       { s: '#aww-moi [data-f="mins"] [type="submit"]', t: 'Appuie sur <b>Enregistrer</b>.', f: 'appui' },
       { s: '#aww-moi [data-c="mins"]', t: 'C\'est noté. Le site te <b>prévient</b> quand le METAR d\'un de tes terrains dépasse une limite.' }] },
     metar: { t: 'M\'entraîner à lire un METAR', d: 'De vrais messages, des questions courtes', e: [
-      rub('aide', 'Appuie sur <b>Aide</b>.'),
+      { s: '#aww-aide-btn', t: 'Appuie sur <b>?</b>, en haut de l\'écran.', f: 'appui' },
       { s: '#aww-aide [data-a="metar"]', t: 'Appuie sur <b>S\'entraîner au METAR</b>.', f: 'appui' },
       { s: '.mj-raw', t: 'Un <b>vrai message</b> du moment. Le METAR décrit le temps observé sur un terrain.' },
       { s: '.mj-choix:not(:empty), .mj-retour', t: 'Choisis ta <b>réponse</b>. Le site corrige et te montre où lire dans le message.' }] },

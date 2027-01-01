@@ -26,10 +26,11 @@ try { pw = await import('playwright'); } catch { pw = await import('playwright-c
 
 const RUBRIQUES = [
   { id: 'carte', nom: 'Carte', panneau: null },
-  { id: 'meteo', nom: 'Météo', panneau: '#aww-meteo' },
+  { id: 'accueil', nom: 'Accueil', panneau: '#aww-accueil' },
+  { id: 'meteo', nom: 'Météo', panneau: '#aww-meteo', sel: '#aww-accueil [data-a="meteo"][data-id="terrains"]' },
   { id: 'preparer', nom: 'Préparer', panneau: null },
   { id: 'moi', nom: 'Moi', panneau: '#aww-moi' },
-  { id: 'aide', nom: 'Aide', panneau: '#aww-aide' },
+  { id: 'aide', nom: 'Aide', panneau: '#aww-aide', sel: '#aww-aide-btn' },
 ];
 const dit = (ok, m) => { if (!ok) problems.push(m); };
 const ajouteDefaut = (m) => { if (!DEFAUTS_CONNUS.includes(m)) DEFAUTS_CONNUS.push(m); };
@@ -50,7 +51,7 @@ async function pagePour(browser, viewport) {
     return route.abort();
   });
   await context.addInitScript(() => {
-    localStorage.setItem('aww.tourDone', '1');
+    localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.debut', '"carte"');
     localStorage.setItem('aww.newsSeen', '999');
   });
   const page = await context.newPage(), erreurs = [];
@@ -116,21 +117,21 @@ async function tester(browserName, viewport, label) {
   const prefix = `[${browserName}, ${label}]`;
   try {
     await page.goto(`http://localhost:${PORT}/map.html?skin=redesign`);
-    await attend(page, () => document.querySelectorAll('#aww-nav [data-rub]').length === 5, null, { timeout: 20000 });
+    await attend(page, () => document.querySelectorAll('#aww-nav [data-rub]:not([hidden])').length === 4 && !!document.querySelector('#aww-aide-btn'), null, { timeout: 20000 });
     const atteintes = new Set();
-    for (let i = 0; i < 160 && atteintes.size < RUBRIQUES.length; i++) {
+    for (let i = 0; i < 160 && atteintes.size < RUBRIQUES.length - 1; i++) {
       await page.keyboard.press('Tab');
-      const rub = await page.evaluate(() => document.activeElement?.closest('#aww-nav [data-rub]')?.dataset.rub || '');
+      const rub = await page.evaluate(() => (document.activeElement?.id === 'aww-aide-btn' ? 'aide' : document.activeElement?.closest('#aww-nav [data-rub]')?.dataset.rub || ''));
       if (rub) {
         atteintes.add(rub);
         await focusVisible(page, `${prefix} rubrique ${rub}`);
       }
     }
-    for (const r of RUBRIQUES) dit(atteintes.has(r.id), `${prefix} : Tab n’atteint pas « ${r.nom} »`);
+    for (const r of RUBRIQUES.filter((x) => x.id !== 'meteo')) dit(atteintes.has(r.id), `${prefix} : Tab n’atteint pas « ${r.nom} »`);
 
     for (const rubrique of RUBRIQUES) {
       const bouton = page.locator(`#aww-nav [data-rub="${rubrique.id}"]`);
-      await bouton.focus();
+      await page.locator(rubrique.sel || `#aww-nav [data-rub="${rubrique.id}"]`).focus();
       await page.keyboard.press('Enter');
       const actif = await bouton.getAttribute('aria-current') || await bouton.getAttribute('aria-pressed') || await bouton.getAttribute('aria-selected');
       dit(!!actif, `${prefix} : « ${rubrique.nom} » n’est pas annoncé comme actif`);
@@ -153,7 +154,7 @@ async function tester(browserName, viewport, label) {
         const ferme = rubrique.panneau
           ? await attend(page, (sel) => { const e = document.querySelector(sel); return !e || e.hidden; }, rubrique.panneau, { timeout: 1200 }).then(() => true, () => false)
           : await attend(page, () => !document.body.classList.contains('aww-preparer') && (!document.querySelector('#detail') || document.querySelector('#detail').hidden), null, { timeout: 1200 }).then(() => true, () => false);
-        if (!ferme && ['meteo', 'moi', 'aide'].includes(rubrique.id)) ajouteDefaut(`Échap ne ferme pas le panneau « ${rubrique.nom} »`);
+        if (!ferme && ['accueil', 'meteo', 'moi', 'aide'].includes(rubrique.id)) ajouteDefaut(`Échap ne ferme pas le panneau « ${rubrique.nom} »`);
         else dit(ferme, `${prefix} : Échap ne ferme pas « ${rubrique.nom} »`);
         const focusOk = await page.evaluate(() => {
           const e = document.activeElement, r = e?.getBoundingClientRect();

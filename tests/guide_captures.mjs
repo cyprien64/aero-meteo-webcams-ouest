@@ -12,7 +12,7 @@ await mkdir(OUT, { recursive: true });
 let radar = null; try { radar = await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json(); } catch { console.warn('radar : pas d\'image'); }
 async function ouvre(tel, hash = '') {
   const c = await br.newContext({ viewport: tel ? { width: 390, height: 844 } : { width: 1440, height: 900 }, deviceScaleFactor: tel || PDF ? 2 : 1.5, serviceWorkers: 'block', hasTouch: tel, locale: 'fr-FR', timezoneId: 'Europe/Paris', permissions: ['geolocation'], geolocation: { latitude: 43.40, longitude: -.75 } });
-  await c.addInitScript(() => { const s = (k, v) => localStorage.getItem('aww.' + k) == null && localStorage.setItem('aww.' + k, JSON.stringify(v)); s('favs', ['LFBP', 'LFBT', 'LFBZ']); s('tourDone', 1); s('newsSeen', 9999); });
+  await c.addInitScript(() => { const s = (k, v) => localStorage.getItem('aww.' + k) == null && localStorage.setItem('aww.' + k, JSON.stringify(v)); s('favs', ['LFBP', 'LFBT', 'LFBZ']); s('tourDone', 1); s('debut', 'carte'); s('newsSeen', 9999); });
   const p = await c.newPage(); await p.clock.install({ time: NOW }); p.setDefaultTimeout(15000); p.on('pageerror', (e) => err.push(e.message));
   await p.route(/workers\.dev|api\.met\.no|aviationweather\.gov/, (r) => r.abort());   // sinon le site lit les vrais METAR du jour, pas ceux de l'heure simulée
   await p.route(/open-meteo\.com/, (r) => { const b = meteo(new URL(r.request().url())); return b ? r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: b }) : r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true}' }); });

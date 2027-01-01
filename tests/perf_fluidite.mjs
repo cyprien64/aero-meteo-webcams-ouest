@@ -30,7 +30,7 @@ await ctx.route((u) => !u.href.startsWith(`http://localhost:${PORT}/`), (r) => {
   return r.request().resourceType() === 'image' ? r.fulfill({ status: 200, contentType: 'image/png', body: PNG }) : r.abort();
 });
 await ctx.addInitScript((layers) => {
-  try { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.layers', JSON.stringify(layers)); localStorage.setItem('aww.collapsed', 'false'); } catch { /* stockage refusé */ }
+  try { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.debut', '"carte"'); localStorage.setItem('aww.layers', JSON.stringify(layers)); localStorage.setItem('aww.collapsed', 'false'); } catch { /* stockage refusé */ }
   window.__lt = []; try { new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__lt.push([e.startTime, e.duration]))).observe({ type: 'longtask', buffered: true }); } catch { /* WebKit */ }
   window.__f = []; const loop = (t) => { window.__f.push(t); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
 }, ALL);

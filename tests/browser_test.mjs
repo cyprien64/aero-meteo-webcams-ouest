@@ -37,7 +37,7 @@ const problems = [];
 async function run(name) {
   const browser = name === 'chrome' ? await pw.chromium.launch({ channel: 'chrome' }) : await pw[name].launch(process.env.CHROMIUM_PATH && name === 'chromium' ? { executablePath: process.env.CHROMIUM_PATH } : {});
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
-  await ctx.addInitScript((layers) => { try { localStorage.setItem('aww.layers', JSON.stringify(layers)); localStorage.setItem('aww.base', JSON.stringify('oaci')); localStorage.setItem('aww.tourDone', '1'); } catch { /* stockage refusé */ } }, ALL_LAYERS);
+  await ctx.addInitScript((layers) => { try { localStorage.setItem('aww.layers', JSON.stringify(layers)); localStorage.setItem('aww.base', JSON.stringify('oaci')); localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.debut', '"carte"'); } catch { /* stockage refusé */ } }, ALL_LAYERS);
   // Open-Meteo : « limite atteinte » (jamais de vraie requête) ; tout autre site extérieur : coupé
   await ctx.route((u) => !u.href.startsWith(`http://localhost:${PORT}/`), (r) => (/open-meteo\.com/.test(r.request().url())
     ? r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true,"reason":"Daily API request limit exceeded (test)"}' })
@@ -287,7 +287,7 @@ async function run(name) {
         const val = { temperature_2m: 12, dew_point_2m: 4, cloud_cover_low: 10, visibility: 24000, precipitation: 0, weather_code: 1, wind_gusts_10m: 14, wind_speed_10m: 9, wind_direction_10m: 270 };
         const h = { time, ...Object.fromEntries((q.get('hourly') || '').split(',').map((k) => [k, time.map(() => (vide ? null : val[k] ?? 0))])) };
         return r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: JSON.stringify(la.map(() => ({ elevation: 150, hourly: h }))) }); });
-      await ou.goto(mapUrl('p=1')); await ou.waitForSelector('#aww-nav [data-rub=aide]'); await ou.waitForTimeout(3000);
+      await ou.goto(mapUrl('p=1')); await ou.waitForSelector('#aww-aide-btn'); await ou.waitForTimeout(3000);
       const mesure = (sel) => ou.evaluate((s0) => { const S = document.querySelector(s0), out = [], vu = (x) => x.getClientRects().length > 0; if (S.scrollWidth > S.clientWidth + 1) out.push(`déborde en largeur, ${S.scrollWidth} px`);
         [...S.querySelectorAll('*')].filter((x) => vu(x) && !x.children.length && x.textContent.trim() && parseFloat(getComputedStyle(x).fontSize) < 11).forEach((x) => out.push(`texte sous 11 px « ${x.textContent.slice(0, 20)} »`));
         [...S.querySelectorAll('button, summary, input')].filter((x) => vu(x) && x.getBoundingClientRect().height < 43.5).forEach((x) => out.push(`cible sous 44 px « ${(x.textContent || x.id).slice(0, 20)} »`)); return [...new Set(out)]; }, sel);
@@ -453,7 +453,7 @@ async function run(name) {
 async function runApp(name) {
   const browser = name === 'chrome' ? await pw.chromium.launch({ channel: 'chrome' }) : await pw[name === 'webkit' ? 'webkit' : 'chromium'].launch(process.env.CHROMIUM_PATH && name !== 'webkit' ? { executablePath: process.env.CHROMIUM_PATH } : {});
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
-  await ctx.addInitScript((layers) => { window.AWW_APP_TEST = true; try { localStorage.setItem('aww.layers', JSON.stringify(layers)); localStorage.setItem('aww.tourDone', '1'); } catch { /* stockage refusé */ } }, ALL_LAYERS);
+  await ctx.addInitScript((layers) => { window.AWW_APP_TEST = true; try { localStorage.setItem('aww.layers', JSON.stringify(layers)); localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.debut', '"carte"'); } catch { /* stockage refusé */ } }, ALL_LAYERS);
   await ctx.route((u) => !u.href.startsWith(`http://localhost:${PORT}/`), (r) => r.abort());
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', (e) => errs.push(`erreur JavaScript : ${e.message}`));

@@ -66,7 +66,7 @@ const lance = async (browser, width) => {
   const page = await ctx.newPage();
   let etape = 'ouvrir la page';
   await page.addInitScript(() => {
-    try { localStorage.setItem('aww.tourDone', '1'); } catch {}
+    try { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.debut', '"carte"'); } catch {}
     const mock = window.__speechMock = { utterances: [], cancels: 0, pauses: 0, resumes: 0, voices: [{ name: 'Voix française test', lang: 'fr-FR' }] };
     const listeners = {};
     const synth = {

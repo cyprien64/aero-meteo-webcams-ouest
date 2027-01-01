@@ -235,7 +235,7 @@
     const r = e.target.closest('[data-rex]'); if (r) window.AWW_kit.ouvre('rex', r.dataset.rex); else if (e.target.closest('[data-montagne]') && window.AWW_LASTTRIP) window.AWW_kit.ouvre('montagne', window.AWW_LASTTRIP); else if (e.target.closest('[data-vallee]') && window.AWW_LASTTRIP) window.AWW_kit.ouvre('vallee', window.AWW_LASTTRIP);
   });
   let ancienMoi = false, ancienneAide = false;   // repli : l'historique d'origine, sans repasser par l'écran Moi
-  const meteo = ecran('meteo', () => { const q = $('#q-dash'); if (q) q.click(); }), moi = ecran('moi', () => { ancienMoi = true; $('#btn-hist').click(); }), aide = ecran('aide', () => { ancienneAide = true; $('#btn-tour').click(); });
+  const meteo = ecran('meteo', () => { const q = $('#q-dash'); if (q) q.click(); }), accueil = ecran('accueil', () => $('#aww-nav [data-rub="carte"]').click()), moi = ecran('moi', () => { ancienMoi = true; $('#btn-hist').click(); }), aide = ecran('aide', () => { ancienneAide = true; $('#btn-tour').click(); });
 
   // liens reçus (#lier=, #groupe=, #relire=) et raccourcis (#aller=meteo, #aller=vol…) ; travail de fond des appareils reliés et du groupe, une fois la carte affichée
   const suite = () => {
@@ -255,14 +255,16 @@
     const mapEl = $('#map');
     ['#panel', '#detail'].forEach((s) => { const x = $(s); if (x) mapEl.before(x); });
 
-    // barre des 5 rubriques et du bouton « En vol » : en bas sur téléphone, en haut sur iPad et Mac. Chaque entrée ouvre une fonction qui existe déjà.
+    // barre : Accueil, Carte, Préparer, En vol, Moi. Météo s'ouvre de l'accueil et Aide du bouton « ? » : leurs entrées restent dans la barre, cachées, pour tous les liens du site
+    // barre des rubriques et du bouton « En vol » : en bas sur téléphone, en haut sur iPad et Mac. Chaque entrée ouvre une fonction qui existe déjà.
     const detailOpen = () => { const d = $('#detail'); return d && !d.hidden; };
     const carte = () => { if (detailOpen()) $('#detail-close').click(); const p = $('#panel'); if (p && p.classList.contains('collapsed')) $('#btn-layers').click(); };
     const R = [
+      ['accueil', 'Accueil', accueil],
       ['carte', 'Carte', carte],
-      ['meteo', 'Météo', meteo],
       ['preparer', 'Préparer', () => { if (!['AWW_revoir', 'AWW_ouRevoir', 'AWW_reprendre'].some((k) => window[k] && window[k]())) $('#btn-prep').click(); }],   // de la carte, retour au résultat, à « Où voler ? » ou au formulaire en cours
       ['moi', 'Moi', moi],
+      ['meteo', 'Météo', meteo],
       ['aide', 'Aide', aide],
     ];
     if ($('#btn-hist')) $('#btn-hist').addEventListener('click', (e) => { if (ancienMoi) return; e.stopImmediatePropagation(); moi(); }, true);   // « Reprendre une préparation » : la liste est dans Moi
@@ -270,13 +272,13 @@
     const nav = el('nav', 'aww-nav aww-barre'); nav.id = 'aww-nav'; nav.setAttribute('aria-label', 'Rubriques');
     R.forEach(([id, txt, go]) => {
       const it = el('button', 'aww-nav__item' + (id === 'preparer' ? ' aww-nav__item--principal' : ''), `${ico(id)}<span>${txt}</span>`);
-      it.type = 'button'; it.dataset.rub = id;
+      it.type = 'button'; it.dataset.rub = id; it.hidden = id === 'meteo' || id === 'aide';
       it.addEventListener('click', () => { nav.querySelectorAll('[aria-current]').forEach((x) => x.removeAttribute('aria-current')); it.setAttribute('aria-current', 'page'); go(); });
       nav.append(it);
     });
     // « En vol » : dans la barre, visible partout. Pas de data-rub : ce n'est pas une rubrique, la page en cours ne change pas dessous
     const vb = el('button', 'aww-nav__item', `${ico('avion')}<span>En vol</span>`); vb.type = 'button'; vb.id = 'aww-envol-btn'; vb.addEventListener('click', envol); nav.children[2].after(vb);
-    nav.firstChild.setAttribute('aria-current', 'page');
+    nav.children[1].setAttribute('aria-current', 'page');
     mapEl.before(nav);
 
     // colonne de boutons de carte, en haut à droite : Couches, Fond de carte, Outils (Mesurer, Effacer, Mon carnet, Thème), puis le zoom de Leaflet
@@ -311,7 +313,8 @@
     pill.append(el('span', 'aww-etat__ico'), word); if (clock) pill.append(clock);
     pill.addEventListener('click', () => { const l = $('#btn-log'); if (l) l.click(); });
     // téléphone : en haut à droite ; iPad et Mac : au bout de la barre des rubriques (en-tête unique)
-    const wide = matchMedia('(min-width: 701px)'), placePill = () => (wide.matches ? nav.append(pill) : mapEl.before(pill));
+    const wide = matchMedia('(min-width: 701px)'), haut = el('div'), placePill = () => { if (wide.matches) nav.append(haut); else mapEl.before(haut); };
+    const aid = el('button', 'aww-rond', '?'); aid.type = 'button'; aid.id = 'aww-aide-btn'; aid.setAttribute('aria-label', 'Aide'); aid.addEventListener('click', () => $('#aww-nav [data-rub="aide"]').click()); haut.id = 'aww-haut'; haut.append(aid, pill);
     placePill(); wide.addEventListener('change', placePill);
     const STATES = { ok: ['ok', 'À jour'], verifier: ['verifier', 'À vérifier'], panne: ['panne', 'En panne'], charge: ['', 'Chargement'] };
     const live = el('span', 'aww-sr'); live.setAttribute('role', 'status'); body.append(live);   // le lecteur d'écran annonce les changements d'état (l'heure, elle, change chaque seconde)
@@ -351,6 +354,9 @@
     if (br) { const ib = el('button', 'aww-credit-btn', 'ⓘ'); ib.type = 'button'; ib.setAttribute('aria-label', 'Crédits de la carte'); ib.setAttribute('aria-expanded', 'false');
       ib.addEventListener('click', () => { const o = body.classList.toggle('aww-credits'); ib.setAttribute('aria-expanded', String(o)); }); br.append(ib); }
     if (window.AWW) carteEcran(window.AWW);
+    // l'accueil d'abord, sauf lien reçu, retour d'un rechargement ou choix « Carte » dans Moi
+    let debut = ''; try { debut = window.AWW_rouvre || JSON.parse(localStorage.getItem('aww.debut')); } catch (e) { /* stockage bloqué */ }
+    if (!debut && location.hash.length < 2) nav.firstChild.click();
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

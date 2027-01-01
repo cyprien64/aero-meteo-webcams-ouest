@@ -129,7 +129,7 @@
     document.body.appendChild(bar);
     bar.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.retry) { const t = LOG.tasks.get(b.dataset.retry); if (t && t.retry) LOG.task(t.name, t.retry); }
+      if (b.dataset.retry) [...LOG.tasks.values()].filter((t) => t.retry && !QUIET.test(t.name) && (t.state === 'erreur' || performance.now() - t.start > SLOW) && t.state !== 'ok').forEach((t) => LOG.task(t.name, t.retry));
       if (b.dataset.log) LOG.download();
       if (b.dataset.close) { bar.hidden = true; [...LOG.tasks.values()].forEach((t) => { if (t.state !== 'en cours') t.seen = true; }); }
     });
@@ -155,9 +155,8 @@
     bar.hidden = false;
     const runTxt = run.length ? `<span class="spin"></span> Chargement : ${run.map((t) => `${t.name} <i>${Math.round((now - t.start) / 1000)} s</i>`).join(' · ')}` : '';
     const h = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);   // messages d'erreur : jamais lus comme du HTML
-    const badTxt = bad.map((t) => `<div class="lb-bad"><span title="${h(t.err || '')}">⚠️ <b>${h(t.name)}</b> : ${t.state === 'erreur' ? humanErr(t.err) : `ne répond pas depuis ${Math.round((now - t.start) / 1000)} s`}</span>
-      ${t.retry ? `<button data-retry="${h(t.name)}">Réessayer</button>` : ''}</div>`).join('');
-    bar.innerHTML = `${runTxt}${badTxt}${bad.length ? '<div class="lb-act"><span>Le reste du site fonctionne.</span><button data-log="1" title="Télécharger le journal des erreurs">📋 Journal</button><button data-close="1">Fermer</button></div>' : ''}`;
+    const pourquoi = [...new Set(bad.map((t) => (t.state === 'erreur' ? humanErr(t.err) : 'ne répond pas')))].join(', ');
+    bar.innerHTML = `${runTxt}${bad.length ? `<div class="lb-bad"><span title="${h(bad.map((t) => t.err || '').join(' · '))}">⚠️ <b>${h(bad.map((t) => t.name).join(', '))}</b> : ${pourquoi}</span>${bad.some((t) => t.retry) ? '<button data-retry="1">Réessayer</button>' : ''}<button data-log="1" title="Télécharger le journal des erreurs">Journal</button><button data-close="1">Fermer</button></div>` : ''}`;
     bar.classList.toggle('has-bad', !!bad.length);
   }
   /** Suit un chargement : LOG.task('METAR', () => promesse). La fonction peut être relancée (« Réessayer »). */

@@ -27,7 +27,7 @@ for (const name of (process.env.BROWSERS || 'chromium,webkit').split(',')) {
   let browser; try { browser = await pw[name].launch(process.env.CHROMIUM_PATH && name === 'chromium' ? { executablePath: process.env.CHROMIUM_PATH } : {}); } catch (e) { say(`navigateur absent : ${e.message.split('\n')[0]}`); continue; }
   for (const mobile of [false, true]) {
     const ctx = await browser.newContext(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' } : { viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
-    await ctx.addInitScript(() => { try { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.newsSeen', '999'); localStorage.setItem('aww.favs', JSON.stringify(['LFBT'])); localStorage.setItem('aww.minima', JSON.stringify({ ceil: 1000, vis: '', wind: '', xw: 10 })); } catch { /* stockage refusé */ } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.debut', '"carte"'); localStorage.setItem('aww.newsSeen', '999'); localStorage.setItem('aww.favs', JSON.stringify(['LFBT'])); localStorage.setItem('aww.minima', JSON.stringify({ ceil: 1000, vis: '', wind: '', xw: 10 })); } catch { /* stockage refusé */ } });
     await ctx.route(/data\/live\/escale\.json/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: ESCALE }));
     // ordinateur : le relais du Worker répond ; iPhone : relais absent (route pas encore déployée : 405), repli sur met.no
     const hits = { relay: 0, metno: 0 };

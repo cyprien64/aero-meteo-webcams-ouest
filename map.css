@@ -350,12 +350,6 @@ table.ms td.dv { color: #ffb340; font-weight: 700; }
 #loadbar .spin { display: inline-block; width: 11px; height: 11px; border: 2px solid rgba(255,255,255,.25); border-top-color: #ffb703; border-radius: 50%; animation: sp .8s linear infinite; vertical-align: -1px; margin-right: 5px; }
 @keyframes sp { to { transform: rotate(360deg); } }
 /* visite guidée */
-#tour-hl { position: fixed; z-index: 2000; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0, 8, 20, .62); outline: 3px solid #ffb703; pointer-events: none; transition: all .25s; }
-#tour-bub { position: fixed; z-index: 2001; width: min(320px, calc(100vw - 24px)); background: #fff; color: #10263d; border-radius: 12px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.5); font: 13.5px/1.45 system-ui, sans-serif; }
-#tour-bub b.t { display: block; font-size: 15px; margin-bottom: 4px; }
-#tour-bub .act { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
-#tour-bub button { border: none; border-radius: 8px; padding: 6px 12px; cursor: pointer; font-weight: 700; }
-#tour-bub .nx { background: #ff8a1f; color: #fff; } #tour-bub .sk { background: #e8eef5; color: #10263d; }
 
 /* ================================================================ téléphone */
 @media (max-width: 700px) {

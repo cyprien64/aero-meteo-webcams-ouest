@@ -22,7 +22,7 @@ async function page0(br, o, clock) {
   const ctx = await br.newContext({ serviceWorkers: 'block', locale: 'fr-FR', ...o }); ctx.setDefaultTimeout(20000);
   await ctx.route((u) => !u.href.startsWith(`http://localhost:${PORT}/`), (r) => (/open-meteo\.com/.test(r.request().url()) ? r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true}' }) : r.abort()));
   await ctx.addInitScript(() => {
-    localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.newsSeen', '999');
+    localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.debut', '"carte"'); localStorage.setItem('aww.newsSeen', '999');
     const g = window.__geo = { n: 0 };
     Object.defineProperty(navigator, 'geolocation', { value: { watchPosition: (ok, ko) => { g.ok = ok; g.ko = ko; return ++g.n; }, clearWatch: () => {}, getCurrentPosition: () => {} } });
     window.__fix = (latitude, longitude, heading, kt, ft, accuracy = 8) => g.ok({ timestamp: Date.now(), coords: { latitude, longitude, heading, speed: kt == null ? null : kt / 1.94384, altitude: ft == null ? null : ft / 3.28084, accuracy, altitudeAccuracy: 10 } });

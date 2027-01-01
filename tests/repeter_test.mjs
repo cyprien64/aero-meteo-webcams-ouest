@@ -33,7 +33,7 @@ async function prepare(br, o, tuiles = true, vent = true, vol = VOL, om = null) 
   await ctx.route('**/data/live/runways.json*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: { LFBZ: [{ id: '09/27', h: [89, 269], l: 2250, w: 45, s: 'ASP', closed: false }] } }) }));   // absent du dépôt aussi
   if (vent) await ctx.route('**/data/live/adwx.json*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(ADWX) }));
   await ctx.addInitScript(() => { if (navigator.serviceWorker) navigator.serviceWorker.register = () => new Promise(() => {}); });   // hors ligne coupé : sinon la mise à jour des 30 min simulées appelle un objet vide
-  await ctx.addInitScript(() => { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.newsSeen', '999'); });
+  await ctx.addInitScript(() => { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.debut', '"carte"'); localStorage.setItem('aww.newsSeen', '999'); });
   await ctx.clock.install({ time: new Date(CLOCK) });
   const p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && /écran|Assertion|à blanc|survol|séjour/.test(m.text())) errs.push(m.text()); });
   await p.goto(`http://localhost:${PORT}/map.html?skin=redesign#vol=${Buffer.from(JSON.stringify(vol)).toString('base64url')}`);
@@ -279,7 +279,7 @@ async function ecrans(name, br, o, fmt) {
 async function tutos(name, br, o, fmt) {
   const dit = (ok, m) => { if (!ok) problems.push(`[${name} ${fmt}] tutos : ${m}`); }, { ctx, p, errs } = await prepare(br, o); ctx.setDefaultTimeout(20000);
   if (fmt === 'iphone') await p.click('#detail-close');   // sur téléphone, le résultat prend tout l'écran
-  await p.click('#aww-nav [data-rub="aide"]'); if (!await attend(p, () => !!document.querySelector('#aww-aide [data-a="tutos"]'), 15000, 500) && SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-aide-bloque.png` }); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-aide.png` }); await p.click('#aww-aide [data-a="tutos"]'); await attend(p, () => !!document.querySelector('[data-tuto]')); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-tutos.png` });
+  await p.click('#aww-aide-btn'); if (!await attend(p, () => !!document.querySelector('#aww-aide [data-a="tutos"]'), 15000, 500) && SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-aide-bloque.png` }); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-aide.png` }); await p.click('#aww-aide [data-a="tutos"]'); await attend(p, () => !!document.querySelector('[data-tuto]')); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-tutos.png` });
   // vidéos et PDF de l'écran Aide : chaque vidéo existe, ne se charge qu'à la demande et porte un titre lisible
   const media = await p.evaluate(async () => {
     const S = document.querySelector('#aww-aide'), d = S.querySelector('.a-films'), avant = S.querySelectorAll('video').length; d.open = true; for (let i = 0; i < 50 && !d.querySelector('[data-a="film"]'); i++) await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; fetch('map.css').then(() => c.port2.postMessage(1)); });

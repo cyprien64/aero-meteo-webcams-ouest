@@ -348,7 +348,7 @@
   })(), 'travelRules Nice → Ajaccio');
   function rulesHtml(trip) {
     const R = travelRules(trip); if (!R.length) return '';
-    return `<details open class="ad-sec"><summary><b>Règles du voyage</b> (d'après la route ; la réglementation publiée fait foi)</summary><ul class="rules">${R.map((r) => `<li><b>${esc(r.k)}</b> : ${esc(r.txt)}</li>`).join('')}</ul></details>`;
+    return `<details class="ad-sec"><summary><b>Règles du voyage</b> — ${R.length} point${R.length > 1 ? 's' : ''} (d'après la route ; la réglementation publiée fait foi)</summary><ul class="rules">${R.map((r) => `<li><b>${esc(r.k)}</b> : ${esc(r.txt)}</li>`).join('')}</ul></details>`;
   }
   function checkHtml(b, sfx) {
     const st = store.get(checkKey(b), []);
@@ -380,13 +380,13 @@
   }
   function costHtml(trip) {
     const c = tripCost(trip), n = Math.max(1, trip[0].f.share || 1), best = c.cmp.find((x) => !x.why.length);
-    return `<h4>Coût du vol</h4>
+    return `<details class="ad-sec"><summary><b>Coût du vol</b>${c.cost != null ? ` — ${c.cost} €` : ''}, comparaison des avions</summary>
       <p class="meta">${esc(trip[0].f.ac.reg)} : ${hhmm(c.min)} de vol${c.price ? ` × ${c.price} €/h` : ' (tarif horaire non renseigné)'}${c.fees ? ` + ${c.fees} € de taxes d'atterrissage` : ''} = <b>${c.cost != null ? c.cost + ' €' : '?'}</b>${c.cost != null && n > 1 ? `, soit <b>${Math.round(c.cost / n)} € par personne</b> (${n})` : ''}. Temps de vol estimé (hors roulage), taxes connues seulement.</p>
       ${best ? `<div class="okk">💶 Avion le moins cher pour ce vol : <b>${esc(best.ac.reg)}</b> (${esc(best.T.label)}) — ${hhmm(best.min)}, ${best.cost} €${c.cost != null && best.ac.reg !== trip[0].f.ac.baseReg ? `, soit ${c.cost - best.cost} € de moins` : ''}.</div>` : ''}
       <table class="legs"><tr><th>Avion</th><th>Temps</th><th>Coût</th><th>Possible ?</th></tr>
       ${c.cmp.map((x) => `<tr><td>${esc(x.ac.reg)} ${esc(x.T.label)}</td><td>${hhmm(x.min)}</td><td>${x.cost} €</td><td>${x.why.length ? '❌ ' + esc(x.why.join(', ')) : '✅'}</td></tr>`).join('')}</table>
       <p class="meta">Comparaison au régime le plus proche de ${trip[0].f.ft} ft, avec le vent prévu ; centrage et carburant disponible aux escales non vérifiés pour les autres avions.</p>
-      ${costDetailHtml(trip)}`;
+      ${costDetailHtml(trip)}</details>`;
   }
   // coût détaillé par étape (8) : heures de vol, taxes relevées, carburant acheté aux escales, partage ; export pour le club
   function costRows(trip) {

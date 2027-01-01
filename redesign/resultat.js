@@ -1,8 +1,9 @@
 /* Écran Résultat du nouveau graphisme (refonte #80, arborescence 3.3, 3.7 et 3.8). Chargé avec la préparation (extras.js), seulement en redesign.
-   prepavol.js calcule et écrit son résultat comme avant, puis appelle AWW_resultat(trip, out) : ici on range ces mêmes éléments sur le ciel du vol et on ajoute la frise et les 6 cases.
+   prepavol.js calcule et écrit son résultat comme avant, puis appelle AWW_resultat(trip, out) : ici on range ces mêmes éléments sur le ciel du vol et on ajoute la frise et les 4 chiffres.
    Aucun calcul de vol ici : tout vient de b (buildTrip) et des fonctions de AWW.prep. */
 (function () {
   const A = window.AWW, PV = A && A.prep; if (!PV || !window.AWW_sky) return;
+  if (window.AWW_kit) window.AWW_kit.style('redesign/resultat.css').catch(() => {});
   const { esc, utc, hhmm } = PV, $ = (s) => document.querySelector(s), pad3 = (d) => PV.r3(d);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
   const lt = (d) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -13,10 +14,22 @@
   console.assert(forte('Vigilance Météo-France ORANGE sur Landes pendant le vol : vent.') && forte('SIGMET non disponibles sur le site : les lire') && forte('Réserve finale relevée à 30 min (vol de jour)') && forte('TAF LFBP vers 16:00Z : TEMPO : TS CB.')
     && !forte('Zone de voltige 6660 SITE 1') && !forte('⛔ Zones P / R / D non chargées'), 'forte : alertes jamais repliées');
 
-  // phrase du site sans la liste des raisons, quand elles sont écrites en entier juste dessous
-  const tete = (t) => t.replace(/^([^:]*?) : .*\. (\d+h\d\d de vol)/, '$1. $2');
-  console.assert(tete('Vol déconseillé en l\'état : 1 branche sans altitude possible et météo marginale (2 autres points dans les onglets). 0h36 de vol.') === 'Vol déconseillé en l\'état. 0h36 de vol.'
-    && tete('Vol faisable, aucune alerte importante. 0h40 de vol.') === 'Vol faisable, aucune alerte importante. 0h40 de vol.', 'tete');
+  // quoi faire, en une phrase : une action par famille de raisons (première famille trouvée). Raison inconnue : phrase générale, jamais « rien à faire »
+  const FAIRE = [[/non chargé|relief indisponible|non disponibles?|non actualisée|collecte de plus/i, 'relance le calcul avec du réseau, il manque des données'], [/ne couvre pas|connus seulement/i, 'refais le calcul plus près du départ'],
+    [/carburant insuffisant/i, 'prévois plus de carburant ou une escale'], [/\bmasse \d+ kg/i, 'allège l\'avion'], [/centrage/i, 'revois le chargement'], [/sans altitude possible/i, 'change la route, l\'altitude ou l\'heure'],
+    [/piste fermée|terrain fermé|fermeture/i, 'choisis un autre terrain ou une autre heure'], [/nuit trop bas/i, 'prévois une altitude plus haute'], [/agréé VFR de nuit/i, 'reste de jour ou choisis un autre terrain'],
+    [/vent traversier|\bTAF [A-Z]{4}|brouillard|orages? possible|^(étape \d+ : )?SIGMET|météo/i, 'choisis une autre heure ou un autre jour'], [/zones? |\bZRT\b|classe A\b|survol|vallée/i, 'change la route ou l\'altitude'],
+    [/expérience|expiré|qualification|altiport|autorisation/i, 'règle ce point avec ton club ou un instructeur']];
+  function faire(lv, raisons) {
+    if (!lv) return 'Rien de bloquant trouvé. Relis la météo et les NOTAM juste avant de partir.';
+    const A1 = [...new Set(raisons.map((x) => FAIRE.findIndex(([re]) => re.test(x))))], maj = (t) => t[0].toUpperCase() + t.slice(1);
+    if (lv === 1) return `${A1.filter((i) => i === 0 || i === 1).slice(0, 1).map((i) => `${maj(FAIRE[i][1])}. `).join('')}Lis les points ci-dessous avant de décider.`;
+    const t = A1.filter((i) => i >= 0).map((i) => FAIRE[i][1]);
+    return t.length ? `${maj(t.slice(0, 2).join(', et '))}.${t.length > 2 || t.length < A1.length ? ' Règle aussi les autres points ci-dessous.' : ''}` : 'Règle les points ci-dessous, puis recalcule.';
+  }
+  console.assert(faire(2, ['Zone R 40 A DAX (SFC – 2000ft AMSL) active pendant le vol (NOTAM R354/26) et survolée à 2500 ft']) === 'Change la route ou l\'altitude.' && faire(2, ['étape 2 : TAF LFBP vers 16:00Z : 300 m.', 'carburant insuffisant (-3 L)']) === 'Choisis une autre heure ou un autre jour, et prévois plus de carburant ou une escale.'
+    && faire(2, ['raison jamais vue']) === 'Règle les points ci-dessous, puis recalcule.' && faire(2, ['masse 1120 kg > 1100 kg', 'raison jamais vue']) === 'Allège l\'avion. Règle aussi les autres points ci-dessous.' && /^Relance/.test(faire(2, ['Zones P / R / D non chargées (réseau) : contournement NON vérifié'])) && /^Choisis un autre terrain/.test(faire(2, ['NOTAM A1/26 LFBP : piste fermée à l\'heure du départ']))
+    && faire(1, ['météo marginale sur la route']) === 'Lis les points ci-dessous avant de décider.' && /^Refais le calcul plus près/.test(faire(1, ['TAF LFBP : ne couvre pas l\'heure du vol'])) && /^Rien de bloquant/.test(faire(0, [])), 'faire : une action par raison');
 
   // tronçons de la météo de route : un point tous les ~12 NM, chacun vaut jusqu'à mi-chemin du suivant ; point sans visibilité ni nuages : non calculé (-1), jamais vert
   const niveau = (p) => (p.level > 0 ? p.level : p.vis == null || p.low == null ? -1 : 0);
@@ -132,10 +145,11 @@
   function cases(b) {
     const F = PV.fuelLines(b), n = b.night, M = Math.round(b.mb.mass), mx = b.f.T.mtow, cg = [b.mb.status(b.mb.cg, b.mb.mass), b.mb.ldgCg != null ? b.mb.status(b.mb.ldgCg, b.landMass) : 'ok'];
     const cgT = cg.includes('out') ? 'centrage hors limites' : cg.includes('unknown') ? 'centrage non vérifié' : 'centrage dans les limites';
-    return une('Départ', lt(b.depT), `locale · ${utc(b.depT)}`) + une('Arrivée', lt(b.eta), `locale · ${utc(b.eta)}`) + une('Durée', hhmm(Math.round((b.eta - b.depT) / 6e4)), `${b.totDist.toFixed(0)} NM`)
+    return une('Durée', hhmm(Math.round((b.eta - b.depT) / 6e4)), `${lt(b.depT)} → ${lt(b.eta)}, heure locale<br>${utc(b.depT)} → ${utc(b.eta)}<br>${b.totDist.toFixed(0)} NM`)
       + une('Carburant requis', `${F.total} L`, `à bord ${F.loaded} L<br>${F.margin < 0 ? `manque ${-F.margin} L` : `marge ${F.margin} L`}<br>${F.short ? `<em>réserve relevée à ${F.R.min} min (réglage ${esc(b.f.res)} min)</em>` : `réserve ${F.R.min} min comprise`}`, F.margin < 0 ? ' r-stop' : '')
       + une('Masse au décollage', `${M} kg`, `maxi ${mx} kg<br>${cgT}${PV.store.get('loadSeen', false) ? '' : '<br><em>chargement par défaut, non vérifié</em>'}`, M > mx || cg.includes('out') ? ' r-stop' : cg.includes('unknown') ? ' r-att' : '')
-      + (n ? une('Nuit aéro', utc(n.night), n.late || n.firstDark || n.early ? 'vol de nuit, au moins en partie' : `Au plus tard ${utc(n.latestDep)} pour arriver de jour à ${esc(b.f.arr)}, sans marge`, n.late || n.firstDark || n.early ? ' r-att' : '') : une('Nuit aéro', '—', 'non calculée', ' r-att'));
+      + (!n ? une('Heure limite', '—', 'nuit aéro non calculée', ' r-att') : n.late || n.firstDark || n.early ? une('Nuit aéro', utc(n.night), 'vol de nuit, au moins en partie', ' r-att')
+        : une('Départ au plus tard', lt(n.latestDep), `locale · ${utc(n.latestDep)}<br>pour arriver de jour à ${esc(b.f.arr)}, sans marge<br>nuit aéro ${utc(n.night)}`));
   }
 
   const PART = ['#1F6FEB', '#7A5AF0', '#6B7A94', '#12803A'];
@@ -162,19 +176,20 @@
   function range(trip, out) {
     const V = trip.map(PV.verdict), al = trip.map(PV.alertsOf), lv = Math.max(...V.map((v) => v.lv)), et = (i) => (trip.length > 1 ? `étape ${i + 1} : ` : '');
     const rouges = V.flatMap((v, i) => v.all.slice(0, v.red).map((x) => et(i) + x)), autres = V.flatMap((v, i) => v.all.slice(v.red).map((x) => et(i) + x));
-    const vus = rouges.length ? [] : autres.slice(0, 3), reste = autres.slice(vus.length), forts = [...new Set(al.flatMap((a, i) => a.filter((x) => forte(x) && !V[i].all.includes(x)).map((x) => (al.every((y) => y.includes(x)) ? '' : et(i)) + x)))], rg = al.flat().map(PV.rang), nb = (n) => rg.filter((x) => x === n).length, stop = nb(2), sur = nb(1), info = nb(0);
+    const vus = rouges.length ? [] : autres.slice(0, 3), vusR = autres.slice(vus.length), forts = [...new Set(al.flatMap((a, i) => a.filter((x) => forte(x) && !V[i].all.includes(x)).map((x) => (al.every((y) => y.includes(x)) ? '' : et(i)) + x)))], 
+      // un seul classement, celui du verdict : à régler (raisons rouges), à surveiller (le reste du verdict et des alertes), bon à savoir
+      plusSur = al.flatMap((a, i) => a.filter((x) => PV.rang(x) === 1 && !V[i].all.includes(x)).map((x) => et(i) + x)).filter((x) => !forts.some((y) => x.endsWith(y))), reste = [...vusR, ...new Set(plusSur)], stop = rouges.length, sur = autres.length + new Set(plusSur).size + forts.filter((x) => PV.rang(x.replace(/^étape \d+ : /, '')) === 1).length, info = al.flat().filter((x) => !PV.rang(x)).length;
     const vieux = out.querySelector('.verdict'), li = (c) => (x) => `<li class="${c}">${esc(x)}</li>`;
     const r = el('div', 'aww-r'), haut = el('div', 'r-haut'), ciel = window.AWW_sky.skyOf({ sources: sources(trip), night: trip.some((b) => b.night && (b.night.late || b.night.firstDark || b.night.early)), personalWind: +PV.store.get('minima', {}).wind || null });
     haut.innerHTML = `<section class="r-verdict" data-lv="${lv}"><span class="r-rond" aria-hidden="true">${['✓', '!', '✕'][lv]}</span><div><h2>${esc(vieux.querySelector('.vd-txt > b').textContent)}</h2>
-        <p>${esc(rouges.length + vus.length ? tete(vieux.querySelector('.vd-line').textContent) : vieux.querySelector('.vd-line').textContent)}</p></div>
-        ${rouges.length + vus.length ? `<ul>${rouges.map(li('r-non')).join('')}${vus.map(li('r-att')).join('')}</ul>` : ''}${reste.length ? `<details><summary>+ ${reste.length} autre${reste.length > 1 ? 's' : ''} raison${reste.length > 1 ? 's' : ''}</summary><ul>${reste.map(li('r-att')).join('')}</ul></details>` : ''}
+        <p class="r-faire">${esc(faire(lv, lv === 2 ? rouges : autres))}</p></div>
+        ${rouges.length + vus.length + forts.length ? `<ul>${rouges.map(li('r-non')).join('')}${[...vus, ...forts].map(li('r-att')).join('')}</ul>` : ''}${reste.length ? `<details><summary>+ ${reste.length} point${reste.length > 1 ? 's' : ''} à surveiller</summary><ul>${reste.map(li('r-att')).join('')}</ul></details>` : ''}
         <p class="r-note">Synthèse automatique : la décision reste celle du pilote (TEMSI, TAF, NOTAM du jour).</p></section>
-      ${forts.length ? `<ul class="r-forts">${forts.map(li('r-att')).join('')}</ul>` : ''}
-      ${rg.length ? `<button type="button" class="r-alertes">${stop ? `<b class="r-rouge">⛔ ${stop}</b>` : ''}${sur ? `<b class="r-orange">⚠ ${sur}</b>` : ''}<span>${[stop && `${stop} à régler`, sur && `${sur} à surveiller`, info && `${info} bon${info > 1 ? 's' : ''} à savoir`].filter(Boolean).join(', ')}</span><i aria-hidden="true">›</i></button>` : ''}
+      ${stop + sur + info ? `<button type="button" class="r-alertes"><span>${[stop && `${stop} à régler`, sur && `${sur} à surveiller`, info && `${info} bon${info > 1 ? 's' : ''} à savoir`].filter(Boolean).join(', ')}</span><i aria-hidden="true">›</i></button>` : ''}
       <button type="button" class="r-alertes" data-a="vol"><b>En vol</b><span>GPS, alertes d'espace, carburant</span><i aria-hidden="true">›</i></button>
       <button type="button" class="r-alertes" data-a="repeter"><b>Répéter ce vol</b><span>${trip[0].f.dep === trip[trip.length - 1].f.arr ? 'Survol 3D, vol à blanc, examinateur' : 'Survol 3D, vol à blanc, examinateur, retour'}</span><i aria-hidden="true">›</i></button>
       ${trip.some((b) => PV.isNightFlight(b.night)) ? '<button type="button" class="r-alertes" data-a="nuit"><b>Fiche nuit</b><span>Lune, nuages, terrains agréés, expérience</span><i aria-hidden="true">›</i></button>' : ''}
-      ${trip.length > 1 ? `<div class="r-etapes" role="group" aria-label="Étapes">${trip.map((b, i) => { const n = (k) => al[i].filter((x) => PV.rang(x) === k).length, s = n(2); return `<button type="button" data-et="${i}">${esc(b.f.dep)} → ${esc(b.f.arr)}<small>${s ? `⛔ ${s} · ` : ''}⚠ ${n(1)}</small></button>`; }).join('')}</div>` : ''}`;
+      ${trip.length > 1 ? `<div class="r-etapes" role="group" aria-label="Étapes">${trip.map((b, i) => { const v = V[i]; return `<button type="button" data-et="${i}">${esc(b.f.dep)} → ${esc(b.f.arr)}<small>${['✓ rien de bloquant', '! à surveiller', `✕ ${v.red} à régler`][v.lv]}</small></button>`; }).join('')}</div>` : ''}`;
     r.append(haut);
     const blocs = trip.map((b, i) => {
       const c = b.changes, e = b.ens, dr = el('div', 'r-vue'), ga = el('div', 'r-onglets');
@@ -186,7 +201,7 @@
       return { b, c, dr, ga, w, res, sec, rte };
     });
     // à partir d'ici on déplace les éléments du résultat (jamais recréés : leurs boutons sont déjà branchés)
-    const plus = el('div', 'r-plus'); plus.hidden = true; plus.id = 'aww-r-plus';
+    const plus = el('div', 'r-plus', [['envoi', 'Envoyer et garder'], ['suivi', 'Me prévenir'], ['autres', 'Avec d\'autres'], ['calcul', 'Recalculer']].map(([k, t]) => `<section data-g="${k}"><h3>${t}</h3></section>`).join('')), groupe = (k) => plus.querySelector(`[data-g="${k}"]`); plus.hidden = true; plus.id = 'aww-r-plus';
     blocs.forEach((x, i) => {
       if (x.sec && x.rte) x.rte.before(x.sec);   // Résumé · Météo · Sécurité · Route · Terrains · Radio
       const h = x.c && [...x.res.querySelectorAll('h4')].find((y) => /^Changements depuis/.test(y.textContent));
@@ -196,15 +211,20 @@
         h.remove(); haut.querySelector('.r-verdict').after(d);
       }
       const cg = x.res.querySelector('svg[aria-label="Enveloppe de centrage"]'); x.dr.querySelector('.r-cg').append(cg ? cg.cloneNode(true) : el('p', '', 'Enveloppe non tracée : bras de levier inconnus.'));
-      const bloc = el('div', 'r-plus__et'); bloc.append(...['.send-row', '.more-act'].map((s) => x.res.querySelector(s)).filter(Boolean)); bloc.querySelectorAll('details').forEach((d) => { d.open = true; }); plus.append(bloc);
-      x.ga.append(x.w); x.dr.dataset.et = x.ga.dataset.et = bloc.dataset.et = i; r.append(x.dr, x.ga);
+      const L = [...x.res.querySelectorAll('.send-row > *, .more-act .row > *')], va = (k, ids) => { const g = el('div', 'row r-plus__et'); g.dataset.et = i; g.append(...L.filter((y) => ids.some((id) => (y.id || y.querySelector('select')?.id || '').startsWith(`pf-${id}-`)))); if (g.children.length) groupe(k).append(g); };
+      va('envoi', ['send', 'app', 'knee', 'logit']); va('suivi', ['ics', 'watch']); va('autres', ['share']); va('calcul', ['update', 'routes']);
+      x.res.querySelectorAll('.send-row, .more-act').forEach((y) => { y.hidden = true; });   // reste « Mode en vol », déjà au-dessus
+      x.ga.append(x.w); x.dr.dataset.et = x.ga.dataset.et = i; r.append(x.dr, x.ga);
     });
     // voyage : tableau des étapes, avitaillement, coût… sous l'étape affichée
     const repris = [...out.children].filter((x) => x === vieux || x.matches('details.stage') || x.querySelector('[data-brief-go]') || /^Synthèse automatique/.test(x.textContent)), suite = [...out.children].filter((x) => !repris.includes(x)); if (suite.length) { const s = el('section', 'r-suite'); s.append(...suite); r.append(s); }
     const src = el('p', 'r-ciel', esc(ciel.from ? `Ciel : ${ciel.from}` : 'Ciel neutre : il manque une donnée récente')); r.append(src);
-    const barre = el('div', 'r-actions', '<button type="button" data-a="depart">Je pars</button><button type="button" data-a="pdf">Briefing PDF</button><button type="button" data-a="send">Vers mon appli</button><button type="button" data-a="share">Partager</button><button type="button" data-a="plus" aria-expanded="false" aria-controls="aww-r-plus">Plus</button>');
-    r.append(plus, barre);
-    const suivi = PV.store.get('veille', null), bv = el('div', 'r-veille', `<button type="button" class="btn" data-a="veille">${suivi && suivi.dep > Date.now() ? 'Arrêter la surveillance' : 'Me prévenir, même site fermé'}</button><p class="meta" role="status"></p><button type="button" class="btn" data-a="alertes">Régler les alertes</button><button type="button" class="btn" data-a="relecture">Faire relire par mon instructeur</button><button type="button" class="btn" data-a="sortie">Sortie à plusieurs avions</button>`); plus.prepend(bv);
+    const barre = el('div', 'r-actions', `${lv === 2 ? '<button type="button" data-a="corriger">Corriger</button>' : ''}<button type="button" data-a="depart">Je pars</button><button type="button" data-a="pdf">Briefing PDF</button><button type="button" data-a="plus" aria-expanded="false" aria-controls="aww-r-plus">Plus</button>`); barre.dataset.lv = lv;
+    // téléphone : onglets repliés, choix gardé ; grand écran : tout est affiché (resultat.css)
+    const tout = el('button', 'r-alertes r-tout', '<b>Tout le détail</b><span>Météo, sécurité, route, terrains, radio</span><i aria-hidden="true">›</i>'), deplie = (o) => { r.classList.toggle('r-plie', !o); tout.setAttribute('aria-expanded', String(o)); }; tout.type = 'button'; deplie(!!PV.store.get('resDetail', false));
+    r.querySelector('.r-onglets').before(tout); r.append(plus, barre);
+    const suivi = PV.store.get('veille', null), bv = el('div', 'r-veille', `<button type="button" class="btn" data-a="veille">${suivi && suivi.dep > Date.now() ? 'Arrêter la surveillance' : 'Me prévenir, même site fermé'}</button><p class="meta" role="status"></p><button type="button" class="btn" data-a="alertes">Régler les alertes</button>`); groupe('suivi').querySelector('h3').after(bv);
+    groupe('autres').append(el('div', 'row', '<button type="button" class="btn" data-a="relecture">Faire relire par mon instructeur</button><button type="button" class="btn" data-a="sortie">Sortie à plusieurs avions</button>'));
     let n = 0;
     const dessine = () => { const x = blocs[n], z = x.dr.querySelector('.r-dessin'), W = Math.round(z.clientWidth); if (W > 0 && z.dataset.w !== `${W}`) { z.dataset.w = W; z.innerHTML = frise(x.b, W); } };
     const montre = (k) => { n = k; r.querySelectorAll('[data-et]').forEach((x) => { if (x.tagName === 'BUTTON') x.setAttribute('aria-pressed', String(+x.dataset.et === k)); else x.hidden = +x.dataset.et !== k; }); dessine(); };
@@ -217,17 +237,17 @@
       const p = b.closest('.r-etapes') && b.dataset.et; if (p) { montre(+p); return; }
       if (b.dataset.a === 'vol') { window.AWW_kit.envol(); return; }
       if (b.dataset.a === 'repeter' || b.dataset.a === 'nuit') { window.AWW_kit.ouvre(b.dataset.a, trip); return; }   // redesign/envol.js, lu au premier appui
-      if (b.matches('.r-alertes')) { blocs[n].sec.click(); blocs[n].ga.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+      if (b === tout) { const o = r.classList.contains('r-plie'); deplie(o); PV.store.set('resDetail', o); return; }
+      if (b.matches('.r-alertes')) { deplie(true); blocs[n].sec.click(); blocs[n].ga.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
       const a = b.closest('.r-actions') && b.dataset.a; if (!a) return;
       if (a === 'plus') { plus.hidden = !plus.hidden; b.setAttribute('aria-expanded', String(!plus.hidden)); return; }
       if (a === 'depart') { const K = window.AWW_kit; (window.AWW_depart ? Promise.resolve() : Promise.all([K.style('redesign/depart.css'), K.lire('script', 'src', 'redesign/depart.js')])).then(() => window.AWW_depart()).catch((x) => { console.error('écran Je pars', x); $('#pf-prog').textContent = 'Écran « Je pars » non chargé : vérifie le réseau.'; }); return; }
-      const c = a === 'pdf' ? $('#pf-pdf') : r.querySelector(`#pf-${a}-${n}`); if (c) c.click();
-      if (a === 'share') { plus.hidden = false; barre.lastChild.setAttribute('aria-expanded', 'true'); }   // le lien s'affiche dans ce panneau
+      const c = $(a === 'pdf' ? '#pf-pdf' : '#pf-edit'); if (c) c.click();
     });
     repris.forEach((x) => { x.hidden = true; });   // leurs mots sont dans le nouveau verdict ; ce que le site ajoute ensuite (comparaison des routes, VAC absentes) reste visible au-dessus
     const rv = el('button', 'btn r-revoir', 'Revenir au résultat'); rv.type = 'button';   // pendant « Modifier » : le dernier résultat, sans recalcul
     rv.addEventListener('click', () => { $('#pf-formwrap').hidden = true; $('#pf-sumbar').hidden = false; });
-    out.append(rv, r); montre(0); new ResizeObserver(dessine).observe(r);
+    out.append(rv, r); montre(0); if (window.AWW_kit) window.AWW_kit.lire('script', 'src', 'redesign/mots.js').catch(() => {}).then(() => window.AWW_mots && r.querySelectorAll('.r-verdict, .r-vue, .tabp, .r-suite').forEach(window.AWW_mots)); new ResizeObserver(dessine).observe(r);
     const d = $('#detail'); d.classList.add('aww-ciel'); d.dataset.ciel = ciel.sky === 'nuages' ? 'peu-nuageux' : ciel.sky;
     vivant = true;
     document.dispatchEvent(new CustomEvent('aww-route', { detail: trip.map((b) => b.pts) }));   // étiquettes de terrain hors de la route (shell.js)

@@ -156,7 +156,7 @@ async function run(name) {
           if (v.querySelector('h2').textContent !== q('#pf-out > .verdict .vd-txt > b').textContent) out.push('verdict différent de celui du calcul');
           const li = [...v.querySelectorAll('li.r-non')].filter(vu).map((x) => x.textContent); V.all.slice(0, V.red).forEach((x) => { if (!li.includes(x)) out.push(`raison bloquante non visible : ${x}`); });
           const tout = [...v.querySelectorAll('li')].map((x) => x.textContent); V.all.forEach((x) => { if (!tout.includes(x)) out.push(`raison absente : ${x}`); });
-          if ([...document.querySelectorAll('.r-case')].filter(vu).length !== 6) out.push('6 cases attendues');
+          if ([...document.querySelectorAll('.r-case')].filter(vu).length !== 4) out.push('4 chiffres attendus');
           if (!vu(q('.r-dessin svg'))) out.push('frise absente'); else if ([...document.querySelectorAll('.r-dessin text')].some((t) => parseFloat(getComputedStyle(t).fontSize) < 11)) out.push('frise : texte sous 11 px');
           [...document.querySelectorAll('.r-actions button, #detail-close, #pf-edit, .r-alertes')].filter(vu).forEach((x) => { const r = x.getBoundingClientRect(); if (r.height < 44 || r.left < 0 || r.right > innerWidth) out.push(`bouton « ${x.textContent} » trop petit ou hors de l'écran`); });
           if (b.scrollWidth > b.clientWidth + 1) out.push(`déborde en largeur : ${b.scrollWidth} px pour ${b.clientWidth}`);

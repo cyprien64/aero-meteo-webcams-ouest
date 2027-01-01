@@ -57,6 +57,7 @@
     if (sv) {
       const p = sv.closest('.tabp'), t = p && !p.classList.contains('on') && p.closest('.tabwrap')?.querySelector(`.tab[data-tab="${p.dataset.tabp}"]`);
       if (t) t.click();
+      const plie = d.querySelector('.r-plie .r-tout'); if (plie) plie.click();
       sv.scrollIntoView({ block: 'center' }); return;
     }
     if (!d.hidden && d.querySelector('.tab[data-tab="res"]')) { alert('Pas de profil vertical pour ce résultat : le relief n\'a pas pu être chargé (Open-Meteo injoignable ?). Relance le calcul plus tard.'); return; }   // garder le résultat ouvert
@@ -504,6 +505,7 @@
     'Nouvel accueil : écris où tu vas, lis ce qui demande ton attention et le temps sur tes terrains, au même endroit. La carte peut rester l\'écran de départ (Moi, Réglages).',
     'Terrains : écris le nom de la ville, une liste te propose les terrains.',
     'L\'aide est derrière le bouton « ? », en haut de chaque écran. La météo détaillée s\'ouvre de l\'accueil.',
+    'Résultat plus simple : quoi faire en une phrase, quatre chiffres, puis « Tout le détail ». Le menu « Plus » est rangé, et un mot souligné s\'explique d\'un appui.',
     'En vol : le bouton est maintenant dans la barre, à côté de « Préparer », et reste visible pendant la préparation.',
     'Reconnaître le terrain : refait en 3D avec la photo de l\'IGN et chaque piste vue en finale, même là où le cap des pistes manquait.',
     'Carte : un bouton pour changer de fond en deux appuis (relief, OACI, photos, cartes IGN…), en haut à droite.',

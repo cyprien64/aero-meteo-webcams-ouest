@@ -35,7 +35,7 @@
       <form data-f="bienvenue"><label data-villes><span>Ton terrain</span><input name="ad" required autocomplete="off"></label>
       <label><span>Ton avion</span><select name="reg" required><option value="">Choisir</option>${F.map((a) => `<option value="${esc(a.reg)}"${f.reg === a.reg ? ' selected' : ''}>${esc(a.reg)} · ${esc((T[a.type] || {}).label || '')}</option>`).join('')}<option value="autre">Un autre avion</option></select></label>
       <label><span>Ton poids, habillé (kg)</span><input name="m1" type="number" inputmode="numeric" min="30" max="150" required value="${esc(f.m1 || '')}"></label>
-      <div class="i-actes"><button type="submit" class="i-btn i-pri">C'est parti</button>${bt('plustard', 'Plus tard')}</div></form>
+      <div class="i-actes"><button type="submit" class="i-btn i-pri">C'est parti</button>${bt('plustard', 'Plus tard')}</div></form>${rang('exemple', 'Voir d\'abord un vol d\'exemple', 'de Pau à Biarritz, calculé puis expliqué')}
       <p class="i-note">Gardé seulement sur cet appareil, modifiable dans « Moi ». Outil d'aide : la préparation officielle reste SOFIA-Briefing, le SIA et aviation.meteo.fr. <a href="redesign/guide.html#vieprivee" target="_blank" rel="noopener">Vie privée et sources</a></p>`;
     K.villes(z('bienvenue').querySelector('[name="ad"]'));
   }
@@ -55,7 +55,7 @@
   function vol() {   // résultat encore ouvert, sinon la dernière préparation si son heure n'est pas passée
     const T = window.AWW_LASTTRIP, h = store.get('prep2.hist', []).filter((e) => e && e.form && Date.parse(e.dep) > Date.now() - 36e5).sort((a, b) => Date.parse(a.dep) - Date.parse(b.dep))[0];
     const quand = (d) => new Date(d).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-    if (T && T[0] && $('#pf-out > .aww-r')) return `<h3>Mon vol</h3><p class="h-gros">${esc(nomDe(T[0].f.dep))} → ${esc(nomDe(T[T.length - 1].f.arr))}</p><p>${T[0].depT ? esc(quand(T[0].depT)) : ''}</p>${verdictVu()}<div class="i-actes">${bt('revoir', 'Voir le résultat', '', 'i-pri')}</div>`;
+    if (T && T[0] && $('#pf-out > .aww-r')) return `<h3>${$('.r-exemple') ? 'Vol d\'exemple' : 'Mon vol'}</h3><p class="h-gros">${esc(nomDe(T[0].f.dep))} → ${esc(nomDe(T[T.length - 1].f.arr))}</p><p>${T[0].depT ? esc(quand(T[0].depT)) : ''}</p>${verdictVu()}<div class="i-actes">${bt('revoir', 'Voir le résultat', '', 'i-pri')}</div>`;
     return h ? `<h3>Mon prochain vol</h3><p class="h-gros">${esc(h.title)}</p><p>${esc(quand(h.dep))}</p><div class="i-actes">${bt('refaire', 'Le préparer à nouveau', `data-id="${esc(h.id)}"`, 'i-pri')}</div><p class="i-note">La météo et les NOTAM ont pu changer depuis.</p>` : '';
   }
 
@@ -92,6 +92,7 @@
     apt(b) { const a = A.aptByIcao[b.dataset.id]; if (!a) return; fiche = true; A.highlight(a.la, a.lo, a.icao); A.showAerodrome(a.icao); },
     meteo(b) { const o = b.dataset.id; $('#aww-nav [data-rub="meteo"]').click(); attend(() => $(`#m-t-${o}`)).then((t) => { if (t) { t.click(); t.focus(); } }); },   // le clavier suit : son bouton vient d'être caché
     aide() { const b = $('#aww-aide-btn'); b.click(); b.focus(); }, neuf() { store.set('newsSeen', window.AWW_aideKit.version); A.showPanel('Nouveautés', window.AWW_aideKit.nouveautes()); },
+    exemple() { K.ouvre('exemple'); },
     plustard() { store.set('tourDone', 1); bienvenue(); },
   };
   const SAISIES = {

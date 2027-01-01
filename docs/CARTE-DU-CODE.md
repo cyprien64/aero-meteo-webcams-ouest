@@ -34,6 +34,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `redesign/accueil.js`, `redesign/accueil.css` | ~140 | Accueil, premier écran (sauf lien reçu ou `aww.debut` = « carte ») : trois questions de première visite (`bienvenue`, tant que `aww.tourDone` est vide), trajet, vol en cours, « À regarder » (`attention`), temps des terrains (`phrase`). Cartes et formulaires : `redesign/moi.css`. Test : `tests/accueil_test.mjs`. |
 | `redesign/villes.js`, `redesign/villes.css` | ~40 | Propositions de terrains pendant la frappe (`AWW_kit.villes(champ)`), pour l'accueil et Préparer. |
 | `redesign/resultat.js`, `redesign/resultat.css` | ~330 | Résultat : verdict et « quoi faire » (`faire`), un seul classement des alertes, quatre chiffres (`cases`), frise, « Tout le détail » replié sur téléphone, « Plus » en quatre groupes. Le reste du style est dans `skin.css`. |
+| `redesign/conseils.js` | ~30 | Un conseil par écran, une seule fois, posé dans la page ; lu par `redesign/carte.js`. Le vol d'exemple est dans `redesign/plus.js` (`exemple`). |
 | `redesign/mots.js` | ~35 | Mots techniques expliqués d'un appui (`AWW_mots(zone)`), lu par le résultat. |
 | `redesign/envol.js`, `redesign/envol.css` | ~230 | Mode en vol du nouveau graphisme : GPS, écran, son, état gardé (`aww.envol`, `aww.envolRoute`). Lu au premier appui sur « En vol » (`AWW_kit.envol`, shell.js). Test : `tests/envol_test.mjs`. |
 | `redesign/nuit.js`, `sol.js`, `forme.js`, `airac.js` | | Fiche nuit, test au sol et batterie, « Suis-je en forme ? », VAC modifiées à ce cycle. |

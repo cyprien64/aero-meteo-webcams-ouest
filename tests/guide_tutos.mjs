@@ -17,7 +17,7 @@ console.assert(Math.round(regle([30, 30]).reduce((a, b) => a + b)) === 38 && Mat
 
 async function ouvre(hash) {
   const c = await br.newContext({ viewport: { width: W, height: HT }, deviceScaleFactor: 2, serviceWorkers: 'block', bypassCSP: true, hasTouch: true, isMobile: true, colorScheme: 'light', locale: 'fr-FR', timezoneId: 'Europe/Paris', permissions: ['geolocation'], geolocation: { latitude: 43.4, longitude: -.75 } });
-  await c.addInitScript(() => { const s = (k, v) => localStorage.getItem('aww.' + k) == null && localStorage.setItem('aww.' + k, JSON.stringify(v)); s('favs', ['LFBP', 'LFBT', 'LFBZ']); s('tourDone', 1); s('debut', 'carte'); s('newsSeen', 9999); });
+  await c.addInitScript(() => { const s = (k, v) => localStorage.getItem('aww.' + k) == null && localStorage.setItem('aww.' + k, JSON.stringify(v)); s('favs', ['LFBP', 'LFBT', 'LFBZ']); s('tourDone', 1); s('debut', 'carte'); s('newsSeen', 9999); s('conseils', ['resultat', 'preparer', 'moi', 'meteo', 'carte']); });
   const p = await c.newPage(); await p.clock.install({ time: NOW }); p.setDefaultTimeout(20000); p.on('pageerror', (e) => err.push(e.message));
   await p.route(/workers\.dev|api\.met\.no|aviationweather\.gov/, (r) => r.abort());   // sinon le site lit les vrais METAR du jour, pas ceux de l'heure simulée
   await p.route(/open-meteo\.com/, (r) => { const b = meteo(new URL(r.request().url())); return b ? r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: b }) : r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true}' }); });
@@ -36,7 +36,7 @@ const FAIT = {
   'mesurer #map': async (p, photo) => { await p.evaluate(() => window.AWW.map.fitBounds([[43.38, -.4186], [43.4684, -1.5233]], { paddingTopLeft: [50, 110], paddingBottomRight: [60, 520], animate: false })); await p.waitForTimeout(1500);
     for (const c of [[43.38, -.4186], [43.4684, -1.5233]]) { const [x, y] = await p.evaluate((l) => { const q = window.AWW.map.latLngToContainerPoint(l), r = document.querySelector('#map').getBoundingClientRect(); return [q.x + r.left, q.y + r.top]; }, c); await touche(p, x, y); await photo(.8); await sans(p); await p.evaluate((l) => window.AWW.map.fire('click', { latlng: window.L.latLng(l) }), c); await p.waitForTimeout(600); } await photo(1.6, 1); },
   'mesurer #ms-go': async (p, photo) => { await p.click('#ms-go'); await p.waitForTimeout(1500); await p.evaluate(() => document.querySelector('#ms-go').scrollIntoView({ block: 'start' })); await p.waitForTimeout(500); await photo(2.4, 1); },
-  'zones details[open] .alt-filter': async (p, photo) => { await p.selectOption('#alt-filter', { index: 4 }); await p.waitForTimeout(1500); await photo(1.8, 1); },
+  'zones .aww-perso[open] details[open] .alt-filter': async (p, photo) => { await p.selectOption('#alt-filter', { index: 4 }); await p.waitForTimeout(1500); await photo(1.8, 1); },
   'heure #ts-r': async (p, photo) => { for (const m of [915, 990]) { await p.$eval('#ts-r', (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, m); await p.waitForTimeout(1500); await photo(1.4, m === 990); } },
   'heure #ts-use': async (p, photo) => { await photo(1.5); },
   'retour .j-jours': async (p, photo) => { await p.click('.j-jours [data-k="3"]'); await p.waitForTimeout(500); await p.evaluate(() => document.querySelector('.p-corps').scrollTo(0, 0)); await photo(1.8, 1); },

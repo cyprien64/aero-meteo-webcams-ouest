@@ -40,6 +40,9 @@ for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
       await p.click('#pf-arr'); await p.fill('#pf-arr', 'pau'); await p.waitForSelector('.p-terrain[data-ad="arr"] .aww-villes:not([hidden]) li'); await photo('5-ville'); await p.click('.p-terrain[data-ad="arr"] .aww-villes li'); dit(await p.inputValue('#pf-arr') === 'LFBP', `Pau : ${await p.inputValue('#pf-arr')}`);
       await p.click('#pf-calc'); await jusqua(() => !!document.querySelector('.r-verdict'), 'calcul'); await p.evaluate(() => document.querySelector('#aww-nav [data-rub="accueil"]').click()); await jusqua(() => /Voir le résultat/.test((document.querySelector('[data-c="vol"]') || {}).innerText || ''), 'vol en cours sur l\'accueil'); await photo('6-vol');
       await p.click('[data-a="revoir"]'); await jusqua(() => document.body.classList.contains('aww-resultat') && document.querySelector('#aww-accueil').hidden, 'retour au résultat');
+      // vol d'exemple : dit qu'il n'est pas le mien, explique le résultat, et rend ma saisie
+      const mienne = await p.evaluate(() => localStorage.getItem('aww.prep2.form')); await p.evaluate(() => window.AWW_kit.ouvre('exemple')); await jusqua(() => !!document.querySelector('.r-exemple') && !!document.querySelector('.t-bulle'), 'vol d\'exemple');
+      dit(await p.evaluate(() => localStorage.getItem('aww.prep2.form')) === mienne, 'vol d\'exemple : ma saisie a changé'); await p.click('[data-t="stop"]');
       // écran de départ au choix, dans Moi ; et un lien reçu n'ouvre pas l'accueil
       await p.evaluate(() => { localStorage.setItem('aww.debut', '"carte"'); }); await p.reload(); await p.waitForSelector('#aww-nav'); await p.clock.runFor(2000); dit(!await p.$('#aww-accueil'), 'démarrage sur la carte non respecté');
     } catch (e) { dit(false, e.message); await photo('erreur'); } await c.close();

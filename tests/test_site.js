@@ -107,7 +107,7 @@ setImmediate(() => setImmediate(() => {
     const G = path.join(ROOT, 'redesign/guide'), T = Object.keys(win.AWW_tutos.TUTOS), V = fs.readdirSync(path.join(G, 'videos')).filter((f) => /\.mp4$/.test(f)).map((f) => f.slice(0, -4));
     T.filter((t) => !V.includes(t)).forEach((t) => errors.push(`vidéo du tuto « ${t} » absente : node tests/guide_tutos.mjs`)); V.filter((v) => !T.includes(v)).forEach((v) => errors.push(`vidéo ${v}.mp4 sans tuto`));
     V.forEach((v) => { const ko = fs.statSync(path.join(G, 'videos', `${v}.mp4`)).size / 1024; if (ko > 1200) errors.push(`vidéo ${v}.mp4 : ${ko.toFixed(0)} Ko, trop lourde`); });
-    const dits = [...fs.readFileSync(path.join(ROOT, 'redesign/aide.js'), 'utf8').matchAll(/\['(aero-meteo-[a-z]+)', '[^']+', (\d+), '([\d,]+)'\]/g)]; if (dits.length !== 2) errors.push('aide.js : les deux PDF du guide sont introuvables');
+    const dits = [...fs.readFileSync(path.join(ROOT, 'redesign/aide.js'), 'utf8').matchAll(/\['(aero-meteo-[a-z]+)', '[^']+', (\d+), '([\d,]+)'\]/g)]; if (dits.length !== 3) errors.push('aide.js : les trois PDF du guide sont introuvables');
     dits.forEach(([, f, n, mo]) => { const b = fs.readFileSync(path.join(G, `${f}.pdf`)), vrai = (b.length / 1e6).toFixed(1).replace('.', ','), pages = (b.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length; if (vrai !== mo || pages !== +n || b.length > 12e6) errors.push(`${f}.pdf : ${pages} pages, ${vrai} Mo ; écran Aide : ${n} pages, ${mo} Mo`); });
     if (/\.(mp4|pdf)'/.test(shell)) errors.push('sw.js : un PDF ou une vidéo est dans SHELL');
   } catch (e) { errors.push('contrôle des vidéos et des PDF : ' + e.message); }

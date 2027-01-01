@@ -175,5 +175,12 @@
   };
   if (cT) { cT.addEventListener('change', calqueTrafic); document.addEventListener('aww-envol', calqueTrafic); map.on('moveend', () => { clearTimeout(traM); if (tra) traM = setTimeout(() => tra && tra.lis(), 1500); }); calqueTrafic(); }
 
+  // Échap ferme l'écran ouvert sur la carte ; Météo revient à l'accueil. Dans un champ de saisie, Échap garde son rôle habituel
+  document.addEventListener('keydown', (e) => {
+    const s = ['meteo', 'accueil', 'moi', 'aide'].map((k) => [k, $(`#aww-${k}`)]).find(([, x]) => x && !x.hidden), t = e.target;
+    if (e.key !== 'Escape' || !s || t.matches('input, select, textarea') || !(t === document.body || t.closest(`#aww-${s[0]}, #aww-nav, #aww-haut`))) return;
+    const b = $(`#aww-nav [data-rub="${s[0] === 'meteo' ? 'accueil' : 'carte'}"]`); b.click(); b.focus();
+  });
   toutes();
+  K.lire('script', 'src', 'redesign/conseils.js').catch((e) => console.warn('conseils', e));
 })();

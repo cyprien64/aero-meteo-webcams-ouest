@@ -286,7 +286,7 @@ async function tutos(name, br, o, fmt) {
     const B = [...d.querySelectorAll('[data-a="film"]')], ko = []; for (const b of B) { b.click(); const v = d.querySelector('video'), r = await fetch(v.src, { method: 'HEAD' }); if (!r.ok || d.querySelectorAll('video').length !== 1 || !v.controls || v.preload !== 'none' || !v.muted || !v.getAttribute('aria-label').includes(b.querySelector('b').textContent)) ko.push(b.dataset.id); }
     B[B.length - 1].click(); const L = [...S.querySelectorAll('a[download]')], pdf = []; for (const a of L) pdf.push((await fetch(a.href, { method: 'HEAD' })).ok && /\d+ pages, \d+,\d Mo/.test(a.textContent) && a.getBoundingClientRect().height >= 43.5);
     return { avant, n: B.length, reste: d.querySelectorAll('video').length, ko, pdf }; });
-  dit(media.avant === 0 && media.reste === 0 && media.n === await p.evaluate(() => Object.keys(window.AWW_tutos.TUTOS).length) && !media.ko.length && media.pdf.length === 2 && media.pdf.every(Boolean), `vidéos et PDF : ${JSON.stringify(media)}`);
+  dit(media.avant === 0 && media.reste === 0 && media.n === await p.evaluate(() => Object.keys(window.AWW_tutos.TUTOS).length) && !media.ko.length && media.pdf.length === 3 && media.pdf.every(Boolean), `vidéos et PDF : ${JSON.stringify(media)}`);
   const ids = await p.$$eval('[data-tuto]', (B) => B.map((b) => b.dataset.tuto)), part = (process.env.TUTOS || ids.join()).split(',');
   for (const id of ids.filter((x) => part.includes(x))) {
     if (!await p.$(`[data-tuto="${id}"]`)) { await p.evaluate(() => window.AWW_kit.ouvre('tutos')); await attend(p, () => !!document.querySelector('[data-tuto]')); }

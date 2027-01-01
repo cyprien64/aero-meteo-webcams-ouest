@@ -506,6 +506,7 @@
     'Terrains : écris le nom de la ville, une liste te propose les terrains.',
     'L\'aide est derrière le bouton « ? », en haut de chaque écran. La météo détaillée s\'ouvre de l\'accueil.',
     'Résultat plus simple : quoi faire en une phrase, quatre chiffres, puis « Tout le détail ». Le menu « Plus » est rangé, et un mot souligné s\'explique d\'un appui.',
+    'Aide : elle commence par « Que veux-tu faire ? ». Un vol d\'exemple est calculé puis expliqué, un conseil s\'affiche une seule fois par écran, et un guide de deux pages est à imprimer.',
     '« Préparer » s\'appelle « Mon vol ». Sous le résultat : s\'entraîner, en vol, après le vol, dans l\'ordre. « Répéter ce vol » s\'appelle « S\'entraîner sur ce vol ».',
     'Carte : trois vues (Météo, Espaces, Tout) ; les couches sont sous « Personnaliser ». Moi : ton profil et tes avions d\'abord, les outils rangés avec une phrase chacun.',
     'En vol : le bouton est maintenant dans la barre, à côté de « Mon vol », et reste visible pendant la préparation.',

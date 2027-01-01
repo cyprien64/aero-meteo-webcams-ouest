@@ -30,7 +30,8 @@
     club: { seul: true, css: 1, va: () => club() },
     sejour: { t: 'Rentrer un autre jour', css: 1, va: (z, trip) => window.AWW_sejour(z, trip) },
     photos: { css: 1 },
-    tutos: { t: 'Petits tutos', css: 1, va: (z) => { window.AWW_tutos(z); } },
+    tutos: { t: 'Petits tutos', css: 1, va: (z, id) => { window.AWW_tutos(z); if (id) z.querySelector(`[data-tuto="${id}"]`).click(); } },
+    exemple: { seul: true, fichier: '', va: () => exemple() },
     // écrans partagés : ils passent tous par la boîte chiffrée (redesign/boite.js)
     liaison: { t: 'Mes appareils', avant: ['boite'], style: ['suivi'], va: (z, x) => { window.AWW_liaison(z, x); } },
     groupe: { t: 'Mon groupe', avant: ['boite'], style: ['suivi', 'groupe'], va: (z, x) => { window.AWW_groupe(z, x); } },
@@ -76,6 +77,16 @@
     await window.AWW_loadPrep(); K.fermeTout(); window.AWW_PILOTE.redo({ form });
     document.querySelectorAll('#aww-nav [data-rub]').forEach((x) => (x.dataset.rub === 'preparer' ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')));
   };
+  // vol d'exemple : Pau → Biarritz demain à 14 h, avec l'avion et les masses déjà gardés. La saisie de la personne est remise après le calcul
+  async function exemple() {
+    const b = A.store.get('prep2.form', {}), d = new Date(), $ = (s) => document.querySelector(s); d.setDate(d.getDate() + 1); d.setHours(14, 0, 0, 0);
+    try {
+      await K.prepare({ ...b, dep: 'LFBP', arr: 'LFBZ', ft: 2500, time: d.toLocaleString('sv').replace(' ', 'T').slice(0, 16), stages: '', wps: '', alt: '', legft: '', exit: 'auto', entry: 'auto', rt: false, local: false });
+      const vieux = $('#pf-out .r-verdict'); $('#pf-calc').click(); let v = null;
+      for (let n = 240; n-- && !v && !$('#detail').hidden;) { await new Promise((r) => setTimeout(r, 250)); v = $('#pf-out .r-verdict'); if (v === vieux) v = null; }
+      if (v && !$('#detail').hidden) { v.before(el('p', 'r-exemple', 'Vol d\'exemple : ce n\'est pas le tien.')); await charge('tutos'); window.AWW_tutos.joue('resultat'); }
+    } finally { A.store.set('prep2.form', b); }
+  }
   const nom = (id) => (A.aptByIcao[id] || {}).name || id;
 
   // résumé lu à voix haute : seulement des valeurs déjà calculées ; ce qui manque est dit

@@ -20,7 +20,8 @@
   const rang = (a, t, s) => `<button type="button" class="a-rang" data-a="${a}"><b>${t}</b><span>${s}</span><i aria-hidden="true">›</i></button>`;
   const ETAT = { ok: 'ok', mid: 'verifier', bad: 'panne' }, etat = (k, t) => `<span class="aww-etat" data-etat="${ETAT[k]}">${ico(ETAT[k])}${t}</span>`;
   // PDF fabriqués par tests/guide_pdf.mjs : pages et poids contrôlés par tests/test_site.js
-  const PDF = [['aero-meteo-demarrage', 'Livret de démarrage', 19, '2,5'], ['aero-meteo-guide', 'Guide complet', 73, '11,9']];
+  const PDF = [['aero-meteo-memo', 'Débuter en deux pages', 2, '0,2'], ['aero-meteo-demarrage', 'Livret de démarrage', 19, '2,5'], ['aero-meteo-guide', 'Guide complet', 77, '11,8']];
+  const BUTS = [['vol', 'Préparer un vol', 'du départ à la réponse'], ['resultat', 'Comprendre le résultat', 'le verdict, les alertes, les onglets'], ['meteo', 'Regarder la météo', 'tes terrains, les webcams, le radar'], ['carte', 'Me servir de la carte', 'avancer dans le temps, choisir la vue'], ['pars', 'Partir et voler', 'les derniers contrôles avant le départ']];   // petits tutos (redesign/tutos.js)
   const CARTES = {
     async etat() {
       try {
@@ -54,7 +55,7 @@
       });
       f.append(el('div', 'i-actes', lien)); return f;
     },
-    tutos: () => `${rang('tutos', 'Montre-moi comment faire', 'une bulle te montre les vrais boutons, un par un')}<details class="a-films"><summary>Regarder en vidéo, sans le son</summary><div class="a-films__l"><p class="i-note">Chargement…</p></div></details>`,
+    tutos: () => `<p class="i-note">Une bulle te montre les vrais boutons, un par un.</p>${BUTS.map(([id, t, s]) => `<button type="button" class="a-rang" data-a="but" data-id="${id}"><b>${t}</b><span>${s}</span><i aria-hidden="true">›</i></button>`).join('')}${rang('exemple', 'Voir un vol d\'exemple', 'de Pau à Biarritz, calculé puis expliqué')}${rang('tutos', 'Montre-moi comment faire', 'tous les petits tutos')}<details class="a-films"><summary>Regarder en vidéo, sans le son</summary><div class="a-films__l"><p class="i-note">Chargement…</p></div></details>`,
     pdf: () => PDF.map(([f, t, n, mo]) => `<a class="a-rang" href="redesign/guide/${f}.pdf" download="${f}.pdf"><b>${t}</b><span>PDF, ${n} pages, ${mo} Mo</span><i aria-hidden="true">↓</i></a>`).join('') + '<p class="i-note">À lire sans réseau ou à imprimer. Images avec une météo simulée.</p>',
     aide: () => rang('points', 'Comment ça marche', 'l\'essentiel en quelques points'),
     entrainement: () => rang('metar', 'S\'entraîner au METAR', 'des questions sur les vrais messages du moment') + rang('fiabilite', 'La prévision disait vrai ?', 'les TAF des 60 derniers jours, comparés aux METAR'),
@@ -80,8 +81,8 @@
     v.title = t; v.setAttribute('aria-label', t); v.muted = true; v.addEventListener('error', () => { f.lastChild.textContent = 'Vidéo non chargée : vérifie le réseau. Le tuto lui-même marche toujours.'; });
     v.src = `redesign/guide/videos/${b.dataset.id}.mp4`; b.after(f); b.setAttribute('aria-expanded', 'true'); const p = v.play(); if (p) p.catch(() => {});   // lecture automatique refusée : le bouton Lire du lecteur reste là
   }
-  const TITRES = { tutos: 'Petits tutos', pdf: 'Guides à emporter', etat: 'État des données', guide: 'Guide d\'utilisation', aide: 'Aide', entrainement: 'Pour progresser', neuf: 'Nouveautés', liens: 'Liens utiles', probleme: 'Un problème ?', propos: 'À propos' };
-  const COLS = () => (mac.matches ? [['tutos', 'pdf', 'etat', 'guide'], ['aide', 'entrainement', 'neuf', 'liens', 'probleme', 'propos']] : [['tutos', 'pdf', 'etat', 'aide', 'entrainement', 'guide', 'neuf', 'liens', 'probleme', 'propos']]);
+  const TITRES = { tutos: 'Que veux-tu faire ?', pdf: 'Guides à emporter', etat: 'État des données', guide: 'Guide d\'utilisation', aide: 'Aide', entrainement: 'Pour progresser', neuf: 'Nouveautés', liens: 'Liens utiles', probleme: 'Un problème ?', propos: 'À propos' };
+  const COLS = () => (mac.matches ? [['tutos', 'pdf', 'guide'], ['aide', 'entrainement', 'liens', 'probleme', 'etat', 'neuf', 'propos']] : [['tutos', 'pdf', 'aide', 'guide', 'entrainement', 'liens', 'probleme', 'etat', 'neuf', 'propos']]);
 
   const S = el('section', 'aww-ciel'); S.id = 'aww-aide'; S.dataset.ciel = 'neutre'; S.hidden = true; S.setAttribute('aria-label', 'Aide et données');
   S.innerHTML = '<h2>Aide</h2><div id="a-corps"></div>'; const corps = S.querySelector('#a-corps'), Z = {};
@@ -93,7 +94,7 @@
   const montre = (on) => { S.hidden = !on; document.body.classList.toggle('aww-aide', on); ['#map', '#panel'].forEach((s) => { const x = $(s); if (x) x.inert = on; }); };
   const ouvre = (k) => { const d = corps.querySelector(`[data-ch="${k}"]`); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); d.firstChild.focus({ preventScroll: true }); } };
   const ACTES = {
-    journal: () => X.donnees().then(() => window.AWW_DASH.state()), points: () => X.points(), signaler: () => $('#btn-log').click(), zip: () => $('#btn-zip').click(), panne: () => window.AWW_kit.ouvre('panne'), services: () => window.AWW_kit.ouvre('services'), airac: () => window.AWW_kit.ouvre('airac'), metar: () => window.AWW_kit.ouvre('metar'), tutos: () => window.AWW_kit.ouvre('tutos'), fiabilite: () => window.AWW_kit.ouvre('fiabilite'),
+    journal: () => X.donnees().then(() => window.AWW_DASH.state()), points: () => X.points(), signaler: () => $('#btn-log').click(), zip: () => $('#btn-zip').click(), panne: () => window.AWW_kit.ouvre('panne'), services: () => window.AWW_kit.ouvre('services'), airac: () => window.AWW_kit.ouvre('airac'), metar: () => window.AWW_kit.ouvre('metar'), tutos: () => window.AWW_kit.ouvre('tutos'), but: (b) => window.AWW_kit.ouvre('tutos', b.dataset.id), exemple: () => window.AWW_kit.ouvre('exemple'), fiabilite: () => window.AWW_kit.ouvre('fiabilite'),
     lien: (b) => document.querySelectorAll('#tools button')[+b.dataset.n].click(), relire: (b) => remplit(b.closest('[data-c]').dataset.c), film,
   };
   S.addEventListener('click', (e) => {

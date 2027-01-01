@@ -79,9 +79,10 @@ window.reprends = (html, ids, ecrans, trois = ['onglets']) => {
         const k = d.createElement('div'); k.append(f[0], ...s.filter((e) => e !== f[0])); t.append(k); continue;
       }
       const duo = d.createElement('div'); duo.className = 'duo'; duo.innerHTML = '<div></div><div></div>';
-      s.forEach((e) => duo.children[f.includes(e) ? 1 : 0].append(e));
+      let lu = 0; const apres = [];   // la colonne dépasse déjà l'image : la suite passe en pleine largeur, sinon le bloc ne tient pas dans une page
+      s.forEach((e) => { if (f.includes(e)) duo.children[1].append(e); else if (lu > 1100) apres.push(e); else { lu += e.textContent.length; duo.children[0].append(e); } });
       const l = Math.min(...f.map((e) => { const i = e.querySelector('img'), r = i.getAttribute('width') / i.getAttribute('height'); return e.matches('.tel') ? 47 : Math.min(72, 109 * r); }));
-      duo.style.setProperty('--l', l.toFixed(1) + 'mm'); sortie.push(duo);
+      duo.style.setProperty('--l', l.toFixed(1) + 'mm'); sortie.push(duo, ...apres);
     }
     sortie.push(...suite);
   }

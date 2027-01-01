@@ -7,7 +7,7 @@ import { extname, resolve, sep } from 'node:path';
 const ROOT = resolve(process.argv[2] || '.'), PORT = +(process.argv[3] || 8795);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const problems = [], DEFAUTS_CONNUS = [];
-const NOM_CONNU = new Set(['search', 'night-t', 'pf-lrad', 'pf-alt', 'pf-wps']);
+const NOM_CONNU = new Set(['search', 'night-t', 'pf-lrad']);
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost'), file = resolve(ROOT, `.${decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname)}`);
@@ -131,6 +131,7 @@ async function tester(browserName, viewport, label) {
 
     for (const rubrique of RUBRIQUES) {
       const bouton = page.locator(`#aww-nav [data-rub="${rubrique.id}"]`);
+      if (rubrique.id === 'meteo') { await page.locator('#aww-nav [data-rub="accueil"]').press('Enter'); await page.locator(rubrique.sel).waitFor(); }   // Échap vient de fermer l'accueil
       await page.locator(rubrique.sel || `#aww-nav [data-rub="${rubrique.id}"]`).focus();
       await page.keyboard.press('Enter');
       const actif = await bouton.getAttribute('aria-current') || await bouton.getAttribute('aria-pressed') || await bouton.getAttribute('aria-selected');
@@ -154,8 +155,7 @@ async function tester(browserName, viewport, label) {
         const ferme = rubrique.panneau
           ? await attend(page, (sel) => { const e = document.querySelector(sel); return !e || e.hidden; }, rubrique.panneau, { timeout: 1200 }).then(() => true, () => false)
           : await attend(page, () => !document.body.classList.contains('aww-preparer') && (!document.querySelector('#detail') || document.querySelector('#detail').hidden), null, { timeout: 1200 }).then(() => true, () => false);
-        if (!ferme && ['accueil', 'meteo', 'moi', 'aide'].includes(rubrique.id)) ajouteDefaut(`Échap ne ferme pas le panneau « ${rubrique.nom} »`);
-        else dit(ferme, `${prefix} : Échap ne ferme pas « ${rubrique.nom} »`);
+        dit(ferme, `${prefix} : Échap ne ferme pas « ${rubrique.nom} »`);
         const focusOk = await page.evaluate(() => {
           const e = document.activeElement, r = e?.getBoundingClientRect();
           return !!e && e !== document.body && r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;

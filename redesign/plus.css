@@ -30,3 +30,5 @@ a.p-choix { box-sizing: border-box; text-decoration: none; }
 /* textes posés sur le ciel, hors d'une carte */
 .p-corps :is(.apres > .ap-note, .aww-modeles > p, .s-entete p, .al-entete p, .mj-jeu > :is(.mj-note, .mj-score)) { color: #E4EAF7; } [data-sun="1"] .p-corps :is(.apres > .ap-note, .aww-modeles > p, .s-entete p, .al-entete p, .mj-jeu > :is(.mj-note, .mj-score)) { color: var(--aww-texte-2); }
 .p-images:not(:empty) { margin-top: 12px; } .p-images .aww-photos { padding: 0; } .p-images .aww-photos h2 { font-size: 19px; }
+.p-regl > summary { min-height: 44px; padding: 0 4px; font: 600 15px/44px var(--aww-ff); color: var(--aww-action-barre); cursor: pointer; }
+.p-corps > section.p-carte + div { margin-top: 12px; }

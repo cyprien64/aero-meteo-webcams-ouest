@@ -81,7 +81,7 @@
       const S = T.map((b) => tri(PV.sourcesOf(b).rows)), uniq = (l) => [...new Set(l)], manque = uniq(S.flatMap((s) => s.manque.map((r) => `${r.src} : ${r.why}`)).concat(T.flatMap((b) => PV.alertsOf(b).filter((x) => /^SIGMET (non disponibles|:)|non (chargée?s?|collectés)\b/.test(x) && !/^(NOTAM|SUP AIP) :/.test(x))))), sans = uniq(S.flatMap((s) => s.sans.map((r) => r.src)));
       const dus = manque.filter((x) => ![...rouges, ...prud].some((y) => y.replace(/^étape \d+ : /, '').startsWith(x.replace(/^⛔\s*/, ''))));   // déjà écrit plus haut : pas deux fois
       const a = avis({ rouges, neuf, manque, echec, niveau: Math.max(...V.map((v) => v.lv), prud.length ? 1 : 0) }), min = Math.round((T[0].depT - Date.now()) / 6e4), ul = (l) => (l.length ? `<ul>${l.map((x) => ligne(false, x)).join('')}</ul>` : '');
-      box.innerHTML = `<div class="d-in"><header><div><h2>${esc([T[0].f.dep, ...T.map((b) => b.f.arr)].join(' → '))}</h2><p>Départ ${utc(T[0].depT)}${min > 0 && min < 600 ? `, dans ${min < 90 ? `${min} min` : `${Math.round(min / 60)} h`}` : min <= 0 ? ', heure passée' : ` le ${T[0].depT.toLocaleDateString('fr-FR')}`}</p></div><button type="button" data-d="fermer">Fermer</button></header>
+      box.innerHTML = `<div class="d-in"><header><div><h2>${esc([T[0].f.dep, ...T.map((b) => b.f.arr)].join(' → '))}</h2><p>Départ ${utc(T[0].depT)}${min > 0 && min < 600 ? `, dans ${min < 90 ? `${min} min` : `${Math.round(min / 60)} h`}` : min <= 0 ? ', heure passée' : ` le ${T[0].depT.toLocaleDateString('fr-FR')}`}</p></div><button type="button" data-d="fermer">Fermer</button></header><div class="d-fil"></div>
         <section class="d-avis" data-lv="${a.lv}" role="status"><i aria-hidden="true">${['✓', '!', '✕'][a.lv]}</i><div><h1>${a.titre}</h1>${echec ? `<p>Recalcul impossible : ${esc(echec)}. Ce qui suit date du dernier calcul.</p>` : ''}${rouges.length || prud.length ? `<p>${[rouges.length && `${rouges.length} à régler`, prud.length && `${prud.length} à surveiller`].filter(Boolean).join(', ')}</p>` : ''}</div></section>
         ${rouges.length ? `<section><h3>Bloquant</h3><ul>${rouges.map((x) => alerte(x, true)).join('')}</ul></section>` : ''}
         ${prud.length ? `<section class="d-sur"><h3>À surveiller</h3><ul>${prud.map((x) => alerte(x)).join('')}</ul></section>` : ''}
@@ -94,7 +94,7 @@
         <section class="d-copies"><h3>Sans réseau</h3><p>Contrôle des copies…</p></section>
         <p class="d-note">Synthèse automatique : la décision reste celle du pilote. Écoute l'ATIS et relis les NOTAM du jour sur SOFIA.</p>
         <footer><button type="button" data-d="refaire">Recalculer</button><button type="button" data-d="vol" class="d-fort">Passer en vol</button></footer></div>`;
-      box.querySelector('[data-d="fermer"]').focus();
+      if (window.AWW_fil) box.querySelector('.d-fil').append(window.AWW_fil('pars', T)); box.querySelector('[data-d="fermer"]').focus();
       vus(T).catch((e) => console.warn('groupe', e.message));
       copies().catch((e) => { console.warn('copies', e); const z = box.querySelector('.d-copies'); if (z) z.innerHTML = '<h3>Sans réseau</h3><p>Contrôle impossible sur ce navigateur : à vérifier toi-même en mode avion.</p>'; });
     };

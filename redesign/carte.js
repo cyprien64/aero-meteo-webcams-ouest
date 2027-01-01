@@ -1,5 +1,5 @@
 /* Carte du nouveau graphisme (refonte #80), lue par shell.js juste après l'ouverture : elle ne compte pas dans le poids de démarrage.
-   Range aussi les couches du panneau sous « Personnaliser ».
+   Range aussi les couches du panneau : huit couches courantes, le reste sous « Plus de couches ».
    1. état des zones écrit sur la carte (#127) ; 2. prévision terrain par terrain (#126) ; 3. fermeture par NOTAM et horaires du service en haut de la fiche (#120).
    Aucun calcul nouveau : états, catégories et horaires viennent de map.js, prepavol.js et outils-vol.js. Une donnée absente est écrite « à vérifier » ou « non disponible ». */
 (function () {
@@ -7,8 +7,32 @@
   const { esc, L, map } = A, { ico, symbole, windSvg, ventTxt, raf, touche, futur } = K, $ = (s) => document.querySelector(s);
   const jour = (t) => new Date(t).toISOString().slice(0, 10), utc = (t) => `${new Date(t).toISOString().slice(11, 16)}Z`, dateUtc = (t) => `${jour(t).slice(8)}/${jour(t).slice(5, 7)} à ${utc(t)}`;
 
-  // panneau : les trois vues d'abord, toutes les couches sous « Personnaliser » (éléments déplacés, jamais recréés)
-  { const L1 = [...document.querySelectorAll('#panel-body > details.sec')]; if (L1.length) { const p = K.el('details', 'sec aww-perso', '<summary>Personnaliser la carte</summary>'); L1[0].before(p); p.append(...L1); } }
+  // panneau : les trois vues, les couches courantes, puis « Plus de couches » (éléments déplacés, jamais recréés)
+  {
+    const P = $('#panel'), L1 = [...document.querySelectorAll('#panel-body > details.sec')], caseDe = (k) => $(`#panel input[data-layer="${k}"]`), coche = (k) => !!(caseDe(k) || {}).checked;
+    if (L1.length) {
+      const c = K.el('div', 'aww-couches'), f = K.el('details', 'aww-filtre', '<summary>Filtrer les NOTAM</summary>'), alt = $('#panel .alt-filter'), p = K.el('details', 'sec aww-perso', '<summary>Plus de couches</summary>');
+      L1[0].before(c, p); p.append(...L1);
+      ['metar', 'camAero', 'radar', 'wind', 'vig', 'notam', 'asp', 'zones'].forEach((k) => { const x = caseDe(k); if (x) c.append(x.closest('label')); });   // les huit plus utiles
+      const rc = $('#radar-ctrl'); if (rc && caseDe('radar')) caseDe('radar').closest('label').after(rc);
+      f.append(...document.querySelectorAll('#panel .sub-opts:has(#notam-obst), #panel .notam-win')); caseDe('notam').closest('label').after(f); if (alt) c.append(alt);
+      const nuit = $('#night-ctrl'), t = $('#tools'), r = $('#panel .tool-row'); if (t) t.closest('details').hidden = true; if (r) r.hidden = true;   // liens externes, signalement et téléchargement : dans l'Aide, qui appuie sur ces boutons
+      const liens = K.el('button', 'btn ghost wide', 'Sites utiles : SOFIA, SIA, Aeroweb…'); liens.type = 'button'; liens.addEventListener('click', () => window.AWW_aller('aide', 'liens')); p.append(liens);
+      // un filtre se montre quand il sert, et reste visible tant qu'il est réglé : jamais de NOTAM ni d'espace retiré en silence
+      const suit = () => { f.hidden = !(coche('notam') || $('#notam-from').value || $('#notam-to').value); if (alt) alt.hidden = !(['asp', 'zones', 'siv', 'notam', 'altitude'].some(coche) || $('#alt-filter').value); if (nuit) nuit.hidden = !$('#night-on').checked; };
+      P.addEventListener('change', suit, true); suit();   // true : les vues (Météo, Espaces, Tout) annoncent leurs changements sans les faire remonter
+      // téléphone : « Couches » ouvre la petite bande sur les couches, puis la referme
+      $('#btn-layers').addEventListener('click', (e) => {
+        if (!matchMedia('(max-width: 700px)').matches || !$('#detail').hidden || !window.AWW_tiroir) return; if (P.classList.contains('collapsed')) { if (e.isTrusted) window.AWW_tiroir(1); return; }   // rangé : map.js le ressort, ouvert
+        e.stopImmediatePropagation(); const o = P.classList.contains('sh-min'); window.AWW_tiroir(o ? 1 : 0); if (o) $('#presets').scrollIntoView({ block: 'start' });
+      }, true);
+    }
+  }
+
+  // les pages du site dans la recherche : lues au premier appui dans le champ
+  const cherche = $('#search'); if (cherche) { cherche.placeholder = 'Terrain, ville ou fonction'; cherche.setAttribute('aria-label', 'Chercher un terrain, une ville ou une fonction'); cherche.addEventListener('focus', () => window.AWW_kit.lire('script', 'src', 'redesign/recherche.js').catch((e) => console.warn(e)), { once: true }); }
+  // ouvre une rubrique sur une de ses cartes : l'écran (aide.js, moi.js) lit AWW_cible en s'ouvrant
+  window.AWW_aller = (rub, carte) => { window.AWW_cible = carte; $(`#aww-nav [data-rub="${rub}"]`).click(); };
 
   // ---------- 1. zones : court = écrit sur la carte, long = dans l'info-bulle. sur : trait plein (certain) ; le reste en pointillé. Jamais « inactive »
   // slots : créneaux RTBA du jour (rtbaToday) ; vol : état calculé pour le vol préparé (zoneStatus, prepavol.js)

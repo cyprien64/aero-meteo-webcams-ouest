@@ -7,6 +7,7 @@
 :is(#aww-moi, #aww-aide, #aww-accueil) :is(button, summary, input):focus-visible { outline: 3px solid var(--aww-action); outline-offset: 2px; }
 :is(#aww-moi, #aww-aide, #aww-accueil) h2 { margin-bottom: 12px; font: 700 26px/44px var(--aww-ff); letter-spacing: -.02em; color: #fff; } [data-sun="1"] :is(#aww-moi, #aww-aide, #aww-accueil) h2 { color: var(--aww-texte); }
 #i-corps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 14px; align-items: start; } .i-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.i-onglets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px !important; } .i-onglets button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: var(--aww-panneau); color: var(--aww-texte); font-size: 14px; font-weight: 600; cursor: pointer; } .i-onglets button[aria-pressed="true"] { background: var(--aww-action); color: var(--aww-action-texte); } .i-onglets .aww-ico { width: 15px; height: 15px; margin-right: 5px; vertical-align: -2px; color: var(--aww-attention); } .i-onglets [aria-pressed="true"] .aww-ico { color: inherit; }
 .i-carte { min-width: 0; box-sizing: border-box; padding: 14px 18px; border-radius: 22px; background: var(--aww-panneau); overflow-wrap: anywhere; }
 :is(#aww-moi, #aww-aide, #aww-accueil) h3 { margin-bottom: 6px; font: 700 16px/1.4 var(--aww-ff); color: var(--aww-texte); }
 .i-al { display: flex; align-items: center; gap: 8px; color: var(--aww-attention); } :is(#aww-moi, #aww-aide, #aww-accueil) .i-al h3 { margin: 0; color: inherit; } .i-al + p { margin: 6px 0 10px !important; }
@@ -31,6 +32,7 @@ html:not([data-theme="light"]) :is(#aww-moi, #aww-aide, #aww-accueil) input { co
 .i-carte h4 { margin: 14px 0 2px; font: 700 13px/1.4 var(--aww-ff); color: var(--aww-texte-2); } .i-carte h3 + h4 { margin-top: 4px; }
 @media (max-width: 1000px) { :is(#aww-moi, #aww-aide, #aww-accueil) { padding-inline: 24px; } }
 @media (max-width: 700px) {
+  #aww-moi #i-corps { grid-auto-flow: row; gap: 12px; } .i-onglets { display: grid; grid-template-columns: 1fr 1fr; } .i-onglets button { min-height: 48px; padding: 0 8px; }
   :is(#aww-moi, #aww-aide, #aww-accueil) { padding: calc(60px + env(safe-area-inset-top, 0px)) 12px calc(96px + env(safe-area-inset-bottom, 0px)); }
   :is(#aww-moi, #aww-aide, #aww-accueil) h2 { position: absolute; left: 16px; top: calc(10px + env(safe-area-inset-top, 0px)); margin: 0; font-size: 20px; } .i-carte { padding: 14px 16px; }
   html[data-skin="redesign"] body:is(.aww-moi, .aww-aide, .aww-accueil) :is(#update-bar, #remind-bar, #loadbar) { bottom: calc(var(--aww-bas) + 8px) !important; }   /* bandeaux juste au-dessus de la barre */

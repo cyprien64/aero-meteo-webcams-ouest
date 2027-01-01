@@ -559,7 +559,7 @@ html[data-skin="redesign"] .r-actions { position: fixed; z-index: 2; right: 130p
 html[data-skin="redesign"] .r-actions button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: none; color: var(--aww-texte); font: 600 14px/1.1 var(--aww-ff); white-space: nowrap; cursor: pointer; }
 html[data-skin="redesign"] .r-actions [data-a="depart"] { background: var(--aww-action); color: var(--aww-action-texte); } html[data-skin="redesign"] .r-actions [aria-expanded="true"] { background: var(--aww-panneau-2); }
 html[data-skin="redesign"] .r-plus { position: fixed; z-index: 3; right: 130px; top: 142px; width: min(460px, calc(100% - 20px)); max-height: 60vh; overflow: auto; box-sizing: border-box; padding: 14px 18px; border-radius: var(--aww-r-panneau); background: var(--aww-panneau); box-shadow: 0 0 0 1px color-mix(in srgb, var(--aww-texte) 16%, transparent); }
-html[data-skin="redesign"] .r-plus .btn { min-height: 44px; } html[data-skin="redesign"] .r-plus summary { display: none; } html[data-skin="redesign"] .r-plus details { border: 0; padding: 0; margin: 0; background: none; }
+html[data-skin="redesign"] .r-plus .btn { min-height: 44px; } html[data-skin="redesign"] .r-plus details { border: 0; padding: 0; margin: 0; background: none; }
 html[data-skin="redesign"] .aww-r button:focus-visible { outline: 3px solid var(--aww-action); outline-offset: 2px; }
 @media (max-width: 1200px) { html[data-skin="redesign"] .r-actions [data-a="send"] { display: none; } }   /* aussi dans « Plus » */
 @media (max-width: 700px) {

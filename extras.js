@@ -48,7 +48,7 @@
   {
     const q = document.querySelector('.quick'), b = document.createElement('button');
     b.id = 'q-dash'; b.title = 'METAR, TAF, tendance et webcams de tes terrains favoris ou autour d\'un terrain';
-    b.innerHTML = `<b><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO_DASH}"/></svg></b>Météo des terrains`;
+    b.innerHTML = `<b><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO_DASH}"/></svg></b>Météo`;
     if (q) { q.appendChild(b); b.addEventListener('click', dashGo('open')); }
   }
   // Profil vertical : celui du résultat ouvert (onglet qui le contient), sinon comment l'obtenir
@@ -370,7 +370,7 @@
     const p = $('#panel'), g = $('#panel-grab'), S = ['sh-min', 'sh-mid', 'sh-full'];
     let st = 1, y0 = null, h0 = 0;
     const set = (k) => { st = Math.max(0, Math.min(2, k)); S.forEach((c, i) => p.classList.toggle(c, i === st)); p.style.height = ''; };
-    set(1);
+    set(matchMedia('(max-width: 700px)').matches ? 0 : 1); window.AWW_tiroir = set;   // téléphone : la carte d'abord
     g.addEventListener('click', () => set(st === 2 ? 0 : st + 1));
     g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); g.click(); } });
     g.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; h0 = p.getBoundingClientRect().height; p.style.transition = 'none'; }, { passive: true });

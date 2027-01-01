@@ -19,3 +19,14 @@ html[data-skin="redesign"] #inflight .btn { background: #1F2A50; color: #fff; }
 html[data-skin="redesign"] .c-conseil { display: flex; align-items: center; gap: 12px; max-width: 1400px; margin: 0 auto 12px; padding: 8px 8px 8px 14px; border-radius: 18px; background: var(--aww-panneau-2); color: var(--aww-texte); font: 400 14px/1.4 var(--aww-ff); } .c-conseil span { flex: 1; }
 html[data-skin="redesign"] .c-conseil button { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: none; color: var(--aww-action-barre); font: 600 14px var(--aww-ff); cursor: pointer; }
 html[data-skin="redesign"] .r-exemple { order: -1; margin: 0; padding: 8px 16px; border-radius: 18px; background: #FFC23D; color: #2A1800; font: 600 14px/1.4 var(--aww-ff); }
+/* couches courantes ; téléphone : petite bande (heure, alertes) tant que le panneau n'est pas ouvert */
+html[data-skin="redesign"] .aww-couches { display: grid; margin: 6px 0; } html[data-skin="redesign"] .aww-couches > label { min-height: 40px; align-items: center; } html[data-skin="redesign"] .aww-couches :is(.aww-filtre, #radar-ctrl) { margin: 0 0 6px; padding-left: 28px; }
+html[data-skin="redesign"] .aww-filtre > summary { padding: 6px 0; color: var(--aww-action-barre); font: 600 13px/1.4 var(--aww-ff); cursor: pointer; }
+@media (max-width: 700px) {
+  html[data-skin="redesign"] .aww-couches > label { min-height: 44px; }
+  html[data-skin="redesign"] #panel.sh-min { height: auto; max-height: 184px; overflow: hidden; } html[data-skin="redesign"] #panel.sh-min #panel-grab { height: 40px; display: grid; place-items: end center; padding: 0; background: none; } html[data-skin="redesign"] #panel.sh-min #panel-grab::before { content: "Mes terrains et couches"; margin: 0; font: 600 14px/22px var(--aww-ff); color: var(--aww-action-barre); }
+  html[data-skin="redesign"] #panel.sh-min :is(.brand, .aww-terrains h2, .aww-terrains__src, .aww-terrains__liste, .c-conseil), html[data-skin="redesign"] #panel.sh-min #panel-body > :not(.aww-terrains) { display: none; }
+  html[data-skin="redesign"] #panel.sh-min .aww-terrains { margin: 0 0 8px; } html[data-skin="redesign"] #panel.sh-min .aww-terrains__tete { justify-content: center; } html[data-skin="redesign"] #panel.sh-min .aww-zones summary { min-height: 28px; }
+}
+html[data-skin="redesign"] .aww-couches label small { display: none; }
+@media (max-width: 700px) { html[data-skin="redesign"] #tslider { left: 12px; right: 72px; width: auto; transform: none; } }   /* le curseur du vol ne couvre plus Couches, Fond de carte et Outils */

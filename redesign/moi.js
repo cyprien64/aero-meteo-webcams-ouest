@@ -41,20 +41,22 @@
 
   const MINS = [['ceil', 'Plafond', 'ft'], ['vis', 'Visibilité', 'km'], ['wind', 'Vent (rafales)', 'kt'], ['xw', 'Vent traversier (meilleure piste)', 'kt']];
   const vol = (e) => `<div class="i-vol"><b>${esc(e.title)}</b><small>${esc(e.reg)} · vol du ${quand(e.dep, { hour: '2-digit', minute: '2-digit' })}, préparé le ${quand(e.at)}</small><div class="i-actes">${bt('refaire', 'Refaire', `data-id="${esc(e.id)}"`)}${(e.files || []).map((n, j, l) => [n, j, l]).sort((x, y) => /\.pdf$/.test(y[0]) - /\.pdf$/.test(x[0])).map(([n, j, l]) => bt('fichier', (/\.pdf$/.test(n) ? 'PDF' : 'Excel') + (l.filter((x) => x.slice(-4) === n.slice(-4)).length > 1 ? ' ' + esc(n.split('_')[2] || '') : ''), `data-id="${esc(e.id)}" data-n="${j}"`)).join('')}${bt('oter', 'Supprimer', `data-id="${esc(e.id)}"`)}</div></div>`;
-  const OUTILS = [
-    ['Avant le vol', [['modeles', 'Trajets habituels', 'refaire un vol que tu fais souvent'], ['listes', 'Mes check-lists', 'les listes de ton avion, à cocher'], ['pret', 'Montagne : équipement et urgence', 'quoi emporter, quoi faire en cas de problème'], ['sol', 'Tester l\'appareil et la batterie', 'vérifier le GPS, le son et l\'écran avant de partir']]],
-    ['Après le vol', [['vols', 'Vols suivis par GPS', 'heures, trace et photos de tes derniers vols'], ['terrains', 'Terrains visités', 'la carte des terrains où tu t\'es posé'], ['rex', 'Retours d\'expérience', 'ce que tu as appris, terrain par terrain']]],
-    ['Me prévenir', [['volable', 'Préviens-moi quand c\'est volable', 'un message quand la météo passe au-dessus de tes minimums'], ['alertes', 'Réglage des alertes', 'choisir ce qui te prévient']]],
-    ['Avec d\'autres', [['groupe', 'Mon groupe', 'partager tes vols avec des pilotes que tu choisis'], ['sortie', 'Sortie à plusieurs', 'organiser un vol à plusieurs avions'], ['relecture', 'Relectures', 'faire relire ta préparation par un instructeur'], ['club', 'Écran du club', 'la météo en grand, pour une salle']]],
-    ['Raccourci', [['siri', 'Dis Siri', 'ouvrir le site à la voix']]]];
+  const RANGS = {
+    partir: ['Avant de partir', [['listes', 'Mes check-lists', 'les listes de ton avion, à cocher'], ['pret', 'Montagne : équipement et urgence', 'quoi emporter, quoi faire en cas de problème'], ['sol', 'Tester l\'appareil et la batterie', 'vérifier le GPS, le son et l\'écran avant de partir']]],
+    souvenirs: ['Mes trajets et mes vols faits', [['modeles', 'Trajets habituels', 'refaire un vol que tu fais souvent'], ['vols', 'Vols suivis par GPS', 'heures, trace et photos de tes derniers vols'], ['terrains', 'Terrains visités', 'la carte des terrains où tu t\'es posé'], ['rex', 'Retours d\'expérience', 'ce que tu as appris, terrain par terrain']]],
+    prevenir: ['Me prévenir', [['prevenir', 'Mes alertes', 'quand c\'est volable, et ce qui change sur un vol prévu']]],
+    autres: ['Avec d\'autres pilotes', [['groupe', 'Mon groupe', 'partager tes vols avec des pilotes que tu choisis'], ['sortie', 'Sortie à plusieurs', 'organiser un vol à plusieurs avions'], ['relecture', 'Relectures', 'faire relire ta préparation par un instructeur'], ['club', 'Écran du club', 'la météo en grand, pour une salle']]],
+    siri: ['Raccourci', [['siri', 'Dis Siri', 'ouvrir le site à la voix']]] };
+  const rangs = ([t, L]) => `<h3>${t}</h3>${L.map(([id, n, d]) => `<button type="button" class="h-rang" data-a="ouvre" data-id="${id}"><span><b>${n}</b><small>${d}</small></span><i aria-hidden="true">›</i></button>`).join('')}`;
+  // quatre onglets, chacun avec ses cartes
+  const ONGLETS = { profil: 'Profil et avions', vols: 'Mes vols', alertes: 'Alertes et partage', reglages: 'Réglages' };
+  let onglet = 'profil', flotte = false;
   const CARTES = {
     alerte() {
       const m = aSauver(+store.get('lastBackup', 0) || 0); if (!m) return '';
       return `<div class="i-al">${ico('verifier')}<h3>${m}</h3></div><p>Gardé seulement sur cet appareil. Safari l'efface après 7 jours sans visite, sauf si le site est ajouté à l'écran d'accueil.</p>${bt('sauver', 'Sauvegarder mes données').replace('i-btn', 'i-btn i-pri')}`;
     },
-    outils() {
-      return `<h3>Mes outils</h3>${OUTILS.map(([t, L]) => `<h4>${t}</h4>${L.map(([id, n, d]) => `<button type="button" class="h-rang" data-a="ouvre" data-id="${id}"><span><b>${n}</b><small>${d}</small></span><i aria-hidden="true">›</i></button>`).join('')}`).join('')}`;
-    },
+    ...Object.fromEntries(Object.entries(RANGS).map(([k, r]) => [k, () => rangs(r)])),
     vols() {
       const H = histoire(), n = 3;
       return `<h3>Mes préparations</h3>${H.length ? H.slice(0, n).map(vol).join('') : '<p>Aucune préparation enregistrée : la liste se remplit à chaque briefing PDF ou log Excel.</p>'}${H.length > n ? `<details><summary>Les ${H.length - n} autres</summary>${H.slice(n).map(vol).join('')}</details>` : ''}<p class="i-note">Le site garde les 25 dernières préparations, sur cet appareil.</p>`;
@@ -73,8 +75,8 @@
     avions() {
       const F = window.AIRCRAFT, Ty = window.AIRCRAFT_TYPES;
       if (!F || !Ty) return `<h3>Mes avions</h3><p>${panne ? `${ico('verifier')} ${esc(panne)}` : 'Chargement…'}</p>${panne ? bt('recharger', 'Recharger la page') : ''}`;
-      const util = forme().reg, a = F.find((x) => x.reg === (avion || util)) || F[0], T = Ty[a.type], r = T.regimes[T.defaultRegime] || T.regimes[0], perso = Object.keys(prep('arms.' + a.reg, {})).length, vw = (T.speeds || {})['Vw 90° max'];
-      return `<h3>Mes avions</h3><div class="i-puces" role="group" aria-label="Avion affiché">${F.map((x) => `<button type="button" data-a="avion" data-id="${esc(x.reg)}" aria-pressed="${x === a}">${esc(x.reg)}</button>`).join('')}</div><p class="i-type"><b>${esc(T.label)}</b>${a.reg === util ? ' · dernier utilisé' : ''}</p>${lg('Masse maximale', `${T.mtow} kg`)}${lg('Masse à vide', a.empty ? `${a.empty} kg${a.perso ? '' : ', à vérifier avec la pesée'}` : 'inconnue')}${lg('Réservoir', T.fuel.tanks.map((t) => `${t.cap} L`).join(' + '))}${lg(esc(r.name), `${r.tas} kt · ${String(r.ff).replace('.', ',')} L/h`)}${lg('Vent traversier démontré', vw ? `${vw} kt (manuel de vol, information)` : 'non renseigné')}${lg('Bras de levier et enveloppe', a.perso ? (a.arm == null || !T.envelope ? ['verifier', 'à compléter'] : 'saisis sur cet appareil') : perso ? 'saisis sur cet appareil' : a.arm == null || !T.arms.pilot ? ['verifier', 'inconnus : à saisir'] : 'valeurs du site')}${a.perso ? bt('ouvre', 'Modifier cet avion', `data-id="avion" data-reg="${esc(a.reg)}"`) : a.reg === (util || F[0].reg) ? bt('pesee', 'Masse et bras de levier') : ''}${bt('ouvre', 'Ajouter mon avion', 'data-id="avion"')}<p class="i-note">Le manuel de vol et la dernière pesée font foi. ${a.reg === (util || F[0].reg) ? '' : 'Pour changer les bras de levier de cet avion, choisis-le dans Préparer.'}</p>`;
+      const util = forme().reg, a = F.find((x) => x.reg === (avion || util)) || F[0], T = Ty[a.type], r = T.regimes[T.defaultRegime] || T.regimes[0], perso = Object.keys(prep('arms.' + a.reg, {})).length, vw = (T.speeds || {})['Vw 90° max'], tiens = new Set([util, a.reg, ...histoire().map((e) => e.reg)]), G = flotte ? F : F.filter((x) => x.perso || tiens.has(x.reg));   // d'abord les avions que le pilote utilise
+      return `<h3>Mes avions</h3><div class="i-puces" role="group" aria-label="Avion affiché">${G.map((x) => `<button type="button" data-a="avion" data-id="${esc(x.reg)}" aria-pressed="${x === a}">${esc(x.reg)}</button>`).join('')}${G.length < F.length ? `<button type="button" data-a="flotte">Autres avions du club (${F.length - G.length})</button>` : ''}</div><p class="i-type"><b>${esc(T.label)}</b>${a.reg === util ? ' · dernier utilisé' : ''}</p>${lg('Masse maximale', `${T.mtow} kg`)}${lg('Masse à vide', a.empty ? `${a.empty} kg${a.perso ? '' : ', à vérifier avec la pesée'}` : 'inconnue')}${lg('Réservoir', T.fuel.tanks.map((t) => `${t.cap} L`).join(' + '))}${lg(esc(r.name), `${r.tas} kt · ${String(r.ff).replace('.', ',')} L/h`)}${lg('Vent traversier démontré', vw ? `${vw} kt (manuel de vol, information)` : 'non renseigné')}${lg('Bras de levier et enveloppe', a.perso ? (a.arm == null || !T.envelope ? ['verifier', 'à compléter'] : 'saisis sur cet appareil') : perso ? 'saisis sur cet appareil' : a.arm == null || !T.arms.pilot ? ['verifier', 'inconnus : à saisir'] : 'valeurs du site')}${a.perso ? bt('ouvre', 'Modifier cet avion', `data-id="avion" data-reg="${esc(a.reg)}"`) : a.reg === (util || F[0].reg) ? bt('pesee', 'Masse et bras de levier') : ''}${bt('ouvre', 'Ajouter mon avion', 'data-id="avion"')}<p class="i-note">Le manuel de vol et la dernière pesée font foi. ${a.reg === (util || F[0].reg) ? '' : 'Pour changer les bras de levier de cet avion, choisis-le dans Préparer.'}</p>`;
     },
     carnet() {
       const L = carnet(), c = $('#btn-carnet'), n = 3, ligne = (e, i) => `<div class="i-lg i-saut"><span>${fr(e.d)} · ${+e.n || 0} att.${e.nu ? ` dont ${+e.nu} de nuit` : ''}${e.i ? ' · instructeur' : ''}${e.reg ? ' · ' + esc(e.reg) : ''}${e.r ? ' · ' + esc(e.r) : ''}</span><button type="button" class="i-croix" data-a="saut" data-n="${i}" aria-label="Retirer le vol du ${fr(e.d)}">✕</button></div>`;
@@ -92,18 +94,20 @@
     },
   };
   const COLS = () => {
-    const tete = Object.keys(pilotes()).length || histoire().length ? ['alerte', 'profil'] : ['profil', 'alerte'];   // rien à perdre encore : le profil d'abord
-    return mac.matches ? [[...tete, 'mins', 'carnet'], ['avions', 'vols', 'donnees', 'reglages'], ['outils']] : tab.matches ? [[...tete, 'avions', 'mins', 'reglages'], ['outils', 'carnet', 'vols', 'donnees']] : [[...tete, 'avions', 'outils', 'mins', 'carnet', 'vols', 'donnees', 'reglages']];
+    const rien = !Object.keys(pilotes()).length && !histoire().length;   // rien à perdre encore : le profil d'abord
+    return { profil: rien ? [['profil', 'alerte', 'mins'], ['avions', 'partir']] : [['alerte', 'profil', 'mins'], ['avions', 'partir']], vols: [['vols'], ['souvenirs', 'carnet']], alertes: [['prevenir'], ['autres']], reglages: [['donnees'], ['reglages', 'siri']] }[onglet];
   };
 
   const S = el('section', 'aww-ciel'); S.id = 'aww-moi'; S.dataset.ciel = 'neutre'; S.hidden = true; S.setAttribute('aria-label', 'Moi');
-  S.innerHTML = '<h2>Moi</h2><div id="i-corps"></div>'; const corps = S.querySelector('#i-corps');
+  S.innerHTML = '<h2>Moi</h2><div class="i-onglets" role="group" aria-label="Parties de Moi"></div><div id="i-corps"></div>'; const corps = S.querySelector('#i-corps'), barre = S.querySelector('.i-onglets');
   function dessine(cible) {
     moi(); const ouverts = [...corps.querySelectorAll('details[open]')].map((d) => d.closest('[data-c]').dataset.c), y = S.scrollTop;
+    const echu = [moi().lic, moi().med].some((d) => validite(d)[0]);   // licence ou certificat à renouveler : signalé depuis tous les onglets
+    barre.innerHTML = Object.entries(ONGLETS).map(([k, t]) => `<button type="button" data-a="onglet" data-id="${k}" aria-pressed="${k === onglet}">${k === 'profil' && echu ? `${ico('verifier')}<span class="aww-sr">à vérifier : </span>` : ''}${t}</button>`).join('');
     corps.innerHTML = COLS().map((c) => `<div class="i-col">${c.map((k) => { const h = CARTES[k](); return h && `<section class="i-carte" data-c="${k}">${h}</section>`; }).join('')}</div>`).join('');
     ouverts.forEach((k) => { const d = corps.querySelector(`[data-c="${k}"] details`); if (d) d.open = true; });
     const inst = corps.querySelector('.i-inst'); if (inst && window.AWW_installer) window.AWW_installer.relie(inst);
-    S.scrollTop = y; const f = cible && corps.querySelector(cible); if (f) f.focus({ preventScroll: cible[0] !== '#' });
+    S.scrollTop = y; const f = cible && S.querySelector(cible); if (f) f.focus({ preventScroll: cible[0] !== '#' });
   }
   const deNuit = (n) => (n ? `${n} atterrissage${n > 1 ? 's' : ''} de nuit dans les 90 derniers jours` : ['verifier', n === 0 ? 'aucun atterrissage de nuit dans les 90 derniers jours (1 requis pour emporter des passagers de nuit)' : 'atterrissages de nuit non notés au carnet']);
   const marque = (r) => document.querySelectorAll('#aww-nav [data-rub]').forEach((x) => (x.dataset.rub === r ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')));
@@ -129,6 +133,7 @@
     refaire(d) { const e = vol1(d); if (e) { window.AWW_PILOTE.redo(e); marque('preparer'); } },
     fichier(d) { const e = vol1(d); if (e) window.AWW_PILOTE.histFile(e.id, e.files[+d.n]); },
     async oter(d) { const e = vol1(d); if (!e || !(await window.AWW_confirm(`Supprimer « ${e.title} » du ${quand(e.dep)} et ses fichiers ?`))) return; await window.AWW_PILOTE.histDel(e); dessine(); },
+    onglet(d) { onglet = d.id; edite = ''; dessine(`[data-a="onglet"][data-id="${d.id}"]`); S.scrollTop = 0; }, flotte() { flotte = true; dessine('[data-a="avion"][aria-pressed="true"]'); },
     pilote(d) { nom = d.id; edite = ''; dessine(`[data-a="pilote"][aria-pressed="true"]`); },
     avion(d) { avion = d.id; dessine(`[data-a="avion"][aria-pressed="true"]`); },
     pesee() {   // la case « Masse à vide, bras de levier » du formulaire, celui en cours s'il y en a un
@@ -136,7 +141,7 @@
       marque('preparer'); const s = $('.steps [data-step="2"]'), b = $('#pf-arms-box'); if (s) s.click(); if (b) { b.open = true; b.scrollIntoView({ block: 'center' }); }
     },
     async saut(d) { const e = carnet()[+d.n]; if (!e || !(await window.AWW_confirm(`Retirer le vol du ${fr(e.d)} du carnet récent ?`))) return; const P = pilotes(), k = JSON.stringify(e), l = P[nom].log, i = l.findIndex((x) => JSON.stringify(x) === k); if (i >= 0) { l.splice(i, 1); ecrit(P); } dessine(); },
-    carnet() { if (!nom) { alert('Remplis d\'abord ton nom dans « Mon profil pilote ».'); edite = 'profil'; dessine('[data-f] input'); return; } edite = 'carnet'; dessine('[data-f] input'); },
+    carnet() { if (!nom) { alert('Remplis d\'abord ton nom dans « Mon profil pilote ».'); onglet = 'profil'; edite = 'profil'; dessine('[data-f] input'); return; } edite = 'carnet'; dessine('[data-f] input'); },
     enligne() { $('#btn-carnet').click(); },
     debut(d) { store.set('debut', d.id); dessine(`[data-a="debut"][data-id="${d.id}"]`); },
     theme(d) { window.AWW_theme.set(d.id); dessine(`[data-a="theme"][data-id="${d.id}"]`); },
@@ -158,7 +163,7 @@
 
   window.AWW_moi = () => {
     if (!$('#detail').hidden) $('#detail-close').click();   // le résultat ou le formulaire en cours est gardé : « Préparer » y ramène
-    edite = ''; montre(true); try { dessine(); } catch (e) { montre(false); throw e; } setTimeout(() => { if (!S.hidden) marque('moi'); });
+    const c = window.AWW_cible; window.AWW_cible = ''; edite = ''; if (ONGLETS[c]) onglet = c; montre(true); try { dessine(); } catch (e) { montre(false); throw e; } setTimeout(() => { if (!S.hidden) marque('moi'); });
     if (!window.AWW_PILOTE) window.AWW_loadPrep().then(() => { panne = ''; }, (e) => { panne = /nouvelle version/.test(e.message) ? 'Nouvelle version du site : recharge la page.' : 'Avions et préparations non chargés (réseau ?).'; }).then(() => { if (!S.hidden && !edite) dessine(); });
   };
 })();

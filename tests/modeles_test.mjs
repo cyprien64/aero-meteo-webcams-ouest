@@ -64,19 +64,19 @@ async function teste(browser, width) {
 
     await page.locator('[data-act="ouvrir"]').click();
     dit(await page.locator('form[data-form="ouvrir"] .i-note').innerText() === 'Vérifie les masses et le carburant du jour.', 'l’avertissement des masses n’est pas affiché');
-    dit(await page.locator('input[name="m1"]').inputValue() === '70' && await page.locator('input[name="m2"]').inputValue() === '10'
-      && await page.locator('input[name="m3"]').inputValue() === '20' && await page.locator('input[name="fuel"]').inputValue() === '65', 'masses ou carburant cachés avant ouverture');
+    dit(await page.locator('#modeles-test input[name="m1"]').inputValue() === '70' && await page.locator('#modeles-test input[name="m2"]').inputValue() === '10'
+      && await page.locator('#modeles-test input[name="m3"]').inputValue() === '20' && await page.locator('#modeles-test input[name="fuel"]').inputValue() === '65', 'masses ou carburant cachés avant ouverture');
     const hier = new Date(Date.now() - 864e5), dateHier = `${hier.getFullYear()}-${String(hier.getMonth() + 1).padStart(2, '0')}-${String(hier.getDate()).padStart(2, '0')}`;
-    await page.locator('input[name="date"]').fill(dateHier);
-    await page.locator('input[name="time"]').fill('10:00');
+    await page.locator('#modeles-test input[name="date"]').fill(dateHier);
+    await page.locator('#modeles-test input[name="time"]').fill('10:00');
     await page.locator('form[data-form="ouvrir"] button[type="submit"]').click();
     dit(await page.evaluate(() => window.__opened === null), 'une heure passée a lancé la préparation');
     dit(/heure est passée/.test(await page.locator('#modeles-test [role="status"]').first().innerText()), 'le refus de l’heure passée n’est pas expliqué');
 
     const demain = new Date(Date.now() + 864e5), dateDemain = `${demain.getFullYear()}-${String(demain.getMonth() + 1).padStart(2, '0')}-${String(demain.getDate()).padStart(2, '0')}`;
-    await page.locator('input[name="date"]').fill(dateDemain);
-    await page.locator('input[name="time"]').fill('14:35');
-    for (const [name, value] of [['m1', '81'], ['m2', '22'], ['m3', '12'], ['fuel', '55']]) await page.locator(`input[name="${name}"]`).fill(value);
+    await page.locator('#modeles-test input[name="date"]').fill(dateDemain);
+    await page.locator('#modeles-test input[name="time"]').fill('14:35');
+    for (const [name, value] of [['m1', '81'], ['m2', '22'], ['m3', '12'], ['fuel', '55']]) await page.locator(`#modeles-test input[name="${name}"]`).fill(value);
     dit(await page.evaluate(() => window.__opened === null), 'la préparation est partie avant validation');
     await page.locator('form[data-form="ouvrir"] button[type="submit"]').click();
     const ouvre = await page.evaluate(() => window.__opened);

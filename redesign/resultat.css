@@ -37,3 +37,8 @@ html[data-skin="redesign"] .r-plus details + :is(details, section) { margin-top:
 @media (max-width: 999px) { html[data-skin="redesign"] .r-haut > .v-fil { order: -2; } }
 @media (min-width: 701px) { html[data-skin="redesign"] .d-fil .v-fil button { flex-direction: row; gap: 7px; min-height: 48px; font-size: 14px; } }
 html[data-skin="redesign"] .r-onglets .tab { padding-inline: 8px; }
+/* téléphone : « Calculer » et la confirmation remontent au-dessus du bandeau de rappel, plus haut que celui des sources (map.css) */
+@media (max-width: 700px) {
+  html[data-skin="redesign"] body.aww-preparer:has(:is(#remind-bar, #update-bar):not([data-aww-attente])) #detail { padding-bottom: 184px; }
+  html[data-skin="redesign"] .p-cat > * { height: auto; max-height: none; overflow: visible; }
+}

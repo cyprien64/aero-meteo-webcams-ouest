@@ -46,11 +46,17 @@
     const b = e.target.closest && e.target.closest('.v-fil [data-fil]'), k = b && b.dataset.fil; if (!k || b.hasAttribute('aria-current')) return;
     const clic = (s) => { const x = $(s); if (x) x.click(); }; if (b.closest('#aww-depart')) clic('#aww-depart [data-d="fermer"]');
     if (k === 'vol') window.AWW_kit.envol(); else if (k === 'apres') window.AWW_kit.ouvre('vols'); else if (k === 'preparer') clic('#pf-edit');
+    else if (document.body.classList.contains('aww-preparer') && avant && avant !== champs() && demande) demande('Ton vol a changé : il faut le recalculer.');   // jamais l'ancien résultat en silence
     else { if (document.body.classList.contains('aww-preparer')) clic('#pf-out > .r-revoir'); if (k === 'pars') clic('.r-actions [data-a="depart"]'); }
   });
 
   const quand = () => { const d = new Date(val('#pf-time')); return Number.isNaN(+d) ? null : d; };
-  let vuCharge = false, confirme = false, vol = null, volCle = '';
+  let vuCharge = false, confirme = '', demande = null, avant = '', vol = null, volCle = '';
+
+  // confirmé : exactement le chargement que le calcul prendra ; un autre pilote, avion ou réservoir demande une nouvelle confirmation
+  const sur = () => confirme !== '' && confirme === PV.charge(), confirmer = () => { confirme = PV.charge(); vuCharge = true; store.set('loadSeen', true); };
+  const champs = () => ['dep', 'arr', 'alt', 'wps', 'stages', 'time', 'reg', 'regime', 'ft', 'res', 'm1', 'm2', 'm3', 'm4', 'fuel', 'aux', 'local', 'rt'].map((k) => { const x = $(`#pf-${k}`); return x && (x.type === 'checkbox' ? x.checked : x.value); }).join('|');
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#pf-edit')) avant = champs(); }, true);   // ce que montre le résultat, avant toute modification
 
   function terrain(k, t) {   // carte d'un terrain : nom, catégorie du TAF à l'heure du départ, METAR, NOTAM, piste
     const box = $(`.p-terrain[data-ad="${k}"]`), v = val(`#pf-${k}`).toUpperCase(), a = A.aptByIcao[v], inc = !!v && !a && document.activeElement !== $(`#pf-${k}`);
@@ -111,7 +117,7 @@
     $('.p-exp').innerHTML = `${nom && t && !al.some((y) => /Expérience récente/.test(y)) ? `<p><b>${log} atterrissage${log > 1 ? 's' : ''}</b> dans les 90 jours avant le vol, d'après le carnet de cet appareil (3 requis pour emporter des passagers).</p>` : ''}${al.map((y) => (/^⛔/.test(y) ? `<p class="p-rouge"><b>${ico('bloquant')} ${esc(y.replace(/^⛔\s*/, ''))}</b></p>` : `<p class="p-att">${esc(y)}</p>`)).join('')}`;
     // première page : l'avion, le chargement et le pilote en deux lignes, avec ce qui ne va pas
     const charge = $('#pf-defaults b'), pire = f.inconnu ? [1, f.inconnu] : f.fuel > cap && cap ? [2, `Plus que le réservoir : ${cap} L`] : [lv, mot], exp = [['Licence', '#pf-lic'], ['Certificat médical', '#pf-med']].filter(([, s]) => { const v = val(s), z = v && Date.parse(v + 'T23:59:59Z'); return z && t && z < t; }).map(([k]) => k);
-    $('.p-resume').innerHTML = [['2', 'Avion et chargement', charge ? charge.textContent : '', pire[0] || !confirme ? [pire[0] || 1, pire[0] ? pire[1] : 'à confirmer avant le calcul'] : null], ['3', 'Pilote', nom || 'nom non indiqué', exp.length ? [2, `${exp.join(' et ')} : validité dépassée au jour du vol`] : al.length ? [1, 'à lire : expérience récente'] : null]]
+    $('.p-resume').innerHTML = [['2', 'Avion et chargement', charge ? charge.textContent : '', pire[0] || !sur() ? [pire[0] || 1, pire[0] ? pire[1] : 'à confirmer avant le calcul'] : null], ['3', 'Pilote', nom || 'nom non indiqué', exp.length ? [2, `${exp.join(' et ')} : validité dépassée au jour du vol`] : al.some((y) => /^⛔/.test(y)) ? [2, al.find((y) => /^⛔/.test(y)).replace(/^⛔\s*/, '')] : al.length ? [1, 'à lire : expérience récente'] : null]]
       .map(([n, h, d, x]) => `<button type="button" class="h-rang" data-step="${n}"><span><b>${h}</b><small>${esc(d)}</small>${x ? `<em data-lv="${x[0]}">${ico(x[0] === 2 ? 'bloquant' : 'verifier')} ${esc(x[1])}</em>` : ''}</span><i aria-hidden="true">›</i></button>`).join('');
     // étapes : ✓ seulement si l'étape est remplie (1), ou relue et sans dépassement (2)
     const ok = [D && (R || local), !f.inconnu && vuCharge && lv < 2 && !(f.fuel > cap)]; $$('.steps .step').forEach((b, i) => { b.classList.toggle('p-fait', !!ok[i] && !b.classList.contains('on')); if (b.classList.contains('on')) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
@@ -139,7 +145,7 @@
 
   function range(aip) {
     const S = [1, 2, 3].map((n) => $(`.pf-step[data-stepp="${n}"]`)), lab = (s) => $(s).closest('label'), carte = (cls, ...x) => { const c = el('section', `p-carte ${cls}`); c.append(...x); return c; };
-    const [s1, s2, s3] = S; vuCharge = store.get('loadSeen', false); confirme = false;
+    const [s1, s2, s3] = S; vuCharge = store.get('loadSeen', false); confirme = avant = '';
     $('#detail-body > h3').textContent = 'Mon vol';
     // 1. raccourcis, terrains, jour et heure, puis ce qui se replie
     const rac = el('div', 'p-rac'), fav = $('#pf-fav'), ou = $('#pf-where').closest('.row'), h = store.get('hist', [])[0];
@@ -178,13 +184,21 @@
     $$('#pf-formwrap .pick-btn').forEach((b) => { b.innerHTML = ico('carte'); b.setAttribute('aria-label', 'Choisir sur la carte'); });
     const barre = el('div', 'p-barre'), ret = el('button', 'p-ret'), suite = el('button', 'p-suite', 'C\'est bon'), conf = el('div', 'p-conf'); conf.hidden = true; ret.type = suite.type = 'button';
     ret.addEventListener('click', () => { const n = +$('#pf-formwrap').dataset.p; if (n > 1) $('.steps [data-step="1"]').click(); else ($('#pf-out > .r-revoir') || $('#detail-close')).click(); });
-    suite.addEventListener('click', () => { if ($('#pf-formwrap').dataset.p === '2') { confirme = vuCharge = true; store.set('loadSeen', true); } $('.steps [data-step="1"]').click(); });
+    suite.addEventListener('click', () => { if ($('#pf-formwrap').dataset.p === '2') confirmer(); $('.steps [data-step="1"]').click(); });
     // masses et carburant repris du dernier vol ou par défaut : le pilote les confirme une fois par préparation, avant son premier calcul. isTrusted : un appui du doigt ; « Refaire », le vol d'exemple et les liens partagés calculent comme avant
     $('#pf-calc').addEventListener('click', (e) => {
-      if (confirme || !e.isTrusted || !val('#pf-dep').trim() || !(val('#pf-arr').trim() || $('#pf-local').checked)) return; e.stopImmediatePropagation(); const c = $('#pf-defaults b');
-      conf.innerHTML = `<p role="status"><b>C'est bien ça ?</b> ${esc(c ? c.textContent : '')}</p><button type="button" class="p-oui">Oui, calculer</button><button type="button" data-step="2">Changer</button>`; conf.hidden = false; conf.querySelector('.p-oui').focus({ preventScroll: true });
+      if (sur() || !e.isTrusted || !val('#pf-dep').trim() || !(val('#pf-arr').trim() || $('#pf-local').checked)) return;
+      e.stopImmediatePropagation(); demande();
     }, true);
-    conf.addEventListener('click', (e) => { if (!e.target.closest('.p-oui')) return; confirme = vuCharge = true; store.set('loadSeen', true); conf.hidden = true; $('#pf-calc').click(); });
+    demande = (titre = 'C\'est bien ça ?') => {
+      conf.innerHTML = `<p role="status"><b>${esc(titre)}</b> ${esc(PV.charge())}</p><button type="button" class="p-oui">Oui, calculer</button><button type="button" data-step="2">Changer</button>`; conf.hidden = false; conf.querySelector('.p-oui').focus({ preventScroll: true });
+    };
+    // « Où voler ? » : choisir un terrain remplit l'arrivée ; sans confirmation, retour au formulaire au lieu de calculer
+    $('#pf-out').addEventListener('click', (e) => {
+      const x = e.target.closest('[data-goto]'); if (!x || !e.isTrusted || sur()) return; e.stopImmediatePropagation();
+      ['wps', 'stages', 'alt'].forEach((k) => { $(`#pf-${k}`).value = ''; }); $('#pf-arr').value = x.dataset.goto; $('#pf-edit').click(); $('#pf-arr').dispatchEvent(new Event('change', { bubbles: true })); setTimeout(demande, 100);
+    }, true);
+    conf.addEventListener('click', (e) => { if (!e.target.closest('.p-oui')) return; confirmer(); conf.hidden = true; $('#pf-calc').click(); });
     $('#pf-more > .prep-actions').prepend($('#pf-pdf')); $('#pf-more > summary').textContent = 'Briefing PDF, log Excel, enregistrer cette nav, comparer…';
     $('#pf-omcount').remove(); const act = $('#detail-body > .prep-actions'); barre.append(conf, $('#pf-prog'), ret, suite, $('#pf-calc')); act.remove(); $('#detail-body').append(barre);
     const w = $('#pf-formwrap'); ['input', 'change', 'click'].forEach((e) => w.addEventListener(e, (x) => { if (e === 'input' && x.target.closest('.p-charge, .p-avion')) vuCharge = true; bientot(); }));

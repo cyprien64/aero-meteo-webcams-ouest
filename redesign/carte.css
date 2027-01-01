@@ -34,3 +34,4 @@ html[data-skin="redesign"] .aww-couches label small { display: none; }
   html[data-skin="redesign"] body:has(#panel.sh-min):not(:has(#detail:not([hidden]))) :is(#update-bar, #remind-bar, #loadbar) { bottom: calc(var(--aww-bas) + 192px); }
   html[data-skin="redesign"] body:has(#panel.sh-min):not(:has(#detail:not([hidden]))) .leaflet-bottom.leaflet-right { bottom: calc(var(--aww-bas) + 192px); }
 }
+html[data-skin="redesign"] :is(#update-bar, #remind-bar) button.x { background: transparent; color: var(--aww-texte) !important; }   /* la croix était blanche sur blanc en thème clair */

@@ -19,8 +19,9 @@
       const nuit = $('#night-ctrl'), t = $('#tools'), r = $('#panel .tool-row'); if (t) t.closest('details').hidden = true; if (r) r.hidden = true;   // liens externes, signalement et téléchargement : dans l'Aide, qui appuie sur ces boutons
       const liens = K.el('button', 'btn ghost wide', 'Sites utiles : SOFIA, SIA, Aeroweb…'); liens.type = 'button'; liens.addEventListener('click', () => window.AWW_aller('aide', 'liens')); p.append(liens);
       // un filtre se montre quand il sert, et reste visible tant qu'il est réglé : jamais de NOTAM ni d'espace retiré en silence
-      const suit = () => { f.hidden = !(coche('notam') || $('#notam-from').value || $('#notam-to').value); if (alt) alt.hidden = !(['asp', 'zones', 'siv', 'notam', 'altitude'].some(coche) || $('#alt-filter').value); if (nuit) nuit.hidden = !$('#night-on').checked; };
-      P.addEventListener('change', suit, true); suit();   // true : les vues (Météo, Espaces, Tout) annoncent leurs changements sans les faire remonter
+      const quand = (s) => { const v = $(s).value; return v && `${v.slice(8, 10)}/${v.slice(5, 7)} ${v.slice(11, 16)}`; };
+      const suit = () => { const a = quand('#notam-from'), b = quand('#notam-to'); f.firstChild.textContent = a ? `NOTAM filtrés : du ${a}${b ? ` au ${b}` : ', pendant 2 h'}` : 'Filtrer les NOTAM'; f.hidden = !(coche('notam') || $('#notam-from').value || $('#notam-to').value); if (alt) alt.hidden = !(['asp', 'zones', 'siv', 'notam', 'altitude'].some(coche) || $('#alt-filter').value); if (nuit) nuit.hidden = !$('#night-on').checked; };
+      P.addEventListener('change', suit, true); document.addEventListener('aww-notam', suit); $('#notam-win-clear').addEventListener('click', () => setTimeout(suit)); suit();   // true : les vues (Météo, Espaces, Tout) annoncent leurs changements sans les faire remonter
       // téléphone : « Couches » ouvre la petite bande sur les couches, puis la referme
       $('#btn-layers').addEventListener('click', (e) => {
         if (!matchMedia('(max-width: 700px)').matches || !$('#detail').hidden || !window.AWW_tiroir) return; if (P.classList.contains('collapsed')) { if (e.isTrusted) window.AWW_tiroir(1); return; }   // rangé : map.js le ressort, ouvert

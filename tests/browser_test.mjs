@@ -37,7 +37,7 @@ const problems = [];
 async function run(name) {
   const browser = name === 'chrome' ? await pw.chromium.launch({ channel: 'chrome' }) : await pw[name].launch(process.env.CHROMIUM_PATH && name === 'chromium' ? { executablePath: process.env.CHROMIUM_PATH } : {});
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
-  await ctx.addInitScript((layers) => { try { localStorage.setItem('aww.layers', JSON.stringify(layers)); localStorage.setItem('aww.base', JSON.stringify('oaci')); localStorage.setItem('aww.tourDone', '1'); } catch { /* stockage refusé */ } }, ALL_LAYERS);
+  await ctx.addInitScript((layers) => { try { localStorage.setItem('aww.layers', JSON.stringify(layers)); localStorage.setItem('aww.base', JSON.stringify('oaci')); localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.debut', '"carte"'); } catch { /* stockage refusé */ } }, ALL_LAYERS);
   // Open-Meteo : « limite atteinte » (jamais de vraie requête) ; tout autre site extérieur : coupé
   await ctx.route((u) => !u.href.startsWith(`http://localhost:${PORT}/`), (r) => (/open-meteo\.com/.test(r.request().url())
     ? r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true,"reason":"Daily API request limit exceeded (test)"}' })
@@ -152,11 +152,12 @@ async function run(name) {
         await prep.setViewportSize({ width: w, height: h }); await prep.waitForTimeout(700);
         const e = await prep.evaluate(() => {
           const out = [], q = (s) => document.querySelector(s), vu = (x) => !!x && x.getClientRects().length > 0, V = window.AWW.prep.verdict(window.AWW_LASTTRIP[0]), v = q('.r-verdict'), b = q('#detail-body');
+          const texte = (x) => (x.querySelector('small') || x).textContent;   // texte entier de l'alerte, sous l'action en gras
           if (!document.body.classList.contains('aww-resultat') || !vu(v)) return ['écran Résultat absent'];
           if (v.querySelector('h2').textContent !== q('#pf-out > .verdict .vd-txt > b').textContent) out.push('verdict différent de celui du calcul');
-          const li = [...v.querySelectorAll('li.r-non')].filter(vu).map((x) => x.textContent); V.all.slice(0, V.red).forEach((x) => { if (!li.includes(x)) out.push(`raison bloquante non visible : ${x}`); });
-          const tout = [...v.querySelectorAll('li')].map((x) => x.textContent); V.all.forEach((x) => { if (!tout.includes(x)) out.push(`raison absente : ${x}`); });
-          if ([...document.querySelectorAll('.r-case')].filter(vu).length !== 6) out.push('6 cases attendues');
+          const li = [...v.querySelectorAll('li.r-non')].filter(vu).map(texte); V.all.slice(0, V.red).forEach((x) => { if (!li.includes(x)) out.push(`raison bloquante non visible : ${x}`); });
+          const tout = [...v.querySelectorAll('li')].map(texte); V.all.forEach((x) => { if (!tout.includes(x)) out.push(`raison absente : ${x}`); });
+          if ([...document.querySelectorAll('.r-case')].filter(vu).length !== 4) out.push('4 chiffres attendus');
           if (!vu(q('.r-dessin svg'))) out.push('frise absente'); else if ([...document.querySelectorAll('.r-dessin text')].some((t) => parseFloat(getComputedStyle(t).fontSize) < 11)) out.push('frise : texte sous 11 px');
           [...document.querySelectorAll('.r-actions button, #detail-close, #pf-edit, .r-alertes')].filter(vu).forEach((x) => { const r = x.getBoundingClientRect(); if (r.height < 44 || r.left < 0 || r.right > innerWidth) out.push(`bouton « ${x.textContent} » trop petit ou hors de l'écran`); });
           if (b.scrollWidth > b.clientWidth + 1) out.push(`déborde en largeur : ${b.scrollWidth} px pour ${b.clientWidth}`);
@@ -234,7 +235,7 @@ async function run(name) {
             cles.forEach(([k]) => localStorage.removeItem(k));
             q('#aww-nav [data-rub=moi]').click(); for (let i = 0; i < 40 && (q('#aww-moi') || { hidden: true }).hidden; i++) await wait(250);
             if (!q('#i-corps > *')) return ['écran absent'];
-            taille('vide'); ok(/Aucune sauvegarde/.test(tx('alerte')), 'absence de sauvegarde non signalée'); ok((tx('profil').match(/non indiqu/g) || []).length === 6 && /non vérifiée : carnet vide/.test(tx('profil')), 'profil vide : valeurs absentes non écrites'); ok((tx('mins').match(/non réglé/g) || []).length === 4, 'minimums vides non écrits');
+            taille('vide'); ok(/Aucune sauvegarde/.test(tx('alerte')), 'absence de sauvegarde non signalée'); ok(/Remplir mon profil/.test(tx('profil')) && !/non indiqu/.test(tx('profil')), 'profil vide : un seul bouton attendu'); ok((tx('mins').match(/non réglé/g) || []).length === 4, 'minimums vides non écrits');
             await clic('[data-a=profil]'); taille('saisie'); const f = q('#aww-moi form'); f.nom.value = 'Pilote Exemple'; f.med.value = '2020-01-31'; f.requestSubmit(); await wait(150);
             ok((lit('prep2.pilots', '{}')['Pilote Exemple'] || {}).med === '2020-01-31' && lit('prep2.form', '{}').pil === 'Pilote Exemple', 'profil non enregistré'); ok(/expirée depuis le 31\/01\/2020/.test(tx('profil')), 'certificat médical expiré non signalé');
             await clic('[data-a=carnet]'); const c = q('#aww-moi form'); c.n.value = '2'; c.requestSubmit(); await wait(150); ok(/2 atterrissages[^.]*3 décollages, approches et atterrissages requis/.test(tx('profil')), 'carnet : 2 atterrissages non comptés ou manque non dit');
@@ -287,7 +288,7 @@ async function run(name) {
         const val = { temperature_2m: 12, dew_point_2m: 4, cloud_cover_low: 10, visibility: 24000, precipitation: 0, weather_code: 1, wind_gusts_10m: 14, wind_speed_10m: 9, wind_direction_10m: 270 };
         const h = { time, ...Object.fromEntries((q.get('hourly') || '').split(',').map((k) => [k, time.map(() => (vide ? null : val[k] ?? 0))])) };
         return r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: JSON.stringify(la.map(() => ({ elevation: 150, hourly: h }))) }); });
-      await ou.goto(mapUrl('p=1')); await ou.waitForSelector('#aww-nav [data-rub=aide]'); await ou.waitForTimeout(3000);
+      await ou.goto(mapUrl('p=1')); await ou.waitForSelector('#aww-aide-btn'); await ou.waitForTimeout(3000);
       const mesure = (sel) => ou.evaluate((s0) => { const S = document.querySelector(s0), out = [], vu = (x) => x.getClientRects().length > 0; if (S.scrollWidth > S.clientWidth + 1) out.push(`déborde en largeur, ${S.scrollWidth} px`);
         [...S.querySelectorAll('*')].filter((x) => vu(x) && !x.children.length && x.textContent.trim() && parseFloat(getComputedStyle(x).fontSize) < 11).forEach((x) => out.push(`texte sous 11 px « ${x.textContent.slice(0, 20)} »`));
         [...S.querySelectorAll('button, summary, input')].filter((x) => vu(x) && x.getBoundingClientRect().height < 43.5).forEach((x) => out.push(`cible sous 44 px « ${(x.textContent || x.id).slice(0, 20)} »`)); return [...new Set(out)]; }, sel);
@@ -453,7 +454,7 @@ async function run(name) {
 async function runApp(name) {
   const browser = name === 'chrome' ? await pw.chromium.launch({ channel: 'chrome' }) : await pw[name === 'webkit' ? 'webkit' : 'chromium'].launch(process.env.CHROMIUM_PATH && name !== 'webkit' ? { executablePath: process.env.CHROMIUM_PATH } : {});
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
-  await ctx.addInitScript((layers) => { window.AWW_APP_TEST = true; try { localStorage.setItem('aww.layers', JSON.stringify(layers)); localStorage.setItem('aww.tourDone', '1'); } catch { /* stockage refusé */ } }, ALL_LAYERS);
+  await ctx.addInitScript((layers) => { window.AWW_APP_TEST = true; try { localStorage.setItem('aww.layers', JSON.stringify(layers)); localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.debut', '"carte"'); } catch { /* stockage refusé */ } }, ALL_LAYERS);
   await ctx.route((u) => !u.href.startsWith(`http://localhost:${PORT}/`), (r) => r.abort());
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', (e) => errs.push(`erreur JavaScript : ${e.message}`));

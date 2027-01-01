@@ -15,3 +15,7 @@ html[data-skin="redesign"] .aww-terrains__liste .aww-prevu { grid-column: 2 / -1
 html[data-skin="redesign"] #inflight { background: #0E1738 !important; color: #fff; }
 html[data-skin="redesign"] #inflight.cockpit { background: #000 !important; }
 html[data-skin="redesign"] #inflight .btn { background: #1F2A50; color: #fff; }
+/* conseil du premier passage (redesign/conseils.js), et mention du vol d'exemple */
+html[data-skin="redesign"] .c-conseil { display: flex; align-items: center; gap: 12px; max-width: 1400px; margin: 0 auto 12px; padding: 8px 8px 8px 14px; border-radius: 18px; background: var(--aww-panneau-2); color: var(--aww-texte); font: 400 14px/1.4 var(--aww-ff); } .c-conseil span { flex: 1; }
+html[data-skin="redesign"] .c-conseil button { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: none; color: var(--aww-action-barre); font: 600 14px var(--aww-ff); cursor: pointer; }
+html[data-skin="redesign"] .r-exemple { order: -1; margin: 0; padding: 8px 16px; border-radius: 18px; background: #FFC23D; color: #2A1800; font: 600 14px/1.4 var(--aww-ff); }

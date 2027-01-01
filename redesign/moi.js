@@ -41,13 +41,19 @@
 
   const MINS = [['ceil', 'Plafond', 'ft'], ['vis', 'Visibilité', 'km'], ['wind', 'Vent (rafales)', 'kt'], ['xw', 'Vent traversier (meilleure piste)', 'kt']];
   const vol = (e) => `<div class="i-vol"><b>${esc(e.title)}</b><small>${esc(e.reg)} · vol du ${quand(e.dep, { hour: '2-digit', minute: '2-digit' })}, préparé le ${quand(e.at)}</small><div class="i-actes">${bt('refaire', 'Refaire', `data-id="${esc(e.id)}"`)}${(e.files || []).map((n, j, l) => [n, j, l]).sort((x, y) => /\.pdf$/.test(y[0]) - /\.pdf$/.test(x[0])).map(([n, j, l]) => bt('fichier', (/\.pdf$/.test(n) ? 'PDF' : 'Excel') + (l.filter((x) => x.slice(-4) === n.slice(-4)).length > 1 ? ' ' + esc(n.split('_')[2] || '') : ''), `data-id="${esc(e.id)}" data-n="${j}"`)).join('')}${bt('oter', 'Supprimer', `data-id="${esc(e.id)}"`)}</div></div>`;
+  const OUTILS = [
+    ['Avant le vol', [['modeles', 'Trajets habituels', 'refaire un vol que tu fais souvent'], ['listes', 'Mes check-lists', 'les listes de ton avion, à cocher'], ['pret', 'Montagne : équipement et urgence', 'quoi emporter, quoi faire en cas de problème'], ['sol', 'Tester l\'appareil et la batterie', 'vérifier le GPS, le son et l\'écran avant de partir']]],
+    ['Après le vol', [['vols', 'Vols suivis par GPS', 'heures, trace et photos de tes derniers vols'], ['terrains', 'Terrains visités', 'la carte des terrains où tu t\'es posé'], ['rex', 'Retours d\'expérience', 'ce que tu as appris, terrain par terrain']]],
+    ['Me prévenir', [['volable', 'Préviens-moi quand c\'est volable', 'un message quand la météo passe au-dessus de tes minimums'], ['alertes', 'Réglage des alertes', 'choisir ce qui te prévient']]],
+    ['Avec d\'autres', [['groupe', 'Mon groupe', 'partager tes vols avec des pilotes que tu choisis'], ['sortie', 'Sortie à plusieurs', 'organiser un vol à plusieurs avions'], ['relecture', 'Relectures', 'faire relire ta préparation par un instructeur'], ['club', 'Écran du club', 'la météo en grand, pour une salle']]],
+    ['Raccourci', [['siri', 'Dis Siri', 'ouvrir le site à la voix']]]];
   const CARTES = {
     alerte() {
       const m = aSauver(+store.get('lastBackup', 0) || 0); if (!m) return '';
       return `<div class="i-al">${ico('verifier')}<h3>${m}</h3></div><p>Gardé seulement sur cet appareil. Safari l'efface après 7 jours sans visite, sauf si le site est ajouté à l'écran d'accueil.</p>${bt('sauver', 'Sauvegarder mes données').replace('i-btn', 'i-btn i-pri')}`;
     },
     outils() {
-      return `<h3>Mes outils</h3><div class="i-actes">${bt('ouvre', 'Vols modèles', 'data-id="modeles"')}${bt('ouvre', 'Mes check-lists', 'data-id="listes"')}${bt('ouvre', 'Montagne : équipement et urgence', 'data-id="pret"')}${bt('ouvre', 'Mes vols enregistrés', 'data-id="vols"')}${bt('ouvre', 'Mes terrains', 'data-id="terrains"')}${bt('ouvre', 'Retours d\'expérience', 'data-id="rex"')}${bt('ouvre', 'Tester l\'appareil et la batterie', 'data-id="sol"')}${bt('ouvre', 'Réglage des alertes', 'data-id="alertes"')}${bt('ouvre', 'Écran du club', 'data-id="club"')}</div><h3 class="i-titre2">Avec d'autres</h3><div class="i-actes">${bt('ouvre', 'Mon groupe', 'data-id="groupe"')}${bt('ouvre', 'Sortie à plusieurs', 'data-id="sortie"')}${bt('ouvre', 'Relectures', 'data-id="relecture"')}${bt('ouvre', 'Préviens-moi quand c\'est volable', 'data-id="volable"')}${bt('ouvre', 'Dis Siri', 'data-id="siri"')}</div>`;
+      return `<h3>Mes outils</h3>${OUTILS.map(([t, L]) => `<h4>${t}</h4>${L.map(([id, n, d]) => `<button type="button" class="h-rang" data-a="ouvre" data-id="${id}"><span><b>${n}</b><small>${d}</small></span><i aria-hidden="true">›</i></button>`).join('')}`).join('')}`;
     },
     vols() {
       const H = histoire(), n = 3;
@@ -56,7 +62,8 @@
     profil() {
       const p = moi(), N = Object.keys(pilotes());
       if (edite === 'profil') return `<h3>Mon profil pilote</h3><form data-f="profil">${champ('Nom', `name="nom" value="${esc(nom)}" required maxlength="60" autocomplete="off"`)}${champ('Licence / prorogation SEP valable jusqu\'au', `name="lic" type="date" value="${estDate(p.lic) ? p.lic : ''}"`)}${champ('Certificat médical valable jusqu\'au', `name="med" type="date" value="${estDate(p.med) ? p.med : ''}"`)}<label class="i-case"><input name="nuit" type="checkbox" ${p.nuit ? 'checked' : ''}><span>Qualification vol de nuit</span></label><label class="i-case"><input name="ir" type="checkbox" ${p.ir ? 'checked' : ''}><span>Qualification IR (vol aux instruments)</span></label><label class="i-case"><input name="mont" type="checkbox" ${p.mont ? 'checked' : ''}><span>Qualification montagne</span></label>${champ('Terrains de montagne autorisés (codes : altiport, autorisation de site…)', `name="altip" value="${esc(p.altip || '')}" maxlength="60" autocomplete="off" autocapitalize="characters"`)}${champ('Dernier vol en montagne', `name="montD" type="date" value="${estDate(p.montD) ? p.montD : ''}"`)}${fin}</form><p class="i-note">Gardé sur cet appareil, jamais dans un lien partagé.</p>`;
-      return `<h3>Mon profil pilote</h3>${N.length > 1 ? `<div class="i-puces" role="group" aria-label="Profil affiché">${N.map((x) => `<button type="button" data-a="pilote" data-id="${esc(x)}" aria-pressed="${x === nom}">${esc(x)}</button>`).join('')}</div>` : ''}${lg('Nom', nom || 'non indiqué')}${lg('Licence / prorogation SEP', validite(p.lic))}${lg('Certificat médical', validite(p.med))}${lg('Vol de nuit', p.nuit ? 'qualification indiquée' : 'non indiqué')}${lg('Expérience récente', recence(carnet()))}${p.nuit ? lg('Expérience de nuit', p.ir ? 'non exigée (IR indiquée)' : deNuit(A.nuit90(carnet(), Date.now()))) : ''}${lg('Montagne', p.mont ? 'qualification indiquée' : p.altip ? `accès autorisé : ${p.altip}` : 'non indiqué')}${lg('Dernier vol en montagne', estDate(p.montD) ? new Date(`${p.montD}T12:00`).toLocaleDateString('fr-FR') : 'non indiqué')}${bt('profil', nom ? 'Modifier mon profil' : 'Remplir mon profil')}`;
+      if (!N.length) return `<h3>Mon profil pilote</h3><p>Ta licence, ton certificat médical, tes qualifications : le site te prévient avant qu'ils expirent.</p>${bt('profil', 'Remplir mon profil').replace('i-btn', 'i-btn i-pri')}`;   // rien de saisi : pas de liste de « non indiqué »
+      return `<h3>Mon profil pilote</h3>${N.length > 1 ? `<div class="i-puces" role="group" aria-label="Profil affiché">${N.map((x) => `<button type="button" data-a="pilote" data-id="${esc(x)}" aria-pressed="${x === nom}">${esc(x)}</button>`).join('')}</div>` : ''}${lg('Nom', nom || 'non indiqué')}${lg('Licence / prorogation SEP', validite(p.lic))}${lg('Certificat médical', validite(p.med))}${lg('Vol de nuit', p.nuit ? 'qualification indiquée' : 'non indiqué')}${lg('Expérience récente', recence(carnet()))}${p.nuit ? lg('Expérience de nuit', p.ir ? 'non exigée (IR indiquée)' : deNuit(A.nuit90(carnet(), Date.now()))) : ''}${lg('Montagne', p.mont ? 'qualification indiquée' : p.altip ? `accès autorisé : ${p.altip}` : 'non indiqué')}${lg('Dernier vol en montagne', estDate(p.montD) ? new Date(`${p.montD}T12:00`).toLocaleDateString('fr-FR') : 'non indiqué')}${bt('profil', 'Modifier mon profil')}`;
     },
     mins() {
       const m = store.get('minima', {}), v = (k) => (m[k] === '' || m[k] == null ? '' : m[k]);
@@ -81,10 +88,13 @@
     },
     reglages() {
       const t = window.AWW_theme.choix();
-      return `<h3>Réglages</h3><div class="i-seg" role="group" aria-label="Thème">${[['light', 'Clair'], ['dark', 'Sombre'], ['', 'Auto']].map(([k, l]) => `<button type="button" data-a="theme" data-id="${k}" aria-pressed="${t === k}">${l}</button>`).join('')}</div><p class="i-note">« Auto » suit le réglage de l'appareil.</p>`;
+      return `<h3>Réglages</h3><div class="i-seg" role="group" aria-label="Thème">${[['light', 'Clair'], ['dark', 'Sombre'], ['', 'Auto']].map(([k, l]) => `<button type="button" data-a="theme" data-id="${k}" aria-pressed="${t === k}">${l}</button>`).join('')}</div><p class="i-note">« Auto » suit le réglage de l'appareil.</p><p class="i-suite">Écran au démarrage</p><div class="i-seg" role="group" aria-label="Écran au démarrage">${[['', 'Accueil'], ['carte', 'Carte']].map(([k, l]) => `<button type="button" data-a="debut" data-id="${k}" aria-pressed="${store.get('debut', '') === k}">${l}</button>`).join('')}</div>`;
     },
   };
-  const COLS = () => (mac.matches ? [['alerte', 'vols', 'outils', 'carnet'], ['profil', 'mins', 'donnees'], ['avions', 'reglages']] : tab.matches ? [['alerte', 'vols', 'outils', 'carnet', 'donnees'], ['profil', 'mins', 'avions', 'reglages']] : [['alerte', 'vols', 'outils', 'profil', 'mins', 'avions', 'carnet', 'donnees', 'reglages']]);
+  const COLS = () => {
+    const tete = Object.keys(pilotes()).length || histoire().length ? ['alerte', 'profil'] : ['profil', 'alerte'];   // rien à perdre encore : le profil d'abord
+    return mac.matches ? [[...tete, 'mins', 'carnet'], ['avions', 'vols', 'donnees', 'reglages'], ['outils']] : tab.matches ? [[...tete, 'avions', 'mins', 'reglages'], ['outils', 'carnet', 'vols', 'donnees']] : [[...tete, 'avions', 'outils', 'mins', 'carnet', 'vols', 'donnees', 'reglages']];
+  };
 
   const S = el('section', 'aww-ciel'); S.id = 'aww-moi'; S.dataset.ciel = 'neutre'; S.hidden = true; S.setAttribute('aria-label', 'Moi');
   S.innerHTML = '<h2>Moi</h2><div id="i-corps"></div>'; const corps = S.querySelector('#i-corps');
@@ -128,6 +138,7 @@
     async saut(d) { const e = carnet()[+d.n]; if (!e || !(await window.AWW_confirm(`Retirer le vol du ${fr(e.d)} du carnet récent ?`))) return; const P = pilotes(), k = JSON.stringify(e), l = P[nom].log, i = l.findIndex((x) => JSON.stringify(x) === k); if (i >= 0) { l.splice(i, 1); ecrit(P); } dessine(); },
     carnet() { if (!nom) { alert('Remplis d\'abord ton nom dans « Mon profil pilote ».'); edite = 'profil'; dessine('[data-f] input'); return; } edite = 'carnet'; dessine('[data-f] input'); },
     enligne() { $('#btn-carnet').click(); },
+    debut(d) { store.set('debut', d.id); dessine(`[data-a="debut"][data-id="${d.id}"]`); },
     theme(d) { window.AWW_theme.set(d.id); dessine(`[data-a="theme"][data-id="${d.id}"]`); },
     profil() { edite = 'profil'; dessine('[data-f] input'); }, mins() { edite = 'mins'; dessine('[data-f] input'); },
     annuler() { const k = edite; edite = ''; dessine(`[data-a="${k}"]`); },

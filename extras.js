@@ -57,6 +57,7 @@
     if (sv) {
       const p = sv.closest('.tabp'), t = p && !p.classList.contains('on') && p.closest('.tabwrap')?.querySelector(`.tab[data-tab="${p.dataset.tabp}"]`);
       if (t) t.click();
+      const plie = d.querySelector('.r-plie .r-tout'); if (plie) plie.click();
       sv.scrollIntoView({ block: 'center' }); return;
     }
     if (!d.hidden && d.querySelector('.tab[data-tab="res"]')) { alert('Pas de profil vertical pour ce résultat : le relief n\'a pas pu être chargé (Open-Meteo injoignable ?). Relance le calcul plus tard.'); return; }   // garder le résultat ouvert
@@ -104,7 +105,7 @@
     if (swNew) { reloadFirst(s); return; }
     loadPrep().then(() => $(s).click(), () => {});
   }, true));
-  let reopen = null; try { reopen = sessionStorage.getItem('aww.reopen'); sessionStorage.removeItem('aww.reopen'); } catch { /* ignore */ }
+  let reopen = null; try { reopen = window.AWW_rouvre = sessionStorage.getItem('aww.reopen'); sessionStorage.removeItem('aww.reopen'); } catch { /* ignore */ }
   if (reopen === '#btn-prep' || reopen === '#btn-hist') loadPrep().then(() => $(reopen).click(), () => {});
   else if (location.hash === '#prep') {   // raccourci « Préparer un vol » de l'application installée
     history.replaceState(null, '', location.pathname + location.search);
@@ -410,7 +411,7 @@
   cbs().forEach((c) => c.addEventListener('change', markPreset));
   markPreset();
 
-  // ================================================================ Visite guidée (au premier lancement, puis bouton « ? »)
+  // ================================================================ Adresse du guide
   // guide illustré (guide.html) : adresse du site publié dans l'extension Chrome ou une page hors http (même règle que le lien de partage, prepavol.js) ;
   // sans adresse du site connue, lien relatif (jamais « /guide.html », qui viserait la racine)
   const guideUrl = (ext, proto, live) => ((ext || !/^https?:/.test(proto)) && live ? live.replace(/\/?$/, '/') : '') + 'guide.html';
@@ -418,40 +419,6 @@
     && guideUrl(false, 'file:', 'https://a.io/s/') === 'https://a.io/s/guide.html' && guideUrl(true, 'chrome-extension:', '') === 'guide.html', 'lien du guide');
   const GUIDE = guideUrl(A.IS_EXT, location.protocol, (window.AWW_CONFIG || {}).liveUrl);
   const guideLink = (txt, cls = '') => `<a${cls ? ` class="${cls}"` : ''} href="${esc(GUIDE)}" target="_blank" rel="noopener">${txt}</a>`;
-  // visite courte (3 étapes) : l'essentiel d'abord, le reste est dans l'aide (bouton ?)
-  const STEPS = [
-    ['#hello', 'Bienvenue', 'Carte de préparation des vols pour toute la France métropolitaine : webcams, METAR / TAF en direct, NOTAM, vigilance, espaces aériens, briefing PDF et log de nav. <b>C\'est un outil d\'aide</b> : il ne remplace pas la préparation réglementaire sur SOFIA-Briefing, le site du SIA et aviation.meteo.fr. Les avions proposés sont ceux de l\'aéroclub du Béarn. <a href="redesign/guide.html#vieprivee" target="_blank" rel="noopener">Vie privée et sources</a>'],
-    ['#aww-nav [data-rub=preparer]', 'Préparer un vol', 'Départ, arrivée, avion : la route est calculée avec le vent, le relief, les zones, les NOTAM et la nuit. Tu obtiens un briefing PDF, le log de nav Excel du club et l\'envoi de la route vers ton appli de vol. Le bouton 📍 permet de choisir les terrains sur la carte.'],
-    ['#aww-nav', 'Les rubriques', '<b>Carte</b> : les couches et tes terrains. <b>Météo</b> : terrains, webcams, radar et comparaison. <b>Préparer</b> : la préparation du vol. <b>Moi</b> : préparations, profil, minimums, avions et carnet. <b>Aide</b> : état des données, guide et liens utiles.'],
-    ['#map', 'Sur la carte', '<b>Clic</b> sur un point : sa fiche (METAR, webcams, NOTAM, carburant…). <b>Clic droit</b> (ou appui long) : les espaces aériens au-dessus et leurs règles. Les <b>pastilles numérotées</b> regroupent des points : clique ou zoome. <b>Météo / Navigation / Tout</b> changent l\'affichage, la recherche trouve un terrain (LFCP) ou une ville. Un souci ? <b>Signaler un problème</b> prépare le journal ; ' + 'la rubrique <b>Aide</b>' + ' relance cette visite. Chaque fonction est expliquée pas à pas, avec des images, dans le ' + guideLink('<b>guide d\'utilisation</b>') + '.'],
-  ];
-  let tourI = -1;
-  function tourShow() {
-    let hl = $('#tour-hl'), bub = $('#tour-bub');
-    if (tourI < 0 || tourI >= STEPS.length) { if (hl) hl.remove(); if (bub) bub.remove(); A.store.set('tourDone', 1); tourI = -1; return; }
-    const [sel, title, txt] = STEPS[tourI];
-    const el = $(sel); if (!el) { tourI++; tourShow(); return; }
-    const panel = $('#panel'); if (sel !== '#map' && panel.classList.contains('collapsed')) $('#collapse').click();
-    el.scrollIntoView({ block: 'nearest' });
-    if (!hl) { hl = document.createElement('div'); hl.id = 'tour-hl'; document.body.appendChild(hl); }
-    if (!bub) { bub = document.createElement('div'); bub.id = 'tour-bub'; document.body.appendChild(bub); }
-    let r = el.getBoundingClientRect();
-    if (sel === '#map') { const p = $('#panel').getBoundingClientRect(), tel = innerWidth - p.right < 220;   // téléphone : le panneau prend toute la largeur, la carte est au-dessus
-      r = tel ? { left: 12, top: 70, width: innerWidth - 24, height: Math.max(160, p.top - 80) } : { left: p.right + 20, top: 70, width: Math.max(200, innerWidth - p.right - 60), height: Math.max(160, innerHeight - 140) }; r.right = r.left + r.width; r.bottom = r.top + r.height; }
-    Object.assign(hl.style, { left: r.left - 5 + 'px', top: r.top - 5 + 'px', width: r.width + 10 + 'px', height: r.height + 10 + 'px' });
-    bub.innerHTML = `<b class="t">${title}</b>${txt}<div class="act"><span style="color:#789">${tourI + 1} / ${STEPS.length}</span><span><button class="sk">${tourI === STEPS.length - 1 ? 'Fermer' : 'Passer'}</button> ${tourI < STEPS.length - 1 ? '<button class="nx">Suivant →</button>' : ''}</span></div>`;
-    const bw = bub.offsetWidth, bh = bub.offsetHeight;
-    let left = r.right + 14, top = r.top;
-    if (left + bw > innerWidth - 8) { left = Math.max(8, Math.min(innerWidth - bw - 8, r.left)); top = r.bottom + 12; }
-    if (sel === '#map') { left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + 20)); top = r.top + 20; }
-    if (top + bh > innerHeight - 8) top = Math.max(8, r.top - bh - 12);
-    Object.assign(bub.style, { left: left + 'px', top: top + 'px' });
-    bub.querySelector('.sk').onclick = () => { tourI = -1; tourShow(); };
-    const nx = bub.querySelector('.nx'); if (nx) nx.onclick = () => { tourI++; tourShow(); };
-  }
-  const startTour = () => { tourI = 0; tourShow(); };
-  addEventListener('resize', () => { if (tourI >= 0) tourShow(); });
-
   // ================================================================ Aide : comment préparer une nav (bouton « ? »)
   const icon = (sel) => { const i = $(sel + ' .ico'); return i ? `<span class="help-ico">${i.outerHTML}</span>` : ''; };
   // ---------- données du pilote (carnet de vol, profils, bras de levier, notes, taxes saisies) : seulement sur l'appareil.
@@ -483,7 +450,7 @@
   if (navigator.storage && navigator.storage.persist && backupKeys().some((k) => /pilots|arms\.|note/.test(k))) navigator.storage.persisted().then((p) => p || navigator.storage.persist()).catch(() => {});
   function showHelp() {
     A.showPanel('Comment préparer une nav', `
-      <div class="row"><button class="btn primary" id="help-tour">Visite guidée des boutons</button> ${guideLink('Guide d\'utilisation illustré', 'btn')} <button class="btn" id="help-news">Nouveautés</button> <button class="btn" id="help-state">État des données</button></div>
+      <div class="row">${guideLink('Guide d\'utilisation illustré', 'btn')} <button class="btn" id="help-news">Nouveautés</button> <button class="btn" id="help-state">État des données</button></div>
       <h4>1. Remplir le formulaire</h4>
       <p>${icon('#btn-prep')} <b>Préparer un vol</b>, puis 3 étapes : <b>Trajet</b> (départ, arrivée, points tournants ; 📍 pour choisir sur la carte), <b>Avion et chargement</b> (immatriculation, masses, carburant), <b>Pilote</b>. Le bouton <b>Calculer la route</b> lance le calcul.</p>
       <h4>2. Lire le briefing</h4>
@@ -504,7 +471,6 @@
       <p class="meta">${esc(window.AWW_LOG.omText())}</p>
       <div class="warn">Outil d'aide : la préparation réglementaire reste SOFIA-Briefing, le SIA et aviation.meteo.fr.</div>
       <figure class="sign"><img src="icons/signature.jpg" width="200" height="135" alt="Insigne de Cyprien Agulhon"><figcaption>Conçu et réalisé par <b>Cyprien Agulhon</b></figcaption></figure>`);
-    $('#help-tour').addEventListener('click', () => { $('#detail-close').click(); startTour(); });
     $('#help-news').addEventListener('click', () => showNews());
     $('#help-state').addEventListener('click', dashGo('state'));
     $('#help-backup').addEventListener('click', () => window.AWW_backup());
@@ -535,8 +501,16 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 135, items: [
-    'En vol : le bouton est maintenant dans la barre, à côté de « Préparer », et reste visible pendant la préparation.',
+  const NEWS = { v: 136, items: [
+    'Nouvel accueil : écris où tu vas, lis ce qui demande ton attention et le temps sur tes terrains, au même endroit. La carte peut rester l\'écran de départ (Moi, Réglages).',
+    'Terrains : écris le nom de la ville, une liste te propose les terrains.',
+    'L\'aide est derrière le bouton « ? », en haut de chaque écran. La météo détaillée s\'ouvre de l\'accueil.',
+    'Résultat plus simple : quoi faire en une phrase, quatre chiffres, puis « Tout le détail ». Le menu « Plus » est rangé, et un mot souligné s\'explique d\'un appui.',
+    'Aide : elle commence par « Que veux-tu faire ? ». Un vol d\'exemple est calculé puis expliqué, un conseil s\'affiche une seule fois par écran, et un guide de deux pages est à imprimer.',
+    '« Préparer » s\'appelle « Mon vol ». Sous le résultat : s\'entraîner, en vol, après le vol, dans l\'ordre. « Répéter ce vol » s\'appelle « S\'entraîner sur ce vol ».',
+    'Carte : trois vues (Météo, Espaces, Tout) ; les couches sont sous « Personnaliser ». Moi : ton profil et tes avions d\'abord, les outils rangés avec une phrase chacun.',
+    'Alertes : chacune commence par quoi faire, en gras, avec le texte complet dessous. « Je pars » les montre toutes, une par ligne. Dans Moi, un profil vide tient en un bouton.',
+    'En vol : le bouton est maintenant dans la barre, à côté de « Mon vol », et reste visible pendant la préparation.',
     'Reconnaître le terrain : refait en 3D avec la photo de l\'IGN et chaque piste vue en finale, même là où le cap des pistes manquait.',
     'Carte : un bouton pour changer de fond en deux appuis (relief, OACI, photos, cartes IGN…), en haut à droite.',
     'Survoler la route : le nom, la classe et les limites de chaque espace aérien, et celui où tu te trouves.',
@@ -545,15 +519,15 @@
     '« Que fais-tu ici ? » : huit décisions tirées d\'accidents réels en montagne, d\'après le BEA. Dans « Prêt pour la montagne ».',
     'Terrains de montagne : altitude-densité, pente, masse pour décoller et consignes de la VAC, dans « Prêt pour la montagne ». Au-dessus du niveau 115, la préparation dit la classe de l\'espace, massifs compris.',
     'Foehn : la pression mesurée de chaque côté des Pyrénées, dans « Conditions réelles ». En vol : le temps passé au-dessus de 10 000 ft, avec une alerte à 30 minutes sans oxygène.',
-    'Prêt pour la montagne : une note de difficulté de 1 à 5 avec ses raisons, l\'équipement à cocher, et la fiche « posé d\'urgence » (191, balise, signaux au sol). Dans « Répéter ce vol » et dans « Moi ».',
+    'Prêt pour la montagne : une note de difficulté de 1 à 5 avec ses raisons, l\'équipement à cocher, et la fiche « posé d\'urgence » (191, balise, signaux au sol). Dans « S\'entraîner sur ce vol » et dans « Moi ».',
     'Profil pilote : date de ton dernier vol en montagne. Guide : les 11 règles du vol en montagne, d\'après la DGAC.',
     'En vol en montagne : une alerte 5 minutes avant le relief, avec l\'altitude qu\'il faut et celle que tu auras, et une autre avant le dernier demi-tour.',
     'Bouton « Relief » du mode en vol : montée réelle comparée à la montée prévue, terrains de la vallée rejoints sans crête à passer, et message prêt à lire sur 123.065.',
-    'Conditions réelles en montagne : le vent mesuré par les balises autour du passage, comparé à la prévision, et les webcams du trajet rangées par étage. Dans « Répéter ce vol », « Conditions réelles ».',
+    'Conditions réelles en montagne : le vent mesuré par les balises autour du passage, comparé à la prévision, et les webcams du trajet rangées par étage. Dans « S\'entraîner sur ce vol », « Conditions réelles ».',
     'Soleil et ombre : l\'heure où la crête cache le soleil au départ, dans la vallée et à l\'arrivée. Et dans « Vol en montagne », le meilleur créneau de la journée.',
     'Câbles : une alerte si une remontée mécanique connue de l\'IGN est trop près de ta route. Sur la carte, couche « Câbles et lignes électriques ». Les slacklines et les câbles agricoles n\'y sont pas.',
     'NOTAM de montagne mis à part : slacklines, câbles, tirs, héliportages, vol libre, rassemblements.',
-    'Vol en vallée : le site mesure la place entre les versants et dit si ton demi-tour passe, où est le dernier endroit pour le faire, et où le relief dépasse ton altitude. Jamais vert : « possible, à surveiller » au mieux. Inclinaison réglable, 30° au départ. Dans « Répéter ce vol », « Vallée et demi-tour ».',
+    'Vol en vallée : le site mesure la place entre les versants et dit si ton demi-tour passe, où est le dernier endroit pour le faire, et où le relief dépasse ton altitude. Jamais vert : « possible, à surveiller » au mieux. Inclinaison réglable, 30° au départ. Dans « S\'entraîner sur ce vol », « Vallée et demi-tour ».',
     'Carte : couche « Relief par rapport à mon altitude ». Rouge : relief à moins de 500 ft sous toi, ou plus haut. Orange : à moins de 1000 ft.',
     'Route de repli par les vallées : si le col est bouché, le site cherche le chemin le plus bas et le garde avec ton vol.',
     'Coupe du vol et PDF : passages étroits en rouge, repère « dernier demi-tour », et une page « Briefing montagne ».',
@@ -568,10 +542,10 @@
     'Retours d\'expérience : après un vol, note en une phrase ce que tu aurais aimé savoir sur ce terrain. Un point d\'attention revient à chaque préparation. Tout reste privé, et tu peux partager une note avec « Mon groupe ».',
     'Briefing à écouter : l\'essentiel en deux minutes environ, puis un chapitre par sujet : météo, NOTAM, terrains, carburant, relief… Les caps et les pistes sont lus chiffre par chiffre, et l\'écran reste allumé.',
     'Altitude de sécurité corrigée : le site lit maintenant tout le relief à 5 NM autour de la route, terrains compris. Avant, un sommet entre deux points lus pouvait manquer : en montagne, l\'altitude affichée était jusqu\'à 1300 ft trop basse (Pau vers Luchon : 9500 ft au lieu de 8300 ft). Refais tes préparations gardées.',
-    'Vol en montagne : dans « Répéter ce vol », la coupe du passage, le vent sur la crête, les nuages et l\'altitude à tenir, heure par heure. Le site dit si tu arrives côté au vent ou sous le vent.',
+    'Vol en montagne : dans « S\'entraîner sur ce vol », la coupe du passage, le vent sur la crête, les nuages et l\'altitude à tenir, heure par heure. Le site dit si tu arrives côté au vent ou sous le vent.',
     'Cols des Pyrénées : 47 cols, position et altitude contrôlées avec l\'IGN (le col du Portillon était placé 5 km trop à l\'ouest). Un bouton ajoute le col à ta route.',
     'Marge au-dessus des crêtes plus prudente : 2000 ft dès 20 kt de vent (1500 ft avant), et vol déconseillé au-delà de 25 kt (30 kt avant).',
-    'Tour de piste en 3D : relief et photo de l\'IGN, piste réelle, circuit du bon côté et arrivée, vus du cockpit, de derrière ou librement. Dans la fiche de chaque terrain et « Répéter ce vol ». Si le côté n\'est pas lisible sur la VAC, le site te le demande.',
+    'Tour de piste en 3D : relief et photo de l\'IGN, piste réelle, circuit du bon côté et arrivée, vus du cockpit, de derrière ou librement. Dans la fiche de chaque terrain et « S\'entraîner sur ce vol ». Si le côté n\'est pas lisible sur la VAC, le site te le demande.',
     'Panne moteur : dans la vue 3D, « Panne » montre à chaque instant la piste et les champs à portée, tout autour du terrain, avec les lignes à haute tension.',
     'Altitude de tour de piste : quand la VAC en donne plusieurs, celle des avions passe en premier. Avant, 24 terrains affichaient celle des hélicoptères ou des ULM (Aix : 900 ft au lieu de 1500 ft).',
     'Pente des pistes : profil en long de 556 pistes (altitudes IGN), dans la fiche du terrain et le résultat. Une pente défavorable allonge les distances ; une pente favorable ne raccourcit rien.',
@@ -598,7 +572,7 @@
     'Webcams : « Comparer » met l\'image d\'aujourd\'hui à côté de celle que tu as gardée un jour de beau temps, sur ton appareil.',
     'En vol : écran rouge de nuit, et avions de ton groupe s\'ils partagent leur position. Ce n\'est pas un anticollision.',
     'Entre pilotes, dans « Moi » : « Mon groupe » (observations), « Mes appareils » (les mêmes vols partout, chiffrés), relecture par un instructeur, « Préviens-moi quand c\'est volable », « Dis Siri ».',
-    '« En vol » (position GPS, alertes d\'espace, carburant), « Prévenir un proche », « Répéter ce vol », bilan « Après le vol », petits tutos en vidéo et deux guides PDF dans « Aide ».',
+    '« En vol » (position GPS, alertes d\'espace, carburant), « Prévenir un proche », « S\'entraîner sur ce vol », bilan « Après le vol », petits tutos en vidéo et deux guides PDF dans « Aide ».',
     'Préparation et « Où voler ? » : pour un passage entre 23 h 30 et minuit UTC, la prévision est maintenant celle de minuit. Avant, le vent en altitude pouvait être celui du début de la journée, et d\'autres prévisions manquaient.',
     'Éclairs et radar : l\'heure de l\'image est écrite sur la carte. Une image de plus de 30 minutes n\'est plus montrée : la carte écrit « non disponible, à vérifier ». Une carte vide ne veut pas dire « pas d\'orage ».',
     'Météo de route et « Où voler ? » : une prévision absente ou incomplète n\'est plus jamais « favorable ». Elle compte comme marginale, avec « non prévu, à vérifier ».',
@@ -697,10 +671,9 @@
       <div class="row"><button class="btn primary" id="news-help">Comment ça marche ?</button></div>`);
     $('#news-help').addEventListener('click', showHelp);
   }
-  window.AWW_aideKit = { version: NEWS.v, guide: GUIDE, nouveautes: () => newsHtml(NEWS.items), points: showHelp, visite: startTour, etapes: STEPS.length, donnees: loadDash };   // écran Aide du nouveau graphisme (redesign/aide.js)
+  window.AWW_aideKit = { version: NEWS.v, guide: GUIDE, nouveautes: () => newsHtml(NEWS.items), points: showHelp, donnees: loadDash };   // écran Aide du nouveau graphisme (redesign/aide.js)
   const firstVisit = !A.store.get('tourDone', 0);
-  if (firstVisit) A.store.set('newsSeen', NEWS.v);   // un nouveau venu a la visite guidée, pas les nouveautés
+  if (firstVisit) A.store.set('newsSeen', NEWS.v);   // un nouveau venu a l'accueil et ses trois questions (redesign/accueil.js), pas les nouveautés
   if (location.hash.startsWith('#vol=')) { /* lien partagé : on ouvre la préparation, rien d'autre */ }
-  else if (firstVisit) setTimeout(startTour, 1200);
-  else if (A.store.get('newsSeen', 0) < NEWS.v) setTimeout(() => { if (!document.querySelector('#aww-nav [aria-current]:not([data-rub="carte"])')) showNews(); }, 1500);   // nouveau graphisme : ne ferme pas une rubrique déjà ouverte, montré à la visite suivante
+  else if (!firstVisit && A.store.get('newsSeen', 0) < NEWS.v) setTimeout(() => { if (!document.querySelector('#aww-nav [aria-current]:not([data-rub="carte"])')) showNews(); }, 1500);   // nouveau graphisme : ne ferme pas une rubrique déjà ouverte, montré à la visite suivante
 })();

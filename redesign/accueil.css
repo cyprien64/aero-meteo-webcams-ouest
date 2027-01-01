@@ -1,0 +1,15 @@
+/* Accueil (redesign/accueil.js) : la base des cartes et des formulaires vient de redesign/moi.css */
+.h-corps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; max-width: 1060px !important; } #aww-accueil.aww-ciel > h2 { max-width: 1060px; margin-inline: auto; }
+.h-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; } .i-carte[hidden] { display: none; }
+#aww-accueil .i-carte > p { color: var(--aww-texte-2); }
+#aww-accueil .h-nom { min-height: 18px; margin: -6px 0 0; text-align: right; font-size: 13px; color: var(--aww-texte-2); } #aww-accueil .h-nom:empty { display: none; }
+#aww-accueil .h-gros { font-size: 20px; font-weight: 700; line-height: 1.3; color: var(--aww-texte); }
+#aww-accueil label > span { flex: none; } #aww-accueil label :is(input, select)[name] { flex: 0 1 220px; width: 220px; min-width: 0; height: 48px; box-sizing: border-box; }
+#aww-accueil select { padding: 0 10px; border: 1px solid var(--aww-ligne-forte); border-radius: 12px; background: var(--aww-panneau-2); color: var(--aww-texte); font: 400 16px var(--aww-ff); }
+#aww-accueil .h-go { width: 100%; min-height: 50px; margin: 0; border-radius: 25px; font-size: 16px; }
+#aww-accueil .h-jours { width: auto; } #aww-accueil .h-jours button { flex: 1; padding: 0 2px; white-space: nowrap; }
+#aww-accueil .h-err { color: var(--aww-stop); font-weight: 600; } #aww-accueil .h-err:empty { display: none; }
+.h-al { margin: 0; padding: 0; list-style: none; } .h-al li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid var(--aww-ligne); } .h-al li:first-child { border-top: 0; }
+.h-al li > div { flex: 1; min-width: 0; } .h-al b { font-weight: 600; } .h-al small { display: block; font-size: 13px; color: var(--aww-texte-2); } .h-al .aww-ico { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--aww-attention); } .h-al .aww-ico:has([href$="#ok"]) { color: var(--aww-ok-texte); } .h-al .i-btn { margin-top: 6px; }
+html[data-skin="redesign"] body.aww-accueil #loadbar { display: none !important; }   /* dit dans « À regarder » */
+@media (max-width: 900px) { .h-corps { grid-template-columns: minmax(0, 1fr); } }

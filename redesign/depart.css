@@ -17,3 +17,4 @@
 .d-in .d-fort { background: var(--aww-action); color: var(--aww-action-texte); }
 .d-attente { min-height: 70vh; align-content: center; justify-items: center; text-align: center; }
 #aww-depart ~ .p-cadre { z-index: 3001; }   /* « Suis-je en forme ? » s'ouvre par-dessus « Je pars » */
+.d-in li small { display: block; margin-top: 2px; font-size: 14px; line-height: 1.4; color: var(--aww-texte-2); } .d-in li b:has(+ small) { font-weight: 600; }

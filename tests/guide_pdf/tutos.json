@@ -1,5 +1,5 @@
 {
   "ordre": ["vol", "resultat", "heure", "dossier", "repeter", "ou", "retour", "pars", "jour", "apres", "meteo", "terrain", "carte", "fiche", "zones", "mesurer", "metar", "moi", "limites", "modeles", "listes"],
   "court": { "jour": { "1": "" }, "pars": { "4": "<b>Sans réseau</b> : cinq choses à avoir. Un <b>!</b> : il en manque une. Les boutons dessous servent à la garder." } },
-  "joint": { "vol": [1, 5, 9], "heure": [2], "ou": [1], "retour": [1, 4], "jour": [1], "pars": [5], "apres": [1], "meteo": [1], "terrain": [1], "carte": [1, 3], "fiche": [1], "zones": [1, 4], "mesurer": [1, 4, 7, 9], "metar": [1], "moi": [1], "limites": [1, 4, 6], "modeles": [1, 2, 5], "listes": [1, 7] }
+  "joint": { "vol": [1, 5, 9], "heure": [2], "ou": [1], "retour": [1, 4], "jour": [1], "pars": [5], "apres": [1], "meteo": [1], "terrain": [1], "carte": [1, 3], "fiche": [1], "zones": [1, 3, 5], "mesurer": [1, 4, 7, 9], "metar": [1], "moi": [1], "limites": [1, 4, 6], "modeles": [1, 2, 5], "listes": [1, 7] }
 }

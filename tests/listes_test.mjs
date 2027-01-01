@@ -24,7 +24,7 @@ const contexte = await navigateur.newContext({ bypassCSP: true, viewport: { widt
 contexte.setDefaultTimeout(20000);
 await contexte.route((url) => !url.href.startsWith(`http://localhost:${PORT}/`), (r) =>
   (/open-meteo\.com/.test(r.request().url()) ? r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true}' }) : r.abort()));
-await contexte.addInitScript(() => { window.__injection = 0; localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.newsSeen', '999'); });
+await contexte.addInitScript(() => { window.__injection = 0; localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.debut', '"carte"'); localStorage.setItem('aww.newsSeen', '999'); });
 const page = await contexte.newPage();
 page.on('console', (m) => { if (m.type() === 'assert' && m.text().includes('listes :')) erreurs.push(m.text()); });
 try {

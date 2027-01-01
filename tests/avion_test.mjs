@@ -8,7 +8,7 @@ const FICHE = { label: 'Cessna 172 d\'essai', places: 4, vide: '700', mtow: 1000
 for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
   const br = await (pw[name] || pw.default[name]).launch(name === 'chromium' && process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), dit = (ok, m) => { if (!ok) problems.push(`[${name}] ${m}`); };
   const c = await br.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', locale: 'fr-FR', timezoneId: 'Europe/Paris' });
-  await c.addInitScript(() => { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.newsSeen', '9999'); });
+  await c.addInitScript(() => { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.debut', '"carte"'); localStorage.setItem('aww.newsSeen', '9999'); });
   await c.route((u) => u.hostname !== 'localhost', (r) => { const b = /open-meteo\.com/.test(r.request().url()) && meteo(new URL(r.request().url())); return b ? r.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: JSON.stringify(b) }) : r.abort(); });
   const p = await c.newPage(); p.setDefaultTimeout(20e3); p.on('pageerror', (e) => dit(false, `erreur de page : ${e.message}`)); await p.clock.install({ time: NOW });
   const photo = async (n) => { if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}-${name}-${n}.png` }); };

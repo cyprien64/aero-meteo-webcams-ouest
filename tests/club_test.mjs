@@ -25,7 +25,7 @@ async function ouvre(browser, viewport, horloge = false) {
   const ctx = await browser.newContext({ bypassCSP: true, serviceWorkers: 'block', locale: 'fr-FR', viewport });
   if (horloge) await ctx.clock.install({ time: new Date('2026-12-26T20:00:00Z') });
   await ctx.addInitScript(() => {
-    localStorage.setItem('aww.tourDone', '1');
+    localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.debut', '"carte"');
     localStorage.setItem('aww.newsSeen', '999');
     window.__activeTimers = new Map();
     window.__clubTimers = new Map();

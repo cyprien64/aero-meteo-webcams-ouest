@@ -1,0 +1,9 @@
+/* propositions de terrains pendant la frappe (redesign/villes.js) */
+.aww-villes { flex: 1 1 100%; grid-column: 1 / -1; max-height: 276px; margin: 4px 0 8px; padding: 4px; overflow: auto; border-radius: 16px; background: var(--aww-panneau-2); list-style: none; }
+.aww-villes[hidden] { display: none; }
+.aww-villes li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 12px; font: 400 15px/1.25 var(--aww-ff); color: var(--aww-texte); cursor: pointer; }
+.aww-villes li[aria-selected="true"], .aww-villes li:hover { background: color-mix(in srgb, var(--aww-action-barre) 18%, transparent); }
+.aww-villes li b { font-weight: 600; } .aww-villes li span { flex: none; color: var(--aww-texte-2); font-size: 13px; }
+/* Préparer : le champ prend la place du nom pendant la frappe, ou tant qu'il est vide */
+html[data-skin="redesign"] .aww-preparer .p-tete:has(input:is(:focus, :placeholder-shown)) :is(.p-nom, .p-cat) { display: none; }
+html[data-skin="redesign"] .aww-preparer .p-tete:has(input:is(:focus, :placeholder-shown)) label { flex: 1; } html[data-skin="redesign"] .aww-preparer .p-tete:has(input:is(:focus, :placeholder-shown)) label input { flex: 1; width: auto; min-width: 0; }

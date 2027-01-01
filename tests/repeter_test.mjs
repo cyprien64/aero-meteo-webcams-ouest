@@ -33,7 +33,7 @@ async function prepare(br, o, tuiles = true, vent = true, vol = VOL, om = null) 
   await ctx.route('**/data/live/runways.json*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: { LFBZ: [{ id: '09/27', h: [89, 269], l: 2250, w: 45, s: 'ASP', closed: false }] } }) }));   // absent du dépôt aussi
   if (vent) await ctx.route('**/data/live/adwx.json*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(ADWX) }));
   await ctx.addInitScript(() => { if (navigator.serviceWorker) navigator.serviceWorker.register = () => new Promise(() => {}); });   // hors ligne coupé : sinon la mise à jour des 30 min simulées appelle un objet vide
-  await ctx.addInitScript(() => { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.newsSeen', '999'); });
+  await ctx.addInitScript(() => { localStorage.setItem('aww.tourDone', '1'); localStorage.setItem('aww.debut', '"carte"'); localStorage.setItem('aww.newsSeen', '999'); });
   await ctx.clock.install({ time: new Date(CLOCK) });
   const p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && /écran|Assertion|à blanc|survol|séjour/.test(m.text())) errs.push(m.text()); });
   await p.goto(`http://localhost:${PORT}/map.html?skin=redesign#vol=${Buffer.from(JSON.stringify(vol)).toString('base64url')}`);
@@ -213,7 +213,7 @@ async function depart(name, br, o, fmt) {
   await p.evaluate(() => { const PV = window.AWW.prep; PV.sourcesOf = () => ({ rows: [{ ok: true }] }); PV.alertsOf = () => []; });
   for (const [lv, all, red, re] of [[0, [], 0, /^Rien de bloquant trouvé$/], [1, ['météo marginale sur la route'], 0, /^À revoir$/], [1, [], 0, /^À revoir$/], [2, ['terrain fermé'], 1, /ne pars pas/]]) {
     await p.evaluate(([l, a, r]) => { window.AWW.prep.verdict = () => ({ lv: l, all: a, red: r, reasons: a, n: a.length }); window.AWW_LASTTRIP.forEach((b) => { b.changes = null; b.dataAt = { ...b.dataAt, calc: Date.now() }; }); document.querySelector('.r-actions [data-a="depart"]').click(); }, [lv, all, red]);
-    await attend(p, () => !!document.querySelector('#aww-depart .d-avis')); const [t, n, tout] = await p.evaluate(() => [document.querySelector('.d-avis h1').textContent, document.querySelector('.d-avis').dataset.lv, document.querySelector('.d-avis').textContent]);
+    await attend(p, () => !!document.querySelector('#aww-depart .d-avis')); const [t, n, tout] = await p.evaluate(() => [document.querySelector('.d-avis h1').textContent, document.querySelector('.d-avis').dataset.lv, [...document.querySelectorAll('.d-avis, .d-sur')].map((x) => x.textContent).join(' ')]);
     if (!re.test(t) || +n !== lv || !tout.includes(all[0] && lv === 1 ? all[0] : '')) problems.push(`[${name} ${fmt}] « Je pars », verdict ${lv} : niveau ${n}, « ${tout} »`);
     if (lv === 2) {   // « Suis-je en forme ? » s'ouvre par-dessus, Échap ne ferme que lui
       await p.click('#aww-depart [data-d="forme"]'); await attend(p, () => !!document.querySelector('.f-forme')); const dessus = await p.evaluate(() => !!document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest('.p-cadre')); await p.keyboard.press('Escape');
@@ -279,14 +279,14 @@ async function ecrans(name, br, o, fmt) {
 async function tutos(name, br, o, fmt) {
   const dit = (ok, m) => { if (!ok) problems.push(`[${name} ${fmt}] tutos : ${m}`); }, { ctx, p, errs } = await prepare(br, o); ctx.setDefaultTimeout(20000);
   if (fmt === 'iphone') await p.click('#detail-close');   // sur téléphone, le résultat prend tout l'écran
-  await p.click('#aww-nav [data-rub="aide"]'); if (!await attend(p, () => !!document.querySelector('#aww-aide [data-a="tutos"]'), 15000, 500) && SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-aide-bloque.png` }); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-aide.png` }); await p.click('#aww-aide [data-a="tutos"]'); await attend(p, () => !!document.querySelector('[data-tuto]')); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-tutos.png` });
+  await p.click('#aww-aide-btn'); if (!await attend(p, () => !!document.querySelector('#aww-aide [data-a="tutos"]'), 15000, 500) && SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-aide-bloque.png` }); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-aide.png` }); await p.click('#aww-aide [data-a="tutos"]'); await attend(p, () => !!document.querySelector('[data-tuto]')); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-${fmt}-tutos.png` });
   // vidéos et PDF de l'écran Aide : chaque vidéo existe, ne se charge qu'à la demande et porte un titre lisible
   const media = await p.evaluate(async () => {
     const S = document.querySelector('#aww-aide'), d = S.querySelector('.a-films'), avant = S.querySelectorAll('video').length; d.open = true; for (let i = 0; i < 50 && !d.querySelector('[data-a="film"]'); i++) await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; fetch('map.css').then(() => c.port2.postMessage(1)); });
     const B = [...d.querySelectorAll('[data-a="film"]')], ko = []; for (const b of B) { b.click(); const v = d.querySelector('video'), r = await fetch(v.src, { method: 'HEAD' }); if (!r.ok || d.querySelectorAll('video').length !== 1 || !v.controls || v.preload !== 'none' || !v.muted || !v.getAttribute('aria-label').includes(b.querySelector('b').textContent)) ko.push(b.dataset.id); }
     B[B.length - 1].click(); const L = [...S.querySelectorAll('a[download]')], pdf = []; for (const a of L) pdf.push((await fetch(a.href, { method: 'HEAD' })).ok && /\d+ pages, \d+,\d Mo/.test(a.textContent) && a.getBoundingClientRect().height >= 43.5);
     return { avant, n: B.length, reste: d.querySelectorAll('video').length, ko, pdf }; });
-  dit(media.avant === 0 && media.reste === 0 && media.n === await p.evaluate(() => Object.keys(window.AWW_tutos.TUTOS).length) && !media.ko.length && media.pdf.length === 2 && media.pdf.every(Boolean), `vidéos et PDF : ${JSON.stringify(media)}`);
+  dit(media.avant === 0 && media.reste === 0 && media.n === await p.evaluate(() => Object.keys(window.AWW_tutos.TUTOS).length) && !media.ko.length && media.pdf.length === 3 && media.pdf.every(Boolean), `vidéos et PDF : ${JSON.stringify(media)}`);
   const ids = await p.$$eval('[data-tuto]', (B) => B.map((b) => b.dataset.tuto)), part = (process.env.TUTOS || ids.join()).split(',');
   for (const id of ids.filter((x) => part.includes(x))) {
     if (!await p.$(`[data-tuto="${id}"]`)) { await p.evaluate(() => window.AWW_kit.ouvre('tutos')); await attend(p, () => !!document.querySelector('[data-tuto]')); }

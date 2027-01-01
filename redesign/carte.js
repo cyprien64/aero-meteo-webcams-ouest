@@ -1,10 +1,14 @@
 /* Carte du nouveau graphisme (refonte #80), lue par shell.js juste après l'ouverture : elle ne compte pas dans le poids de démarrage.
+   Range aussi les couches du panneau sous « Personnaliser ».
    1. état des zones écrit sur la carte (#127) ; 2. prévision terrain par terrain (#126) ; 3. fermeture par NOTAM et horaires du service en haut de la fiche (#120).
    Aucun calcul nouveau : états, catégories et horaires viennent de map.js, prepavol.js et outils-vol.js. Une donnée absente est écrite « à vérifier » ou « non disponible ». */
 (function () {
   const A = window.AWW, K = window.AWW_kit; if (!A || !K) return;
   const { esc, L, map } = A, { ico, symbole, windSvg, ventTxt, raf, touche, futur } = K, $ = (s) => document.querySelector(s);
   const jour = (t) => new Date(t).toISOString().slice(0, 10), utc = (t) => `${new Date(t).toISOString().slice(11, 16)}Z`, dateUtc = (t) => `${jour(t).slice(8)}/${jour(t).slice(5, 7)} à ${utc(t)}`;
+
+  // panneau : les trois vues d'abord, toutes les couches sous « Personnaliser » (éléments déplacés, jamais recréés)
+  { const L1 = [...document.querySelectorAll('#panel-body > details.sec')]; if (L1.length) { const p = K.el('details', 'sec aww-perso', '<summary>Personnaliser la carte</summary>'); L1[0].before(p); p.append(...L1); } }
 
   // ---------- 1. zones : court = écrit sur la carte, long = dans l'info-bulle. sur : trait plein (certain) ; le reste en pointillé. Jamais « inactive »
   // slots : créneaux RTBA du jour (rtbaToday) ; vol : état calculé pour le vol préparé (zoneStatus, prepavol.js)
@@ -171,5 +175,12 @@
   };
   if (cT) { cT.addEventListener('change', calqueTrafic); document.addEventListener('aww-envol', calqueTrafic); map.on('moveend', () => { clearTimeout(traM); if (tra) traM = setTimeout(() => tra && tra.lis(), 1500); }); calqueTrafic(); }
 
+  // Échap ferme l'écran ouvert sur la carte ; Météo revient à l'accueil. Dans un champ de saisie, Échap garde son rôle habituel
+  document.addEventListener('keydown', (e) => {
+    const s = ['meteo', 'accueil', 'moi', 'aide'].map((k) => [k, $(`#aww-${k}`)]).find(([, x]) => x && !x.hidden), t = e.target;
+    if (e.key !== 'Escape' || !s || t.matches('input, select, textarea') || !(t === document.body || t.closest(`#aww-${s[0]}, #aww-nav, #aww-haut`))) return;
+    const b = $(`#aww-nav [data-rub="${s[0] === 'meteo' ? 'accueil' : 'carte'}"]`); b.click(); b.focus();
+  });
   toutes();
+  K.lire('script', 'src', 'redesign/conseils.js').catch((e) => console.warn('conseils', e));
 })();

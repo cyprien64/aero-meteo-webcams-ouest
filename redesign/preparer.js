@@ -42,7 +42,7 @@
     box.classList.toggle('p-inconnu', inc);
     box.querySelector('.p-nom').textContent = a ? a.name : '';
     const cat = box.querySelector('.p-cat'), info = box.querySelector('.p-info');
-    if (!a) { cat.innerHTML = ''; info.innerHTML = inc ? `<p class="p-att">${ico('verifier')} Terrain inconnu : vérifie le code OACI (4 lettres) ou tape le nom du terrain.</p>` : ''; return null; }
+    if (!a) { cat.innerHTML = ''; info.innerHTML = inc ? `<p class="p-att">${ico('verifier')} Terrain inconnu : écris le nom de la ville, puis choisis dans la liste.</p>` : ''; return null; }
     const m = A.metars[v], raw = (A.tafs[v] || {}).rawTAF || '', f = t ? tafA(raw, A.tafHours(raw), +t, Object.keys(A.tafs).length > 0) : { cat: null, txt: 'heure du départ non indiquée' };
     cat.innerHTML = `<span class="aww-cat"${f.cat ? ` data-cat="${f.cat}"` : ''}>${f.cat || esc(f.txt)}</span>`;
     const c = A.cmpCells(m, raw, [], {}, null), vieux = m && Date.now() / 1000 - m.obsTime > 5400;
@@ -78,6 +78,7 @@
     const st = val('#pf-stages').toUpperCase(), wps = val('#pf-wps').toUpperCase(), ev = $('#pf-avoid'), bords = [['sortie', '#pf-exit'], ['entrée', '#pf-entry']].filter(([, s]) => val(s) && val(s) !== 'auto').map(([k, s]) => `${k} ${val(s) === 'none' ? 'directe' : val(s)}`);
     $('.p-esc small').textContent = [local && `vol local de ${val('#pf-ldur')} min`, st && `puis ${st}`].filter(Boolean).join(' · ');
     $('.p-avance small').textContent = [`dégagement ${val('#pf-alt').toUpperCase() || 'non choisi'}`, wps && `par ${wps}`, ...bords, val('#pf-legft') && `altitudes ${val('#pf-legft')}`, ev.value !== 'p+rtba' && ev.selectedOptions[0].textContent].filter(Boolean).join(' · ');
+    $('#pf-more').hidden = !$('#pf-out > .aww-r');   // briefing, log Excel… : seulement après un calcul
     $('#pf-calc').classList.toggle('p-gris', !(D && (R || local)));   // reste cliquable : le site dit alors ce qui manque
     // 2. avion et chargement, avec les bras de levier enregistrés sur l'appareil
     const x = (s) => Math.max(0, +val(s) || 0), f = PV.avecAvion({ reg: val('#pf-reg'), regime: +val('#pf-regime'), immat: '', empty: +val('#pf-empty'), m1: x('#pf-m1'), m2: x('#pf-m2'), m3: x('#pf-m3'), m4: x('#pf-m4'), fuel: x('#pf-fuel'), aux: x('#pf-aux') });
@@ -119,7 +120,7 @@
   function range(aip) {
     const S = [1, 2, 3].map((n) => $(`.pf-step[data-stepp="${n}"]`)), lab = (s) => $(s).closest('label'), carte = (cls, ...x) => { const c = el('section', `p-carte ${cls}`); c.append(...x); return c; };
     const [s1, s2, s3] = S; vuCharge = store.get('loadSeen', false);
-    $('#detail-body > h3').textContent = 'Préparer un vol';
+    $('#detail-body > h3').textContent = 'Préparer';
     // 1. raccourcis, terrains, jour et heure, puis ce qui se replie
     const rac = el('div', 'p-rac'), fav = $('#pf-fav'), ou = $('#pf-where').closest('.row'), h = store.get('hist', [])[0];
     const bouton = (txt, go) => { const b = el('button', 'p-pil', esc(txt)); b.type = 'button'; b.addEventListener('click', () => go(b)); rac.append(b); return b; };
@@ -128,7 +129,7 @@
     const ouC = carte('p-ou', ou); ouC.hidden = true;
     bouton('Où voler ?', (b) => { ouC.hidden = !ouC.hidden; b.setAttribute('aria-expanded', String(!ouC.hidden)); }).setAttribute('aria-expanded', 'false');
     const ter = (k) => {
-      const l = lab(`#pf-${k}`), pk = l.querySelector('.pick-btn'), hd = el('div', 'p-tete'); l.firstChild.textContent = k === 'dep' ? 'Départ' : 'Arrivée';
+      const l = lab(`#pf-${k}`), pk = l.querySelector('.pick-btn'), hd = el('div', 'p-tete'); hd.dataset.villes = ''; l.firstChild.textContent = k === 'dep' ? 'Départ' : 'Arrivée';
       hd.append(l, el('span', 'p-nom'), el('span', 'p-cat'), pk); const c = carte('p-terrain', hd, el('div', 'p-info')); c.dataset.ad = k; return c;
     };
     const jours = $('.pf-days'), autre = el('button', 'btn', 'Autre jour'), rt = lab('#pf-rt'), tps = lab('#pf-time'); autre.type = 'button';
@@ -140,10 +141,11 @@
     const esca = plis(s1.querySelector('details.more'), 'p-esc', 'Escales et vol local'), av = plis(el('details', '', '<summary></summary><div class="prep-form"></div>'), 'p-avance', 'Réglages avancés');
     lab('#pf-wps').querySelector('.meta').textContent = 'bouton carte, puis clic sur la carte pour ajouter un point';
     av.lastChild.append(...['#pf-alt', '#pf-wps', '#pf-exit', '#pf-entry', '#pf-cor', '#pf-avoid', '#pf-legft'].map(lab));
+    const div = el('div', 'row'); div.append($('#pf-train'), ...($('#pf-fav-del') ? [$('#pf-fav-del')] : [])); av.append(div);   // utiles avant tout calcul
     s1.prepend(rac, ouC, ter('dep'), el('p', 'p-dist'), ter('arr'), $('#pf-adcheck'), q, esca, av);
     // 2. avion, chargement, centrage en direct, fiche de pesée repliée
     const lignes = (...x) => { const c = el('div', 'p-lignes'); c.append(...x); return c; };
-    const plusAv = el('button', 'p-pil', 'Ajouter mon avion'); plusAv.type = 'button'; plusAv.addEventListener('click', () => window.AWW_kit.ouvre('avion'));
+    const plusAv = el('button', 'btn', 'Ajouter mon avion'); plusAv.type = 'button'; plusAv.addEventListener('click', () => window.AWW_kit.ouvre('avion'));
     const av2 = carte('p-avion', lignes(lab('#pf-reg'), lab('#pf-immat'), lab('#pf-regime'), lab('#pf-ft'), lab('#pf-fuel'), $('#pf-aux-l'), el('p', 'p-note p-cap'), lab('#pf-res'), el('p', 'p-note p-res'), lab('#pf-wxres')), $('#pf-acnote'), plusAv);
     const ch = el('div', 'p-masses'); ch.append(...[1, 2, 3, 4].map((n) => lab(`#pf-m${n}`)));
     const pes = plis($('#pf-arms-box'), 'p-pesee', 'Masse à vide, bras de levier et enveloppe'); pes.querySelector('summary').after(lab('#pf-empty'));
@@ -158,9 +160,10 @@
     ret.addEventListener('click', () => { const n = +$('#pf-formwrap').dataset.p; if (n > 1) $(`.steps [data-step="${n - 1}"]`).click(); else ($('#pf-out > .r-revoir') || $('#detail-close')).click(); });
     suite.addEventListener('click', () => $('.steps [data-step="3"]').click());
     $('#pf-more > .prep-actions').prepend($('#pf-pdf')); $('#pf-more > summary').textContent = 'Briefing PDF, log Excel, enregistrer cette nav, comparer…';
-    $('#pf-more').after($('#pf-omcount')); const act = $('#detail-body > .prep-actions'); barre.append($('#pf-prog'), ret, suite, $('#pf-calc')); act.remove(); $('#detail-body').append(barre);
+    $('#pf-omcount').remove(); const act = $('#detail-body > .prep-actions'); barre.append($('#pf-prog'), ret, suite, $('#pf-calc')); act.remove(); $('#detail-body').append(barre);
     const w = $('#pf-formwrap'); ['input', 'change', 'click'].forEach((e) => w.addEventListener(e, (x) => { if (e === 'input' && x.target.closest('.p-charge, .p-avion')) vuCharge = true; bientot(); }));
     ['#pf-dep', '#pf-arr', '#pf-alt'].forEach((s) => ['change', 'blur'].forEach((e) => $(s).addEventListener(e, bientot)));   // choix sur la carte : l'événement ne remonte pas
+    Promise.resolve(window.AWW_kit.villes || window.AWW_kit.lire('script', 'src', 'redesign/villes.js')).then(() => ['#pf-dep', '#pf-arr', '#pf-alt'].forEach((s) => $(s) && window.AWW_kit.villes($(s)))).catch((e) => console.warn('villes', e));   // en panne : la liste d'origine reste
     if (aip) aip.then(bientot);
     maj(); etape(); mode();
   }

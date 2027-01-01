@@ -72,7 +72,8 @@ async function ecran(name, br, width, height) {
   dit(vals.slice(0, 3).join('|') === '5|5|11', `filtre 12 mois incorrect : ${vals.join('|')}`);
   await p.selectOption('#t-periode', 'annee');
   vals = await p.locator('#aww-ecran-terrains .t-stat strong').allTextContents();
-  dit(vals.slice(0, 3).join('|') === '5|5|11', `filtre année en cours incorrect : ${vals.join('|')}`);
+  const an = [[0, 2, 4, -2], [0, 1, 2, -2], [0, 1, 4, -3], [1, 1, 1, -4]].reduce((s, [t, v, n, j], i) => (!i || decale(j).slice(0, 4) === jour.slice(0, 4) ? [s[0] + t, s[1] + v, s[2] + n] : s), [4, 0, 0]);   // début janvier : les vols d'il y a 2 à 4 jours sont de l'année d'avant
+  dit(vals.slice(0, 3).join('|') === an.join('|'), `filtre année en cours incorrect : ${vals.join('|')}, attendu ${an.join('|')}`);
   await p.selectOption('#t-periode', 'tout');
   await p.evaluate(() => {
     const old = window.AWW.L.Map.prototype.setView;

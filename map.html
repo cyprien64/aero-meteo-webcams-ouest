@@ -38,7 +38,7 @@
     <button id="btn-clear" class="tb" title="Effacer la route, les mesures et les coupes tracées sur la carte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>Effacer</span></button>
     <div class="presets" id="presets" title="Affichages préréglés">
       <button data-preset="meteo" title="METAR, webcams, observations, vent, vigilance"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.8 8.2 4.9 4.9 0 0 1 17 18Z"/></svg>Météo</button>
-      <button data-preset="nav" title="Terrains, NOTAM, SUP AIP, espaces aériens, zones, points VFR"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z"/></svg>Navigation</button>
+      <button data-preset="nav" title="Terrains, NOTAM, SUP AIP, espaces aériens, zones, points VFR"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z"/></svg>Espaces</button>
       <button data-preset="all" title="Toutes les couches"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5zM2 13l10 5 10-5M2 17.5l10 5 10-5"/></svg>Tout</button>
     </div>
     <button id="btn-theme" class="tb" title="Thème clair / sombre"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18zM12 3a9 9 0 0 0 0 18"/></svg><span>Thème</span></button>
@@ -67,7 +67,7 @@
       <button id="btn-last" class="btn ghost wide" hidden>Dernier briefing (hors ligne)</button>
       <div class="favs" id="favs" title="Terrains favoris : ★ dans la fiche d'un terrain pour en ajouter"></div>
       <div class="search-wrap">
-        <input id="search" type="search" placeholder="Terrain, ville ou code OACI (ex. LFBP)" enterkeyhint="go" autocomplete="off">
+        <input id="search" aria-label="Chercher un terrain ou une ville" type="search" placeholder="Terrain, ville ou code OACI (ex. LFBP)" enterkeyhint="go" autocomplete="off">
       </div>
       <ul id="results"></ul>
 
@@ -140,7 +140,7 @@
         <label><input type="checkbox" id="night-on"> Afficher la nuit sur la carte</label>
         <div id="night-ctrl" class="sub-opts">
           <label>Jour <input type="date" id="night-date"></label>
-          <input type="range" id="night-t" min="0" max="1435" step="5" style="width:100%">
+          <input type="range" id="night-t" aria-label="Heure" min="0" max="1435" step="5" style="width:100%">
           <div class="row"><b id="night-lbl">--:--</b><button id="night-play" class="small" type="button">▶</button><button id="night-now" class="small" type="button">Maintenant</button><button id="night-flight" class="small" type="button" hidden>Mon vol</button></div>
           <p class="hint"><span class="nl nl-tw"></span> crépuscule (coucher → +30 min) · <span class="nl nl-n"></span> nuit aéronautique (VFR de nuit : qualification requise)</p>
         </div>

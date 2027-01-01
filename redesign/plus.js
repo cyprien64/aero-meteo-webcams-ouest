@@ -9,9 +9,9 @@
     avion: { t: 'Mon avion', css: 1, avant: ['prep'], style: ['suivi'], va: (z, reg, ferme) => { window.AWW_avion(z, reg, ferme); } },
     metar: { t: 'S\'entraîner au METAR', css: 1, va: (z) => { window.AWW_metarJeu(z); } },
     apres: { t: 'Après le vol', css: 1, va: (z, vol) => { window.AWW_apres(z, vol); appris(z, vol); images(z, vol); return () => { if (z.__awwApres) z.__awwApres(); }; } },
-    vols: { t: 'Mes vols enregistrés', fichier: 'apres', css: 1, va: (z) => mesVols(z) },
+    vols: { t: 'Vols suivis par GPS', fichier: 'apres', css: 1, va: (z) => mesVols(z) },
     terrains: { seul: true, css: 1, va: (z, carnet) => { window.AWW_terrains(null, carnet); } },
-    repeter: { t: 'Répéter ce vol', fichier: '', va: (z, trip) => repeter(z, trip) },
+    repeter: { t: 'S\'entraîner sur ce vol', fichier: '', va: (z, trip) => repeter(z, trip) },
     survol: { t: 'Survoler la route', css: 1, large: true, avant: ['decor3d'], va: (z, x) => window.AWW_survol(z, x.trip || x, x.vers) },
     tdp: { t: 'Tour de piste en 3D', css: 1, large: true, avant: ['prep', 'survol', 'decor3d', 'piste3d'], style: ['survol'], va: (z, x) => window.AWW_tdp(z, x) },
     montagne: { t: 'Vol en montagne', css: 1, avant: ['prep', 'decor3d'], va: (z, trip) => window.AWW_montagne(z, trip) },
@@ -24,13 +24,14 @@
     ecoute: { t: 'Écouter le briefing', css: 1, avant: ['prep', 'briefing'], va: (z, trip) => { const b = el('div'), C = window.AWW_briefing(trip); z.append(b); return window.AWW_ecoute(b, C[0].P, C); } },
     rex: { t: 'Retours d\'expérience', css: 1, avant: ['boite', 'groupe'], style: ['suivi', 'groupe'], va: (z, x) => { window.AWW_rex(z, x); } },
     reco: { t: 'Reconnaître le terrain', fichier: 'tdp', css: 1, large: true, avant: ['prep', 'survol', 'decor3d', 'piste3d'], style: ['survol'], va: (z, trip) => window.AWW_tdp(z, trip, butDe(trip)) },
-    modeles: { t: 'Vols modèles', css: 1, va: (z) => { const f = A.store.get('prep2.form', {}); window.AWW_modeles(z, { actuel: f.dep && f.arr ? f : null, ouvrir: K.prepare }); } },
+    modeles: { t: 'Trajets habituels', css: 1, va: (z) => { const f = A.store.get('prep2.form', {}); window.AWW_modeles(z, { actuel: f.dep && f.arr ? f : null, ouvrir: K.prepare }); } },
     souvenir: { t: 'Souvenir du vol', css: 1, va: (z, d) => { window.AWW_souvenir(z, d); } },
     fiabilite: { t: 'La prévision disait vrai ?', css: 1, va: (z) => fiabilite(z) },
     club: { seul: true, css: 1, va: () => club() },
     sejour: { t: 'Rentrer un autre jour', css: 1, va: (z, trip) => window.AWW_sejour(z, trip) },
     photos: { css: 1 },
-    tutos: { t: 'Petits tutos', css: 1, va: (z) => { window.AWW_tutos(z); } },
+    tutos: { t: 'Petits tutos', css: 1, va: (z, id) => { window.AWW_tutos(z); if (id) z.querySelector(`[data-tuto="${id}"]`).click(); } },
+    exemple: { seul: true, fichier: '', va: () => exemple() },
     // écrans partagés : ils passent tous par la boîte chiffrée (redesign/boite.js)
     liaison: { t: 'Mes appareils', avant: ['boite'], style: ['suivi'], va: (z, x) => { window.AWW_liaison(z, x); } },
     groupe: { t: 'Mon groupe', avant: ['boite'], style: ['suivi', 'groupe'], va: (z, x) => { window.AWW_groupe(z, x); } },
@@ -76,6 +77,16 @@
     await window.AWW_loadPrep(); K.fermeTout(); window.AWW_PILOTE.redo({ form });
     document.querySelectorAll('#aww-nav [data-rub]').forEach((x) => (x.dataset.rub === 'preparer' ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')));
   };
+  // vol d'exemple : Pau → Biarritz demain à 14 h, avec l'avion et les masses déjà gardés. La saisie de la personne est remise après le calcul
+  async function exemple() {
+    const b = A.store.get('prep2.form', {}), d = new Date(), $ = (s) => document.querySelector(s); d.setDate(d.getDate() + 1); d.setHours(14, 0, 0, 0);
+    try {
+      await K.prepare({ ...b, dep: 'LFBP', arr: 'LFBZ', ft: 2500, time: d.toLocaleString('sv').replace(' ', 'T').slice(0, 16), stages: '', wps: '', alt: '', legft: '', exit: 'auto', entry: 'auto', rt: false, local: false });
+      const vieux = $('#pf-out .r-verdict'); $('#pf-calc').click(); let v = null;
+      for (let n = 240; n-- && !v && !$('#detail').hidden;) { await new Promise((r) => setTimeout(r, 250)); v = $('#pf-out .r-verdict'); if (v === vieux) v = null; }
+      if (v && !$('#detail').hidden) { v.before(el('p', 'r-exemple', 'Vol d\'exemple : ce n\'est pas le tien.')); await charge('tutos'); window.AWW_tutos.joue('resultat'); }
+    } finally { A.store.set('prep2.form', b); }
+  }
   const nom = (id) => (A.aptByIcao[id] || {}).name || id;
 
   // résumé lu à voix haute : seulement des valeurs déjà calculées ; ce qui manque est dit

@@ -501,7 +501,13 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 136, items: [
+  const NEWS = { v: 137, items: [
+    'Mon vol : cinq étapes toujours au même endroit (Préparer, Vérifier, Je pars, En vol, Après). Celle qui convient à l\'heure de ton vol est en bleu.',
+    'Formulaire plus court : trajet et heure, puis l\'avion et le chargement en une ligne. Avant de calculer, le site te demande « C\'est bien ça ? » : lis bien les masses et le carburant.',
+    'Une seule recherche, sur l\'Accueil et la Carte : « Biarritz », « carburant », « nuit » ou « fréquence » ouvrent la bonne page.',
+    'Carte : huit couches courantes, le reste dans « Plus de couches ». Sur téléphone, une petite bande laisse voir la carte ; « Couches » l\'agrandit.',
+    'Moi : quatre onglets. « Me prévenir » réunit toutes les alertes, et tes avions passent avant ceux du club.',
+    'Résultat : « Plus » tient en cinq lignes. « Résumé » s\'appelle « Avion », et la radio est avec les terrains.',
     'Nouvel accueil : écris où tu vas, lis ce qui demande ton attention et le temps sur tes terrains, au même endroit. La carte peut rester l\'écran de départ (Moi, Réglages).',
     'Terrains : écris le nom de la ville, une liste te propose les terrains.',
     'L\'aide est derrière le bouton « ? », en haut de chaque écran. La météo détaillée s\'ouvre de l\'accueil.',

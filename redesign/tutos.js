@@ -5,7 +5,7 @@
   const A = window.AWW, K = window.AWW_kit; if (!A || !K) return;
   const { store } = A, { el } = K, rub = (r, t) => ({ s: `#aww-nav [data-rub="${r}"]`, t, f: 'appui' });
   // les tutos qui parlent d'un vol passent par le calcul : rien à faire si le résultat est déjà à l'écran
-  const VOL = [{ ...rub('preparer', 'Appuie sur <b>Mon vol</b>.'), saute: '.r-verdict' }, { s: '#pf-calc', t: 'Départ et arrivée remplis ? Appuie sur <b>Calculer la route</b>. Sinon, remplis-les d\'abord.', f: 'appui', saute: '.r-verdict' }, { s: '.p-oui', t: 'Le site te montre l\'avion, les masses et le carburant. C\'est bien ça ? Appuie sur <b>Oui, calculer</b>.', f: 'appui', saute: '.r-verdict' }];
+  const VOL = [{ ...rub('preparer', 'Appuie sur <b>Mon vol</b>.'), saute: '.r-verdict' }, { s: '#pf-calc', t: 'Départ et arrivée remplis ? Appuie sur <b>Calculer la route</b>. Sinon, remplis-les d\'abord.', f: 'appui', saute: '.r-verdict' }, { s: '.p-oui', long: 1, t: 'Le site te montre l\'avion, les masses et le carburant. C\'est bien ça ? Appuie sur <b>Oui, calculer</b>.', f: 'appui', saute: '.r-verdict' }];
   const TUTOS = {
     vol: { t: 'Préparer mon premier vol', d: 'Du départ jusqu\'au résultat', e: [
       rub('preparer', 'Tout commence ici. Appuie sur <b>Mon vol</b>.'),
@@ -34,7 +34,7 @@
       { s: '.r-actions [data-a="plus"]', t: 'Appuie sur <b>Plus</b> : tout le reste est ici.', f: 'appui' },
       { s: '#aww-r-plus [data-g="partage"] > summary', t: 'Appuie sur <b>Partager</b>.', f: 'appui', saute: '#aww-r-plus [id^="pf-send"]' },
       { s: '#aww-r-plus [id^="pf-send"]', t: '<b>Envoyer vers mon appli</b> : la route part dans ton appli de navigation.' },
-      { s: '#aww-r-plus [id^="pf-share-"]', t: '<b>Partager</b> : un lien qui rouvre ce vol, pour ton instructeur ou ton passager.' },
+      { s: '#aww-r-plus [id^="pf-share-"]', t: '<b>Envoyer un lien</b> : il rouvre ce vol, pour ton instructeur ou ton passager.' },
       { s: '#aww-r-plus [data-g="suivi"] > summary', t: 'Appuie sur <b>Me prévenir</b>.', f: 'appui', saute: '.r-veille [data-a="veille"]' },
       { s: '.r-veille [data-a="veille"]', t: 'Ce bouton te <b>prévient</b> si la météo ou un NOTAM change avant le départ, même site fermé.' }] },
     repeter: { t: 'M\'entraîner avant de partir', d: 'Survol 3D, vol à blanc, examinateur', e: [...VOL,

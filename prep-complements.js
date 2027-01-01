@@ -273,6 +273,27 @@
     const lgStart = b.legs.slice(0, b.legs.indexOf(t.lg)).reduce((s, l) => s + l.dist, 0);
     return PV.wxAt(pt, PV.routePosAt(b, lgStart + t.along).at);
   }
+  // ---------- plan B : deux terrains prêts avant de partir, un vers le milieu de la route, un près de l'arrivée (le dégagement choisi passe devant).
+  // Ce qui ne va pas (why) et ce qui n'a pas pu être contrôlé (doute) sont rendus à part : un terrain n'est jamais « bon » par silence
+  function deroutements(b) {
+    const pl = (a) => [+a.la, +a.lo], tot = b.totDist, brule = (nm) => b.legs.reduce((s, l) => { const k = Math.max(0, Math.min(1, nm / l.dist)); nm -= l.dist; return s + l.fuel * k; }, 0);
+    const fiche = (a, nm, ou) => {
+      const q = PV.routePosAt(b, nm), lg = b.legs[PV.routeDist(q.p, b.pts).leg] || b.legs[b.legs.length - 1], d = distNm(q.p, pl(a)), tc = PV.bearing(q.p, pl(a)), min = Math.round(PV.legMinutes(d, tc, lg.wind, b.f.tas)) + 2, L = Math.round(min * b.f.ff / 60) + 2;   // + 2 min et + 2 L : comme le dégagement de la préparation
+      const at = new Date(+q.at + min * 6e4), j = PV.jugeTerrain(b, a, at), why = [...j.why], doute = [], reste = Math.floor(b.loaded - brule(nm) - L), nu = PV.nightAt(at, ...pl(a));
+      const P = ((ETAT.ZONES && ETAT.ZONES.data) || []).filter((z) => z.type === 'P' && polyRouteDist(z.poly, [q.p, pl(a)]) === 0);   // à toute altitude : un déroutement descend
+      if (P.length) why.push(`zone interdite sur la route directe, à contourner : ${P.map((z) => `${z.id} ${z.name} (${z.lower} – ${z.upper})`).join(', ')}`);
+      if (!((ETAT.ZONES && ETAT.ZONES.data) || []).length) doute.push('zones interdites'); if (!vacAt(a.icao)) doute.push('VAC');
+      if (reste < b.resFuel) why.push(`tu arriverais sous ta réserve (${reste} L pour ${b.resFuel} L)`);
+      if (!(((A.NOTAM || {}).ad || {})[a.icao] || []).length && !A.notamAsked(a.icao)) doute.push('NOTAM');
+      if (!j.good.includes('TAF correct') && !why.includes('TAF défavorable')) doute.push('météo'); if (!j.len) doute.push('longueur de piste'); if (nu && nu.dark) doute.push('vol de nuit autorisé'); doute.push('relief et autres zones');
+      return { a, ou, nm, d, cap: b.varKnown === false ? null : (tc - b.varDeg + 360) % 360, min, L, reste, at, len: j.len, why, doute };
+    };
+    const hors = [b.f.dep, b.f.arr, b.f.alt], V = A.APTS.filter((a) => /^LF/.test(a.icao) && !hors.includes(a.icao) && vacAt(a.icao)).map((a) => ({ a, r: PV.routeDist(pl(a), b.pts) })).filter(({ r }) => r.d <= 15 && r.along > tot * .15 && r.along < tot * .85)
+      .map(({ a, r }) => { const x = fiche(a, r.along, 'route'); return { x, n: x.why.length * 100 + x.doute.length * 10 + x.d * 2 + Math.abs(r.along - tot / 2) / tot * 40 }; }).sort((p, q) => p.n - q.n);
+    // rien de bon le long de la route : le demi-tour vers le départ est comparé aussi
+    const dm = A.aptByIcao[b.f.dep], tour = dm && vacAt(b.f.dep) && b.f.dep !== b.f.arr && b.f.dep !== b.f.alt ? fiche(dm, tot / 2, 'demi-tour') : null, n = (x) => (x ? x.why.length * 100 + x.doute.length : Infinity), un = n(V[0] && V[0].x) < 100 || n(tour) >= n(V[0] && V[0].x) ? V[0] && V[0].x : tour, choisi = b.f.alt && A.aptByIcao[b.f.alt], B = choisi ? [choisi] : PV.bestAlternates(b).map((x) => x.a).filter((a) => !un || a.icao !== un.a.icao);
+    return [un, B[0] && fiche(B[0], tot, 'arrivee')].filter(Boolean);
+  }
   function diversionsHtml(b) {
     const dv = diversions(b);
     let ok = 0, all = 0;
@@ -474,6 +495,33 @@
     const stages = trip.length > 1 ? trip.map((b) => ({ b, week: slotWeek(b, b, H, nd, [b], false) })) : null;
     return { slots: d0.slots, best: d0.best, week, bestDay: week.slice().sort((x, y) => x.best.score - y.best.score)[0], stages, fallback: !!H._fallback };
   }
+  // heure limite de départ : la plus tôt de ce que le site sait (arriver de jour ; première heure défavorable aux terrains ou sur une zone). Le carburant n'en dépend pas : écrit à part.
+  // S : [[décalage de l'étape en ms, créneaux du jour]] ; un créneau où manque une valeur (vent, rafales, visibilité, pluie, température) ne prouve rien : « météo » reste à vérifier
+  function limite(trip, S = creneauxDuJour(trip)) {
+    const dep = +trip[0].depT, L = [], doute = new Set(), nuit = /avant le jour|arrivée de nuit/, h = (t) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
+    let jusqu = Infinity;
+    trip.forEach((b) => { const n = b.night; if (!n) doute.add('nuit'); else if (!n.late && !n.early && !n.firstDark) L.push({ t: dep + (n.latestDep - b.depT), why: `pour arriver de jour à ${b.f.arr}` });
+      if ((b.rtba || []).length && !b.azbaKnown) doute.add('AZBA'); });
+    if (!S.length) doute.add('météo');
+    for (const [dec, sl] of S) {
+      const C = sl.map((s) => ({ t: +s.t0 - dec, why: s.why.filter((w) => !nuit.test(w)), nu: [s.p, s.q].some((x) => ['ws', 'wd', 'g', 'vis', 'rr', 't', 'td'].some((k) => x[k] == null)) })).filter((s) => s.t > dep - 36e5), k = C.findIndex((s) => s.why.length);
+      if (!C.length || C[0].t > dep) { doute.add('météo'); continue; }   // l'heure prévue n'est pas couverte
+      if (C.slice(0, k < 0 ? C.length : k + 1).some((s) => s.nu)) doute.add('météo');
+      if (k === 0) L.push({ t: dep, deja: true, why: C[0].why[0] }); else if (k > 0) L.push({ t: Math.max(dep, C[k - 1].t), why: `départ à ${h(C[k].t)} : ${C[k].why[0]}` }); else jusqu = Math.min(jusqu, C[C.length - 1].t);
+    }
+    const m = L.sort((x, y) => (y.deja ? 1 : 0) - (x.deja ? 1 : 0) || x.t - y.t)[0] || null;
+    return { at: m && !m.deja ? new Date(m.t) : null, deja: !!(m && m.deja), why: m ? m.why : '', doute: [...doute], jusqu: m && !m.deja && jusqu < m.t ? new Date(jusqu) : null, heure: m && !m.deja ? h(m.t) : '', nuit: trip.filter(({ night: n }) => n && (n.late || n.early || n.firstDark)).map((b) => `${b.f.dep} → ${b.f.arr}`) };
+  }
+  function creneauxDuJour(trip) {
+    const S = trip[0].slots; if (!S) return [];
+    return [[0, S.slots], ...(S.stages || []).map(({ b, week }) => [b.depT - trip[0].depT, (week.find((w) => w.day.toDateString() === b.depT.toDateString()) || { slots: [] }).slots])];
+  }
+  console.assert((() => {
+    const d = new Date(2026, 5, 10, 14, 20), H = 36e5, x = { ws: 5, wd: 270, g: 9, rr: 0, vis: 9999, t: 20, td: 8 }, b = { depT: d, f: { arr: 'LFBZ' }, night: { latestDep: new Date(+d + 5 * H) } }, c = (...w) => w.map((why, i) => ({ t0: new Date(2026, 5, 10, 14 + i), why: why ? [why] : [], p: x, q: x })), f = (S, t = [b]) => limite(t, S);
+    const a = f([[0, c('', '', 'pluie 2 mm à l\'arrivée')]]), e = f([[0, c('', '')]]), g = f([[0, c('travers 22 kt au départ')]]), v = f([]), n = f([[0, c('', '')]], [{ ...b, night: null }]), z = f([[0, c('', 'pluie')]]), q = f([[0, [{ t0: new Date(2026, 5, 10, 14), why: [], p: { ...x, vis: null }, q: x }]]]);
+    return a.at.getHours() === 15 && /^départ à 16 h 00 : pluie/.test(a.why) && +e.at === +d + 5 * H && e.jusqu.getHours() === 15 && /arriver de jour/.test(e.why) && !g.at && g.deja && v.doute[0] === 'météo' && !n.at && n.doute[0] === 'nuit' && +z.at === +d && q.doute[0] === 'météo' && !a.doute.length && !a.nuit.length
+      && f([[0, c('', 'pluie')]], [{ ...b, night: { late: true } }]).nuit.length === 1 && f([[0, c('', '')]], [{ ...b, rtba: [{}], azbaKnown: false }]).doute[0] === 'AZBA' && f([[0, c('', '').map((s) => ({ ...s, p: { ...x, g: null } }))]]).doute[0] === 'météo';
+  })(), 'limite : la plus tôt des limites, jamais inventée');
   // créneaux 7 h - 17 h locales sur nd jours pour un trajet b0 (départ) -> bN (arrivée) ; AZBA comptée seulement le jour prévu
   function slotWeek(b0, bN, H, nd, trip, azba) {
     const dur = bN.eta - b0.depT, dep = A.aptByIcao[b0.f.dep], arr = A.aptByIcao[bN.f.arr];
@@ -581,7 +629,7 @@
 
   Object.assign(PV, {
     altitudeCompare, callPoints, cgSvg, CHECK_ITEMS, checkHtml, checkKey, climatology, climHtml, compareRoutes, costCsv, costHtml, crossHtml, crossWinds,
-    deadReckoning, departureSlots, diversions, diversionsHtml, drHtml, landmarkHtml, landmarksHtml, landmarksOf, loadHtml, loadMargins, optAltHtml,
+    deroutements, limite, deadReckoning, departureSlots, diversions, diversionsHtml, drHtml, landmarkHtml, landmarksHtml, landmarksOf, loadHtml, loadMargins, optAltHtml,
     optimalAltitudes, planBHtml, radioCard, radioHtml, rulesHtml, rwyNum, slotsHtml, tripCost,
   });
 })();

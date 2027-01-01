@@ -306,15 +306,16 @@
   function terrains(q, v, es, pl) {
     const now = H(), P = new Map(((pl && pl.L) || []).map((x) => [x.a.icao, x])), dit = (i) => { const x = P.get(i); return !pl || pl.non ? '' : !x || x.etat === 'non' ? 'Hors de portée de plané' : x.etat === 'oui' ? 'À portée de plané' : `Plané incertain : ${x.manque.join(', ')} à vérifier`; };
     $('.v-hyp').textContent = !pl ? '' : pl.non ? `Plané non calculé : ${pl.non}.` : `Plané : finesse ${String(pl.fin).replace('.', ',')}${pl.sur ? ' (manuel)' : ' à vérifier'}, ${pl.vent ? `vent prévu ${PV.r3(pl.vent.dir)}° ${Math.round(pl.vent.spd)} kt` : 'vent inconnu'}, arrivée 500 ft au-dessus. Imprécision du GPS déduite, virages non comptés.`;
-    $('.v-liste').innerHTML = proches(q.p, 4).map(({ a, d }) => {
+    const pb = (R[q.k != null ? legs[q.k].et : 0] || {}).pb || [], li = ({ a, d, b }) => {
       const m = A.metars[a.icao], x = vac(a.icao), min = q.gs > 30 ? d / q.gs * 60 : null, vieux = m && now - m.obsTime * 1000 > 54e5;
       return `<li><b>${esc(a.icao)}</b><strong>${cap(PV.bearing(q.p, [a.la, a.lo]), v)} · ${d.toFixed(d < 10 ? 1 : 0)} NM${min == null ? '' : ` · ${Math.round(min)} min`}${min == null || !es ? '' : ` · ${Math.ceil(min * es.b.ff / 60)} L`}</strong>
-        <span>${esc(a.name)} · ${(x.rwy || [])[0] ? `piste ${esc(x.rwy[0])}` : 'piste à vérifier'} · ${radio(x) ? esc(radio(x)) : 'fréquence à vérifier'} · ${m ? `METAR ${new Date(m.obsTime * 1000).toISOString().slice(11, 16)}Z ${esc(m.fltCat || '?')}${vieux ? ', ancien, à vérifier' : ''}` : 'pas de METAR'}</span>${dit(a.icao) ? `<em>${dit(a.icao)}</em>` : ''}</li>`; }).join('');
+        <span>${esc(a.name)} · ${(x.rwy || [])[0] ? `piste ${esc(x.rwy[0])}` : 'piste à vérifier'} · ${radio(x) ? esc(radio(x)) : 'fréquence à vérifier'} · ${m ? `METAR ${new Date(m.obsTime * 1000).toISOString().slice(11, 16)}Z ${esc(m.fltCat || '?')}${vieux ? ', ancien, à vérifier' : ''}` : 'pas de METAR'}</span>${dit(a.icao) ? `<em>${dit(a.icao)}</em>` : ''}${b && b.why.length + b.doute.length ? `<em>Avant le départ : ${esc([...b.why, ...b.doute.map((x) => `${x} à vérifier`)].join(', '))}</em>` : ''}</li>`; }, B = pb.filter((x) => A.aptByIcao[x.i]).map((b) => { const a = A.aptByIcao[b.i]; return { a, b, d: PV.distNm(q.p, [+a.la, +a.lo]) }; });
+    $('.v-liste').innerHTML = (B.length ? `<li class="v-pb"><b>Plan B</b><span>préparé avant le départ</span></li>${B.map(li).join('')}<li class="v-pb"><b>Autres, les plus proches</b></li>` : '') + proches(q.p, 4 + B.length).filter((x) => !B.some((y) => y.a.icao === x.a.icao)).slice(0, B.length ? 3 : 4).map(li).join('');
   }
   function ouvre(f) {
     feuille = feuille === f ? '' : f; const F = $('.v-feuille'); F.hidden = !feuille; box.classList.toggle('v-ouvert', !!feuille);
     box.querySelectorAll('.v-barre [data-a]').forEach((b) => b.setAttribute('aria-expanded', String(b.dataset.a === feuille)));
-    if (feuille === 'terrains') { F.innerHTML = `<h2>Terrains les plus proches</h2><p>Ouverture, piste et NOTAM à vérifier.</p><p class="v-hyp"></p><ul class="v-liste"></ul><button type="button" data-a="fermer">Fermer</button>`; affiche(); }
+    if (feuille === 'terrains') { F.innerHTML = `<h2>${R.some((b) => (b.pb || []).length) ? 'Plan B et terrains proches' : 'Terrains les plus proches'}</h2><p>Ouverture, piste et NOTAM à vérifier.</p><p class="v-hyp"></p><ul class="v-liste"></ul><button type="button" data-a="fermer">Fermer</button>`; affiche(); }
     if (feuille === 'montagne') { F.innerHTML = '<h2>Montagne</h2><p>Altitudes du GPS, comptées 200 ft plus bas. Ton altimètre fait foi.</p><div class="v-mt"></div><button type="button" data-a="fermer">Fermer</button>'; affiche(); }
     if (feuille === 'essence') {
       const q = vue, es = q && legs.length && carburant(q, H(), C.reste(legs, q.k ?? 0, q.p, q.gs).minA); litres = Math.floor(es ? es.la : S.jauge ? S.jauge.L : R[0].bord);

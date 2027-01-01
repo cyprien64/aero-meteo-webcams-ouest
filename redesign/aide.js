@@ -9,7 +9,7 @@
 
   // rubriques du futur guide (plan, partie 4) → chapitres de redesign/guide.html, par leur ancre
   const PLAN = [['Démarrer', ['debut', 'tutos', 'ecran']], ['Carte', ['reglette', 'couches', 'zones', 'vues', 'recherche', 'clicdroit', 'mesurer']], ['Météo', ['terrains', 'radar', 'comparer', 'fiche']],
-    ['Préparer', ['prep', 'verdict', 'onglets', 'pdf', 'relecture', 'envoyer', 'carte-route', 'depart', 'nuit', 'repeter', 'tdp3d', 'montagne', 'vallee', 'reel', 'pret', 'regles-montagne', 'ecouter', 'volable', 'sejour', 'envol', 'proche', 'apres', 'rex', 'actions', 'options']], ['Moi', ['historique', 'monavion', 'mesoutils', 'carnet', 'appareils', 'groupe', 'sortie', 'siri', 'widget', 'donnees']], ['Aide et données', ['etat', 'vieprivee', 'aide', 'progresser', 'outils', 'probleme']]];
+    ['Préparer', ['prep', 'verdict', 'onglets', 'pdf', 'relecture', 'envoyer', 'passager', 'carte-route', 'depart', 'nuit', 'etsi', 'repeter', 'tdp3d', 'montagne', 'vallee', 'reel', 'pret', 'regles-montagne', 'ecouter', 'volable', 'sejour', 'envol', 'proche', 'apres', 'rex', 'actions', 'options']], ['Moi', ['historique', 'monavion', 'mesoutils', 'bilan', 'carnet', 'appareils', 'groupe', 'sortie', 'siri', 'widget', 'donnees']], ['Aide et données', ['etat', 'vieprivee', 'aide', 'progresser', 'outils', 'gene', 'probleme']]];
   function chapitres(doc) {
     const C = {}; let c = null;
     [...doc.querySelectorAll('main > *')].forEach((x) => { if (x.matches('h2[id]')) c = C[x.id] = { titre: x.textContent.replace(/^\d+\.\s*/, '').trim(), corps: [] }; else if (x.matches('footer, h2')) c = null; else if (c) c.corps.push(x); });
@@ -20,7 +20,7 @@
   const rang = (a, t, s) => `<button type="button" class="a-rang" data-a="${a}"><b>${t}</b><span>${s}</span><i aria-hidden="true">›</i></button>`;
   const ETAT = { ok: 'ok', mid: 'verifier', bad: 'panne' }, etat = (k, t) => `<span class="aww-etat" data-etat="${ETAT[k]}">${ico(ETAT[k])}${t}</span>`;
   // PDF fabriqués par tests/guide_pdf.mjs : pages et poids contrôlés par tests/test_site.js
-  const PDF = [['aero-meteo-memo', 'Débuter en deux pages', 2, '0,2'], ['aero-meteo-demarrage', 'Livret de démarrage', 19, '2,6'], ['aero-meteo-guide', 'Guide complet', 79, '11,9']];
+  const PDF = [['aero-meteo-memo', 'Débuter en deux pages', 2, '0,2'], ['aero-meteo-demarrage', 'Livret de démarrage', 19, '2,6'], ['aero-meteo-guide', 'Guide complet', 81, '11,9']];
   const BUTS = [['vol', 'Préparer un vol', 'du départ à la réponse'], ['resultat', 'Comprendre le résultat', 'le verdict, les alertes, les onglets'], ['meteo', 'Regarder la météo', 'tes terrains, les webcams, le radar'], ['carte', 'Me servir de la carte', 'avancer dans le temps, choisir la vue'], ['pars', 'Partir et voler', 'les derniers contrôles avant le départ']];   // petits tutos (redesign/tutos.js)
   const CARTES = {
     async etat() {
@@ -65,7 +65,7 @@
       const G = [['Webcams', /webcam|sky »/i], ['Météo', /satellite|radar|foudre|windy|metar|holfuy/i], ['Trafic', /safesky|flarm|flightradar|spotair/i], ['NOTAM', /notam/i], ['Autres', /./]], un = ['NOTAM SOFIA', 'SIA (VAC)', 'Aeroweb', 'Carte OACI'].map((t) => B.find((b) => b.textContent === t)).filter(Boolean);
       return un.map(l).join('') + G.map(([t, r]) => { const x = B.filter((b) => !vus.has(b) && r.test(b.textContent)); return x.length ? `<details><summary>${t} (${x.length})</summary>${x.map(l).join('')}</details>` : ''; }).join('');   // un site ajouté tombe dans « Autres », jamais perdu
     },
-    probleme: () => `<p>Copie le rapport et envoie-le avec deux mots sur ce que tu faisais.</p>${bt('signaler', 'Signaler un problème')}${bt('panne', 'Signaler les pannes tout seul')}${bt('services', 'État des services')}`,
+    probleme: () => `<p>Un écran n'est pas clair ? Dis-le en un appui.</p>${bt('gene', 'Ça m\'a gêné')}<p>Une panne ? Copie le rapport et envoie-le avec deux mots sur ce que tu faisais.</p>${bt('signaler', 'Signaler un problème')}${bt('panne', 'Signaler les pannes tout seul')}${bt('services', 'État des services')}`,
     propos: () => `<p><b>Outil d'aide</b> : la préparation réglementaire reste SOFIA-Briefing, le SIA et aviation.meteo.fr.</p><p><a href="redesign/guide.html#vieprivee" target="_blank" rel="noopener">Vie privée et sources</a></p><p class="i-note">Conçu et réalisé par Cyprien Agulhon.</p>${$('#btn-zip') ? bt('zip', 'Télécharger le site') : ''}`,
   };
   // vidéos des tutos : la liste vient de redesign/tutos.js, une vidéo n'est lue qu'au moment où on la choisit
@@ -94,7 +94,7 @@
   const montre = (on) => { S.hidden = !on; document.body.classList.toggle('aww-aide', on); ['#map', '#panel'].forEach((s) => { const x = $(s); if (x) x.inert = on; }); };
   const ouvre = (k) => { const d = corps.querySelector(`[data-ch="${k}"]`); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); d.firstChild.focus({ preventScroll: true }); } };
   const ACTES = {
-    journal: () => X.donnees().then(() => window.AWW_DASH.state()), points: () => X.points(), signaler: () => $('#btn-log').click(), zip: () => $('#btn-zip').click(), panne: () => window.AWW_kit.ouvre('panne'), services: () => window.AWW_kit.ouvre('services'), airac: () => window.AWW_kit.ouvre('airac'), metar: () => window.AWW_kit.ouvre('metar'), tutos: () => window.AWW_kit.ouvre('tutos'), but: (b) => window.AWW_kit.ouvre('tutos', b.dataset.id), exemple: () => window.AWW_kit.ouvre('exemple'), fiabilite: () => window.AWW_kit.ouvre('fiabilite'),
+    journal: () => X.donnees().then(() => window.AWW_DASH.state()), points: () => X.points(), signaler: () => $('#btn-log').click(), zip: () => $('#btn-zip').click(), panne: () => window.AWW_kit.ouvre('panne'), gene: () => window.AWW_kit.ouvre('gene', {}), services: () => window.AWW_kit.ouvre('services'), airac: () => window.AWW_kit.ouvre('airac'), metar: () => window.AWW_kit.ouvre('metar'), tutos: () => window.AWW_kit.ouvre('tutos'), but: (b) => window.AWW_kit.ouvre('tutos', b.dataset.id), exemple: () => window.AWW_kit.ouvre('exemple'), fiabilite: () => window.AWW_kit.ouvre('fiabilite'),
     lien: (b) => document.querySelectorAll('#tools button')[+b.dataset.n].click(), relire: (b) => remplit(b.closest('[data-c]').dataset.c), film,
   };
   S.addEventListener('click', (e) => {

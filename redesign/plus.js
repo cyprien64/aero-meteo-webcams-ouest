@@ -19,6 +19,10 @@
     reel: { t: 'Conditions réelles', css: 1, avant: ['prep', 'decor3d'], va: (z, trip) => window.AWW_reel(z, trip) },
     pret: { t: 'Prêt pour la montagne', css: 1, avant: ['prep'], va: (z, trip) => window.AWW_pret(z, trip) },
     blanc: { t: 'Vol à blanc', css: 1, va: (z, trip, ferme) => window.AWW_blanc(z, trip, ferme) },
+    etsi: { t: 'Et si ?', css: 1, avant: ['prep'], style: ['suivi'], va: (z, trip) => window.AWW_etsi(z, trip) },
+    passager: { t: 'Page passager', avant: ['prep', 'boite'], style: ['suivi', 'relecture'], va: (z, trip) => { window.AWW_passager(z, trip); } },
+    gene: { t: 'Ça m\'a gêné', avant: ['boite'], style: ['suivi', 'groupe'], va: (z, x) => { window.AWW_gene(z, x); } },
+    bilan: { t: 'Bilan du mois', css: 1, avant: ['apres'], va: (z) => { window.AWW_bilan(z); } },
     cas: { t: 'Que fais-tu ici ?', avant: ['prep', 'examen'], style: ['examen'], va: (z) => window.AWW_cas(z) },
     examen: { t: 'L\'examinateur', css: 1, va: (z, trip) => window.AWW_examen(z, trip) },
     ecoute: { t: 'Écouter le briefing', css: 1, avant: ['prep', 'briefing'], va: (z, trip) => { const b = el('div'), C = window.AWW_briefing(trip); z.append(b); return window.AWW_ecoute(b, C[0].P, C); } },
@@ -64,6 +68,7 @@
     const retour = document.activeElement, box = el('section', `p-cadre aww-ciel${e.large ? ' p-large' : ''}`), corps = el('div', 'p-corps'); let fin = null;
     box.dataset.ciel = 'neutre'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', e.t);
     box.append(el('header', 'p-tete', `<h2>${A.esc(e.t)}</h2><button type="button" class="p-fermer" aria-label="Fermer ${A.esc(e.t)}">Fermer</button>`), corps);
+    if (!e.large && e !== E.gene) { const g = el('button', 'p-gene'); g.type = 'button'; g.append(el('span', '', 'Ça m\'a gêné')); g.addEventListener('click', () => K.ouvre('gene', { ou: e.t })); box.append(g); }
     const ferme = () => { const i = pile.indexOf(me); if (i < 0) return; pile.splice(i, 1); if (typeof fin === 'function') fin(); box.remove(); if (retour && retour.isConnected) retour.focus({ preventScroll: true }); };
     const me = { box, ferme, e }; pile.filter((x) => x.e === e).forEach((x) => x.ferme()); pile.push(me); box.querySelector('.p-fermer').addEventListener('click', ferme); document.body.append(box); box.querySelector('.p-fermer').focus({ preventScroll: true });
     return { corps, ferme, pose: (f) => { fin = f; } };
@@ -84,13 +89,13 @@
   };
   // vol d'exemple : Pau → Biarritz demain à 14 h, avec l'avion et les masses déjà gardés. La saisie de la personne est remise après le calcul
   async function exemple() {
-    const b = A.store.get('prep2.form', {}), d = new Date(), $ = (s) => document.querySelector(s); d.setDate(d.getDate() + 1); d.setHours(14, 0, 0, 0);
+    K.exemple = true; const b = A.store.get('prep2.form', {}), d = new Date(), $ = (s) => document.querySelector(s); d.setDate(d.getDate() + 1); d.setHours(14, 0, 0, 0);
     try {
       await K.prepare({ ...b, dep: 'LFBP', arr: 'LFBZ', ft: 2500, time: d.toLocaleString('sv').replace(' ', 'T').slice(0, 16), stages: '', wps: '', alt: '', legft: '', exit: 'auto', entry: 'auto', rt: false, local: false });
       const vieux = $('#pf-out .r-verdict'); $('#pf-calc').click(); let v = null;
       for (let n = 240; n-- && !v && !$('#detail').hidden;) { await new Promise((r) => setTimeout(r, 250)); v = $('#pf-out .r-verdict'); if (v === vieux) v = null; }
       if (v && !$('#detail').hidden) { v.before(el('p', 'r-exemple', 'Vol d\'exemple : ce n\'est pas le tien.')); await charge('tutos'); window.AWW_tutos.joue('resultat'); }
-    } finally { A.store.set('prep2.form', b); }
+    } finally { A.store.set('prep2.form', b); K.exemple = false; }
   }
   const nom = (id) => (A.aptByIcao[id] || {}).name || id;
 

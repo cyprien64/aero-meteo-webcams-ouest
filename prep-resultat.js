@@ -635,7 +635,7 @@
   }
   function whatIfHtml(b, sfx) {
     if (b.stage > 1) return '';
-    return `<details><summary><b>Et si…</b> (départ retardé, passager en plus, vent plus fort)</summary>
+    return `<details><summary><b>Marges rapides</b> (départ retardé, masse en plus, vent plus fort)</summary>
       <div class="row" style="gap:8px;flex-wrap:wrap"><label>Départ retardé de <select data-wi="delay"><option>0</option><option>30</option><option>60</option><option>90</option><option>120</option></select> min</label>
       <label>Masse en plus <select data-wi="kg"><option>0</option><option>20</option><option>75</option><option>150</option></select> kg</label>
       <label>Vent plus fort de <select data-wi="wind"><option>0</option><option>5</option><option>10</option><option>15</option><option>20</option></select> kt</label></div>

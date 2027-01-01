@@ -279,6 +279,7 @@
       ${stop + sur + info ? `<button type="button" class="r-alertes"><span>${[stop && `${stop} à régler`, sur && `${sur} à surveiller`, info && `${info} bon${info > 1 ? 's' : ''} à savoir`].filter(Boolean).join(', ')}</span><i aria-hidden="true">›</i></button>` : ''}
       <h3 class="r-suivant">Pour aller plus loin</h3>
       <button type="button" class="r-alertes" data-a="repeter"><b>S'entraîner sur ce vol</b><span>${trip[0].f.dep === trip[trip.length - 1].f.arr ? '3D, vol à blanc, quiz' : '3D, vol à blanc, quiz, retour'}</span><i aria-hidden="true">›</i></button>
+      <button type="button" class="r-alertes" data-a="etsi"><b>Et si ?</b><span>Un passager, une autre altitude, une autre heure : compare</span><i aria-hidden="true">›</i></button>
       ${trip.some((b) => PV.isNightFlight(b.night)) ? '<button type="button" class="r-alertes" data-a="nuit"><b>Fiche nuit</b><span>Lune, nuages, terrains agréés, expérience</span><i aria-hidden="true">›</i></button>' : ''}
       ${trip.length > 1 ? `<div class="r-etapes" role="group" aria-label="Étapes">${trip.map((b, i) => { const v = V[i]; return `<button type="button" data-et="${i}">${esc(b.f.dep)} → ${esc(b.f.arr)}<small>${['✓ rien de bloquant', '! à surveiller', `✕ ${v.red} à régler`][v.lv]}</small></button>`; }).join('')}</div>` : ''}`;
     if (window.AWW_fil) haut.prepend(window.AWW_fil('verifier', trip)); r.append(haut);
@@ -314,12 +315,14 @@
     // voyage : tableau des étapes, avitaillement, coût… sous l'étape affichée
     const repris = [...out.children].filter((x) => x === vieux || x.matches('details.stage') || x.querySelector('[data-brief-go]') || /^Synthèse automatique/.test(x.textContent)), suite = [...out.children].filter((x) => !repris.includes(x)); if (suite.length) { const s = el('section', 'r-suite'); s.append(...suite); r.append(s); }
     const src = el('p', 'r-ciel', esc(ciel.from ? `Ciel : ${ciel.from}` : 'Ciel neutre : il manque une donnée récente')); r.append(src);
+    const gene = el('button', 'btn r-gene', 'Ça m\'a gêné'); gene.type = 'button'; gene.addEventListener('click', () => window.AWW_kit.ouvre('gene', { ou: 'Mon vol, résultat' })); r.append(gene);
+    if (window.AWW_kit) (window.AWW_bilan ? Promise.resolve() : window.AWW_kit.lire('script', 'src', 'redesign/bilan.js')).then(() => window.AWW_bilan.note(trip)).catch((x) => console.warn('bilan du mois', x));
     const barre = el('div', 'r-actions', `${lv === 2 ? '<button type="button" data-a="corriger">Corriger</button>' : ''}<button type="button" data-a="depart">Je pars</button><button type="button" data-a="pdf">Briefing PDF</button><button type="button" data-a="plus" aria-expanded="false" aria-controls="aww-r-plus">Plus</button>`); barre.dataset.lv = lv;
     // téléphone : onglets repliés, choix gardé ; grand écran : tout est affiché (resultat.css)
     const tout = el('button', 'r-alertes r-tout', '<b>Tout le détail</b><span>Avion, météo, sécurité, route, terrains</span><i aria-hidden="true">›</i>'), deplie = (o) => { r.classList.toggle('r-plie', !o); tout.setAttribute('aria-expanded', String(o)); }; tout.type = 'button'; deplie(!!PV.store.get('resDetail', false));
     r.querySelector('.r-onglets').before(tout); r.append(plus, barre);
     const suivi = PV.store.get('veille', null), bv = el('div', 'r-veille', `<button type="button" class="btn" data-a="veille">${suivi && suivi.dep > Date.now() ? 'Arrêter la surveillance' : 'Me prévenir, même site fermé'}</button><p class="meta" role="status"></p><button type="button" class="btn" data-a="prevenir">Toutes mes alertes</button>`); groupe('suivi').querySelector('summary').after(bv);
-    groupe('partage').append(el('div', 'row', '<button type="button" class="btn" data-a="relecture">Faire relire par mon instructeur</button><button type="button" class="btn" data-a="sortie">Sortie à plusieurs avions</button>'));
+    groupe('partage').append(el('div', 'row', '<button type="button" class="btn" data-a="relecture">Faire relire par mon instructeur</button><button type="button" class="btn" data-a="passager">Page pour mon passager</button><button type="button" class="btn" data-a="sortie">Sortie à plusieurs avions</button>'));
     let n = 0;
     const dessine = () => { const x = blocs[n], z = x.dr.querySelector('.r-dessin'), W = Math.round(z.clientWidth); if (W > 0 && z.dataset.w !== `${W}`) { z.dataset.w = W; z.innerHTML = frise(x.b, W); } };
     const montre = (k) => { n = k; r.querySelectorAll('[data-et]').forEach((x) => { if (x.tagName === 'BUTTON') x.setAttribute('aria-pressed', String(+x.dataset.et === k)); else x.hidden = +x.dataset.et !== k; }); dessine(); };
@@ -330,7 +333,7 @@
       if (b.dataset.a === 'sortie') { window.AWW_kit.ouvre('sortie', trip); return; }
       if (b.dataset.a === 'relecture') { window.AWW_kit.ouvre('relecture', trip); return; }
       const p = b.closest('.r-etapes') && b.dataset.et; if (p) { montre(+p); return; }
-      if (/^(repeter|nuit)$/.test(b.dataset.a)) { window.AWW_kit.ouvre(b.dataset.a, trip); return; }   // redesign/envol.js, lu au premier appui
+      if (/^(repeter|nuit|etsi|passager)$/.test(b.dataset.a)) { window.AWW_kit.ouvre(b.dataset.a, trip); return; }   // redesign/envol.js, lu au premier appui
       if (b === tout) { const o = r.classList.contains('r-plie'); deplie(o); PV.store.set('resDetail', o); return; }
       if (b.matches('.r-alertes')) { deplie(true); blocs[n].sec.click(); blocs[n].ga.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
       const a = b.closest('.r-actions') && b.dataset.a; if (!a) return;

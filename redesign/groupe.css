@@ -7,3 +7,4 @@ html[data-skin="redesign"] .u-form select { width: 100%; box-sizing: border-box;
 .g-case { display: flex; align-items: center; gap: 12px; min-height: 52px; font-weight: 600; } .g-case input { flex: none; }
 .g-obs span { position: absolute; transform: translateX(-50%); white-space: nowrap; padding: 3px 9px; border-radius: 11px; background: var(--aww-panneau); color: var(--aww-texte); font: 600 12px/1.3 var(--aww-ff); box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
 .g-obs span::before { content: "Vu par "; font-weight: 400; }
+.p-carte .g-q { margin-top: 20px; }   /* « Ça m'a gêné » (redesign/gene.js) */

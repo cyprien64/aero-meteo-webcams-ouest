@@ -1,0 +1,14 @@
+/* Page du passager (redesign/passager.html), lue seule : aucune autre feuille de style. */
+:root { --fond: #2F6FB5; --bas: #8DB9E0; --carte: #FFFFFF; --texte: #0A1A2F; --doux: #43556B; --bouton: #0A56C2; }
+@media (prefers-color-scheme: dark) { :root { --fond: #0B1830; --bas: #1D3557; --carte: #16263F; --texte: #F2F6FC; --doux: #B9C7DA; --bouton: #2F7BE8; } }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: linear-gradient(var(--fond), var(--bas)) fixed; color: var(--texte); font: 400 18px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow-wrap: anywhere; }
+main { max-width: 640px; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top, 0px)) 16px calc(40px + env(safe-area-inset-bottom, 0px)); }
+h1 { margin: 0 4px 20px; color: #fff; font-size: 32px; line-height: 1.15; letter-spacing: -.02em; }
+section { margin-top: 12px; padding: 20px; border-radius: 24px; background: var(--carte); } h2 { margin: 0 0 8px; font-size: 21px; } section p { margin: 8px 0 0; }
+.gros { font-size: 25px; font-weight: 700; line-height: 1.25; } .gros::first-letter { text-transform: uppercase; } .mot { font-style: italic; }
+ul { margin: 0; padding-left: 22px; } li + li { margin-top: 8px; }
+.actes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; } .actes > * { flex: 1 1 200px; display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 18px; border: 0; border-radius: 26px; background: var(--bouton); color: #fff; font: 600 17px/1.2 inherit; font-family: inherit; font-size: 17px; font-weight: 600; text-decoration: none; cursor: pointer; }
+:is(button, a):focus-visible { outline: 3px solid var(--texte); outline-offset: 2px; } [hidden] { display: none !important; }
+.note { margin: 18px 4px 0; color: #fff; font-size: 15px; }
+@media print { body { background: none; } h1, .note { color: #000; } .actes { display: none; } section { padding: 8px 0; break-inside: avoid; } }

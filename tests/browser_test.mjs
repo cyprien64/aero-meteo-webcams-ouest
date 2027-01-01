@@ -386,7 +386,7 @@ async function run(name) {
   else {
     const c = await grob.evaluate(() => { const t = document.body.textContent, wi = document.querySelector('[id^=pf-wi]'); return { inconnu: /Centrage non calculé/.test(t), etSi: !!wi && /centrage non calculé/.test(wi.textContent), faux: /centrage [0-9.,]+ m ✅/.test(t) }; });
     if (!c.inconnu) say('avion sans bras de levier : « Centrage non calculé » absent');
-    if (!c.etSi) say('avion sans bras de levier : la ligne « Et si… » ne dit pas « centrage non calculé »');
+    if (!c.etSi) say('avion sans bras de levier : la ligne « Marges rapides » ne dit pas « centrage non calculé »');
     if (c.faux) say('avion sans bras de levier : centrage affiché comme bon (✅)');
     // « Mes navs » : la nav choisie reste choisie ; « Supprimer » demande, « Annuler » garde tout, « OK » enlève celle-là seulement
     const nav = await grob.evaluate(async () => {

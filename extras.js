@@ -501,7 +501,12 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 138, items: [
+  const NEWS = { v: 139, items: [
+    'Et si ? : deux versions du même vol côte à côte, avec un passager, une autre altitude ou une autre heure.',
+    'Page pour ton passager : l\'heure, le lieu, quoi apporter et les règles de sécurité, dans un simple lien.',
+    'Vol à blanc, niveau Surprise : panne radio ou terrain fermé, sans prévenir.',
+    'Bilan du mois, dans Moi : tes vols, ce qui revient souvent, un point à travailler.',
+    '« Ça m\'a gêné », en bas des écrans : dis en un appui ce qui n\'est pas clair.',
     'Accueil : ton vol habituel en un appui, avec ton jour et ton heure. Tu confirmes seulement le chargement et le carburant.',
     'Résultat : « Je ne comprends pas » sous chaque alerte, l\'heure limite de départ avec sa raison, et un plan B de deux terrains, gardé pour le mode en vol (bouton « Terrains »).',
     'Ce qui a changé depuis ta dernière préparation : météo, NOTAM et zones, en trois lignes.',

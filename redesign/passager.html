@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <!-- page ouverte par un passager : tout est dans la fin du lien, rien n'est demandé au réseau -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="light dark">
+  <title>Ton vol</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="passager.css">
+</head>
+<body>
+  <main>
+    <h1 id="titre" role="status">Chargement…</h1>
+    <div id="vol" hidden>
+      <section><h2>Rendez-vous</h2><p class="gros" id="quand"></p><p id="lieu"></p><p id="mot" class="mot"></p>
+        <div class="actes"><button type="button" id="agenda">Ajouter à mon calendrier</button><a id="route" target="_blank" rel="noopener noreferrer">Y aller</a></div></section>
+      <section><h2>Le vol</h2><ul id="etapes"></ul><p>Ce sont des heures prévues. Le vol peut changer d'heure ou être annulé au dernier moment, souvent à cause de la météo. C'est normal, et c'est pour ta sécurité.</p></section>
+      <section><h2>À apporter</h2><ul id="apporter"></ul><p>Pas de gros sac : la place et le poids sont comptés.</p></section>
+      <section><h2>Dis-le avant de venir</h2><ul><li>Ton poids habillé, et celui de ton sac : le pilote en a besoin pour calculer le vol.</li><li>Si tu es malade ou enrhumé, enceinte, ou si tu prends un traitement : demande d'abord à ton médecin.</li><li>Si tu as fait de la plongée avec bouteille dans les 24 heures avant le vol.</li></ul></section>
+      <section><h2>Près de l'avion</h2><ul><li><b>Ne t'approche jamais d'une hélice, même arrêtée.</b></li><li>Reste à côté du pilote, et ne marche pas seul sur l'aérodrome.</li><li>Ne fume pas près des avions.</li><li>Ne touche à rien sans demander.</li></ul></section>
+      <section><h2>Pendant le vol</h2><ul><li>Garde ta ceinture attachée.</li><li>Ne touche ni aux commandes ni aux pédales.</li><li>Au décollage, à l'atterrissage et quand la radio parle, laisse le pilote se concentrer.</li><li>Tu as chaud, mal au cœur, mal aux oreilles ou peur ? Dis-le tout de suite.</li><li>Tu vois un autre avion ? Montre-le au pilote.</li><li>En cas de problème, fais exactement ce que dit le pilote.</li></ul></section>
+      <p class="note">Page remplie par ton pilote, qui te réexpliquera tout avant de partir. En cas de doute, c'est sa parole qui compte. Ces informations sont dans le lien : le site ne les reçoit pas.</p>
+    </div>
+  </main>
+  <script src="passager-page.js"></script>
+</body>
+</html>

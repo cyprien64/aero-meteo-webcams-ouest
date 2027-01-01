@@ -27,6 +27,10 @@ for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
       await p.click('.p-oui'); await jusqua(() => document.body.classList.contains('aww-resultat') && !!document.querySelector('.r-pb'), 'résultat');
       const lim = await T('.r-cases'); dit(/Départ au plus tard (\d\d:\d\d|À revoir)/i.test(lim), `heure limite : ${lim}`);
       const pb = await p.evaluate(() => [...document.querySelectorAll('.r-pb li')].map((x) => x.innerText.replace(/\s+/g, ' '))); dit(pb.length === 2 && pb.every((x) => /\d+ NM · \d+ min · il te resterait -?\d+ L/.test(x)) && new Set(pb).size === 2, `plan B : ${JSON.stringify(pb)}`); await photo('3-planb', '.r-pb');
+      // route directe du plan B : zone interdite traversée écrite ; terrain sans VAC lue : gardé, avec « VAC » à vérifier
+      const pz = await p.evaluate(() => { const PV = window.AWW.prep, E = PV.ETAT, b = E.lastTrip[0]; const Z = E.ZONES.data, V = E.VAC.data, x = PV.deroutements(b)[1], i = x.a.icao, q = [+x.a.la, +x.a.lo], v = V[i];
+        Z.push({ type: 'P', id: 'P 999', name: 'ESSAI', lower: 'SFC', upper: '3000ft AMSL', poly: [[q[0] - .01, q[1] - .01], [q[0] - .01, q[1] + .01], [q[0] + .01, q[1] + .01], [q[0] + .01, q[1] - .01]] }); b.f.alt = i; const avec = PV.deroutements(b).find((y) => y.a.icao === i).why.join(); Z.pop(); delete V[i]; const sans = PV.deroutements(b).find((y) => y.a.icao === i); V[i] = v; b.f.alt = ''; return [avec, sans.doute.join()]; });
+      dit(pz && /zone interdite.*P 999 ESSAI/.test(pz[0]) && /VAC/.test(pz[1]), `plan B, zone et VAC : ${JSON.stringify(pz)}`);
       // « Je ne comprends pas » : trois paragraphes, puis refermé
       const q = '.r-verdict .x-quoi'; dit(await p.locator(q).count() > 0, 'aucun bouton « Je ne comprends pas »'); await p.locator(q).first().click(); await jusqua(() => document.querySelectorAll('.r-verdict .x-dit p').length === 3, 'explication'); await photo('4-explique', q); await p.locator(q).first().click(); dit(!await p.$('.x-dit'), 'explication non refermée');
       dit(!await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), 'résultat trop large');

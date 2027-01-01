@@ -63,7 +63,7 @@
     const touche = (e) => { if (e.key === 'Escape' && !$('dialog[open]') && !$('#aww-depart ~ .p-cadre')) { e.stopImmediatePropagation(); ferme(); } }; window.addEventListener('keydown', touche, true);   // avant la carte : Échap ferme cet écran, pas le résultat dessous
     const limiteTxt = (T) => {   // la même que dans le résultat ; le carburant ne dépend pas de l'heure
       let x; try { x = PV.limite(T); } catch (e) { console.error('heure limite', e); return ''; }
-      const q = x.doute.length ? ` À vérifier : ${x.doute.join(', ')}.` : '';
+      const q = (x.nuit.length ? ` Vol de nuit, au moins en partie : ${x.nuit.join(', ')}.` : '') + (x.jusqu ? ` Météo contrôlée jusqu'à ${x.jusqu.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ')}.` : '') + (x.doute.length ? ` À vérifier : ${x.doute.join(', ')}.` : '');
       return `<p class="d-lim">${esc(x.deja ? `Heure prévue défavorable : ${x.why}.${q}` : x.at ? `${+x.at < Date.now() ? 'Heure limite passée' : 'Pars avant'} ${+x.at < Date.now() ? ': ' : ''}${x.heure} (${x.why}).${q}` : `Heure limite de départ non calculée.${q}`)}</p>`;
     };
     const ligne = (ok, t, s, non) => `<li data-ok="${ok ? 1 : non ? 2 : 0}"><i aria-hidden="true">${ok ? '✓' : non ? '✕' : '!'}</i><span><b>${esc(t)}</b>${s ? ` ${esc(s)}` : ''}</span></li>`;

@@ -354,7 +354,7 @@
   // ---------- meilleur dégagement (28) : terrains à moins de 40 NM de l'arrivée, ouverts, sans fermeture NOTAM, TAF correct, piste assez longue, carburant
   // ce qui va ou ne va pas sur un terrain de secours à une heure donnée (aussi : plan B, prep-complements.js)
   function jugeTerrain(b, a, when) {
-    const need = b.arrInfo.ldg ? Math.round(b.arrInfo.ldg * 1.43) : 600, v = vacAt(a.icao), len = pisteMax(v).lda, why = [], good = [];
+    const need = b.arrInfo.ldg ? Math.round(b.arrInfo.ldg * 1.43) : 600, v = vacAt(a.icao) || {}, len = pisteMax(v).lda, why = [], good = [];
     if (outsideHours(v, when)) why.push('fermé à cette heure');
     if (((A.NOTAM || {}).ad || {})[a.icao] && A.NOTAM.ad[a.icao].some((n) => isClosure(n) && notamAt(n, when))) why.push('fermé par NOTAM');
     const tf = tafAt(A.tafs[a.icao], when); if (tf && tf.bad && tf.bad.length) why.push('TAF défavorable'); else if (tf && !tf.out) good.push('TAF correct');

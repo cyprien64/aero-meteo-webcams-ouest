@@ -226,9 +226,9 @@
   }
   // première étape : la plus tôt des limites du voyage entier (nuit, météo heure par heure, zones) ; rien de plus tôt que la nuit : la case d'origine reste
   function caseLimite(trip) {
-    const x = PV.limite(trip), q = x.doute.length ? `<br><em>à vérifier : ${esc(x.doute.join(', '))}</em>` : x.jusqu ? `<br>météo contrôlée jusqu'à ${lt(x.jusqu)}` : '';
+    const x = PV.limite(trip), nuit = x.nuit.length ? `<br><em>vol de nuit, au moins en partie : ${esc(x.nuit.join(', '))}</em>` : '', q = nuit + (x.doute.length ? `<br><em>à vérifier : ${esc(x.doute.join(', '))}</em>` : '') + (x.jusqu ? `<br>météo contrôlée jusqu'à ${lt(x.jusqu)}` : '');
     if (x.deja) return une('Départ au plus tard', 'À revoir', `à l'heure prévue : ${esc(x.why)}${q}`, ' r-att');
-    return x.at ? une('Départ au plus tard', lt(x.at), `locale · ${utc(x.at)}<br>${esc(x.why)}${/^pour/.test(x.why) ? ', sans marge' : ''}${q}`) : '';
+    return x.at ? une('Départ au plus tard', lt(x.at), `locale · ${utc(x.at)}<br>${esc(x.why)}${/^pour/.test(x.why) ? ', sans marge' : ''}${q}`, nuit ? ' r-att' : '') : '';
   }
   // plan B : deux terrains préparés, avec ce qui ne va pas et ce qui n'a pas pu être contrôlé
   function planB(b) {

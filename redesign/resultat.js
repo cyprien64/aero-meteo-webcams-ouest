@@ -14,12 +14,15 @@
   console.assert(forte('Vigilance Météo-France ORANGE sur Landes pendant le vol : vent.') && forte('SIGMET non disponibles sur le site : les lire') && forte('Réserve finale relevée à 30 min (vol de jour)') && forte('TAF LFBP vers 16:00Z : TEMPO : TS CB.')
     && !forte('Zone de voltige 6660 SITE 1') && !forte('⛔ Zones P / R / D non chargées'), 'forte : alertes jamais repliées');
 
+  // points visibles sans rien ouvrir : les alertes fortes toujours, les autres seulement s'il n'y a rien à régler (trois au plus)
+  const visibles = (autres, stop) => autres.filter((x, k) => forte(x) || (!stop && k < 3));
+  console.assert(visibles(['a', 'b', 'c', 'd', 'SIGMET non disponibles sur le site'], 0).length === 4 && visibles(['a', 'SIGMET non disponibles sur le site'], 1).join() === 'SIGMET non disponibles sur le site', 'visibles : alerte forte jamais repliée');
   // quoi faire, en une phrase : une action par famille de raisons (première famille trouvée). Raison inconnue : phrase générale, jamais « rien à faire »
   const FAIRE = [[/non chargé|relief indisponible|non disponibles?|non actualisée|collecte de plus/i, 'relance le calcul avec du réseau, il manque des données'], [/ne couvre pas|connus seulement/i, 'refais le calcul plus près du départ'],
     [/carburant insuffisant/i, 'prévois plus de carburant ou une escale'], [/\bmasse \d+ kg/i, 'allège l\'avion'], [/centrage/i, 'revois le chargement'], [/sans altitude possible/i, 'change la route, l\'altitude ou l\'heure'],
     [/piste fermée|terrain fermé|fermeture/i, 'choisis un autre terrain ou une autre heure'], [/nuit trop bas/i, 'prévois une altitude plus haute'], [/agréé VFR de nuit/i, 'reste de jour ou choisis un autre terrain'],
     [/vent traversier|\bTAF [A-Z]{4}|brouillard|orages? possible|^(étape \d+ : )?SIGMET|météo/i, 'choisis une autre heure ou un autre jour'], [/zones? |\bZRT\b|classe A\b|survol|vallée/i, 'change la route ou l\'altitude'],
-    [/expérience|expiré|qualification|altiport|autorisation/i, 'règle ce point avec ton club ou un instructeur']];
+    [/médical/i, 'renouvelle ton certificat médical chez un médecin agréé'], [/expérience|expiré|qualification|altiport|autorisation/i, 'règle ce point avec ton club ou un instructeur']];
   function faire(lv, raisons) {
     if (!lv) return 'Rien de bloquant trouvé. Relis la météo et les NOTAM juste avant de partir.';
     const A1 = [...new Set(raisons.map((x) => FAIRE.findIndex(([re]) => re.test(x))))], maj = (t) => t[0].toUpperCase() + t.slice(1);
@@ -176,14 +179,14 @@
   function range(trip, out) {
     const V = trip.map(PV.verdict), al = trip.map(PV.alertsOf), lv = Math.max(...V.map((v) => v.lv)), et = (i) => (trip.length > 1 ? `étape ${i + 1} : ` : '');
     const rouges = V.flatMap((v, i) => v.all.slice(0, v.red).map((x) => et(i) + x)), autres = V.flatMap((v, i) => v.all.slice(v.red).map((x) => et(i) + x));
-    const vus = rouges.length ? [] : autres.slice(0, 3), vusR = autres.slice(vus.length), forts = [...new Set(al.flatMap((a, i) => a.filter((x) => forte(x) && !V[i].all.includes(x)).map((x) => (al.every((y) => y.includes(x)) ? '' : et(i)) + x)))], 
+    const vus = visibles(autres, rouges.length), vusR = autres.filter((x) => !vus.includes(x)), pleins = trip.flatMap((b, i) => (b.fuelNote && !b.fuelNote.ok ? [et(i) + b.fuelNote.txt] : [])), forts = [...new Set(al.flatMap((a, i) => a.filter((x) => forte(x) && !V[i].all.includes(x)).map((x) => (al.every((y) => y.includes(x)) ? '' : et(i)) + x)))], 
       // un seul classement, celui du verdict : à régler (raisons rouges), à surveiller (le reste du verdict et des alertes), bon à savoir
-      plusSur = al.flatMap((a, i) => a.filter((x) => PV.rang(x) === 1 && !V[i].all.includes(x)).map((x) => et(i) + x)).filter((x) => !forts.some((y) => x.endsWith(y))), reste = [...vusR, ...new Set(plusSur)], stop = rouges.length, sur = autres.length + new Set(plusSur).size + forts.filter((x) => PV.rang(x.replace(/^étape \d+ : /, '')) === 1).length, info = al.flat().filter((x) => !PV.rang(x)).length;
+      plusSur = al.flatMap((a, i) => a.filter((x) => PV.rang(x) === 1 && !V[i].all.includes(x)).map((x) => et(i) + x)).filter((x) => !forts.some((y) => x.endsWith(y))), reste = [...vusR, ...new Set(plusSur)], stop = rouges.length, sur = autres.length + pleins.length + new Set(plusSur).size + forts.filter((x) => PV.rang(x.replace(/^étape \d+ : /, '')) === 1).length, info = al.flat().filter((x) => !PV.rang(x)).length;
     const vieux = out.querySelector('.verdict'), li = (c) => (x) => `<li class="${c}">${esc(x)}</li>`;
     const r = el('div', 'aww-r'), haut = el('div', 'r-haut'), ciel = window.AWW_sky.skyOf({ sources: sources(trip), night: trip.some((b) => b.night && (b.night.late || b.night.firstDark || b.night.early)), personalWind: +PV.store.get('minima', {}).wind || null });
     haut.innerHTML = `<section class="r-verdict" data-lv="${lv}"><span class="r-rond" aria-hidden="true">${['✓', '!', '✕'][lv]}</span><div><h2>${esc(vieux.querySelector('.vd-txt > b').textContent)}</h2>
         <p class="r-faire">${esc(faire(lv, lv === 2 ? rouges : autres))}</p></div>
-        ${rouges.length + vus.length + forts.length ? `<ul>${rouges.map(li('r-non')).join('')}${[...vus, ...forts].map(li('r-att')).join('')}</ul>` : ''}${reste.length ? `<details><summary>+ ${reste.length} point${reste.length > 1 ? 's' : ''} à surveiller</summary><ul>${reste.map(li('r-att')).join('')}</ul></details>` : ''}
+        ${rouges.length + vus.length + pleins.length + forts.length ? `<ul>${rouges.map(li('r-non')).join('')}${[...pleins, ...vus, ...forts].map(li('r-att')).join('')}</ul>` : ''}${reste.length ? `<details><summary>+ ${reste.length} point${reste.length > 1 ? 's' : ''} à surveiller</summary><ul>${reste.map(li('r-att')).join('')}</ul></details>` : ''}
         <p class="r-note">Synthèse automatique : la décision reste celle du pilote (TEMSI, TAF, NOTAM du jour).</p></section>
       ${stop + sur + info ? `<button type="button" class="r-alertes"><span>${[stop && `${stop} à régler`, sur && `${sur} à surveiller`, info && `${info} bon${info > 1 ? 's' : ''} à savoir`].filter(Boolean).join(', ')}</span><i aria-hidden="true">›</i></button>` : ''}
       <h3 class="r-suivant">Ensuite, dans l'ordre</h3>

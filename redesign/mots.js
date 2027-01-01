@@ -1,9 +1,9 @@
 /* Mots techniques expliqués d'un appui : AWW_mots(zone) transforme la première mention de chaque mot en bouton ; la définition s'ouvre à la suite, dans la phrase. Lu par resultat.js. */
 window.AWW_mots = window.AWW_mots || (() => {
   const MOTS = [['TEMSI', 'carte de Météo-France : nuages, orages, givrage et turbulence prévus'], ['METAR', 'météo observée sur un aérodrome'], ['TAF', 'météo prévue sur un aérodrome'], ['SIGMET', 'alerte pour un phénomène dangereux en vol'],
-    ['NOTAM', 'avis officiel temporaire : piste fermée, zone active, obstacle'], ['SUP AIP', 'changement temporaire publié avec texte et cartes'], ['RTBA', 'couloirs d\'avions militaires, très bas et très rapides'], ['AZBA', 'horaires d\'activation des couloirs militaires (RTBA)'],
+    ['NOTAM', 'avis officiel temporaire : piste fermée, zone active, obstacle'], ['SUP AIP', 'changement temporaire publié avec texte et cartes'], ['RTBA', 'couloirs d\'avions militaires, très bas et très rapides : à contourner quand ils sont actifs'], ['AZBA', 'horaires d\'activation des couloirs militaires (RTBA)'],
     ['ZRT', 'zone réglementée temporaire'], ['VAC', 'carte officielle pour se poser à vue sur un terrain'], ['PPR', 'accord à demander avant de venir'], ['GRAMET', 'coupe de la météo le long de la route'],
-    ['nuit aéro(?:nautique)?', 'en France, commence 30 min après le coucher du soleil'], ['plané', 'distance possible moteur arrêté'], ['dégagement', 'terrain prévu si l\'arrivée est impossible'], ['centrage', 'position du poids dans l\'avion']];
+    ['nuit aéro(?:nautique)?', 'en France, de 30 min après le coucher du soleil à 30 min avant le lever'], ['plané', 'distance possible moteur arrêté'], ['dégagement', 'terrain prévu si l\'arrivée est impossible'], ['centrage', 'position du poids dans l\'avion']];
   const re = (m) => new RegExp(`(^|[^\\p{L}\\p{N}])(${m})(?![\\p{L}\\p{N}])`, 'iu');
   // texte → [avant, mot, après] ou null
   const coupe = (t, m) => { const x = re(m).exec(t); if (!x) return null; const i = x.index + x[1].length; return [t.slice(0, i), x[2], t.slice(i + x[2].length)]; };

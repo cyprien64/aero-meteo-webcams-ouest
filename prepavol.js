@@ -1663,7 +1663,7 @@
           .bindTooltip(`${esc(x.pt.lbl)} · passage ${hm(Math.round((x.t - day) / 6e4))} (heure locale)<br>${esc(PV.WXTXT[w.lv])}${w.why.length ? ' : ' + esc(w.why.join(', ')) : ''}<br>vent ${Math.round(w.wd)}° ${Math.round(w.ws)} kt${w.gust >= 20 ? ` rafales ${Math.round(w.gust)}` : ''} · nuages bas ${w.low ?? '?'} %${w.base != null ? ` base ~${w.base} ft sol` : ''}`, { className: 'tip' }).addTo(tsLayer); });
       const ws = R.map((x) => x.w).filter(Boolean), lv = ws.length ? Math.max(...ws.map((w) => w.lv)) : 0, why = [...new Set(ws.flatMap((w) => w.why))];
       $('#ts-out').innerHTML = `<b style="color:${PV.WXCOL[lv]}">●</b> ${hm(m)} → ${hm(m + Math.round(dur / 6e4))} · ${esc(PV.WXTXT[lv])}`;
-      $('#ts-why').textContent = why.slice(0, 4).join(', ') || 'rien de signalé sur la route';
+      $('#ts-why').textContent = why.slice(0, 4).join(', ') || 'météo seule : rien de signalé. Le verdict complet est dans « Mon vol ».';
     };
     // avion qui parcourt la route à l'heure choisie (6 s), avec l'heure de passage et la météo du point le plus proche
     let anim = null;

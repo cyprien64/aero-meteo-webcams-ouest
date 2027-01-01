@@ -1,10 +1,14 @@
 /* Carte du nouveau graphisme (refonte #80), lue par shell.js juste après l'ouverture : elle ne compte pas dans le poids de démarrage.
+   Range aussi les couches du panneau sous « Personnaliser ».
    1. état des zones écrit sur la carte (#127) ; 2. prévision terrain par terrain (#126) ; 3. fermeture par NOTAM et horaires du service en haut de la fiche (#120).
    Aucun calcul nouveau : états, catégories et horaires viennent de map.js, prepavol.js et outils-vol.js. Une donnée absente est écrite « à vérifier » ou « non disponible ». */
 (function () {
   const A = window.AWW, K = window.AWW_kit; if (!A || !K) return;
   const { esc, L, map } = A, { ico, symbole, windSvg, ventTxt, raf, touche, futur } = K, $ = (s) => document.querySelector(s);
   const jour = (t) => new Date(t).toISOString().slice(0, 10), utc = (t) => `${new Date(t).toISOString().slice(11, 16)}Z`, dateUtc = (t) => `${jour(t).slice(8)}/${jour(t).slice(5, 7)} à ${utc(t)}`;
+
+  // panneau : les trois vues d'abord, toutes les couches sous « Personnaliser » (éléments déplacés, jamais recréés)
+  { const L1 = [...document.querySelectorAll('#panel-body > details.sec')]; if (L1.length) { const p = K.el('details', 'sec aww-perso', '<summary>Personnaliser la carte</summary>'); L1[0].before(p); p.append(...L1); } }
 
   // ---------- 1. zones : court = écrit sur la carte, long = dans l'info-bulle. sur : trait plein (certain) ; le reste en pointillé. Jamais « inactive »
   // slots : créneaux RTBA du jour (rtbaToday) ; vol : état calculé pour le vol préparé (zoneStatus, prepavol.js)

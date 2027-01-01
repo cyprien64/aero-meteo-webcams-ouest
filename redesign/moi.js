@@ -41,13 +41,19 @@
 
   const MINS = [['ceil', 'Plafond', 'ft'], ['vis', 'Visibilité', 'km'], ['wind', 'Vent (rafales)', 'kt'], ['xw', 'Vent traversier (meilleure piste)', 'kt']];
   const vol = (e) => `<div class="i-vol"><b>${esc(e.title)}</b><small>${esc(e.reg)} · vol du ${quand(e.dep, { hour: '2-digit', minute: '2-digit' })}, préparé le ${quand(e.at)}</small><div class="i-actes">${bt('refaire', 'Refaire', `data-id="${esc(e.id)}"`)}${(e.files || []).map((n, j, l) => [n, j, l]).sort((x, y) => /\.pdf$/.test(y[0]) - /\.pdf$/.test(x[0])).map(([n, j, l]) => bt('fichier', (/\.pdf$/.test(n) ? 'PDF' : 'Excel') + (l.filter((x) => x.slice(-4) === n.slice(-4)).length > 1 ? ' ' + esc(n.split('_')[2] || '') : ''), `data-id="${esc(e.id)}" data-n="${j}"`)).join('')}${bt('oter', 'Supprimer', `data-id="${esc(e.id)}"`)}</div></div>`;
+  const OUTILS = [
+    ['Avant le vol', [['modeles', 'Trajets habituels', 'refaire un vol que tu fais souvent'], ['listes', 'Mes check-lists', 'les listes de ton avion, à cocher'], ['pret', 'Montagne : équipement et urgence', 'quoi emporter, quoi faire en cas de problème'], ['sol', 'Tester l\'appareil et la batterie', 'vérifier le GPS, le son et l\'écran avant de partir']]],
+    ['Après le vol', [['vols', 'Vols suivis par GPS', 'heures, trace et photos de tes derniers vols'], ['terrains', 'Terrains visités', 'la carte des terrains où tu t\'es posé'], ['rex', 'Retours d\'expérience', 'ce que tu as appris, terrain par terrain']]],
+    ['Me prévenir', [['volable', 'Préviens-moi quand c\'est volable', 'un message quand la météo passe au-dessus de tes minimums'], ['alertes', 'Réglage des alertes', 'choisir ce qui te prévient']]],
+    ['Avec d\'autres', [['groupe', 'Mon groupe', 'partager tes vols avec des pilotes que tu choisis'], ['sortie', 'Sortie à plusieurs', 'organiser un vol à plusieurs avions'], ['relecture', 'Relectures', 'faire relire ta préparation par un instructeur'], ['club', 'Écran du club', 'la météo en grand, pour une salle']]],
+    ['Raccourci', [['siri', 'Dis Siri', 'ouvrir le site à la voix']]]];
   const CARTES = {
     alerte() {
       const m = aSauver(+store.get('lastBackup', 0) || 0); if (!m) return '';
       return `<div class="i-al">${ico('verifier')}<h3>${m}</h3></div><p>Gardé seulement sur cet appareil. Safari l'efface après 7 jours sans visite, sauf si le site est ajouté à l'écran d'accueil.</p>${bt('sauver', 'Sauvegarder mes données').replace('i-btn', 'i-btn i-pri')}`;
     },
     outils() {
-      return `<h3>Mes outils</h3><div class="i-actes">${bt('ouvre', 'Vols modèles', 'data-id="modeles"')}${bt('ouvre', 'Mes check-lists', 'data-id="listes"')}${bt('ouvre', 'Montagne : équipement et urgence', 'data-id="pret"')}${bt('ouvre', 'Mes vols enregistrés', 'data-id="vols"')}${bt('ouvre', 'Mes terrains', 'data-id="terrains"')}${bt('ouvre', 'Retours d\'expérience', 'data-id="rex"')}${bt('ouvre', 'Tester l\'appareil et la batterie', 'data-id="sol"')}${bt('ouvre', 'Réglage des alertes', 'data-id="alertes"')}${bt('ouvre', 'Écran du club', 'data-id="club"')}</div><h3 class="i-titre2">Avec d'autres</h3><div class="i-actes">${bt('ouvre', 'Mon groupe', 'data-id="groupe"')}${bt('ouvre', 'Sortie à plusieurs', 'data-id="sortie"')}${bt('ouvre', 'Relectures', 'data-id="relecture"')}${bt('ouvre', 'Préviens-moi quand c\'est volable', 'data-id="volable"')}${bt('ouvre', 'Dis Siri', 'data-id="siri"')}</div>`;
+      return `<h3>Mes outils</h3>${OUTILS.map(([t, L]) => `<h4>${t}</h4>${L.map(([id, n, d]) => `<button type="button" class="h-rang" data-a="ouvre" data-id="${id}"><span><b>${n}</b><small>${d}</small></span><i aria-hidden="true">›</i></button>`).join('')}`).join('')}`;
     },
     vols() {
       const H = histoire(), n = 3;
@@ -84,7 +90,7 @@
       return `<h3>Réglages</h3><div class="i-seg" role="group" aria-label="Thème">${[['light', 'Clair'], ['dark', 'Sombre'], ['', 'Auto']].map(([k, l]) => `<button type="button" data-a="theme" data-id="${k}" aria-pressed="${t === k}">${l}</button>`).join('')}</div><p class="i-note">« Auto » suit le réglage de l'appareil.</p><p class="i-suite">Écran au démarrage</p><div class="i-seg" role="group" aria-label="Écran au démarrage">${[['', 'Accueil'], ['carte', 'Carte']].map(([k, l]) => `<button type="button" data-a="debut" data-id="${k}" aria-pressed="${store.get('debut', '') === k}">${l}</button>`).join('')}</div>`;
     },
   };
-  const COLS = () => (mac.matches ? [['alerte', 'vols', 'outils', 'carnet'], ['profil', 'mins', 'donnees'], ['avions', 'reglages']] : tab.matches ? [['alerte', 'vols', 'outils', 'carnet', 'donnees'], ['profil', 'mins', 'avions', 'reglages']] : [['alerte', 'vols', 'outils', 'profil', 'mins', 'avions', 'carnet', 'donnees', 'reglages']]);
+  const COLS = () => (mac.matches ? [['alerte', 'profil', 'mins', 'carnet'], ['avions', 'vols', 'donnees', 'reglages'], ['outils']] : tab.matches ? [['alerte', 'profil', 'avions', 'mins', 'reglages'], ['outils', 'carnet', 'vols', 'donnees']] : [['alerte', 'profil', 'avions', 'outils', 'mins', 'carnet', 'vols', 'donnees', 'reglages']]);
 
   const S = el('section', 'aww-ciel'); S.id = 'aww-moi'; S.dataset.ciel = 'neutre'; S.hidden = true; S.setAttribute('aria-label', 'Moi');
   S.innerHTML = '<h2>Moi</h2><div id="i-corps"></div>'; const corps = S.querySelector('#i-corps');

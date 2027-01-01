@@ -110,7 +110,7 @@
   function creer(boite) {
     parent = boite && typeof boite.append === 'function' ? boite : document.body;
     ecran = document.createElement('section'); ecran.id = 'aww-ecran-terrains'; ecran.className = 't-ecran aww-ciel'; ecran.dataset.ciel = 'neutre'; ecran.hidden = true; ecran.setAttribute('role', 'dialog'); ecran.setAttribute('aria-modal', 'true'); ecran.setAttribute('aria-labelledby', 't-titre');
-    ecran.innerHTML = `<header class="t-entete"><h2 id="t-titre">Mes terrains</h2><button class="i-btn" type="button" data-action="fermer">Fermer</button></header>
+    ecran.innerHTML = `<header class="t-entete"><h2 id="t-titre">Terrains visités</h2><button class="i-btn" type="button" data-action="fermer">Fermer</button></header>
       <div class="t-intro"><p>D'après les vols notés sur cet appareil.</p><label for="t-periode">Période</label><select id="t-periode" class="t-periode"><option value="tout">Tout</option><option value="12m">12 derniers mois</option><option value="annee">Année en cours</option></select></div>
       <div class="t-contenu"><div class="t-chiffres"></div><div class="t-grille"><section class="t-carte"><h3>Carte des trajets</h3><div class="t-map" role="region" aria-label="Carte des terrains visités"></div></section><section class="t-carte t-liste"><h3>Terrains visités</h3><div class="t-terrains"></div></section></div><div class="t-messages"></div></div>`;
     parent.append(ecran);
@@ -147,7 +147,7 @@
       donnees = carnet; const select = ecran.querySelector('#t-periode'); select.value = periode; dessiner(); montrer(true);
     } catch (e) {
       console.error('écran Mes terrains', e);
-      if (ecran) { const c = ecran.querySelector('.t-contenu'); c.innerHTML = '<p class="t-alerte" role="alert">L’écran « Mes terrains » n’a pas pu lire le carnet ou afficher la carte. Tes données n’ont pas été modifiées.</p>'; montrer(true); }
+      if (ecran) { const c = ecran.querySelector('.t-contenu'); c.innerHTML = '<p class="t-alerte" role="alert">L’écran « Terrains visités » n’a pas pu lire le carnet ou afficher la carte. Tes données n’ont pas été modifiées.</p>'; montrer(true); }
     }
   };
 })();

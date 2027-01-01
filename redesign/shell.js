@@ -255,14 +255,14 @@
     const mapEl = $('#map');
     ['#panel', '#detail'].forEach((s) => { const x = $(s); if (x) mapEl.before(x); });
 
-    // barre : Accueil, Carte, Préparer, En vol, Moi. Météo s'ouvre de l'accueil et Aide du bouton « ? » : leurs entrées restent dans la barre, cachées, pour tous les liens du site
+    // barre : Accueil, Carte, Mon vol, En vol, Moi. Météo s'ouvre de l'accueil et Aide du bouton « ? » : leurs entrées restent dans la barre, cachées, pour tous les liens du site
     // barre des rubriques et du bouton « En vol » : en bas sur téléphone, en haut sur iPad et Mac. Chaque entrée ouvre une fonction qui existe déjà.
     const detailOpen = () => { const d = $('#detail'); return d && !d.hidden; };
     const carte = () => { if (detailOpen()) $('#detail-close').click(); const p = $('#panel'); if (p && p.classList.contains('collapsed')) $('#btn-layers').click(); };
     const R = [
       ['accueil', 'Accueil', accueil],
       ['carte', 'Carte', carte],
-      ['preparer', 'Préparer', () => { if (!['AWW_revoir', 'AWW_ouRevoir', 'AWW_reprendre'].some((k) => window[k] && window[k]())) $('#btn-prep').click(); }],   // de la carte, retour au résultat, à « Où voler ? » ou au formulaire en cours
+      ['preparer', 'Mon vol', () => { if (!['AWW_revoir', 'AWW_ouRevoir', 'AWW_reprendre'].some((k) => window[k] && window[k]())) $('#btn-prep').click(); }],   // de la carte, retour au résultat, à « Où voler ? » ou au formulaire en cours
       ['moi', 'Moi', moi],
       ['meteo', 'Météo', meteo],
       ['aide', 'Aide', aide],

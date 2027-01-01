@@ -26,6 +26,9 @@
 :is(#aww-moi, #aww-aide, #aww-accueil) label input { flex: none; box-sizing: border-box; width: 170px; height: 44px; padding: 0 12px; border: 1px solid var(--aww-ligne-forte); border-radius: 12px; background: var(--aww-panneau-2); color: var(--aww-texte); font-size: 16px; } :is(#aww-moi, #aww-aide, #aww-accueil) .i-case { justify-content: flex-start; min-height: 44px; } :is(#aww-moi, #aww-aide, #aww-accueil) .i-case input { width: 22px; height: 22px; accent-color: var(--aww-action); }
 .i-carte summary { min-height: 44px; font-size: 14px; font-weight: 600; line-height: 44px; color: var(--aww-action-barre); cursor: pointer; }
 html:not([data-theme="light"]) :is(#aww-moi, #aww-aide, #aww-accueil) input { color-scheme: dark; }   /* l'icône du calendrier était noire sur fond sombre */
+.h-rang { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 0; border: 0; border-top: 1px solid var(--aww-ligne); background: none; color: var(--aww-texte); text-align: left; font-size: 15px; cursor: pointer; } :is(.i-carte h3, .i-carte h4) + .h-rang { border-top: 0; }
+#aww-accueil form + .h-rang { margin-top: 10px; } .h-rang > span { flex: 1; min-width: 0; } .h-rang b, .h-rang small { display: block; } .h-rang small { font-size: 13px; line-height: 1.35; color: var(--aww-texte-2); } .h-rang > i { font-style: normal; font-size: 20px; color: var(--aww-texte-2); } .h-rang > svg { flex: none; }
+.i-carte h4 { margin: 14px 0 2px; font: 700 13px/1.4 var(--aww-ff); color: var(--aww-texte-2); } .i-carte h3 + h4 { margin-top: 4px; }
 @media (max-width: 1000px) { :is(#aww-moi, #aww-aide, #aww-accueil) { padding-inline: 24px; } }
 @media (max-width: 700px) {
   :is(#aww-moi, #aww-aide, #aww-accueil) { padding: calc(60px + env(safe-area-inset-top, 0px)) 12px calc(96px + env(safe-area-inset-bottom, 0px)); }

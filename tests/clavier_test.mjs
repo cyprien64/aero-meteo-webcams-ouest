@@ -28,7 +28,7 @@ const RUBRIQUES = [
   { id: 'carte', nom: 'Carte', panneau: null },
   { id: 'accueil', nom: 'Accueil', panneau: '#aww-accueil' },
   { id: 'meteo', nom: 'Météo', panneau: '#aww-meteo', sel: '#aww-accueil [data-a="meteo"][data-id="terrains"]' },
-  { id: 'preparer', nom: 'Préparer', panneau: null },
+  { id: 'preparer', nom: 'Mon vol', panneau: null },
   { id: 'moi', nom: 'Moi', panneau: '#aww-moi' },
   { id: 'aide', nom: 'Aide', panneau: '#aww-aide', sel: '#aww-aide-btn' },
 ];

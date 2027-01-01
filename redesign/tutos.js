@@ -5,10 +5,10 @@
   const A = window.AWW, K = window.AWW_kit; if (!A || !K) return;
   const { store } = A, { el } = K, rub = (r, t) => ({ s: `#aww-nav [data-rub="${r}"]`, t, f: 'appui' });
   // les tutos qui parlent d'un vol passent par le calcul : rien à faire si le résultat est déjà à l'écran
-  const VOL = [{ ...rub('preparer', 'Appuie sur <b>Préparer</b>.'), saute: '.r-verdict' }, { s: '#pf-calc', t: 'Départ et arrivée remplis ? Appuie sur <b>Calculer la route</b>. Sinon, remplis-les d\'abord.', f: 'appui', saute: '.r-verdict' }];
+  const VOL = [{ ...rub('preparer', 'Appuie sur <b>Mon vol</b>.'), saute: '.r-verdict' }, { s: '#pf-calc', t: 'Départ et arrivée remplis ? Appuie sur <b>Calculer la route</b>. Sinon, remplis-les d\'abord.', f: 'appui', saute: '.r-verdict' }];
   const TUTOS = {
     vol: { t: 'Préparer mon premier vol', d: 'Du départ jusqu\'au résultat', e: [
-      rub('preparer', 'Tout commence ici. Appuie sur <b>Préparer</b>.'),
+      rub('preparer', 'Tout commence ici. Appuie sur <b>Mon vol</b>.'),
       { s: '#pf-edit', t: 'Un vol est déjà à l\'écran. Appuie sur <b>Modifier</b>.', f: 'appui', saute: '#pf-dep' },
       { s: '#pf-formwrap [data-step="1"]', t: 'Appuie sur <b>Trajet</b>.', f: 'appui', saute: '#pf-dep' },
       { s: '#pf-dep', t: 'Écris ton terrain de <b>départ</b> : son code (LFBP) ou son nom (Pau).', f: 'ecrit' },
@@ -36,7 +36,7 @@
       { s: '#aww-r-plus [id^="pf-share-"]', t: '<b>Partager</b> : un lien qui rouvre ce vol, pour ton instructeur ou ton passager.' },
       { s: '.r-veille [data-a="veille"]', t: 'Ce bouton te <b>prévient</b> si la météo ou un NOTAM change avant le départ, même site fermé.' }] },
     repeter: { t: 'M\'entraîner avant de partir', d: 'Survol 3D, vol à blanc, examinateur', e: [...VOL,
-      { s: '.r-haut [data-a="repeter"]', long: 1, t: 'Appuie sur <b>Répéter ce vol</b>.', f: 'appui' },
+      { s: '.r-haut [data-a="repeter"]', long: 1, t: 'Appuie sur <b>S\'entraîner sur ce vol</b>.', f: 'appui' },
       { s: '[data-va="survol"]', t: '<b>Survoler la route</b> : vois le relief en 3D avant d\'y être.' },
       { s: '[data-va="blanc"]', t: '<b>Vol à blanc</b> : vole depuis ta chaise. Des imprévus arrivent, à toi de réagir.' },
       { s: '[data-va="examen"]', t: '<b>L\'examinateur</b> : dix questions sur ta propre préparation.' },
@@ -49,7 +49,7 @@
       { s: '#envol [data-a="proche"]', t: '<b>Prévenir un proche</b> crée un lien privé : il voit où tu en es sur une carte. Ce n\'est pas une alerte de secours.' },
       { s: '#envol [data-a="listes"]', t: 'Tes <b>check-lists</b> sont ici aussi. En vol, d\'abord piloter : la documentation officielle et tes instruments passent avant.' }] },
     ou: { t: 'Trouver où voler', d: 'Le site cherche les terrains où la météo est bonne', e: [
-      rub('preparer', 'Appuie sur <b>Préparer</b>.'),
+      rub('preparer', 'Appuie sur <b>Mon vol</b>.'),
       { s: '#pf-edit', t: 'Un vol est déjà à l\'écran. Appuie sur <b>Modifier</b>.', f: 'appui', saute: '.p-pil|Où voler' },
       { s: '#pf-formwrap [data-step="1"]', t: 'Appuie sur <b>Trajet</b>.', f: 'appui', saute: '.p-pil|Où voler' },
       { s: '.p-pil|Où voler', t: 'Appuie sur <b>Où voler ?</b>', f: 'appui' },
@@ -74,13 +74,14 @@
       { s: '#detail .ad-acts, #detail .ad-now', t: 'D\'abord le <b>temps qu\'il fait</b> et l\'heure du METAR, le message météo du terrain. Trop vieux ? Méfie-toi.' },
       { s: '#detail .rwy-an', si: '#detail .rwy-an', t: 'L\'<b>analyse des pistes</b> : la piste la plus face au vent est en premier, avec le vent de travers.' },
       { s: '#detail [data-jump="notam"]', t: 'Appuie sur <b>NOTAM</b> : les avis officiels, par exemple une piste fermée.', f: 'appui' },
-      { s: '#detail [data-prep="arr"]', t: '<b>Y aller</b> remplit ton arrivée dans Préparer. À côté, la <b>carte VAC</b> quand le site l\'a : vérifie sa date sur le site du SIA.' }] },
+      { s: '#detail [data-prep="arr"]', t: '<b>Y aller</b> remplit ton arrivée dans Mon vol. À côté, la <b>carte VAC</b> quand le site l\'a : vérifie sa date sur le site du SIA.' }] },
     zones: { t: 'Voir les zones et les espaces', d: 'Ce qui se trouve à ton altitude', e: [
       rub('carte', 'Appuie sur <b>Carte</b>.'),
-      { s: '[data-preset="nav"]', t: 'Appuie sur <b>Navigation</b> : la carte montre les espaces, les zones et les NOTAM.', f: 'appui' },
-      { s: '#panel summary|Espaces aériens', t: 'Ouvre <b>Espaces aériens</b>.', f: 'appui', saute: 'details[open] .alt-filter' },
-      { s: 'details[open] .alt-filter', t: 'Choisis <b>ton altitude de vol</b> : la carte ne garde que ce qui existe à cette hauteur.' },
-      { s: 'details[open] label|Zones P / R / D', t: 'Zones interdites, réglementées, dangereuses. Trait <b>plein</b> : état certain. Trait <b>pointillé</b> : à vérifier sur SOFIA-Briefing.' },
+      { s: '[data-preset="nav"]', t: 'Appuie sur <b>Espaces</b> : la carte montre les espaces, les zones et les NOTAM.', f: 'appui' },
+      { s: '#panel summary|Personnaliser', t: 'Ouvre <b>Personnaliser</b> : toutes les couches de la carte sont là.', f: 'appui', saute: '#panel .aww-perso[open]' },
+      { s: '#panel summary|Espaces aériens', t: 'Ouvre <b>Espaces aériens</b>.', f: 'appui', saute: '.aww-perso[open] details[open] .alt-filter' },
+      { s: '.aww-perso[open] details[open] .alt-filter', t: 'Choisis <b>ton altitude de vol</b> : la carte ne garde que ce qui existe à cette hauteur.' },
+      { s: '.aww-perso[open] details[open] label|Zones P / R / D', t: 'Zones interdites, réglementées, dangereuses. Trait <b>plein</b> : état certain. Trait <b>pointillé</b> : à vérifier sur SOFIA-Briefing.' },
       { s: '#btn-cut', t: '<b>Coupe des espaces</b> : ce bouton, puis deux points de la carte, et tu vois les espaces de côté.' },
       { s: '[data-preset="meteo"]', t: 'Appuie sur <b>Météo</b> pour revenir à la carte simple.', f: 'appui' }] },
     mesurer: { t: 'Mesurer un trajet', d: 'Distance, cap et temps entre deux points', e: [
@@ -106,14 +107,14 @@
       { s: '#aww-depart .d-copies', t: '<b>Sans réseau</b> : cinq choses à avoir sur ton téléphone. Un <b>!</b> veut dire qu\'il en manque une : les boutons dessous servent à la garder.' },
       { s: '#aww-depart [data-d="fermer"]', t: 'Appuie sur <b>Fermer</b> pour revenir au résultat.', f: 'appui' }] },
     retour: { t: 'Rentrer un autre jour', d: 'Le risque de rester bloqué sur place', e: [...VOL,
-      { s: '.r-haut [data-a="repeter"]', long: 1, t: 'Appuie sur <b>Répéter ce vol</b>.', f: 'appui' },
+      { s: '.r-haut [data-a="repeter"]', long: 1, t: 'Appuie sur <b>S\'entraîner sur ce vol</b>.', f: 'appui' },
       { s: '[data-va="sejour"]', t: 'Appuie sur <b>Rentrer un autre jour</b>.', f: 'appui' },
       { s: '.j-tete', long: 1, t: 'Le <b>risque</b> pour le jour choisi : faible, retour fragile, ou risque de rester bloqué.' },
       { s: '.j-jours', t: 'Touche un autre <b>jour</b> pour comparer. C\'est une prévision : regarde-la de nouveau la veille.' }] },
     modeles: { t: 'Garder un trajet que je refais', d: 'Un vol modèle, prêt en un geste', e: [...VOL,
       { s: '#detail-close', long: 1, t: 'Appuie sur <b>Carte</b> pour ranger le résultat.', f: 'appui' },
       rub('moi', 'Appuie sur <b>Moi</b>.'),
-      { s: '#aww-moi [data-a="ouvre"][data-id="modeles"]', t: 'Appuie sur <b>Vols modèles</b>.', f: 'appui' },
+      { s: '#aww-moi [data-a="ouvre"][data-id="modeles"]', t: 'Appuie sur <b>Trajets habituels</b>.', f: 'appui' },
       { s: '.aww-modeles [data-act="nouveau"]', t: 'Appuie sur <b>Garder ce trajet</b>.', f: 'appui' },
       { s: '.aww-modeles form input[required], .aww-modeles form input:not([type="time"])', t: 'Donne-lui un <b>nom</b>, ou garde celui du site.', f: 'ecrit' },
       { s: '.aww-modeles form [type="submit"]', t: 'Appuie sur <b>Garder ce trajet</b>.', f: 'appui' },
@@ -142,18 +143,18 @@
       rub('carte', 'Appuie sur <b>Carte</b>.'),
       { s: '[data-h="3"]', t: 'Appuie sur <b>+3 h</b> : la carte montre le temps prévu dans trois heures.', f: 'appui' },
       { s: '[data-h="0"]', t: 'Appuie sur <b>Maintenant</b> pour revenir.', f: 'appui' },
-      { s: '[data-preset="nav"]', t: 'Appuie sur <b>Navigation</b> : la carte montre les espaces et les zones.', f: 'appui' },
+      { s: '[data-preset="nav"]', t: 'Appuie sur <b>Espaces</b> : la carte montre les espaces et les zones.', f: 'appui' },
       { s: '[data-preset="meteo"]', t: 'Appuie sur <b>Météo</b> pour revenir au temps qu\'il fait.', f: 'appui' },
       { s: '#btn-layers', t: 'Ce bouton range ou ressort ce panneau, pour voir toute la carte.' }] },
     moi: { t: 'Régler le site pour moi', d: 'Profil, minimums, sauvegarde', e: [
       rub('moi', 'Appuie sur <b>Moi</b>.'),
       { s: '#aww-moi [data-a="profil"]', t: '<b>Mon profil</b> : ta licence et ton certificat médical. Le site te prévient avant qu\'ils expirent.' },
       { s: '#aww-moi [data-a="mins"]', t: '<b>Mes minimums</b> : tes limites de vent, de plafond et de visibilité. Le site te dit quand elles sont dépassées.' },
-      { s: '#aww-moi [data-a="ouvre"][data-id="modeles"]', t: '<b>Mes outils</b> : tes vols modèles, tes check-lists et tes vols enregistrés.' },
+      { s: '#aww-moi [data-a="ouvre"][data-id="modeles"]', t: '<b>Mes outils</b>, rangés par moment : préparer, après le vol, me prévenir, avec d\'autres.' },
       { s: '#aww-moi [data-a="sauver"]', t: '<b>Sauvegarde</b> tes données de temps en temps : elles sont seulement sur cet appareil.' }] },
     apres: { t: 'Après le vol', d: 'Heures, trace, photos, carnet', e: [
       rub('moi', 'Appuie sur <b>Moi</b>.'),
-      { s: '#aww-moi [data-a="ouvre"][data-id="vols"]', t: 'Appuie sur <b>Mes vols enregistrés</b>.', f: 'appui' },
+      { s: '#aww-moi [data-a="ouvre"][data-id="vols"]', t: 'Appuie sur <b>Vols suivis par GPS</b>.', f: 'appui' },
       { s: '.p-cadre .p-corps, .p-cadre .p-corps .p-liste', t: 'Chaque vol fait avec <b>En vol</b> arrive ici. Ouvre-le pour voir tes heures, ajouter des photos ou le mettre dans ton carnet.' }] },
   };
   // ordre de la liste : du premier vol à l'après-vol. Un tuto oublié ici serait invisible : l'assert le dit

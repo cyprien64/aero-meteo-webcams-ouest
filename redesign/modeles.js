@@ -117,7 +117,7 @@
     }
     function dessine(focus) {
       const canAdd = actuel && typeof actuel.dep === 'string' && typeof actuel.arr === 'string' && actuel.dep && actuel.arr;
-      root.innerHTML = `<h2 id="modeles-titre">Vols modèles</h2>
+      root.innerHTML = `<h2 id="modeles-titre">Trajets habituels</h2>
         <p class="i-note">Jusqu’à 30 trajets gardés sur cet appareil.</p>
         ${notice ? `<p class="vm-message" role="status">${esc(notice)}</p>` : ''}
         ${erreurStockage ? `<p class="vm-message" role="alert">${esc(stockageMessage)}</p>` : ''}

@@ -51,10 +51,11 @@
   }
   const noms = () => ['dep', 'arr'].forEach((n) => { const v = z('aller').querySelector(`[name="${n}"]`).value.trim().toUpperCase(); z('aller').querySelector(`[data-n="${n}"]`).textContent = A.aptByIcao[v] ? nomDe(v) : ''; });
 
+  const verdictVu = () => { const v = $('#pf-out .r-verdict'), h = v && v.querySelector('h2'), f = v && v.querySelector('.r-faire'); return h ? `<p><b>${esc(h.textContent)}.</b> ${esc(f ? f.textContent : '')}</p>` : ''; };   // mêmes mots que le résultat
   function vol() {   // résultat encore ouvert, sinon la dernière préparation si son heure n'est pas passée
     const T = window.AWW_LASTTRIP, h = store.get('prep2.hist', []).filter((e) => e && e.form && Date.parse(e.dep) > Date.now() - 36e5).sort((a, b) => Date.parse(a.dep) - Date.parse(b.dep))[0];
     const quand = (d) => new Date(d).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-    if (T && T[0] && $('#pf-out > .aww-r')) return `<h3>Mon vol</h3><p class="h-gros">${esc(nomDe(T[0].f.dep))} → ${esc(nomDe(T[T.length - 1].f.arr))}</p><p>${T[0].depT ? esc(quand(T[0].depT)) : ''}</p><div class="i-actes">${bt('revoir', 'Voir le résultat', '', 'i-pri')}</div>`;
+    if (T && T[0] && $('#pf-out > .aww-r')) return `<h3>Mon vol</h3><p class="h-gros">${esc(nomDe(T[0].f.dep))} → ${esc(nomDe(T[T.length - 1].f.arr))}</p><p>${T[0].depT ? esc(quand(T[0].depT)) : ''}</p>${verdictVu()}<div class="i-actes">${bt('revoir', 'Voir le résultat', '', 'i-pri')}</div>`;
     return h ? `<h3>Mon prochain vol</h3><p class="h-gros">${esc(h.title)}</p><p>${esc(quand(h.dep))}</p><div class="i-actes">${bt('refaire', 'Le préparer à nouveau', `data-id="${esc(h.id)}"`, 'i-pri')}</div><p class="i-note">La météo et les NOTAM ont pu changer depuis.</p>` : '';
   }
 

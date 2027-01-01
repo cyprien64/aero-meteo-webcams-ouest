@@ -249,13 +249,11 @@
         ${rouges.length + vus.length + pleins.length + forts.length ? `<ul>${rouges.map(li('r-non')).join('')}${[...pleins, ...vus, ...forts].map(li('r-att')).join('')}</ul>` : ''}${reste.length ? `<details><summary>+ ${reste.length} point${reste.length > 1 ? 's' : ''} à surveiller</summary><ul>${reste.map(li('r-att')).join('')}</ul></details>` : ''}
         <p class="r-note">Synthèse automatique : la décision reste celle du pilote (TEMSI, TAF, NOTAM du jour).</p></section>
       ${stop + sur + info ? `<button type="button" class="r-alertes"><span>${[stop && `${stop} à régler`, sur && `${sur} à surveiller`, info && `${info} bon${info > 1 ? 's' : ''} à savoir`].filter(Boolean).join(', ')}</span><i aria-hidden="true">›</i></button>` : ''}
-      <h3 class="r-suivant">Ensuite, dans l'ordre</h3>
+      <h3 class="r-suivant">Pour aller plus loin</h3>
       <button type="button" class="r-alertes" data-a="repeter"><b>S'entraîner sur ce vol</b><span>${trip[0].f.dep === trip[trip.length - 1].f.arr ? '3D, vol à blanc, quiz' : '3D, vol à blanc, quiz, retour'}</span><i aria-hidden="true">›</i></button>
       ${trip.some((b) => PV.isNightFlight(b.night)) ? '<button type="button" class="r-alertes" data-a="nuit"><b>Fiche nuit</b><span>Lune, nuages, terrains agréés, expérience</span><i aria-hidden="true">›</i></button>' : ''}
-      <button type="button" class="r-alertes" data-a="vol"><b>En vol</b><span>GPS, alertes d'espace, carburant</span><i aria-hidden="true">›</i></button>
-      <button type="button" class="r-alertes" data-a="vols"><b>Après le vol</b><span>Heures, trace, photos, carnet</span><i aria-hidden="true">›</i></button>
       ${trip.length > 1 ? `<div class="r-etapes" role="group" aria-label="Étapes">${trip.map((b, i) => { const v = V[i]; return `<button type="button" data-et="${i}">${esc(b.f.dep)} → ${esc(b.f.arr)}<small>${['✓ rien de bloquant', '! à surveiller', `✕ ${v.red} à régler`][v.lv]}</small></button>`; }).join('')}</div>` : ''}`;
-    r.append(haut);
+    if (window.AWW_fil) haut.prepend(window.AWW_fil('verifier', trip)); r.append(haut);
     const blocs = trip.map((b, i) => {
       const c = b.changes, e = b.ens, dr = el('div', 'r-vue'), ga = el('div', 'r-onglets');
       dr.innerHTML = `<section class="r-frise"><div class="r-dessin"></div>
@@ -266,9 +264,11 @@
       return { b, c, dr, ga, w, res, sec, rte };
     });
     // à partir d'ici on déplace les éléments du résultat (jamais recréés : leurs boutons sont déjà branchés)
-    const plus = el('div', 'r-plus', [['envoi', 'Envoyer et garder'], ['suivi', 'Me prévenir'], ['autres', 'Avec d\'autres'], ['calcul', 'Recalculer']].map(([k, t]) => `<section data-g="${k}"><h3>${t}</h3></section>`).join('')), groupe = (k) => plus.querySelector(`[data-g="${k}"]`); plus.hidden = true; plus.id = 'aww-r-plus';
+    const plus = el('div', 'r-plus', [['partage', 'Partager', 'vers ton appli, un ami, ton instructeur'], ['suivi', 'Me prévenir', 'si la météo ou un NOTAM change']].map(([k, t, s]) => `<details data-g="${k}"><summary><b>${t}</b><small>${s}</small></summary></details>`).join('') + '<section data-g="calcul"></section>'), groupe = (k) => plus.querySelector(`[data-g="${k}"]`); plus.hidden = true; plus.id = 'aww-r-plus';
     blocs.forEach((x, i) => {
-      if (x.sec && x.rte) x.rte.before(x.sec);   // Résumé · Météo · Sécurité · Route · Terrains · Radio
+      if (x.sec && x.rte) x.rte.before(x.sec);   // Avion · Météo · Sécurité · Route · Terrains (avec la radio)
+      const nomme = (k, t) => { const o = x.w.querySelector(`.tab[data-tab="${k}"]`), m = o && [...o.childNodes].find((y) => y.nodeType === 3 && y.textContent.trim()); if (m) m.textContent = t; return o; }, ra = nomme('radio', 'Radio'), pr = x.w.querySelector('[data-tabp="radio"]'), pa = x.w.querySelector('[data-tabp="ad"]');
+      nomme('res', 'Avion'); if (ra && pr && pa) { pa.append(el('h4', 'r-radio', 'Radio'), ...pr.childNodes); ra.remove(); pr.remove(); nomme('ad', 'Terrains et radio'); }
       const h = x.c && [...x.res.querySelectorAll('h4')].find((y) => /^Changements depuis/.test(y.textContent));
       if (h) {   // changements depuis le briefing : sous le verdict, ouverts si la situation se dégrade
         const d = el('details', 'r-chg'), s = el('summary', '', esc(et(i) + (x.c.trend === 'dégradation' ? 'Situation dégradée depuis le briefing' : h.textContent))); d.open = x.c.trend === 'dégradation' || x.c.list.some((y) => y.k === 'add'); d.append(s);
@@ -277,7 +277,8 @@
       }
       const cg = x.res.querySelector('svg[aria-label="Enveloppe de centrage"]'); x.dr.querySelector('.r-cg').append(cg ? cg.cloneNode(true) : el('p', '', 'Enveloppe non tracée : bras de levier inconnus.'));
       const L = [...x.res.querySelectorAll('.send-row > *, .more-act .row > *')], va = (k, ids) => { const g = el('div', 'row r-plus__et'); g.dataset.et = i; g.append(...L.filter((y) => ids.some((id) => (y.id || y.querySelector('select')?.id || '').startsWith(`pf-${id}-`)))); if (g.children.length) groupe(k).append(g); };
-      va('envoi', ['send', 'app', 'knee', 'logit']); va('suivi', ['ics', 'watch']); va('autres', ['share']); va('calcul', ['update', 'routes']);
+      va('partage', ['send', 'app', 'share']); va('suivi', ['ics', 'watch']); va('calcul', ['knee', 'routes', 'update', 'logit']);
+      const maj = groupe('calcul').querySelector('[id^="pf-update-"]'); if (maj) maj.textContent = 'Recalculer avec la météo du moment'; const lien = groupe('partage').querySelector('button[id^="pf-share-"]'); if (lien) lien.textContent = 'Envoyer un lien';
       x.res.querySelectorAll('.send-row, .more-act').forEach((y) => { y.hidden = true; });   // reste « Mode en vol », déjà au-dessus
       x.ga.append(x.w); x.dr.dataset.et = x.ga.dataset.et = i; r.append(x.dr, x.ga);
     });
@@ -286,22 +287,21 @@
     const src = el('p', 'r-ciel', esc(ciel.from ? `Ciel : ${ciel.from}` : 'Ciel neutre : il manque une donnée récente')); r.append(src);
     const barre = el('div', 'r-actions', `${lv === 2 ? '<button type="button" data-a="corriger">Corriger</button>' : ''}<button type="button" data-a="depart">Je pars</button><button type="button" data-a="pdf">Briefing PDF</button><button type="button" data-a="plus" aria-expanded="false" aria-controls="aww-r-plus">Plus</button>`); barre.dataset.lv = lv;
     // téléphone : onglets repliés, choix gardé ; grand écran : tout est affiché (resultat.css)
-    const tout = el('button', 'r-alertes r-tout', '<b>Tout le détail</b><span>Météo, sécurité, route, terrains, radio</span><i aria-hidden="true">›</i>'), deplie = (o) => { r.classList.toggle('r-plie', !o); tout.setAttribute('aria-expanded', String(o)); }; tout.type = 'button'; deplie(!!PV.store.get('resDetail', false));
+    const tout = el('button', 'r-alertes r-tout', '<b>Tout le détail</b><span>Avion, météo, sécurité, route, terrains</span><i aria-hidden="true">›</i>'), deplie = (o) => { r.classList.toggle('r-plie', !o); tout.setAttribute('aria-expanded', String(o)); }; tout.type = 'button'; deplie(!!PV.store.get('resDetail', false));
     r.querySelector('.r-onglets').before(tout); r.append(plus, barre);
-    const suivi = PV.store.get('veille', null), bv = el('div', 'r-veille', `<button type="button" class="btn" data-a="veille">${suivi && suivi.dep > Date.now() ? 'Arrêter la surveillance' : 'Me prévenir, même site fermé'}</button><p class="meta" role="status"></p><button type="button" class="btn" data-a="alertes">Régler les alertes</button>`); groupe('suivi').querySelector('h3').after(bv);
-    groupe('autres').append(el('div', 'row', '<button type="button" class="btn" data-a="relecture">Faire relire par mon instructeur</button><button type="button" class="btn" data-a="sortie">Sortie à plusieurs avions</button>'));
+    const suivi = PV.store.get('veille', null), bv = el('div', 'r-veille', `<button type="button" class="btn" data-a="veille">${suivi && suivi.dep > Date.now() ? 'Arrêter la surveillance' : 'Me prévenir, même site fermé'}</button><p class="meta" role="status"></p><button type="button" class="btn" data-a="prevenir">Toutes mes alertes</button>`); groupe('suivi').querySelector('summary').after(bv);
+    groupe('partage').append(el('div', 'row', '<button type="button" class="btn" data-a="relecture">Faire relire par mon instructeur</button><button type="button" class="btn" data-a="sortie">Sortie à plusieurs avions</button>'));
     let n = 0;
     const dessine = () => { const x = blocs[n], z = x.dr.querySelector('.r-dessin'), W = Math.round(z.clientWidth); if (W > 0 && z.dataset.w !== `${W}`) { z.dataset.w = W; z.innerHTML = frise(x.b, W); } };
     const montre = (k) => { n = k; r.querySelectorAll('[data-et]').forEach((x) => { if (x.tagName === 'BUTTON') x.setAttribute('aria-pressed', String(+x.dataset.et === k)); else x.hidden = +x.dataset.et !== k; }); dessine(); };
     r.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.a === 'veille') { const dit = (t) => { b.nextElementSibling.textContent = t; }, Ki = window.AWW_kit; (window.AWW_veille ? Promise.resolve() : Ki.lire('script', 'src', 'redesign/veille.js')).then(() => window.AWW_veille(b, dit)).catch((x) => { console.error('veille', x); dit('Non chargé : vérifie le réseau.'); }); return; }
-      if (b.dataset.a === 'alertes') { window.AWW_kit.ouvre('alertes'); return; }
+      if (b.dataset.a === 'prevenir') { window.AWW_kit.ouvre('prevenir'); return; }
       if (b.dataset.a === 'sortie') { window.AWW_kit.ouvre('sortie', trip); return; }
       if (b.dataset.a === 'relecture') { window.AWW_kit.ouvre('relecture', trip); return; }
       const p = b.closest('.r-etapes') && b.dataset.et; if (p) { montre(+p); return; }
-      if (b.dataset.a === 'vol') { window.AWW_kit.envol(); return; }
-      if (/^(repeter|nuit|vols)$/.test(b.dataset.a)) { window.AWW_kit.ouvre(b.dataset.a, trip); return; }   // redesign/envol.js, lu au premier appui
+      if (/^(repeter|nuit)$/.test(b.dataset.a)) { window.AWW_kit.ouvre(b.dataset.a, trip); return; }   // redesign/envol.js, lu au premier appui
       if (b === tout) { const o = r.classList.contains('r-plie'); deplie(o); PV.store.set('resDetail', o); return; }
       if (b.matches('.r-alertes')) { deplie(true); blocs[n].sec.click(); blocs[n].ga.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
       const a = b.closest('.r-actions') && b.dataset.a; if (!a) return;

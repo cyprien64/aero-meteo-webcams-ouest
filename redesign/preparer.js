@@ -34,8 +34,29 @@
   }
   console.assert(etatMasse(900, 865, 'ok')[0] === 2 && etatMasse(800, 865, 'out')[0] === 2 && etatMasse(800, 865, 'unknown')[0] === 1 && etatMasse(800, 865, 'ok')[0] === 0, 'etatMasse');
 
+  // le fil du vol, en haut du formulaire, du résultat et de « Je pars » : cinq étapes, toujours à la même place. L'heure du vol dit l'étape conseillée ; rien ne se lance tout seul
+  const conseil = (t, dep, eta) => (t < dep - 3 * 36e5 ? 'verifier' : t < dep ? 'pars' : t < eta + 18e5 ? 'vol' : 'apres');
+  console.assert(['verifier', 'pars', 'vol', 'vol', 'apres'].join() === [0, 8, 10, 11.4, 12].map((h) => conseil(h * 36e5, 10 * 36e5, 11 * 36e5)).join(), 'conseil : veille, trois heures avant, en vol, à peine posé, après');
+  const FIL = [['preparer', 'Préparer'], ['verifier', 'Vérifier'], ['pars', 'Je pars'], ['vol', 'En vol'], ['apres', 'Après']];
+  window.AWW_fil = (ici, trip) => {
+    const pret = ici !== 'preparer' || !!$('#pf-out > .aww-r'), c = trip && conseil(Date.now(), +trip[0].depT, +trip[trip.length - 1].eta), n = el('nav', 'v-fil', FIL.map(([k, t], i) => `<button type="button" data-fil="${k}"${k === ici ? ' aria-current="step"' : ''}${c === k && k !== ici ? ' data-conseil' : ''}${!pret && /verifier|pars/.test(k) ? ' disabled' : ''}><i aria-hidden="true">${i + 1}</i>${t}${c === k && k !== ici ? '<span class="aww-sr"> (étape conseillée maintenant)</span>' : ''}</button>`).join(''));
+    n.setAttribute('aria-label', 'Étapes du vol'); return n;
+  };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.v-fil [data-fil]'), k = b && b.dataset.fil; if (!k || b.hasAttribute('aria-current')) return;
+    const clic = (s) => { const x = $(s); if (x) x.click(); }; if (b.closest('#aww-depart')) clic('#aww-depart [data-d="fermer"]');
+    if (k === 'vol') window.AWW_kit.envol(); else if (k === 'apres') window.AWW_kit.ouvre('vols'); else if (k === 'preparer') clic('#pf-edit');
+    else if (document.body.classList.contains('aww-preparer') && avant && avant !== champs() && demande) demande('Ton vol a changé : il faut le recalculer.');   // jamais l'ancien résultat en silence
+    else { if (document.body.classList.contains('aww-preparer')) clic('#pf-out > .r-revoir'); if (k === 'pars') clic('.r-actions [data-a="depart"]'); }
+  });
+
   const quand = () => { const d = new Date(val('#pf-time')); return Number.isNaN(+d) ? null : d; };
-  let vuCharge = false, vol = null, volCle = '';
+  let vuCharge = false, confirme = '', demande = null, avant = '', vol = null, volCle = '';
+
+  // confirmé : exactement le chargement que le calcul prendra ; un autre pilote, avion ou réservoir demande une nouvelle confirmation
+  const sur = () => confirme !== '' && confirme === PV.charge(), confirmer = () => { confirme = PV.charge(); vuCharge = true; store.set('loadSeen', true); };
+  const champs = () => ['dep', 'arr', 'alt', 'wps', 'stages', 'time', 'reg', 'regime', 'ft', 'res', 'm1', 'm2', 'm3', 'm4', 'fuel', 'aux', 'local', 'rt'].map((k) => { const x = $(`#pf-${k}`); return x && (x.type === 'checkbox' ? x.checked : x.value); }).join('|');
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#pf-edit')) avant = champs(); }, true);   // ce que montre le résultat, avant toute modification
 
   function terrain(k, t) {   // carte d'un terrain : nom, catégorie du TAF à l'heure du départ, METAR, NOTAM, piste
     const box = $(`.p-terrain[data-ad="${k}"]`), v = val(`#pf-${k}`).toUpperCase(), a = A.aptByIcao[v], inc = !!v && !a && document.activeElement !== $(`#pf-${k}`);
@@ -49,7 +70,7 @@
     const N = (A.NOTAM && A.NOTAM.ad && A.NOTAM.ad[v]) || [], nv = N.filter((n) => n.isNew).length, su = N.length || A.notamAsked(v);
     const vac = PV.vacAt(v), len = vac && PV.rwyLength(vac);
     info.innerHTML = `<p><b>TAF ${t ? `${t.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' })} ${utc(t)}` : ''} : ${esc(f.txt)}</b>${k === 'arr' && t ? ' <small>(à l\'heure du départ)</small>' : ''}</p>
-      <p>Maintenant · ${m ? `${esc(m.fltCat || 'catégorie inconnue')} · METAR ${esc(c.age.replace(' (ancien)', ''))}${vieux ? ' <b class="p-att">ancien, à vérifier</b>' : ''} · vent ${esc(c.wind)} · plafond ${esc(c.ceil)}` : 'METAR non disponible'}</p>
+      ${t && t - Date.now() > 216e5 ? '' : `<p>Maintenant · ${m ? `${esc(m.fltCat || 'catégorie inconnue')} · METAR ${esc(c.age.replace(' (ancien)', ''))}${vieux ? ' <b class="p-att">ancien, à vérifier</b>' : ''} · vent ${esc(c.wind)} · plafond ${esc(c.ceil)}` : 'METAR non disponible'}</p>`}
       <p>${su ? `<b>NOTAM ${N.length}${nv ? ` dont ${nv} nouveau${nv > 1 ? 'x' : ''}` : ''}</b>` : `<b class="p-att">${ico('verifier')} NOTAM : non disponible</b>`} · ${len ? `piste ${len} m${PV.isGrass(vac) ? ', herbe' : ''}` : 'piste : longueur non indiquée'}</p>`;
     return a;
   }
@@ -94,6 +115,10 @@
     const log = nom && t ? ((store.get('pilots', {})[nom] || {}).log || []).filter((e) => { const d = +t - Date.parse(e.d); return d >= 0 && d <= 90 * 864e5; }).reduce((s, e) => s + (+e.n || 0), 0) : 0;
     const al = !nom ? ['Expérience récente non vérifiée : indique le nom du pilote.'] : !t ? ['Expérience récente non vérifiée : indique l\'heure du départ.'] : PV.recentAlerts({ f: { pil: nom, m2: f.m2, m3: f.m3, lic: val('#pf-lic') }, depT: t, night: null });
     $('.p-exp').innerHTML = `${nom && t && !al.some((y) => /Expérience récente/.test(y)) ? `<p><b>${log} atterrissage${log > 1 ? 's' : ''}</b> dans les 90 jours avant le vol, d'après le carnet de cet appareil (3 requis pour emporter des passagers).</p>` : ''}${al.map((y) => (/^⛔/.test(y) ? `<p class="p-rouge"><b>${ico('bloquant')} ${esc(y.replace(/^⛔\s*/, ''))}</b></p>` : `<p class="p-att">${esc(y)}</p>`)).join('')}`;
+    // première page : l'avion, le chargement et le pilote en deux lignes, avec ce qui ne va pas
+    const charge = $('#pf-defaults b'), pire = f.inconnu ? [1, f.inconnu] : f.fuel > cap && cap ? [2, `Plus que le réservoir : ${cap} L`] : [lv, mot], exp = [['Licence', '#pf-lic'], ['Certificat médical', '#pf-med']].filter(([, s]) => { const v = val(s), z = v && Date.parse(v + 'T23:59:59Z'); return z && t && z < t; }).map(([k]) => k);
+    $('.p-resume').innerHTML = [['2', 'Avion et chargement', charge ? charge.textContent : '', pire[0] || !sur() ? [pire[0] || 1, pire[0] ? pire[1] : 'à confirmer avant le calcul'] : null], ['3', 'Pilote', nom || 'nom non indiqué', exp.length ? [2, `${exp.join(' et ')} : validité dépassée au jour du vol`] : al.some((y) => /^⛔/.test(y)) ? [2, al.find((y) => /^⛔/.test(y)).replace(/^⛔\s*/, '')] : al.length ? [1, 'à lire : expérience récente'] : null]]
+      .map(([n, h, d, x]) => `<button type="button" class="h-rang" data-step="${n}"><span><b>${h}</b><small>${esc(d)}</small>${x ? `<em data-lv="${x[0]}">${ico(x[0] === 2 ? 'bloquant' : 'verifier')} ${esc(x[1])}</em>` : ''}</span><i aria-hidden="true">›</i></button>`).join('');
     // étapes : ✓ seulement si l'étape est remplie (1), ou relue et sans dépassement (2)
     const ok = [D && (R || local), !f.inconnu && vuCharge && lv < 2 && !(f.fuel > cap)]; $$('.steps .step').forEach((b, i) => { b.classList.toggle('p-fait', !!ok[i] && !b.classList.contains('on')); if (b.classList.contains('on')) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
     direct(document.body.classList.contains('aww-preparer') && !local ? D : null, R);
@@ -104,7 +129,8 @@
     const n = ($('.steps .step.on') || { dataset: {} }).dataset.step || '1', w = $('#pf-formwrap'); if (!w || !$('.p-barre')) return;
     const change = w.dataset.p && w.dataset.p !== n; if (w.dataset.p === '2' && n !== '2') vuCharge = true;   // chargement relu
     w.dataset.p = n; $('.p-ret').textContent = n !== '1' ? 'Retour' : $('#pf-out > .aww-r') ? '‹ Résultat' : 'Annuler';
-    $('.p-suite').hidden = n !== '2'; $('#pf-calc').hidden = n === '2';
+    $('.p-suite').hidden = n === '1'; $('#pf-calc').hidden = n !== '1'; $('.p-conf').hidden = true;
+    $('#detail-body > h3').textContent = { 2: 'Mon avion', 3: 'Pilote' }[n] || 'Mon vol'; const fil = $('#pf-formwrap > .v-fil'); if (fil) fil.remove(); w.prepend(window.AWW_fil('preparer'));
     if (change) $('#detail-body').scrollTop = 0;
     bientot();
   }
@@ -119,8 +145,8 @@
 
   function range(aip) {
     const S = [1, 2, 3].map((n) => $(`.pf-step[data-stepp="${n}"]`)), lab = (s) => $(s).closest('label'), carte = (cls, ...x) => { const c = el('section', `p-carte ${cls}`); c.append(...x); return c; };
-    const [s1, s2, s3] = S; vuCharge = store.get('loadSeen', false);
-    $('#detail-body > h3').textContent = 'Préparer';
+    const [s1, s2, s3] = S; vuCharge = store.get('loadSeen', false); confirme = avant = '';
+    $('#detail-body > h3').textContent = 'Mon vol';
     // 1. raccourcis, terrains, jour et heure, puis ce qui se replie
     const rac = el('div', 'p-rac'), fav = $('#pf-fav'), ou = $('#pf-where').closest('.row'), h = store.get('hist', [])[0];
     const bouton = (txt, go) => { const b = el('button', 'p-pil', esc(txt)); b.type = 'button'; b.addEventListener('click', () => go(b)); rac.append(b); return b; };
@@ -142,7 +168,7 @@
     lab('#pf-wps').querySelector('.meta').textContent = 'bouton carte, puis clic sur la carte pour ajouter un point';
     av.lastChild.append(...['#pf-alt', '#pf-wps', '#pf-exit', '#pf-entry', '#pf-cor', '#pf-avoid', '#pf-legft'].map(lab));
     const div = el('div', 'row'); div.append($('#pf-train'), ...($('#pf-fav-del') ? [$('#pf-fav-del')] : [])); av.append(div);   // utiles avant tout calcul
-    s1.prepend(rac, ouC, ter('dep'), el('p', 'p-dist'), ter('arr'), $('#pf-adcheck'), q, esca, av);
+    s1.prepend(rac, ouC, ter('dep'), el('p', 'p-dist'), ter('arr'), $('#pf-adcheck'), q, carte('p-resume'), esca, av);
     // 2. avion, chargement, centrage en direct, fiche de pesée repliée
     const lignes = (...x) => { const c = el('div', 'p-lignes'); c.append(...x); return c; };
     const plusAv = el('button', 'btn', 'Ajouter mon avion'); plusAv.type = 'button'; plusAv.addEventListener('click', () => window.AWW_kit.ouvre('avion'));
@@ -156,11 +182,25 @@
     s3.prepend(carte('p-pilote', lignes(lab('#pf-pil'), lab('#pf-lic'), el('p', 'p-note p-lic'), lab('#pf-med'), el('p', 'p-note p-med'), nuit, lab('#pf-share'))), carte('p-recent', el('h4', '', 'Expérience récente'), el('div', 'p-exp')), cn, carte('p-garde', garde));
     // boutons du bas ; le briefing PDF et le reste gardent leur place sous le formulaire
     $$('#pf-formwrap .pick-btn').forEach((b) => { b.innerHTML = ico('carte'); b.setAttribute('aria-label', 'Choisir sur la carte'); });
-    const barre = el('div', 'p-barre'), ret = el('button', 'p-ret'), suite = el('button', 'p-suite', 'Continuer'); ret.type = suite.type = 'button';
-    ret.addEventListener('click', () => { const n = +$('#pf-formwrap').dataset.p; if (n > 1) $(`.steps [data-step="${n - 1}"]`).click(); else ($('#pf-out > .r-revoir') || $('#detail-close')).click(); });
-    suite.addEventListener('click', () => $('.steps [data-step="3"]').click());
+    const barre = el('div', 'p-barre'), ret = el('button', 'p-ret'), suite = el('button', 'p-suite', 'C\'est bon'), conf = el('div', 'p-conf'); conf.hidden = true; ret.type = suite.type = 'button';
+    ret.addEventListener('click', () => { const n = +$('#pf-formwrap').dataset.p; if (n > 1) $('.steps [data-step="1"]').click(); else ($('#pf-out > .r-revoir') || $('#detail-close')).click(); });
+    suite.addEventListener('click', () => { if ($('#pf-formwrap').dataset.p === '2') confirmer(); $('.steps [data-step="1"]').click(); });
+    // masses et carburant repris du dernier vol ou par défaut : le pilote les confirme une fois par préparation, avant son premier calcul. isTrusted : un appui du doigt ; « Refaire », le vol d'exemple et les liens partagés calculent comme avant
+    $('#pf-calc').addEventListener('click', (e) => {
+      if (sur() || !e.isTrusted || !val('#pf-dep').trim() || !(val('#pf-arr').trim() || $('#pf-local').checked)) return;
+      e.stopImmediatePropagation(); demande();
+    }, true);
+    demande = (titre = 'C\'est bien ça ?') => {
+      conf.innerHTML = `<p role="status"><b>${esc(titre)}</b> ${esc(PV.charge())}</p><button type="button" class="p-oui">Oui, calculer</button><button type="button" data-step="2">Changer</button>`; conf.hidden = false; conf.querySelector('.p-oui').focus({ preventScroll: true });
+    };
+    // « Où voler ? » : choisir un terrain remplit l'arrivée ; sans confirmation, retour au formulaire au lieu de calculer
+    $('#pf-out').addEventListener('click', (e) => {
+      const x = e.target.closest('[data-goto]'); if (!x || !e.isTrusted || sur()) return; e.stopImmediatePropagation();
+      ['wps', 'stages', 'alt'].forEach((k) => { $(`#pf-${k}`).value = ''; }); $('#pf-arr').value = x.dataset.goto; $('#pf-edit').click(); $('#pf-arr').dispatchEvent(new Event('change', { bubbles: true })); setTimeout(demande, 100);
+    }, true);
+    conf.addEventListener('click', (e) => { if (!e.target.closest('.p-oui')) return; confirmer(); conf.hidden = true; $('#pf-calc').click(); });
     $('#pf-more > .prep-actions').prepend($('#pf-pdf')); $('#pf-more > summary').textContent = 'Briefing PDF, log Excel, enregistrer cette nav, comparer…';
-    $('#pf-omcount').remove(); const act = $('#detail-body > .prep-actions'); barre.append($('#pf-prog'), ret, suite, $('#pf-calc')); act.remove(); $('#detail-body').append(barre);
+    $('#pf-omcount').remove(); const act = $('#detail-body > .prep-actions'); barre.append(conf, $('#pf-prog'), ret, suite, $('#pf-calc')); act.remove(); $('#detail-body').append(barre);
     const w = $('#pf-formwrap'); ['input', 'change', 'click'].forEach((e) => w.addEventListener(e, (x) => { if (e === 'input' && x.target.closest('.p-charge, .p-avion')) vuCharge = true; bientot(); }));
     ['#pf-dep', '#pf-arr', '#pf-alt'].forEach((s) => ['change', 'blur'].forEach((e) => $(s).addEventListener(e, bientot)));   // choix sur la carte : l'événement ne remonte pas
     Promise.resolve(window.AWW_kit.villes || window.AWW_kit.lire('script', 'src', 'redesign/villes.js')).then(() => ['#pf-dep', '#pf-arr', '#pf-alt'].forEach((s) => $(s) && window.AWW_kit.villes($(s)))).catch((e) => console.warn('villes', e));   // en panne : la liste d'origine reste

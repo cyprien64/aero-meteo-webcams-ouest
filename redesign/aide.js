@@ -20,7 +20,7 @@
   const rang = (a, t, s) => `<button type="button" class="a-rang" data-a="${a}"><b>${t}</b><span>${s}</span><i aria-hidden="true">›</i></button>`;
   const ETAT = { ok: 'ok', mid: 'verifier', bad: 'panne' }, etat = (k, t) => `<span class="aww-etat" data-etat="${ETAT[k]}">${ico(ETAT[k])}${t}</span>`;
   // PDF fabriqués par tests/guide_pdf.mjs : pages et poids contrôlés par tests/test_site.js
-  const PDF = [['aero-meteo-memo', 'Débuter en deux pages', 2, '0,2'], ['aero-meteo-demarrage', 'Livret de démarrage', 19, '2,6'], ['aero-meteo-guide', 'Guide complet', 77, '11,8']];
+  const PDF = [['aero-meteo-memo', 'Débuter en deux pages', 2, '0,2'], ['aero-meteo-demarrage', 'Livret de démarrage', 19, '2,6'], ['aero-meteo-guide', 'Guide complet', 78, '11,8']];
   const BUTS = [['vol', 'Préparer un vol', 'du départ à la réponse'], ['resultat', 'Comprendre le résultat', 'le verdict, les alertes, les onglets'], ['meteo', 'Regarder la météo', 'tes terrains, les webcams, le radar'], ['carte', 'Me servir de la carte', 'avancer dans le temps, choisir la vue'], ['pars', 'Partir et voler', 'les derniers contrôles avant le départ']];   // petits tutos (redesign/tutos.js)
   const CARTES = {
     async etat() {
@@ -61,9 +61,9 @@
     entrainement: () => rang('metar', 'S\'entraîner au METAR', 'des questions sur les vrais messages du moment') + rang('fiabilite', 'La prévision disait vrai ?', 'les TAF des 60 derniers jours, comparés aux METAR'),
     neuf: () => X.nouveautes(),
     liens() {
-      const B = [...document.querySelectorAll('#tools button')], tete = ['NOTAM SOFIA', 'SIA (VAC)', 'Aeroweb', 'Assistant IA Info-Pilote'], l = (b) => `<button type="button" class="a-rang" data-a="lien" data-n="${B.indexOf(b)}"><b>${esc(b.textContent)}</b><i aria-hidden="true">›</i></button>`;
-      const un = tete.map((t) => B.find((b) => b.textContent === t)).filter(Boolean), reste = B.filter((b) => !un.includes(b));
-      return un.map(l).join('') + (reste.length ? `<details><summary>Les ${reste.length} autres sites</summary>${reste.map(l).join('')}</details>` : '');
+      const B = [...document.querySelectorAll('#tools button')], vus = new Set(), l = (b) => { vus.add(b); return `<button type="button" class="a-rang" data-a="lien" data-n="${B.indexOf(b)}"><b>${esc(b.textContent)}</b><i aria-hidden="true">›</i></button>`; };
+      const G = [['Webcams', /webcam|sky »/i], ['Météo', /satellite|radar|foudre|windy|metar|holfuy/i], ['Trafic', /safesky|flarm|flightradar|spotair/i], ['NOTAM', /notam/i], ['Autres', /./]], un = ['NOTAM SOFIA', 'SIA (VAC)', 'Aeroweb', 'Carte OACI'].map((t) => B.find((b) => b.textContent === t)).filter(Boolean);
+      return un.map(l).join('') + G.map(([t, r]) => { const x = B.filter((b) => !vus.has(b) && r.test(b.textContent)); return x.length ? `<details><summary>${t} (${x.length})</summary>${x.map(l).join('')}</details>` : ''; }).join('');   // un site ajouté tombe dans « Autres », jamais perdu
     },
     probleme: () => `<p>Copie le rapport et envoie-le avec deux mots sur ce que tu faisais.</p>${bt('signaler', 'Signaler un problème')}${bt('panne', 'Signaler les pannes tout seul')}${bt('services', 'État des services')}`,
     propos: () => `<p><b>Outil d'aide</b> : la préparation réglementaire reste SOFIA-Briefing, le SIA et aviation.meteo.fr.</p><p><a href="redesign/guide.html#vieprivee" target="_blank" rel="noopener">Vie privée et sources</a></p><p class="i-note">Conçu et réalisé par Cyprien Agulhon.</p>${$('#btn-zip') ? bt('zip', 'Télécharger le site') : ''}`,
@@ -109,8 +109,10 @@
 
   const style = K.style('redesign/moi.css');   // mêmes cartes et boutons que l'écran Moi
   window.AWW_aide = async () => {
-    await style; if (!$('#detail').hidden) $('#detail-close').click();
+    const carte = window.AWW_cible; window.AWW_cible = ''; await style; if (!$('#detail').hidden) $('#detail-close').click();
     montre(true); setTimeout(() => { if (!S.hidden) marque('aide'); });
     Object.keys(CARTES).forEach((k) => { if (k !== 'guide' || !Z[k].dataset.ok || Z[k].querySelector('[data-a=relire]')) remplit(k); });   // le guide ne change pas pendant la visite ; l'état des données est relu à chaque ouverture
+    const [c, ch] = (carte || '').split(':'); if (Z[c]) Z[c].scrollIntoView({ block: 'start' });   // « guide:nuit » : la carte, puis son chapitre
+    if (ch) for (let n = 50; n-- && !S.hidden;) { if (corps.querySelector(`[data-ch="${ch}"]`)) { ouvre(ch); break; } await new Promise((r) => setTimeout(r, 100)); }
   };
 })();

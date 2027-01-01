@@ -975,10 +975,11 @@
       }));
     };
     let seen2 = store.get('loadSeen', false);   // une fois l'étape 2 ouverte sur cet appareil, on ne signale plus le chargement comme « par défaut »
-    const defs = () => { const p = $('#pf-defaults'); if (!p) return; const g = (i) => +($(i).value || 0); const t = loadText({ reg: $('#pf-reg').value, m1: g('#pf-m1'), m2: g('#pf-m2'), m3: g('#pf-m3'), m4: g('#pf-m4'), fuel: g('#pf-fuel') });
+    const charge = PV.charge = () => { const g = (i) => +($(i).value || 0), ac = FLEET.find((x) => x.reg === $('#pf-reg').value); return loadText({ reg: $('#pf-reg').value, m1: g('#pf-m1'), m2: g('#pf-m2'), m3: g('#pf-m3'), m4: g('#pf-m4'), fuel: g('#pf-fuel'), aux: ac && TYPES[ac.type].fuel.tanks.length < 2 ? 0 : g('#pf-aux') }); };   // ce que le calcul prendra, lu dans les champs au moment de l'appel
+    const defs = () => { const p = $('#pf-defaults'); if (!p) return; const t = charge();
       p.innerHTML = `Chargement utilisé : <b>${esc(t)}</b>${seen2 ? '' : ' <span class="warn">(valeurs par défaut, non vérifiées)</span>'} <button type="button" class="btn" data-goto-step="2">Changer</button>`; };
     $('#pf-formwrap').addEventListener('click', (e) => { if (e.target.closest('[data-step="2"], [data-goto-step="2"]')) { seen2 = true; store.set('loadSeen', true); defs(); } });   // délégué : le bouton « Changer » est recréé à chaque mise à jour
-    ['#pf-reg', '#pf-m1', '#pf-m2', '#pf-m3', '#pf-m4', '#pf-fuel'].forEach((i) => $(i).addEventListener('input', defs)); $('#pf-reg').addEventListener('change', defs); defs();
+    ['#pf-reg', '#pf-m1', '#pf-m2', '#pf-m3', '#pf-m4', '#pf-fuel', '#pf-aux'].forEach((i) => $(i).addEventListener('input', defs)); $('#pf-reg').addEventListener('change', defs); defs();
     const syncAux = () => {
       fillArms();
       const reg = $('#pf-reg').value, ac = FLEET.find((x) => x.reg === reg) || FLEET[0], T = TYPES[ac.type];
@@ -1003,7 +1004,7 @@
         pr.log = (pr.log || []).filter((e) => (k.id ? e.id !== k.id : !(e.d === k.d && e.n === k.n && e.r === k.r && !e.id))); all[name] = pr; store.set('pilots', all); showLog();
       }));
     };
-    const loadPilot = () => { const pr = store.get('pilots', {})[$('#pf-pil').value.trim()]; showLog(); if (!pr) return; if (pr.m) $('#pf-m1').value = pr.m; $('#pf-lic').value = pr.lic || ''; $('#pf-med').value = pr.med || ''; $('#pf-nuit').checked = !!pr.nuit; };
+    const loadPilot = () => { const pr = store.get('pilots', {})[$('#pf-pil').value.trim()]; showLog(); if (!pr) return; if (pr.m) { $('#pf-m1').value = pr.m; defs(); } $('#pf-lic').value = pr.lic || ''; $('#pf-med').value = pr.med || ''; $('#pf-nuit').checked = !!pr.nuit; };
     $('#pf-backup').addEventListener('click', () => window.AWW_backup());
     $('#pf-restore').addEventListener('click', () => window.AWW_restore());
     $('#pf-log-add').addEventListener('click', () => {
@@ -1287,8 +1288,8 @@
   const whereHome = (favs, apts) => favs.find((x) => typeof x === 'string' && apts[x]) || 'LFBP';
   console.assert(whereHome([], { LFBP: 1 }) === 'LFBP' && whereHome(['XXXX', 'LFCP'], { LFCP: 1 }) === 'LFCP' && whereHome([{ name: 'nav' }], {}) === 'LFBP', 'whereHome');
   // chargement utilisé pour le calcul, montré avant « Calculer » (les valeurs par défaut ne doivent pas passer inaperçues)
-  const loadText = (f) => `${f.reg} · pilote ${f.m1} kg · avant ${f.m2} kg · arrière ${f.m3} kg · bagages ${f.m4} kg · carburant ${f.fuel} L`;
-  console.assert(loadText({ reg: 'F-HAFF', m1: 80, m2: 0, m3: 0, m4: 10, fuel: 100 }) === 'F-HAFF · pilote 80 kg · avant 0 kg · arrière 0 kg · bagages 10 kg · carburant 100 L', 'loadText');
+  const loadText = (f) => `${f.reg} · pilote ${f.m1} kg · avant ${f.m2} kg · arrière ${f.m3} kg · bagages ${f.m4} kg · carburant ${f.fuel} L${f.aux ? ` + ${f.aux} L supplémentaires` : ''}`;
+  console.assert(loadText({ reg: 'F-HAFF', m1: 80, m2: 0, m3: 0, m4: 10, fuel: 100, aux: 50 }).endsWith('carburant 100 L + 50 L supplémentaires') && loadText({ reg: 'F-HAFF', m1: 80, m2: 0, m3: 0, m4: 10, fuel: 100 }) === 'F-HAFF · pilote 80 kg · avant 0 kg · arrière 0 kg · bagages 10 kg · carburant 100 L', 'loadText');
   const sumText = (f) => f.where ? `Où voler ? depuis ${f.dep} · ${f.where} min max · départ ${String(f.time || '').slice(11, 16) || '?'}` : `${f.dep || '?'} → ${f.local ? 'vol local' : [f.arr, ...String(f.stages || '').split(/\s+/).filter(Boolean)].join(' → ')} · ${f.ft} ft · départ ${String(f.time || '').slice(11, 16) || '?'}${f.reg ? ` · ${f.reg} · chargement ${(+f.m1 || 0) + (+f.m2 || 0) + (+f.m3 || 0) + (+f.m4 || 0)} kg (pilote, passagers, bagages) · carburant ${+f.fuel || 0} L` : ''}`;
   console.assert(sumText({ dep: 'LFBP', arr: 'LFBZ', stages: '', ft: 2500, time: '2026-12-20T14:00' }) === 'LFBP → LFBZ · 2500 ft · départ 14:00'
     && sumText({ dep: 'LFBP', arr: 'LFBZ', ft: 2500, time: '2026-12-20T14:00', reg: 'F-HAFF', m1: 80, m2: 0, m3: 0, m4: 10, fuel: 100 }) === 'LFBP → LFBZ · 2500 ft · départ 14:00 · F-HAFF · chargement 90 kg (pilote, passagers, bagages) · carburant 100 L'

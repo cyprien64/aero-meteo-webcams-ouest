@@ -2136,7 +2136,7 @@
     },
     setNotamWindow(a, b) {
       const f = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-      $('#notam-from').value = f(a); $('#notam-to').value = f(b); drawNotam();
+      $('#notam-from').value = f(a); $('#notam-to').value = f(b); drawNotam(); document.dispatchEvent(new Event('aww-notam'));
     },
   };
 

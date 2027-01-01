@@ -1,6 +1,6 @@
 /* « Dis Siri » : quatre liens qui ouvrent directement un écran du site, à mettre dans l'app Raccourcis. */
 (function () {
-  const L = [['vol', 'Mode en vol', 'Je décolle'], ['preparer', 'Préparer un vol', 'Prépare mon vol'], ['meteo', 'Météo des terrains', 'Météo des terrains']], url = (m) => `${location.origin}${location.pathname}#${m === 'bat' ? 'bat=' : `aller=${m}`}`;
+  const L = [['vol', 'Mode en vol', 'Je décolle'], ['preparer', 'Préparer un vol', 'Prépare mon vol'], ['meteo', 'Météo', 'Météo des terrains']], url = (m) => `${location.origin}${location.pathname}#${m === 'bat' ? 'bat=' : `aller=${m}`}`;
   window.AWW_siri = (z) => {
     z.innerHTML = `<section class="p-carte"><h3>1. Copie un lien</h3><div class="p-actes">${L.map(([m, t]) => `<button type="button" class="p-bt" data-m="${m}">${t}</button>`).join('')}</div><p class="u-etat" role="status"></p></section>
       <section class="p-carte"><h3>2. Crée le raccourci</h3><ol class="u-l"><li>Sur l'iPhone, ouvre l'app <b>Raccourcis</b> et appuie sur <b>+</b>.</li><li>Cherche « URL » et choisis l'action qui <b>ouvre</b> une URL.</li><li>Colle le lien à la place de « URL ».</li><li>Donne un nom au raccourci, par exemple <b>${L[0][2]}</b>.</li></ol></section>

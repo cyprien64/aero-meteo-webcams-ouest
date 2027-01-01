@@ -55,7 +55,7 @@ for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
   const { ctx, p, errs } = await page0(br);
   try {
     await p.goto(`http://localhost:${PORT}/map.html?skin=redesign#vol=${b64(JSON.stringify(input))}`);
-    const resultat = await attend(p, () => !!document.querySelector('.r-haut [data-a="vol"]'));
+    const resultat = await attend(p, () => !!document.querySelector('.aww-r [data-fil="vol"]'));
     if (!resultat) { problems.push(`[${name}] pas de résultat pour LFBP → LFBZ`); continue; }
 
     const route = await p.evaluate(() => {
@@ -64,7 +64,7 @@ for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
     });
     if (!route) { problems.push(`[${name}] route calculée absente`); continue; }
 
-    await p.click('.r-actions [data-a="plus"]');
+    await p.click('.r-actions [data-a="plus"]'); for (const g of ['partage', 'suivi']) await p.click(`#aww-r-plus [data-g="${g}"] > summary`);
     const [icsDownload] = await Promise.all([p.waitForEvent('download'), p.click('#pf-ics-0')]);
     const ics = await readFile(await icsDownload.path(), 'utf8');
     const events = ics.split('BEGIN:VEVENT').slice(1).map((s) => s.split('END:VEVENT')[0]);

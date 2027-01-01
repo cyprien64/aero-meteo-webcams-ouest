@@ -48,7 +48,7 @@
   {
     const q = document.querySelector('.quick'), b = document.createElement('button');
     b.id = 'q-dash'; b.title = 'METAR, TAF, tendance et webcams de tes terrains favoris ou autour d\'un terrain';
-    b.innerHTML = `<b><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO_DASH}"/></svg></b>Météo des terrains`;
+    b.innerHTML = `<b><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO_DASH}"/></svg></b>Météo`;
     if (q) { q.appendChild(b); b.addEventListener('click', dashGo('open')); }
   }
   // Profil vertical : celui du résultat ouvert (onglet qui le contient), sinon comment l'obtenir
@@ -370,7 +370,7 @@
     const p = $('#panel'), g = $('#panel-grab'), S = ['sh-min', 'sh-mid', 'sh-full'];
     let st = 1, y0 = null, h0 = 0;
     const set = (k) => { st = Math.max(0, Math.min(2, k)); S.forEach((c, i) => p.classList.toggle(c, i === st)); p.style.height = ''; };
-    set(1);
+    set(matchMedia('(max-width: 700px)').matches ? 0 : 1); window.AWW_tiroir = set;   // téléphone : la carte d'abord
     g.addEventListener('click', () => set(st === 2 ? 0 : st + 1));
     g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); g.click(); } });
     g.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; h0 = p.getBoundingClientRect().height; p.style.transition = 'none'; }, { passive: true });
@@ -501,7 +501,13 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 136, items: [
+  const NEWS = { v: 137, items: [
+    'Mon vol : cinq étapes toujours au même endroit (Préparer, Vérifier, Je pars, En vol, Après). Celle qui convient à l\'heure de ton vol est en bleu.',
+    'Formulaire plus court : trajet et heure, puis l\'avion et le chargement en une ligne. Avant de calculer, le site te demande « C\'est bien ça ? » : lis bien les masses et le carburant.',
+    'Une seule recherche, sur l\'Accueil et la Carte : « Biarritz », « carburant », « nuit » ou « fréquence » ouvrent la bonne page.',
+    'Carte : huit couches courantes, le reste dans « Plus de couches ». Sur téléphone, une petite bande laisse voir la carte ; « Couches » l\'agrandit.',
+    'Moi : quatre onglets. « Me prévenir » réunit toutes les alertes, et tes avions passent avant ceux du club.',
+    'Résultat : « Plus » tient en cinq lignes. « Résumé » s\'appelle « Avion », et la radio est avec les terrains.',
     'Nouvel accueil : écris où tu vas, lis ce qui demande ton attention et le temps sur tes terrains, au même endroit. La carte peut rester l\'écran de départ (Moi, Réglages).',
     'Terrains : écris le nom de la ville, une liste te propose les terrains.',
     'L\'aide est derrière le bouton « ? », en haut de chaque écran. La météo détaillée s\'ouvre de l\'accueil.',

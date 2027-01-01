@@ -13,3 +13,6 @@
 .h-al li > div { flex: 1; min-width: 0; } .h-al b { font-weight: 600; } .h-al small { display: block; font-size: 13px; color: var(--aww-texte-2); } .h-al .aww-ico { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--aww-attention); } .h-al .aww-ico:has([href$="#ok"]) { color: var(--aww-ok-texte); } .h-al .i-btn { margin-top: 6px; }
 html[data-skin="redesign"] body.aww-accueil #loadbar { display: none !important; }   /* dit dans « À regarder » */
 @media (max-width: 900px) { .h-corps { grid-template-columns: minmax(0, 1fr); } }
+/* recherche unique */
+#aww-accueil > .h-cherche { max-width: 1060px; margin: 0 auto 12px; } .h-cherche .h-rang:first-child { border-top: 0; } .h-cherche[hidden], .h-cherche > [hidden] { display: none; } .h-cherche .i-carte { margin-top: 8px; }
+html[data-skin="redesign"] #aww-accueil .h-cherche input[type="search"] { box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; padding: 0 18px; border: 0; border-radius: 24px; background: var(--aww-panneau); color: var(--aww-texte); font: 400 16px/1.2 var(--aww-ff); opacity: 1; } .h-cherche input::placeholder { color: var(--aww-texte-2); opacity: 1; }

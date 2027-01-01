@@ -45,8 +45,12 @@
     trafic: { t: 'Avions autour du terrain', css: 1, style: ['suivi'], va: (z, x) => { window.AWW_trafic(z, x); } },
     beau: { t: 'Comparer la webcam', css: 1, style: ['suivi'], va: (z, x) => { window.AWW_beau(z, x); } },
     siri: { t: 'Dis Siri', style: ['suivi'], va: (z) => { window.AWW_siri(z); } },
-    volable: { t: 'Préviens-moi quand c\'est volable', avant: ['prep', 'veille'], style: ['suivi', 'groupe'], va: (z) => { window.AWW_volable(z); } },
+    volable: { t: 'Préviens-moi quand c\'est volable', avant: ['prep', 'veille', 'alertes'], style: ['suivi', 'groupe'], va: (z) => { window.AWW_volable(z); } },
     alertes: { t: 'Réglage des alertes', avant: ['prep', 'veille'], style: ['suivi', 'groupe'], va: (z) => { window.AWW_alertes(z); } },
+    prevenir: { t: 'Me prévenir', fichier: 'volable', avant: ['prep', 'veille', 'alertes'], style: ['suivi', 'groupe'], va: (z) => {   // un seul écran : le vol surveillé, les jours volables, puis les réglages
+      const v = A.prep.store.get('veille', null), a = el('div'), b = el('div'), d = el('details', 'p-regl', '<summary>Réglages : quand le site a le droit de sonner</summary>'); d.append(b);
+      z.append(el('section', 'p-carte', `<h3>Mon vol surveillé</h3><p>${v && v.dep > Date.now() ? `${A.esc(v.ids.join(', '))}, départ le ${new Date(v.dep).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. Pour l'arrêter : ouvre ce vol, puis « Me prévenir ».` : 'Aucun. Prépare un vol, puis « Me prévenir » dans son résultat.'}</p>`), a, d);
+      window.AWW_volable(a); window.AWW_alertes(b); } },
     services: { t: 'État des services', avant: ['prep', 'veille'], style: ['suivi', 'groupe'], va: (z) => { window.AWW_services(z); } },
     suivi: { t: 'Prévenir un proche', css: 1, va: (z, route) => { window.AWW_suivi(z, route); } },
   };

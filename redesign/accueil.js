@@ -22,12 +22,12 @@
   let jour = 'today';
 
   const S = el('section', 'aww-ciel'); S.id = 'aww-accueil'; S.dataset.ciel = 'neutre'; S.hidden = true; S.setAttribute('aria-label', 'Accueil');
-  S.innerHTML = '<h2>Accueil</h2><div class="h-corps"><div class="h-col"><section class="i-carte" data-c="bienvenue" hidden></section><section class="i-carte" data-c="aller"></section><section class="i-carte" data-c="vol" hidden></section></div><div class="h-col"><section class="i-carte" data-c="attention"></section><section class="i-carte" data-c="terrains"></section><section class="i-carte" data-c="suite"></section></div></div>';
+  S.innerHTML = '<h2>Accueil</h2><div class="h-cherche" role="search"><input type="search" aria-label="Chercher un terrain ou une fonction" placeholder="Chercher : Biarritz, carburant, nuit…" autocomplete="off" enterkeyhint="go"><div class="i-carte" aria-live="polite" hidden></div></div><div class="h-corps"><div class="h-col"><section class="i-carte" data-c="bienvenue" hidden></section><section class="i-carte" data-c="aller"></section><section class="i-carte" data-c="vol" hidden></section></div><div class="h-col"><section class="i-carte" data-c="attention"></section><section class="i-carte" data-c="terrains"></section><section class="i-carte" data-c="suite"></section></div></div>';
   const z = (k) => S.querySelector(`[data-c="${k}"]`), pose = (k, h) => { const e = z(k); if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; } e.hidden = !h; };
 
   // ---------- première visite : trois questions, gardées sur l'appareil. « Plus tard » : le site marche quand même
   function bienvenue() {
-    z('aller').hidden = !store.get('tourDone', 0);   // une seule chose à la fois
+    S.querySelector('.h-cherche').hidden = z('aller').hidden = !store.get('tourDone', 0);   // une seule chose à la fois
     if (store.get('tourDone', 0)) { z('bienvenue').hidden = true; return; }
     const f = forme(), F = window.AIRCRAFT || [], T = window.AIRCRAFT_TYPES || {};
     z('bienvenue').hidden = false;
@@ -46,7 +46,7 @@
       <label data-villes><span>Arrivée</span><input name="arr" autocomplete="off"></label><p class="h-nom" data-n="arr"></p>
       <div class="i-seg h-jours" role="group" aria-label="Jour du vol">${[['today', 'Aujourd\'hui'], ['tomorrow', 'Demain'], ['sat', 'Samedi']].map(([k, t]) => `<button type="button" data-a="jour" data-id="${k}" aria-pressed="${k === jour}">${t}</button>`).join('')}</div>
       <p class="h-err" role="alert"></p><button type="submit" class="i-btn i-pri h-go">Préparer ce vol</button></form>
-      ${rang('ou', 'Je ne sais pas où aller', 'les terrains à ta portée, classés selon la météo')}`;
+      ${rang('ou', 'Où voler ?', 'les terrains à ta portée, classés selon la météo')}`;
     ['dep', 'arr'].forEach((n) => { const i = z('aller').querySelector(`[name="${n}"]`); K.villes(i); ['input', 'change'].forEach((e) => i.addEventListener(e, noms)); }); noms();
   }
   const noms = () => ['dep', 'arr'].forEach((n) => { const v = z('aller').querySelector(`[name="${n}"]`).value.trim().toUpperCase(); z('aller').querySelector(`[data-n="${n}"]`).textContent = A.aptByIcao[v] ? nomDe(v) : ''; });
@@ -75,11 +75,22 @@
     const F = A.favs().filter((i) => A.aptByIcao[i]), mins = store.get('minima', {});
     return `<h3>Le temps sur mes terrains</h3>${F.slice(0, 6).map((i) => { const m = A.metars[i], raw = (A.tafs[i] || {}).rawTAF || '', c = A.cmpCells(m, raw, [], mins, null, now), [cat, t] = phrase(m, c, now);
       return `<button type="button" class="h-rang h-ad" data-a="apt" data-id="${esc(i)}">${symbole(cat)}<span><b>${esc(nomDe(i))}</b><small>${esc(t)}</small></span><i aria-hidden="true">›</i></button>`; }).join('') || '<p>Aucun terrain : ouvre la fiche d\'un terrain et appuie sur ★.</p>'}
-      <div class="i-actes">${bt('meteo', 'Toute la météo', 'data-id="terrains"')}${bt('meteo', 'Webcams', 'data-id="webcams"')}${bt('meteo', 'Radar', 'data-id="radar"')}</div>`;
+      <div class="i-actes">${bt('meteo', 'Météo', 'data-id="terrains"')}${bt('meteo', 'Webcams', 'data-id="webcams"')}${bt('meteo', 'Radar', 'data-id="radar"')}</div>`;
   }
   const suite = () => `<h3>Besoin d'aide ?</h3>${rang('aide', 'Comment faire ?', 'des réponses courtes, avec les vrais boutons')}${store.get('newsSeen', 0) < (window.AWW_aideKit || { version: 0 }).version ? rang('neuf', 'Nouveautés du site', 'ce qui a changé depuis ta dernière visite') : ''}
     <p class="i-note">Outil d'aide : la préparation officielle reste SOFIA-Briefing, le SIA et aviation.meteo.fr.</p>`;
   const dessine = () => { pose('vol', vol()); pose('attention', attention()); pose('terrains', terrains()); pose('suite', suite()); };
+
+  // une seule recherche : les terrains d'abord, puis les pages du site (redesign/recherche.js) ; un mot exact (« carburant ») passe devant
+  const qui = S.querySelector('.h-cherche input'), trouves = qui.nextSibling; let pages = [];
+  const AD = A.APTS.map((a) => ({ label: `${a.icao} ${a.name}`, sub: 'Aérodrome', a }));
+  const cherche = () => {
+    const q = qui.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); if (q.length < 2) { trouves.hidden = true; return; }
+    pages = K.pages ? K.pages(q) : []; const p = pages.map((x, i) => [x.exact, rang('page', esc(x.t), esc(x.s), `data-id="${i}"`)]), t = A.rankHits(AD, q).slice(0, 5).map(({ a }) => rang('apt', esc(a.name), `${esc(a.icao)} · terrain`, `data-id="${esc(a.icao)}"`));
+    trouves.innerHTML = [...p.filter((x) => x[0]), ...t, ...p.filter((x) => !x[0])].map((x) => (Array.isArray(x) ? x[1] : x)).join('') || '<p>Rien trouvé. Essaie le nom d\'une ville, un code comme LFBP, ou un mot comme « carburant ».</p>'; trouves.hidden = false;
+  };
+  qui.addEventListener('focus', () => K.pages || K.lire('script', 'src', 'redesign/recherche.js').then(cherche, (e) => console.warn(e)), { once: true }); qui.addEventListener('input', cherche);
+  qui.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { const b = !trouves.hidden && trouves.querySelector('button'); if (b) b.click(); } else if (e.key === 'Escape') { qui.value = ''; cherche(); } });
 
   const marque = (r) => document.querySelectorAll('#aww-nav [data-rub]').forEach((x) => (x.dataset.rub === r ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')));
   const montre = (on) => { S.hidden = !on; document.body.classList.toggle('aww-accueil', on); ['#map', '#panel'].forEach((s) => { const x = $(s); if (x) x.inert = on; }); };
@@ -87,6 +98,7 @@
   let fiche = false;   // fiche d'un terrain ouverte d'ici : en la fermant, on revient à l'accueil
   const ACTES = {
     jour(b) { jour = b.dataset.id; S.querySelectorAll('.h-jours button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); },
+    page(b) { const p = pages[+b.dataset.id]; qui.value = ''; cherche(); p.va(); },
     ou() { montre(false); $('#q-where').click(); }, revoir() { $('#aww-nav [data-rub="preparer"]').click(); }, etat() { $('#aww-etat').click(); },
     refaire(b) { const e = store.get('prep2.hist', []).find((x) => String(x.id) === b.dataset.id); if (e) window.AWW_loadPrep().then(() => window.AWW_PILOTE.redo(e), () => {}); },
     apt(b) { const a = A.aptByIcao[b.dataset.id]; if (!a) return; fiche = true; A.highlight(a.la, a.lo, a.icao); A.showAerodrome(a.icao); },

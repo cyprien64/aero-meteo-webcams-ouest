@@ -30,3 +30,7 @@ html[data-skin="redesign"] .aww-filtre > summary { padding: 6px 0; color: var(--
 }
 html[data-skin="redesign"] .aww-couches label small { display: none; }
 @media (max-width: 700px) { html[data-skin="redesign"] #tslider { left: 12px; right: 72px; width: auto; transform: none; } }   /* le curseur du vol ne couvre plus Couches, Fond de carte et Outils */
+@media (max-width: 700px) {   /* la petite bande fait jusqu'à 184 px */
+  html[data-skin="redesign"] body:has(#panel.sh-min):not(:has(#detail:not([hidden]))) :is(#update-bar, #remind-bar, #loadbar) { bottom: calc(var(--aww-bas) + 192px); }
+  html[data-skin="redesign"] body:has(#panel.sh-min):not(:has(#detail:not([hidden]))) .leaflet-bottom.leaflet-right { bottom: calc(var(--aww-bas) + 192px); }
+}

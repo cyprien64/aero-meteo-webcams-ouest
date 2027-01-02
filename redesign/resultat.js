@@ -116,7 +116,7 @@
     const plusSur = [...new Set(al.flatMap((a, i) => a.filter((x) => PV.rang(x) === 1 && !V[i].all.includes(x)).map((x) => et(i) + x)).filter((x) => !forts.some((y) => x.endsWith(y))))];
     return { V, al, et, rouges, autres, pleins, forts, plusSur };
   }
-  window.AWW_points = { points, alerteHtml, listeHtml, resumeHtml };   // redesign/depart.js
+  window.AWW_points = { points, alerteHtml, listeHtml, resumeHtml, neufs };   // redesign/depart.js
 
   // tronçons de la météo de route : un point tous les ~12 NM, chacun vaut jusqu'à mi-chemin du suivant ; point sans visibilité ni nuages : non calculé (-1), jamais vert
   const niveau = (p) => (p.level > 0 ? p.level : p.vis == null || p.low == null ? -1 : 0);
@@ -281,6 +281,9 @@
   window.addEventListener('aww-clear', () => { vivant = false; });
 
   // premier terrain d'arrivée déjà visité : une approche gardée, une note, ou un vol suivi qui y arrivait (redesign/memoire.js)
+  const connuIci = (ids) => connu(ids, (A.store.get('atterr', null) || {}).L || [], A.store.get('adnotes', {}), A.store.get('apres.vols', []));
+  // arrivées jamais visitées, sauf le terrain d'où part le vol (redesign/premiere.js)
+  function neufs(trip) { return trip.map((b) => b.f.arr).filter((i) => i !== trip[0].f.dep && !connuIci([i])); }
   const connu = (ids, L, notes, vols) => ids.find((i) => L.some((x) => x.ap === i) || notes[i] || vols.some((v) => v && v.vol && (v.vol.route || []).some((r) => r.arr === i))) || '';
   console.assert(connu(['A', 'B'], [{ ap: 'B' }], {}, []) === 'B' && connu(['A'], [], { A: 'x' }, []) === 'A' && connu(['A'], [], {}, [{ vol: { route: [{ arr: 'A' }] } }]) === 'A' && connu(['A'], [], {}, [null, {}]) === '', 'terrain déjà visité');
   function range(trip, out) {
@@ -288,7 +291,7 @@
     // un seul classement, celui du verdict : à régler (raisons rouges), à surveiller (le reste du verdict et des alertes), bon à savoir
     const vus = visibles(autres, rouges.length), reste = [...autres.filter((x) => !vus.includes(x)), ...plusSur], stop = rouges.length, sur = autres.length + pleins.length + plusSur.length + forts.filter((x) => PV.rang(x.replace(/^étape \d+ : /, '')) === 1).length, info = al.flat().filter((x) => !PV.rang(x)).length;
     const vieux = out.querySelector('.verdict'), li = (c) => (x) => `<li class="${c}">${alerteHtml(x, c === 'r-non')}</li>`;
-    const deja = connu(trip.map((b) => b.f.arr), (A.store.get('atterr', null) || {}).L || [], A.store.get('adnotes', {}), A.store.get('apres.vols', []));
+    const deja = connuIci(trip.map((b) => b.f.arr)), neuf = neufs(trip)[0];
     const lent = plusLent(trip, (A.store.get('allure', null) || {}).C), sec = lent && lent.court > 0;
     const r = el('div', 'aww-r'), haut = el('div', 'r-haut'), ciel = window.AWW_sky.skyOf({ sources: sources(trip), night: trip.some((b) => b.night && (b.night.late || b.night.firstDark || b.night.early)), personalWind: +PV.store.get('minima', {}).wind || null });
     haut.innerHTML = `<section class="r-verdict" data-lv="${lv}"><span class="r-rond" aria-hidden="true">${['✓', '!', '✕'][lv]}</span><div><h2>${esc(vieux.querySelector('.vd-txt > b').textContent)}</h2>
@@ -301,10 +304,13 @@
       <button type="button" class="r-alertes" data-a="repeter"><b>S'entraîner sur ce vol</b><span>${trip[0].f.dep === trip[trip.length - 1].f.arr ? '3D, vol à blanc, quiz' : '3D, vol à blanc, quiz, retour'}</span><i aria-hidden="true">›</i></button>
       <button type="button" class="r-alertes" data-a="etsi"><b>Et si ?</b><span>Un passager, une autre altitude, une autre heure : compare</span><i aria-hidden="true">›</i></button>
       <button type="button" class="r-alertes" data-a="portes"><b>Les portes qui se ferment</b><span>Jusqu'à quand tu peux rentrer, ou te poser ailleurs</span><i aria-hidden="true">›</i></button>
+      ${neuf ? `<button type="button" class="r-alertes" data-a="premiere"><b>Première fois à ${esc((A.aptByIcao[neuf] || {}).name || neuf)}</b><span>Le terrain, ses pièges et l'arrivée en 3D, en trois minutes</span><i aria-hidden="true">›</i></button>` : ''}
       ${deja ? `<button type="button" class="r-alertes" data-a="memoire"><b>Tu connais ${esc(deja)}</b><span>Ta dernière arrivée, ta trace et ta note</span><i aria-hidden="true">›</i></button>` : ''}
       ${trip.some((b) => PV.isNightFlight(b.night)) ? '<button type="button" class="r-alertes" data-a="nuit"><b>Fiche nuit</b><span>Lune, nuages, terrains agréés, expérience</span><i aria-hidden="true">›</i></button>' : ''}
       ${trip.length > 1 ? `<div class="r-etapes" role="group" aria-label="Étapes">${trip.map((b, i) => { const v = V[i]; return `<button type="button" data-et="${i}">${esc(b.f.dep)} → ${esc(b.f.arr)}<small>${['✓ rien de bloquant', '! à surveiller', `✕ ${v.red} à régler`][v.lv]}</small></button>`; }).join('')}</div>` : ''}`;
     if (window.AWW_fil) haut.prepend(window.AWW_fil('verifier', trip)); r.append(haut);
+    // points faibles vus dans « Cherche l'erreur » : rappelés ici avec les chiffres de ce vol. L'exercice n'est lu que s'il y a eu des erreurs
+    if (A.store.get('cherche', []).filter((x) => !x.ok).length > 1 && window.AWW_kit) window.AWW_kit.lire('script', 'src', 'redesign/cherche.js').then(() => { const R = window.AWW_cherche.rappel(trip, A.store.get('cherche', [])); if (R.length) haut.querySelector('.r-verdict').after(...R.map((x) => el('div', 'r-rappel', `<button type="button" class="r-alertes" data-a="cherche"><b>${esc(x.t)}</b><span>${esc(x.s)}</span><i aria-hidden="true">›</i></button>`))); }).catch((e) => console.warn('rappel', e));
     const blocs = trip.map((b, i) => {
       const c = b.changes, e = b.ens, dr = el('div', 'r-vue'), ga = el('div', 'r-onglets');
       dr.innerHTML = `<section class="r-frise"><div class="r-dessin"></div>
@@ -355,7 +361,7 @@
       if (b.dataset.a === 'sortie') { window.AWW_kit.ouvre('sortie', trip); return; }
       if (b.dataset.a === 'relecture') { window.AWW_kit.ouvre('relecture', trip); return; }
       const p = b.closest('.r-etapes') && b.dataset.et; if (p) { montre(+p); return; }
-      if (/^(repeter|nuit|etsi|portes|memoire|passager|allure)$/.test(b.dataset.a)) { window.AWW_kit.ouvre(b.dataset.a, trip); return; }   // redesign/envol.js, lu au premier appui
+      if (/^(repeter|nuit|etsi|portes|memoire|premiere|cherche|passager|allure)$/.test(b.dataset.a)) { window.AWW_kit.ouvre(b.dataset.a, trip); return; }   // redesign/envol.js, lu au premier appui
       if (b === tout) { const o = r.classList.contains('r-plie'); deplie(o); PV.store.set('resDetail', o); return; }
       if (b.matches('.r-alertes')) { deplie(true); blocs[n].sec.click(); blocs[n].ga.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
       const a = b.closest('.r-actions') && b.dataset.a; if (!a) return;

@@ -188,7 +188,7 @@
   const VUES = {
     terrains() {
       const F = A.favs().filter((i) => A.aptByIcao[i]); if (!F.includes(sel)) sel = F[0] || '';
-      const fin = `<p class="m-note">${F.length ? '' : 'Aucun favori. '}★ dans la fiche d'un terrain pour l'ajouter ici. Catégories et frises : METAR et TAF lus par le site, les messages officiels font foi.</p><button type="button" class="m-btn" data-dash>Autour d'un terrain, METAR bruts et filtres</button><button type="button" class="m-btn" data-jum>Les jours qui ressemblent à aujourd'hui</button>`;
+      const fin = `<p class="m-note">${F.length ? '' : 'Aucun favori. '}★ dans la fiche d'un terrain pour l'ajouter ici. Catégories et frises : METAR et TAF lus par le site, les messages officiels font foi.</p><button type="button" class="m-btn" data-dash>Autour d'un terrain, METAR bruts et filtres</button><button type="button" class="m-btn" data-jum>Météo passée : jours semblables, calendrier</button>`;
       if (!wide.matches || !F.length) { corps.innerHTML = `<div class="m-liste">${F.map((i) => carte(i)).join('')}</div>${fin}`; return; }
       corps.innerHTML = `<div class="m-cote"><div class="m-hote"></div>${detail(sel)}</div>${F.length > 1 ? `<div class="m-autres">${F.map((i) => carte(i, i === sel)).join('')}</div>` : ''}${fin}`;
       mini('terrains', corps.querySelector('.m-hote'), sel);
@@ -229,7 +229,7 @@
     if (d.o) change(d.o); else if (d.sel) { sel = d.sel; dessine(); } else if (d.apt) { const a = A.aptByIcao[d.apt]; if (a) A.showAerodrome(a.icao); }
     else if (d.beau) K.ouvre('beau', { nom: d.nom, img: d.beau, page: d.page, age: d.age });
     else if ('dash' in d) $('#q-dash').click(); else if ('favs' in d) { store.set('meteoCmp', []); change('comparer'); }
-    else if ('ventvif' in d) K.ouvre('ventvif'); else if ('jum' in d) K.ouvre('jumeaux', sel);
+    else if ('ventvif' in d) K.ouvre('ventvif'); else if ('jum' in d) K.ouvre('meteopassee', sel);
     else if ('carte' in d) { montre(false); marque('carte'); const c = $('input[data-layer="radar"]'); if (c && !c.checked) c.click(); }
   });
   S.addEventListener('keydown', (e) => { if (!e.target.dataset.o || !/^Arrow(Left|Right)$/.test(e.key)) return; const n = ONGLETS.length, i = ONGLETS.findIndex(([k]) => k === onglet); change(ONGLETS[(i + (e.key === 'ArrowRight' ? 1 : n - 1)) % n][0]); $(`#m-t-${onglet}`).focus(); });

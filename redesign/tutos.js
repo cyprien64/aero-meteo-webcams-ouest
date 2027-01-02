@@ -165,7 +165,8 @@
     apres: { t: 'Après le vol', d: 'Heures, trace, photos, carnet', e: [
       rub('moi', 'Appuie sur <b>Moi</b>.'),
       { s: '#aww-moi [data-a="onglet"][data-id="vols"]', t: 'Appuie sur <b>Mes vols</b>.', f: 'appui' },
-      { s: '#aww-moi [data-a="ouvre"][data-id="vols"]', t: 'Appuie sur <b>Vols suivis par GPS</b>.', f: 'appui' },
+      { s: '#aww-moi [data-a="ouvre"][data-id="apresvol"]', t: 'Appuie sur <b>Après le vol</b>.', f: 'appui' },
+      { s: '.p-cadre [data-va="vols"]', t: 'Appuie sur <b>Vols suivis par GPS</b>.', f: 'appui' },
       { s: '.p-cadre .p-corps, .p-cadre .p-corps .p-liste', t: 'Chaque vol fait avec <b>En vol</b> arrive ici. Ouvre-le pour voir tes heures, ajouter des photos ou le mettre dans ton carnet.' }] },
   };
   // ordre de la liste : du premier vol à l'après-vol. Un tuto oublié ici serait invisible : l'assert le dit

@@ -89,6 +89,16 @@
     && /au-dessus de ta limite/.test(action('LFBP : vent traversier 12 kt sur la piste 31 (TAF) : le pire cas dépasse ta limite personnelle de 15 kt.')) && !/plus tôt/.test(action('Nuit aéronautique à partir de LFBP (passage 05:30Z, nuit 17:04Z).')) && action('Une alerte ajoutée plus tard') === '', 'action : tirée du texte, jamais devinée');
   // action en gras, texte entier dessous ; sans action connue, le texte entier seul
   const alerteHtml = (x, rouge) => { const a = action(x, rouge); return `${a ? `<b>${esc(a)}</b><small>${esc(x)}</small>` : esc(x)}<button type="button" class="x-quoi" aria-expanded="false" data-quoi="${esc(x)}"><span>Je ne comprends pas</span></button>`; };
+  // zones de parachutage et de voltige : une ligne qui s'ouvre, chaque alerte entière dedans. Une alerte rouge ou bloquante n'est jamais regroupée
+  const ZONE = /^(?:étape \d+ : )?Zone de (parachutage|voltige) (\d+)/;
+  function grouper(L) {
+    const Z = L.filter((x) => ZONE.test(x)); if (Z.length < 2) return L.map((x) => [x]);
+    const g = ['parachutage', 'voltige'].map((k) => [k, [...new Set(Z.filter((x) => ZONE.exec(x)[1] === k).map((x) => ZONE.exec(x)[2]))]]).filter((y) => y[1].length), i = L.indexOf(Z[0]), mots = g.map(([k, n]) => `${n.length} zone${n.length > 1 ? 's' : ''} de ${k} (n° ${n.join(', ')})`).join(' et ');
+    return L.flatMap((x, j) => (j === i ? [[`${mots} sur ta route : demande à la radio si elles sont actives`, Z]] : Z.includes(x) ? [] : [[x]]));
+  }
+  console.assert((() => { const z = (k, n) => `Zone de ${k} ${n} X à 0.2 NM de la route`, G = grouper(['A', z('parachutage', 307), 'B', `étape 2 : ${z('parachutage', 329)}`, z('voltige', 66)]); return G.length === 3 && G[1][1].length === 3 && /^2 zones de parachutage \(n° 307, 329\) et 1 zone de voltige \(n° 66\)/.test(G[1][0]) && grouper([z('voltige', 1), 'A']).length === 2 && grouper([`⛔ ${z('voltige', 1)}`, z('voltige', 2)]).length === 2; })(), 'grouper : zones en une ligne, rien de perdu');
+  // liste d'alertes ; li(contenu) fabrique la ligne
+  const listeHtml = (L, li) => grouper(L).map(([x, Z]) => li(Z ? `<details class="x-zones"><summary><b>${esc(x)}</b><small>Voir les ${Z.length} alertes</small></summary><ul>${Z.map((y) => `<li>${alerteHtml(y)}</li>`).join('')}</ul></details>` : alerteHtml(x))).join('');
   // réglage « Explications » (Moi, Réglages) : habitué = bouton réduit à « ? », sans mots soulignés ni conseils. Les alertes ne changent jamais
   document.documentElement.dataset.aide = A.store.get('aide', '');
   document.addEventListener('click', async (e) => {
@@ -106,7 +116,7 @@
     const plusSur = [...new Set(al.flatMap((a, i) => a.filter((x) => PV.rang(x) === 1 && !V[i].all.includes(x)).map((x) => et(i) + x)).filter((x) => !forts.some((y) => x.endsWith(y))))];
     return { V, al, et, rouges, autres, pleins, forts, plusSur };
   }
-  window.AWW_points = { points, alerteHtml, resumeHtml };   // redesign/depart.js
+  window.AWW_points = { points, alerteHtml, listeHtml, resumeHtml };   // redesign/depart.js
 
   // tronçons de la météo de route : un point tous les ~12 NM, chacun vaut jusqu'à mi-chemin du suivant ; point sans visibilité ni nuages : non calculé (-1), jamais vert
   const niveau = (p) => (p.level > 0 ? p.level : p.vis == null || p.low == null ? -1 : 0);
@@ -283,7 +293,7 @@
     const r = el('div', 'aww-r'), haut = el('div', 'r-haut'), ciel = window.AWW_sky.skyOf({ sources: sources(trip), night: trip.some((b) => b.night && (b.night.late || b.night.firstDark || b.night.early)), personalWind: +PV.store.get('minima', {}).wind || null });
     haut.innerHTML = `<section class="r-verdict" data-lv="${lv}"><span class="r-rond" aria-hidden="true">${['✓', '!', '✕'][lv]}</span><div><h2>${esc(vieux.querySelector('.vd-txt > b').textContent)}</h2>
         <p class="r-faire">${esc(faire(lv, lv === 2 ? rouges : autres))}</p></div>
-        ${sec || rouges.length + vus.length + pleins.length + forts.length ? `<ul>${rouges.map(li('r-non')).join('')}${sec ? `<li class="r-att"><b>D'après tes vols, ta marge de carburant ne suffit pas</b>Il manquerait ${lent.court} L. Ce verdict ne le compte pas.</li>` : ''}${[...pleins, ...vus, ...forts].map(li('r-att')).join('')}</ul>` : ''}${reste.length ? `<details><summary>+ ${reste.length} point${reste.length > 1 ? 's' : ''} à surveiller</summary><ul>${reste.map(li('r-att')).join('')}</ul></details>` : ''}
+        ${sec || rouges.length + vus.length + pleins.length + forts.length ? `<ul>${rouges.map(li('r-non')).join('')}${sec ? `<li class="r-att"><b>D'après tes vols, ta marge de carburant ne suffit pas</b>Il manquerait ${lent.court} L. Ce verdict ne le compte pas.</li>` : ''}${listeHtml([...pleins, ...vus, ...forts], (h) => `<li class="r-att">${h}</li>`)}</ul>` : ''}${reste.length ? `<details><summary>+ ${reste.length} point${reste.length > 1 ? 's' : ''} à surveiller</summary><ul>${listeHtml(reste, (h) => `<li class="r-att">${h}</li>`)}</ul></details>` : ''}
         <p class="r-note">Synthèse automatique : la décision reste celle du pilote (TEMSI, TAF, NOTAM du jour).</p></section>
       ${stop + sur + info ? `<button type="button" class="r-alertes"><span>${[stop && `${stop} à régler`, sur && `${sur} à surveiller`, info && `${info} bon${info > 1 ? 's' : ''} à savoir`].filter(Boolean).join(', ')}</span><i aria-hidden="true">›</i></button>` : ''}
       ${lent ? `<button type="button" class="r-alertes" data-a="allure"><b>D'après tes vols : compte ${lent.m} min et ${lent.l} L de plus</b><span>${lent.d} kt de moins que prévu sur ${lent.n} vols${lent.s ? '' : ', mesurés avec le vent prévu'}. Non compté dans le verdict ni dans le carburant</span><i aria-hidden="true">›</i></button>` : ''}

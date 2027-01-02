@@ -16,8 +16,6 @@
   }
   // le pire temps prévu sur les points de la route gardés par `f` ; null si la route n'a pas de météo
   function ciel(W, f) { const Q = ((W && W.pts) || []).filter((p) => p.level != null); if (!Q.length) return null; const L = Q.filter((p) => f(p.along)), lv = Math.max(0, ...L.map((p) => p.level)); return { lv, why: lv ? [...new Set(L.filter((p) => p.level === lv).flatMap((p) => p.why || []))].slice(0, 2) : [] }; }
-  // litres brûlés après m NM : le roulage et la montée d'une branche sont comptés dès son début, jamais étalés dessus
-  function brules(b, m) { let s = 0, a = 0; b.legs.forEach((l, i) => { if (i && m <= a) return; const cr = Math.min(l.fuel, Math.round(Math.round(l.dist / l.gs * 60) * b.f.ff / 60)); s += l.fuel - cr + cr * Math.max(0, Math.min(1, (m - a) / l.dist)); a += l.dist; }); return s; }
   // T : heures du vol ; P : [{ id, nom, court, E: [état à chaque heure] }] ; rend les moments où une porte se ferme ou se rouvre, et celui où la plus proche encore ouverte est la plus loin
   function moments(T, P) {
     const M = []; P.forEach((p) => p.E.forEach((e, i) => { if (!i) { if (e.lv === 2) M.push({ t: T[0], p, k: 'jamais', why: e.c }); return; } const v = p.E[i - 1]; if ((e.lv === 2) !== (v.lv === 2)) M.push({ t: e.lv === 2 ? T[i - 1] : T[i], p, k: e.lv === 2 ? 'ferme' : 'ouvre', why: e.c }); }));
@@ -30,7 +28,6 @@
       && f({ why: ['tu arriverais sous ta réserve (3 L pour 20 L)'] }).lv === 2 && f({}, { nuit: { dark: true } }).lv === 2 && f({}, { nuit: { dark: true }, prevu: true }).lv === 0
       && f({}, { wx: { lv: 1, why: ['rafales 32 kt'] } }).d[0] === 'météo moyenne au terrain (rafales 32 kt)' && f({}, { route: { lv: 2, why: ['brouillard'] } }).lv === 2 && f({}, { route: { lv: 1, why: [] } }).lv === 1 && f({ doute: ['NOTAM'] }, { plus: ['NOTAM'] }).d.length === 1
       && ((W) => ciel(W, (a) => a >= 5).lv === 2 && ciel(W, (a) => a > 10).lv === 0 && ciel({ err: 'x' }, () => true) === null)({ pts: [{ along: 0, level: 0 }, { along: 10, level: 2, why: ['brouillard'] }, { along: 20, level: 0 }] })
-      && ((b) => brules(b, 0) === 6 && brules(b, 50) === 21 && brules(b, 100) === 36 && brules(b, 150) === 53)({ f: { ff: 30 }, legs: [{ dist: 100, gs: 100, fuel: 36 }, { dist: 100, gs: 100, fuel: 32 }] })
       && r.M.map((m) => `${m.p.id}${m.k}${m.t}`).join() === 'Bjamais0,Aferme1,Bouvre1' && r.seul.t === 2 && r.peu.n === 1;
   })(), 'portes : fermetures, réouvertures, moment le plus isolé');
 
@@ -45,12 +42,12 @@
     const tot = b.totDist, vol = +PV.routePosAt(b, tot).at - dep || 1, nm = (t) => { let a = 0, z = tot; const but = dep + (t - dep) / (fin - dep || 1) * vol; for (let i = 0; i < 18; i++) { const m = (a + z) / 2; if (+PV.routePosAt(b, m).at < but) a = m; else z = m; } return (a + z) / 2; }, N = T.map((t) => (t === fin ? tot : t === dep ? 0 : nm(t)));
     // déjà nuit au départ : vol de nuit. Parti de jour, une porte qui s'ouvre de nuit est une porte de jour qui se ferme
     const D = A.aptByIcao[b.f.dep], n0 = D && PV.nightAt(new Date(dep + dec), +D.la, +D.lo), prevu = !!(n0 && n0.dark), W = (id, at) => { const p = b.dayWx && !b.dayWx.err && b.dayWx.pts.find((x) => x.id === id); return p ? PV.wxAt(p, at) : null; };
-    const NO = A.NOTAM || {}, lus = Date.parse(NO.generated || '') + (NO.horizon || 24) * 36e5, ici = (i) => ({ at: T[i] + dec, brule: brules(b, N[i]) });
+    const NO = A.NOTAM || {}, lus = Date.parse(NO.generated || '') + (NO.horizon || 24) * 36e5, ici = (i) => T[i] + dec;
     // distance d'atterrissage inconnue : même règle que le verdict (prep-resultat.js), une piste de deux fois le décollage suffit
     // route : points à traverser pour cette porte (ceux devant toi, ou derrière au demi-tour) ; à une autre heure que la prévue, la météo de la route reste à vérifier
     const e = (a, x, f) => { const route = f && ciel(b.wxRoute, f); return etat(x, { nuit: PV.nightAt(x.at, +a.la, +a.lo), prevu, wx: W(a.icao, x.at), route, plus: [+x.at <= lus ? '' : 'NOTAM', (b.arrInfo && b.arrInfo.ldg) || (x.len && b.depInfo && b.depInfo.tod && x.len >= 2 * b.depInfo.tod) ? '' : 'distance d\'atterrissage', f && (!route || dec) ? 'météo de la route' : ''].filter(Boolean) }); };
     const porte = (id, titre, court) => { const a = A.aptByIcao[id]; return a && { id, nom: titre, court, E: N.map((m, i) => e(a, PV.versTerrain(b, a, m, '', ici(i)), id === b.f.dep ? (q) => q <= m : null)) }; }, boucle = b.f.dep === b.f.arr;
-    const arr = A.aptByIcao[b.f.arr], X = arr && PV.versTerrain(b, arr, tot, '', { at: fin + dec, brule: b.totFuel }), suite = arr && { id: b.f.arr, nom: boucle ? 'Finir le vol' : `Continuer vers ${nom(b.f.arr)}`, court: nom(b.f.arr), E: N.map((m, i) => { const x = { ...X, why: X.why.filter((w) => !/réserve|contourner/.test(w)), min: Math.round((fin - T[i]) / 6e4), at: new Date(fin + dec), reste: Math.floor(b.loaded - b.totFuel) }; if (x.reste < b.resFuel) x.why.push(`tu arriverais sous ta réserve (${x.reste} L pour ${b.resFuel} L)`); return e(arr, x, (q) => q >= m); }) };
+    const arr = A.aptByIcao[b.f.arr], X = arr && PV.versTerrain(b, arr, tot, '', fin + dec), suite = arr && { id: b.f.arr, nom: boucle ? 'Finir le vol' : `Continuer vers ${nom(b.f.arr)}`, court: nom(b.f.arr), E: N.map((m, i) => { const x = { ...X, why: X.why.filter((w) => !/réserve|contourner/.test(w)), min: Math.round((fin - T[i]) / 6e4), at: new Date(fin + dec), reste: Math.floor(b.loaded - b.totFuel) }; if (x.reste < b.resFuel) x.why.push(`tu arriverais sous ta réserve (${x.reste} L pour ${b.resFuel} L)`); return e(arr, x, (q) => q >= m); }) };
     const P = [porte(b.f.dep, boucle ? `Rentrer tout droit à ${nom(b.f.dep)}` : `Demi-tour vers ${nom(b.f.dep)}`, nom(b.f.dep)), suite, ...[b.f.alt && ![b.f.dep, b.f.arr].includes(b.f.alt) && b.f.alt, ...L.map((a) => a.icao)].filter(Boolean).map((id) => porte(id, `Te poser à ${nom(id)}`, nom(id)))].filter(Boolean);
     let G = null; try { G = PV.glideGaps(b); } catch (x) { console.error('portes, plané', x); }
     return { b, dec, T: T.map((t) => t + dec), N, P, plane: G && N.map((m) => !G.some((g) => m >= g.from - .5 && m <= g.to + .5)), prevu, ...moments(T.map((t) => t + dec), P) };

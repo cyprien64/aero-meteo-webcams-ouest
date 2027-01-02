@@ -51,6 +51,8 @@
     ['Et si j\'étais parti ?', 'tes vols annulés face au temps réel', 'annulé annuler renoncer reporté météo réelle metar parti', ouvre('parti')],
     ['Les jours qui ressemblent à aujourd\'hui', 'le même ciel les années passées, et ce qu\'il est devenu', 'jours semblables ressemblent passé historique brouillard levée heure dissipation metar', ouvre('jumeaux')],
     ['Remonter le temps', 'un vrai jour passé : tu décides de partir ou non', 'machine remonter le temps décision entraînement metar jeu passé', ouvre('remonte')],
+    ['Météo passée', 'jours semblables, calendrier, prévisions vérifiées', 'passé passée historique archive climat annulé', ouvre('meteopassee')],
+    ['Après le vol', 'traces, atterrissages, vitesse vraie, bilan', 'après vols faits trace film atterrissage bilan terrains visités retour expérience', ouvre('apresvol')],
     ['Calendrier du ciel', 'les mois et les heures où on vole le plus souvent', 'calendrier climat statistiques saison mois heure meilleur moment brouillard', ouvre('calendrier')],
     ['Mon profil et mes avions', 'licence, minimums, avions', 'licence médical certificat minimums avion ajouter immatriculation', moi('profil')],
     ['Alertes et partage', 'groupe, appareils, sortie', 'groupe appareils club amis synchroniser sortie', moi('alertes')],

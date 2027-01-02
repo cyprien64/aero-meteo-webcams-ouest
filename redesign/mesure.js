@@ -32,7 +32,7 @@
       && cleDe('https://x/live/modules/timelapse/capture/psm-ha.jpg') === 'psm-ha' && Object.values(CAMS).every((c) => c.r.every((x, i) => x[0] > 0 && x[0] < 1 && x[1] > 0 && x[1] < 1 && (!i || x[3] >= c.r[i - 1][3]))); })(), 'webcam qui mesure : plafond lu sur les sommets');
 
   function dessin(c, v, crete) {
-    return `<svg viewBox="0 0 1600 900" aria-hidden="true">${crete ? `<polyline class="me-l" points="${c.l.split(' ').map((p) => { const [x, y] = p.split(','); return `${x * 1.6},${y * .9}`; }).join(' ')}"/>` : ''}${c.r.map(([x, y], i) => `<g class="${v[i] === true ? 'me-vu' : v[i] === false ? 'me-non' : ''}" transform="translate(${(x * 1600).toFixed(0)} ${(y * 900).toFixed(0)})"><path d="M0 -8V-62"/><circle cy="-92" r="34"/><text y="-79">${i + 1}</text></g>`).join('')}</svg>`;
+    return `<svg viewBox="0 0 1600 900" aria-hidden="true">${crete ? `<polyline class="ms-l" points="${c.l.split(' ').map((p) => { const [x, y] = p.split(','); return `${x * 1.6},${y * .9}`; }).join(' ')}"/>` : ''}${c.r.map(([x, y], i) => `<g class="${v[i] === true ? 'ms-vu' : v[i] === false ? 'ms-non' : ''}" transform="translate(${(x * 1600).toFixed(0)} ${(y * 900).toFixed(0)})"><path d="M0 -8V-62"/><circle cy="-92" r="34"/><text y="-79">${i + 1}</text></g>`).join('')}</svg>`;
   }
   window.AWW_mesure = async (z, { trip, img } = {}) => {
     if (!window.AWW_etatCam) { await window.AWW_kit.lire('script', 'src', 'redesign/meteo.js'); if (!z.isConnected) return; }   // ouvert par la recherche avant l'écran Météo
@@ -42,18 +42,18 @@
     let k = (L.find((x) => img && x.k === cleDe(img)) || L[0]).k, crete = true; const V = {};
     const dessine = (foyer) => {
       const o = L.find((x) => x.k === k), { c, s, e } = o, v = V[k] = V[k] || [], R = lis(c.r, v, c.alt), S = A.sunTimes(new Date(), ...c.p), n = Date.now(), nuit = S && (n < +S.rise || n > +S.set), pres = T && o.d < 20 && haut;
-      z.innerHTML = `<div class="me-ch" role="group" aria-label="Webcam">${L.map((x) => `<button type="button" class="p-bt" data-k="${x.k}" aria-pressed="${x.k === k}">${esc(x.c.nom)}</button>`).join('')}</div>
+      z.innerHTML = `<div class="ms-ch" role="group" aria-label="Webcam">${L.map((x) => `<button type="button" class="p-bt" data-k="${x.k}" aria-pressed="${x.k === k}">${esc(x.c.nom)}</button>`).join('')}</div>
         ${nuit ? '<section class="p-carte"><p><b>Il fait nuit là-bas.</b> Les sommets ne se voient pas : reviens de jour.</p></section>' : ''}
         ${e[0] > 2 ? `<section class="p-carte"><p><b>${esc(e[1])}.</b> Cette image ne dit rien du temps actuel : choisis une autre webcam.</p></section>` : `${e[0] ? `<section class="p-carte"><p><b>${esc(e[1])}.</b> ${e[0] === 1 ? 'Le ciel a pu changer depuis.' : 'Regarde la date écrite sur l\'image avant de t\'en servir.'}</p></section>` : ''}
-        <section class="p-carte"><div class="me-i"><img alt="${esc(c.nom)}, image actuelle vers ${esc(c.vers)}" src="${esc(s.img)}">${dessin(c, v, crete)}</div>
+        <section class="p-carte"><div class="ms-i"><img alt="${esc(c.nom)}, image actuelle vers ${esc(c.vers)}" src="${esc(s.img)}">${dessin(c, v, crete)}</div>
           <p class="p-mot">Vers ${esc(c.vers)}.${e[0] ? '' : ` ${esc(e[1])}.`} Le trait pointillé montre où est la crête.</p>
           <div class="p-actes"><button type="button" class="p-bt" data-crete aria-pressed="${crete}">${crete ? 'Cacher la crête' : 'Montrer la crête'}</button></div></section>
-        <section class="p-carte"><h3>Que vois-tu ?</h3><ul class="me-r">${c.r.map((r, i) => `<li><span><b>${i + 1}. ${esc(r[2])}</b> ${ft(r[3])}, à ${Math.round(r[4])} km</span><span class="me-b" role="group" aria-label="${esc(r[2])}"><button type="button" class="p-bt" data-v="${i}" data-o="1" aria-pressed="${v[i] === true}">Vu</button><button type="button" class="p-bt" data-v="${i}" data-o="0" aria-pressed="${v[i] === false}">Caché</button></span></li>`).join('')}</ul></section>
-        <section class="p-carte me-res" role="status">${R ? `<h3>${R.t}</h3><p>${esc(R.e)}</p>${pres ? `<p>Ta route passe à ${Math.round(o.d)} NM, à ${nb(haut)} ft.</p>` : ''}` : '<p>Réponds pour au moins un sommet.</p>'}</section>`}
+        <section class="p-carte"><h3>Que vois-tu ?</h3><ul class="ms-r">${c.r.map((r, i) => `<li><span><b>${i + 1}. ${esc(r[2])}</b> ${ft(r[3])}, à ${Math.round(r[4])} km</span><span class="ms-b" role="group" aria-label="${esc(r[2])}"><button type="button" class="p-bt" data-v="${i}" data-o="1" aria-pressed="${v[i] === true}">Vu</button><button type="button" class="p-bt" data-v="${i}" data-o="0" aria-pressed="${v[i] === false}">Caché</button></span></li>`).join('')}</ul></section>
+        <section class="p-carte ms-res" role="status">${R ? `<h3>${R.t}</h3><p>${esc(R.e)}</p>${pres ? `<p>Ta route passe à ${Math.round(o.d)} NM, à ${nb(haut)} ft.</p>` : ''}` : '<p>Réponds pour au moins un sommet.</p>'}</section>`}
         <p class="p-mot">Hauteurs au-dessus de la mer, dans cette direction seulement. Si le trait ne suit plus la montagne, la caméra a bougé : ne t'en sers pas. Le METAR, le TAF et la carte du temps significatif passent avant.</p><div class="p-actes"><a class="p-bt u-a" href="${esc(s.u)}" target="_blank" rel="noopener">Ouvrir le site de la webcam</a></div>`;
       const f = foyer && z.querySelector(foyer); if (f) f.focus({ preventScroll: true });
     };
-    z.addEventListener('error', (x) => { if (x.target.tagName === 'IMG') { const p = document.createElement('p'); p.textContent = 'Image non chargée.'; x.target.closest('.me-i').replaceWith(p); } }, true);
+    z.addEventListener('error', (x) => { if (x.target.tagName === 'IMG') { const p = document.createElement('p'); p.textContent = 'Image non chargée.'; x.target.closest('.ms-i').replaceWith(p); } }, true);
     z.addEventListener('click', (x) => {
       const b = x.target.closest('button'); if (!b) return; const d = b.dataset;
       if (d.k) { k = d.k; dessine(`[data-k="${k}"]`); } else if ('crete' in d) { crete = !crete; dessine('[data-crete]'); }

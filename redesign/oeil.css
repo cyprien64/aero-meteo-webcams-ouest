@@ -1,9 +1,9 @@
 /* Ce que ton œil va croire (redesign/oeil.js) ; .t-idees vient de redesign/etsi.css, .u-l de redesign/suivi.css. */
-.o-ou { margin: 0 0 12px; } .o-ch { margin: 14px 0 0; } .t-idees button[aria-pressed="true"] { background: var(--aww-action-barre); color: var(--aww-action-texte); }
-.o-l { display: grid; gap: 12px; margin: 8px 0 0; padding: 0; list-style: none; line-height: 1.45; } .p-carte .o-l li, .p-carte .o-l span { color: var(--aww-texte); font-size: 16px; } .p-carte .o-l b { color: var(--aww-texte); } .o-l b { display: block; font-size: 18px; }
-.o-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .o-deux figure { margin: 0; } .o-deux svg { display: block; width: 100%; border-radius: 14px; } .o-deux figcaption { margin-top: 6px; font-size: 14px; } .o-deux figcaption b { display: block; font-size: 16px; }
-.o-ciel { fill: #BFD9F2; } .o-sol { fill: #7E9A62; } .o-piste { fill: #4A4F57; stroke: #fff; stroke-width: 1; } .o-axe { stroke: #fff; stroke-width: 1.2; stroke-dasharray: 6 5; } .o-hor { stroke: #5C7288; stroke-width: 1; }
-.o-nuit .o-ciel { fill: #0B1220; } .o-nuit .o-sol { fill: #05080D; } .o-nuit .o-piste { fill: #0D1116; stroke: none; } .o-nuit .o-axe { stroke: none; } .o-nuit .o-hor { stroke: #1B2738; } .o-nuit circle { fill: #FFE9A8; }
-.o-dit { margin: 12px 0 0; line-height: 1.45; } .o-dit b { font-size: 20px; } .o-d { display: grid; gap: 4px; margin-top: 12px; font-weight: 650; } .o-d input { width: 100%; min-height: 44px; }
-.o-t { width: 100%; border-collapse: collapse; } .o-t th { padding-right: 16px; text-align: left; font-weight: 600; font-size: 14px; } .o-t td { padding: 6px 0; border-top: 1px solid var(--aww-ligne); font-variant-numeric: tabular-nums; } .o-t b { font-size: 18px; }
-@media (max-width: 380px) { .o-deux { grid-template-columns: 1fr; } }
+.oe-ou { margin: 0 0 12px; } .oe-ch { margin: 14px 0 0; } .t-idees button[aria-pressed="true"] { background: var(--aww-action-barre); color: var(--aww-action-texte); }
+.oe-l { display: grid; gap: 12px; margin: 8px 0 0; padding: 0; list-style: none; line-height: 1.45; } .p-carte .oe-l li, .p-carte .oe-l span { color: var(--aww-texte); font-size: 16px; } .p-carte .oe-l b { color: var(--aww-texte); } .oe-l b { display: block; font-size: 18px; }
+.oe-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .oe-deux figure { margin: 0; } .oe-deux svg { display: block; width: 100%; border-radius: 14px; } .oe-deux figcaption { margin-top: 6px; font-size: 14px; } .oe-deux figcaption b { display: block; font-size: 16px; }
+.oe-ciel { fill: #BFD9F2; } .oe-sol { fill: #7E9A62; } .oe-piste { fill: #4A4F57; stroke: #fff; stroke-width: 1; } .oe-axe { stroke: #fff; stroke-width: 1.2; stroke-dasharray: 6 5; } .oe-hor { stroke: #5C7288; stroke-width: 1; }
+.oe-nuit .oe-ciel { fill: #0B1220; } .oe-nuit .oe-sol { fill: #05080D; } .oe-nuit .oe-piste { fill: #0D1116; stroke: none; } .oe-nuit .oe-axe { stroke: none; } .oe-nuit .oe-hor { stroke: #1B2738; } .oe-nuit circle { fill: #FFE9A8; }
+.oe-dit { margin: 12px 0 0; line-height: 1.45; } .oe-dit b { font-size: 20px; } .oe-d { display: grid; gap: 4px; margin-top: 12px; font-weight: 650; } .oe-d input { width: 100%; min-height: 44px; }
+.oe-t { width: 100%; border-collapse: collapse; } .oe-t th { padding-right: 16px; text-align: left; font-weight: 600; font-size: 14px; } .oe-t td { padding: 6px 0; border-top: 1px solid var(--aww-ligne); font-variant-numeric: tabular-nums; } .oe-t b { font-size: 18px; }
+@media (max-width: 380px) { .oe-deux { grid-template-columns: 1fr; } }

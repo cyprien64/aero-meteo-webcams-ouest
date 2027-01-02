@@ -1,0 +1,11 @@
+/* Les portes qui se ferment (redesign/portes.js) ; .t-idees vient de redesign/etsi.css, .l-al de redesign/bilan.css, .u-l de redesign/suivi.css. */
+.po-et { margin: 0 0 12px; } .t-idees button[aria-pressed="true"] { background: var(--aww-action-barre); color: var(--aww-action-texte); }
+.po-haut h3 { font-size: 26px; line-height: 1.2; text-wrap: balance; } .po-haut[data-lv="2"] h3 { color: var(--aww-stop); }
+.po-f { margin-top: 20px; } .po-l { position: relative; display: grid; gap: 14px; } .po-r { display: grid; gap: 6px; } .po-r b { font-size: 15px; font-weight: 600; } .po-pl b { font-weight: 500; color: var(--aww-texte-2); }
+.po-b { position: relative; height: 16px; } .po-b i { position: absolute; top: 0; bottom: 0; border-radius: 5px; } .po-pl .po-b { height: 8px; }
+.po-b i[data-lv="0"], .po-g i[data-lv="0"] { background: #2C9A56; } .po-b i[data-lv="1"], .po-g i[data-lv="1"] { background: repeating-linear-gradient(135deg, #D98A1E 0 6px, #F2B65A 6px 10px); }
+.po-b i[data-lv="2"], .po-g i[data-lv="2"] { background: linear-gradient(var(--aww-ligne-forte), var(--aww-ligne-forte)) center / 100% 2px no-repeat; }
+.po-c { position: absolute; top: 0; bottom: -10px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--aww-action-barre); pointer-events: none; }
+.po-f input { display: block; width: calc(100% + 28px); height: 44px; margin: 4px -14px 0; accent-color: var(--aww-action-barre); } .po-h { display: flex; justify-content: space-between; margin: 0; font-size: 14px; color: var(--aww-texte-2); font-variant-numeric: tabular-nums; }
+.po-g { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--aww-texte-2); } .po-g li { display: flex; align-items: center; gap: 8px; } .po-g i { width: 22px; height: 12px; border-radius: 4px; }
+.po-d { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 16px; } .po-d div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; } .po-d span { font-weight: 600; color: var(--aww-ok-texte); } .po-d [data-lv="1"] span { color: var(--aww-attention); } .po-d [data-lv="2"] span, .po-n { color: var(--aww-stop); } .po-d p { margin: 2px 0 0; font-size: 15px; } .po-d .po-n { font-weight: 600; }

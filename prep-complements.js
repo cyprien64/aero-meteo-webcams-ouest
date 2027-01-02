@@ -635,7 +635,7 @@
 
   Object.assign(PV, {
     altitudeCompare, callPoints, cgSvg, CHECK_ITEMS, checkHtml, checkKey, climatology, climHtml, compareRoutes, costCsv, costHtml, crossHtml, crossWinds,
-    deroutements, versTerrain, limite, deadReckoning, departureSlots, diversions, diversionsHtml, drHtml, landmarkHtml, landmarksHtml, landmarksOf, loadHtml, loadMargins, optAltHtml,
+    deroutements, versTerrain, brules, limite, deadReckoning, departureSlots, diversions, diversionsHtml, drHtml, landmarkHtml, landmarksHtml, landmarksOf, loadHtml, loadMargins, optAltHtml,
     optimalAltitudes, planBHtml, radioCard, radioHtml, rulesHtml, rwyNum, slotsHtml, tripCost,
   });
 })();

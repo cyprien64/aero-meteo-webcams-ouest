@@ -501,7 +501,9 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 144, items: [
+  const NEWS = { v: 145, items: [
+    'Et si j\'étais parti ? Touche « Je ne pars pas » en bas du résultat : le site regardera ensuite le temps qu\'il a vraiment fait.',
+    'Calendrier du ciel : pour chaque terrain, les mois et les heures où le vol à vue est le plus souvent possible, sur cinq ans. Dans Aide, ou par la recherche.',
     'Mes atterrissages : pente, axe et vitesse de chaque finale, revues en 3D, et une course contre le fantôme de tes anciens tours de piste. Dans Moi, « Mes vols ».',
     'Sécurité : un couloir militaire actif sur ta route rend l\'avis rouge, les altitudes par branche sont vérifiées partout, et une zone active sonne toujours en vol.',
     'Carte des possibles : ton temps libre et ton budget, et le site montre où aller et revenir de jour. Dans Préparer, « Temps et budget ».',

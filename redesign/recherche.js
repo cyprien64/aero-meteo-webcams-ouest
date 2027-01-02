@@ -44,6 +44,8 @@
     ['Mes vols', 'préparations, traces, carnet, souvenirs', 'carnet historique trace heures photos après bilan', moi('vols')],
     ['Bilan du mois', 'tes vols et ce qui revient', 'bilan mois statistiques alertes progresser', ouvre('bilan')],
     ['Mes atterrissages', 'tes finales en 3D et ton fantôme', 'atterrissage finale approche pente toucher tour de piste fantôme course progrès', ouvre('atterr')],
+    ['Et si j\'étais parti ?', 'tes vols annulés face au temps réel', 'annulé annuler renoncer reporté météo réelle metar parti', ouvre('parti')],
+    ['Calendrier du ciel', 'les mois et les heures où on vole le plus souvent', 'calendrier climat statistiques saison mois heure meilleur moment brouillard', ouvre('calendrier')],
     ['Mon profil et mes avions', 'licence, minimums, avions', 'licence médical certificat minimums avion ajouter immatriculation', moi('profil')],
     ['Alertes et partage', 'groupe, appareils, sortie', 'groupe appareils club amis synchroniser sortie', moi('alertes')],
     ['Widget météo', 'sur l\'écran de ton iPhone ou iPad', 'widget iphone ipad écran accueil scriptable', ouvre('widget')],

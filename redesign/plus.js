@@ -27,6 +27,8 @@
     gene: { t: 'Ça m\'a gêné', avant: ['boite'], style: ['suivi', 'groupe'], va: (z, x) => { window.AWW_gene(z, x); } },
     bilan: { t: 'Bilan du mois', css: 1, avant: ['apres'], va: (z) => { window.AWW_bilan(z); } },
     atterr: { t: 'Mes atterrissages', css: 1, avant: ['apres'], style: ['bilan'], va: (z) => window.AWW_atterr(z) },
+    parti: { t: 'Et si j\'étais parti ?', css: 1, avant: ['prep'], style: ['suivi', 'bilan'], va: (z, trip) => window.AWW_parti(z, trip) },
+    calendrier: { t: 'Calendrier du ciel', css: 1, style: ['suivi'], va: (z, id) => window.AWW_calendrier(z, id) },
     rejeu: { t: 'Revoir en 3D', fichier: 'tdp', css: 1, large: true, avant: ['prep', 'survol', 'decor3d', 'piste3d'], style: ['survol'], va: (z, x) => window.AWW_tdp(z, x.ap, null, x) },
     cas: { t: 'Que fais-tu ici ?', avant: ['prep', 'examen'], style: ['examen'], va: (z) => window.AWW_cas(z) },
     examen: { t: 'L\'examinateur', css: 1, va: (z, trip) => window.AWW_examen(z, trip) },

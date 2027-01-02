@@ -98,7 +98,7 @@
         <section><h3>Toi et ton appareil</h3><div class="d-act"><button type="button" data-d="forme">Suis-je en forme ?</button><button type="button" data-d="sol">Tester l'appareil et la batterie</button></div></section>
         <section class="d-copies"><h3>Sans réseau</h3><p>Contrôle des copies…</p></section>
         <p class="d-note">Synthèse automatique : la décision reste celle du pilote. Écoute l'ATIS et relis les NOTAM du jour sur SOFIA.</p>
-        <footer><button type="button" data-d="refaire">Recalculer</button><button type="button" data-d="vol" class="d-fort">Passer en vol</button></footer></div>`;
+        <footer><button type="button" data-d="parti">Je ne pars pas</button><button type="button" data-d="refaire">Recalculer</button><button type="button" data-d="vol" class="d-fort">Passer en vol</button></footer></div>`;
       if (window.AWW_fil) box.querySelector('.d-fil').append(window.AWW_fil('pars', T)); box.querySelector('[data-d="fermer"]').focus();
       vus(T).catch((e) => console.warn('groupe', e.message));
       copies().catch((e) => { console.warn('copies', e); const z = box.querySelector('.d-copies'); if (z) z.innerHTML = '<h3>Sans réseau</h3><p>Contrôle impossible sur ce navigateur : à vérifier toi-même en mode avion.</p>'; });
@@ -112,6 +112,7 @@
       if (d === 'fermer') ferme(); else if (d === 'refaire') lance();
       else if (d === 'pdf') { const b = $('#pf-pdf'); if (b) b.click(); }
       else if (d === 'forme' || d === 'sol') K.ouvre(d);
+      else if (d === 'parti') { ferme(); K.ouvre('parti', T); }
       else if (d === 'trafic') K.ouvre('trafic', [...new Set(T.flatMap((b) => [b.f.dep, b.f.arr]))]);
       else if (d === 'airac') K.ouvre('airac', [...new Set(T.flatMap((b) => [b.f.dep, b.f.arr, b.f.alt]).filter(Boolean))]);
       else if (d === 'vol') { ferme(); PV.flightMode(T); }

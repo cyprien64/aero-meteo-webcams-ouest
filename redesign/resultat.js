@@ -315,7 +315,7 @@
     // voyage : tableau des étapes, avitaillement, coût… sous l'étape affichée
     const repris = [...out.children].filter((x) => x === vieux || x.matches('details.stage') || x.querySelector('[data-brief-go]') || /^Synthèse automatique/.test(x.textContent)), suite = [...out.children].filter((x) => !repris.includes(x)); if (suite.length) { const s = el('section', 'r-suite'); s.append(...suite); r.append(s); }
     const src = el('p', 'r-ciel', esc(ciel.from ? `Ciel : ${ciel.from}` : 'Ciel neutre : il manque une donnée récente')); r.append(src);
-    const gene = el('button', 'btn r-gene', 'Ça m\'a gêné'); gene.type = 'button'; gene.addEventListener('click', () => window.AWW_kit.ouvre('gene', { ou: 'Mon vol, résultat' })); r.append(gene);
+    const gene = el('button', 'btn r-gene', 'Ça m\'a gêné'); gene.type = 'button'; gene.addEventListener('click', () => window.AWW_kit.ouvre('gene', { ou: 'Mon vol, résultat' })); const pas = el('button', 'btn r-gene', 'Je ne pars pas'); pas.type = 'button'; pas.addEventListener('click', () => window.AWW_kit.ouvre('parti', trip)); r.append(pas, gene);
     if (window.AWW_kit) (window.AWW_bilan ? Promise.resolve() : window.AWW_kit.lire('script', 'src', 'redesign/bilan.js')).then(() => window.AWW_bilan.note(trip)).catch((x) => console.warn('bilan du mois', x));
     const barre = el('div', 'r-actions', `${lv === 2 ? '<button type="button" data-a="corriger">Corriger</button>' : ''}<button type="button" data-a="depart">Je pars</button><button type="button" data-a="pdf">Briefing PDF</button><button type="button" data-a="plus" aria-expanded="false" aria-controls="aww-r-plus">Plus</button>`); barre.dataset.lv = lv;
     // téléphone : onglets repliés, choix gardé ; grand écran : tout est affiché (resultat.css)

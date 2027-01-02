@@ -12,7 +12,7 @@
     vols: { t: 'Vols suivis par GPS', fichier: 'apres', css: 1, va: (z) => mesVols(z) },
     terrains: { seul: true, css: 1, va: (z, carnet) => { window.AWW_terrains(null, carnet); } },
     repeter: { t: 'S\'entraîner sur ce vol', fichier: '', va: (z, trip) => repeter(z, trip) },
-    survol: { t: 'Survoler la route', css: 1, large: true, avant: ['decor3d'], va: (z, x) => window.AWW_survol(z, x.trip || x, x.vers) },
+    survol: { t: 'Survoler la route', css: 1, large: true, avant: ['decor3d', 'ciel3d'], va: (z, x) => window.AWW_survol(z, x.trip || x, x.vers) },
     tdp: { t: 'Tour de piste en 3D', css: 1, large: true, avant: ['prep', 'survol', 'decor3d', 'piste3d'], style: ['survol'], va: (z, x) => window.AWW_tdp(z, x) },
     montagne: { t: 'Vol en montagne', css: 1, avant: ['prep', 'decor3d'], va: (z, trip) => window.AWW_montagne(z, trip) },
     vallee: { t: 'Vallée et demi-tour', css: 1, avant: ['prep'], va: (z, trip) => window.AWW_vallee(z, trip) },
@@ -29,6 +29,7 @@
     rex: { t: 'Retours d\'expérience', css: 1, avant: ['boite', 'groupe'], style: ['suivi', 'groupe'], va: (z, x) => { window.AWW_rex(z, x); } },
     reco: { t: 'Reconnaître le terrain', fichier: 'tdp', css: 1, large: true, avant: ['prep', 'survol', 'decor3d', 'piste3d'], style: ['survol'], va: (z, trip) => window.AWW_tdp(z, trip, butDe(trip)) },
     modeles: { t: 'Trajets habituels', css: 1, va: (z) => { const f = A.store.get('prep2.form', {}); window.AWW_modeles(z, { actuel: f.dep && f.arr ? f : null, ouvrir: K.prepare }); } },
+    film: { t: 'Film du vol', css: 1, avant: ['prep', 'decor3d', 'ciel3d', 'survol'], va: (z, d) => window.AWW_film(z, d) },
     souvenir: { t: 'Souvenir du vol', css: 1, va: (z, d) => { window.AWW_souvenir(z, d); } },
     fiabilite: { t: 'La prévision disait vrai ?', css: 1, va: (z) => fiabilite(z) },
     club: { seul: true, css: 1, va: () => club() },
@@ -116,12 +117,12 @@
   // sous le bilan d'un vol : ses photos et l'image souvenir, chargées seulement si on les demande
   function images(z, vol) {
     const T = (vol && vol.trace) || []; if (!T.length) return;
-    const c = el('section', 'p-carte', '<h3>Images du vol</h3><div class="p-actes"><button type="button" class="p-bt" data-i="photos">Photos du vol</button><button type="button" class="p-bt" data-i="souvenir">Image souvenir</button></div><div class="p-images"></div>'); z.append(c);
+    const c = el('section', 'p-carte', '<h3>Images du vol</h3><div class="p-actes"><button type="button" class="p-bt" data-i="photos">Photos du vol</button><button type="button" class="p-bt" data-i="film">Film en 3D</button><button type="button" class="p-bt" data-i="souvenir">Image souvenir</button></div><div class="p-images"></div>'); z.append(c);
     c.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-i]'); if (!b) return;
       if (b.dataset.i === 'photos') { await charge('photos'); window.AWW_photos.montre(c.querySelector('.p-images'), album(vol), T); return; }
       const R = vol.route || [], ids = R.length ? [R[0].dep, ...R.map((x) => x.arr)] : [], r = window.AWW_apres.analyse(vol);
-      K.ouvre('souvenir', { titre: ids.length ? ids.map(nom).join(' → ') : 'Mon vol', date: T[0][0], trace: T, distance: `${Math.round(r.distanceNm)} NM`, duree: r.duree ? `${Math.floor(r.duree / 36e5)} h ${String(Math.round(r.duree / 6e4) % 60).padStart(2, '0')}` : null, terrains: [...new Set(ids)].filter((id) => A.aptByIcao[id]).map((id) => ({ nom: nom(id), la: +A.aptByIcao[id].la, lo: +A.aptByIcao[id].lo })) });
+      K.ouvre(b.dataset.i, { points: R.flatMap((x) => (x.legs || []).slice(0, -1).filter((l) => Array.isArray(l.b)).map((l) => ({ nom: l.to, la: +l.b[0], lo: +l.b[1] }))), titre: ids.length ? ids.map(nom).join(' → ') : 'Mon vol', date: T[0][0], trace: T, distance: `${Math.round(r.distanceNm)} NM`, duree: r.duree ? `${Math.floor(r.duree / 36e5)} h ${String(Math.round(r.duree / 6e4) % 60).padStart(2, '0')}` : null, terrains: [...new Set(ids)].filter((id) => A.aptByIcao[id]).map((id) => ({ nom: nom(id), la: +A.aptByIcao[id].la, lo: +A.aptByIcao[id].lo })) });
     });
   }
   // écran du club : terrains favoris (ou les plus proches de Pau à défaut), webcams à moins de 15 km de ces terrains

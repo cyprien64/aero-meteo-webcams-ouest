@@ -104,6 +104,7 @@ jobs:
           - { part: répéter, cmd: 'SEUL=blanc,examen,survol node tests/repeter_test.mjs _site 8801' }
           - { part: vue 3D et montagne, cmd: 'SEUL=tdp,montagne node tests/repeter_test.mjs _site 8805' }
           - { part: retour et boutons, cmd: 'SEUL=sejour,depart,ecrans node tests/repeter_test.mjs _site 8802 && node tests/suivi_test.mjs _site 8803' }
+          - { part: ciel prévu et film, cmd: 'SEUL=ciel node tests/repeter_test.mjs _site 8806 && node tests/film_test.mjs _site 8807' }
           - { part: tutos, cmd: 'SEUL=tutos,minuit node tests/repeter_test.mjs _site 8804' }
           - { part: petits écrans, cmd: 'for t in apres listes metar terrains modeles ecoute photos souvenir fiabilite club clavier exports notification sauvegarde avis avion accueil suite cinq; do echo "== $t"; node tests/${t}_test.mjs _site 8805 || exit 1; done' }
     env:

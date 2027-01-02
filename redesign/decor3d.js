@@ -1,5 +1,5 @@
 /* Décor commun des vues en 3D (redesign/survol.js et redesign/tdp.js) : ciel et soleil à l'heure du vol, brume, photo aérienne éclairée sur le relief, avion, bâtiments, arbres, piste peinte et poste de pilotage.
-   Tout est en mètres (x vers l'est, y vers le nord, z en haut). WebGL sans bibliothèque. Le ciel est une illustration : il ne dit rien de la météo. */
+   Tout est en mètres (x vers l'est, y vers le nord, z en haut). WebGL sans bibliothèque. Le ciel est une illustration, sauf quand redesign/ciel3d.js y dessine la prévision (gris : ciel couvert ; bouche : horizon bouché ; cirrus : voile décoratif). */
 (function () {
   const R = Math.PI / 180;
   // ---------- soleil : direction [est, nord, haut] ; formule courte, moins de 1° d'erreur
@@ -83,25 +83,25 @@
   console.assert((() => { const c = [[0, 0], [10, 0], [10, 8], [0, 8], [0, 0]], b = batiments([{ tour: c, h: 5 }, { tour: c, h: 9, u: 'Industriel' }], () => 100), a = arbres([{ tour: [[0, 0], [100, 0], [100, 100], [0, 100]], n: 'Bois' }], () => 50, (x) => x < 50); let haut = 0, droite = 0; for (let i = 2; i < b.length; i += 9) haut = Math.max(haut, b[i]); for (let i = 0; i < a.length; i += 9) droite = Math.max(droite, a[i]); return haut === 109 && a.length > 9 * 30 * 50 && droite < 56 && b.length % 27 === 0; })(), 'bâtiments et arbres');
 
   // ---------- couleurs du ciel, partagées par tous les dessins : la brume se fond exactement dans l'horizon
-  const AIR = `uniform vec3 S;uniform float vis;
+  const AIR = `uniform vec3 S;uniform float vis;uniform float gris;
     vec3 air(vec3 d){float j=smoothstep(-.10,.14,S.z),c=smoothstep(.34,.02,abs(S.z-.02))*smoothstep(-.14,-.02,S.z);vec3 z=mix(vec3(.030,.052,.120),vec3(.20,.42,.76),j),h=mix(vec3(.085,.115,.200),vec3(.76,.85,.93),j);
-      float s=max(dot(d,S),0.);h=mix(h,vec3(.98,.66,.42),c*(.35+.65*pow(s,3.)));z=mix(z,vec3(.34,.38,.58),c*.5);return mix(h,z,pow(clamp(d.z,0.,1.),.55))+vec3(1.,.90,.72)*pow(s,10.)*.16*j;}
-    vec3 lum(vec3 n){float j=smoothstep(-.10,.14,S.z);vec3 so=mix(vec3(1.,.62,.36),vec3(1.,.96,.88),smoothstep(.02,.35,S.z))*smoothstep(-.04,.10,S.z);return so*max(dot(n,S),0.)*.86+mix(vec3(.12,.15,.24),vec3(.42,.48,.56),j)*(.72+.28*n.z);}
+      float s=max(dot(d,S),0.);h=mix(h,vec3(.98,.66,.42),c*(.35+.65*pow(s,3.)));z=mix(z,vec3(.34,.38,.58),c*.5);float q=mix(.11,.70,j);h=mix(h,vec3(q*1.02,q*1.05,q*1.08),gris);z=mix(z,vec3(q*.84,q*.88,q*.93),gris);return mix(h,z,pow(clamp(d.z,0.,1.),.55))+vec3(1.,.90,.72)*pow(s,10.)*.16*j*(1.-gris);}
+    vec3 lum(vec3 n){float j=smoothstep(-.10,.14,S.z);vec3 so=mix(vec3(1.,.62,.36),vec3(1.,.96,.88),smoothstep(.02,.35,S.z))*smoothstep(-.04,.10,S.z);return so*max(dot(n,S),0.)*.86*(1.-.85*gris)+mix(vec3(.12,.15,.24),vec3(.42,.48,.56),j)*(.72+.28*n.z);}
     vec3 brume(vec3 c,vec3 v){float d=length(v);return mix(air(normalize(vec3(v.xy,abs(v.z)*.35))),c,exp(-pow(d/vis,1.35)));}`;
   const HP = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n';
   const PROG = {
-    ciel: ['attribute vec2 p;varying vec2 v;void main(){v=p;gl_Position=vec4(p,1.,1.);}', `${HP}varying vec2 v;uniform mat3 B;uniform vec2 F;${AIR}
+    ciel: ['attribute vec2 p;varying vec2 v;void main(){v=p;gl_Position=vec4(p,1.,1.);}', `${HP}varying vec2 v;uniform mat3 B;uniform vec2 F;uniform float cirrus;uniform float bouche;${AIR}
       float a(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float b(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(a(i),a(i+vec2(1.,0.)),f.x),mix(a(i+vec2(0.,1.)),a(i+1.),f.x),f.y);}
-      void main(){vec3 d=normalize(B*vec3(v*F,1.));vec3 c=air(d);float s=max(dot(d,S),0.);if(S.z>-.03)c+=vec3(1.,.93,.80)*(smoothstep(.99985,.99993,s)+pow(s,900.)*.55);
-      if(d.z>.015){vec2 q=d.xy/d.z*1.5;float n=b(q)*.5+b(q*2.1+7.)*.27+b(q*4.3)*.15+b(q*8.7)*.08;float w=smoothstep(.54,.86,n)*smoothstep(.015,.16,d.z)*.62;c=mix(c,mix(vec3(.13,.16,.24),vec3(1.,.99,.97),smoothstep(-.08,.16,S.z)),w);}
-      if(S.z<-.05){vec2 q=floor(d.xy/(1.+max(d.z,0.))*210.);float e=a(q);c+=vec3(.8)*step(.9965,e)*smoothstep(.05,.3,d.z);}gl_FragColor=vec4(c,1.);}`],
+      void main(){vec3 d=normalize(B*vec3(v*F,1.));vec3 c=air(d);float s=max(dot(d,S),0.);if(S.z>-.03)c+=(1.-gris)*vec3(1.,.93,.80)*(smoothstep(.99985,.99993,s)+pow(s,900.)*.55);
+      if(d.z>.015){vec2 q=d.xy/d.z*1.5;float n=b(q)*.5+b(q*2.1+7.)*.27+b(q*4.3)*.15+b(q*8.7)*.08;float w=smoothstep(.54,.86,n)*smoothstep(.015,.16,d.z)*.62*cirrus;c=mix(c,mix(vec3(.13,.16,.24),vec3(1.,.99,.97),smoothstep(-.08,.16,S.z)),w);}
+      if(S.z<-.05){vec2 q=floor(d.xy/(1.+max(d.z,0.))*210.);float e=a(q);c+=vec3(.8)*step(.9965,e)*smoothstep(.05,.3,d.z)*(1.-gris);}c=mix(c,air(normalize(vec3(d.xy,.02))),bouche);gl_FragColor=vec4(c,1.);}`],
     sol: ['attribute vec3 p;attribute vec3 q;uniform mat4 M;uniform vec3 O;varying vec3 w;varying vec3 n;varying vec3 v;void main(){w=p;n=q;v=p-O;gl_Position=M*vec4(p,1.);}', `${HP}varying vec3 w;varying vec3 n;varying vec3 v;uniform sampler2D T0;uniform sampler2D T1;uniform sampler2D T2;uniform sampler2D T3;uniform vec4 C0;uniform vec4 C1;uniform vec4 C2;uniform vec4 C3;uniform vec4 ok;uniform float fondu;uniform float vol;uniform float bande;uniform float teinte;uniform vec3 pres;uniform float base;${AIR}
       float a(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}float b(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(a(i),a(i+vec2(1.,0.)),f.x),mix(a(i+vec2(0.,1.)),a(i+1.),f.x),f.y);}
       vec3 r(float x,float s){vec3 a=vec3(.34,.45,.22),b=vec3(.46,.50,.28),c=vec3(.27,.36,.19),e=vec3(.50,.47,.42),f=vec3(.94,.96,.99);vec3 k=x<250.?mix(a,b,clamp(x/250.,0.,1.)):x<900.?mix(b,c,(x-250.)/650.):x<1700.?mix(c,e,(x-900.)/800.):mix(e,f,clamp((x-1900.)/500.,0.,1.));return mix(vec3(.45,.43,.40),k,smoothstep(.55,.80,s));}
       float bord(vec2 u){vec2 m=min(u,1.-u);return mix(1.,smoothstep(0.,.05,min(m.x,m.y)),fondu);}
       vec4 t(sampler2D T,vec4 C,float k){vec2 u=(w.xy-C.xy)*C.zw;return vec4(texture2D(T,u).rgb,k*bord(u));}
       void main(){vec3 N=normalize(n);float d=length(v);vec3 c=w.z<.5?vec3(.13,.27,.38):r(w.z-base,N.z);vec4 q=t(T3,C3,ok.w);float ph=q.a;vec3 f=q.rgb;if(fondu>0.)f=mix(vec3(dot(f,vec3(.3,.59,.11))),f,.72)*1.18;q=t(T2,C2,ok.z);f=mix(f,q.rgb,q.a);ph=max(ph,q.a);q=t(T1,C1,ok.y);if(fondu<.5)q.rgb=mix(vec3(dot(q.rgb,vec3(.3,.59,.11))),q.rgb,.72)*1.18;f=mix(f,q.rgb,q.a);ph=max(ph,q.a);q=t(T0,C0,ok.x);f=mix(f,q.rgb,q.a);ph=max(ph,q.a);
-      float g=dot(f,vec3(.3,.59,.11));f=mix(vec3(g),f,1.12);f=pow(f,vec3(.86))*1.05;c=mix(c,f,ph);if(d<900.)c*=1.+(b(w.xy*.45)*.6+b(w.xy*2.3)*.4-.5)*.26*(1.-d/900.);
+      if(w.z<1.)ph*=1.-smoothstep(.93,.97,min(f.r,min(f.g,f.b)));float g=dot(f,vec3(.3,.59,.11));f=mix(vec3(g),f,1.12);f=pow(f,vec3(.86))*1.05;c=mix(c,f,ph);if(d<900.)c*=1.+(b(w.xy*.45)*.6+b(w.xy*2.3)*.4-.5)*.26*(1.-d/900.);
       vec3 plat=lum(vec3(0.,0.,1.));vec3 l=lum(N);c*=mix(l*1.12,l/max(plat,vec3(.02))*(.35+.65*smoothstep(-.08,.22,S.z)),ph*.75);
       float te=teinte*(1.-smoothstep(pres.z*.75,pres.z,distance(w.xy,pres.xy)));if(te>0.&&w.z>vol-bande)c=mix(c,mix(vec3(.98,.58,.12),vec3(.88,.14,.09),smoothstep(-8.,8.,w.z-vol)),te*.32*smoothstep(0.,bande*.12,w.z-vol+bande));gl_FragColor=vec4(brume(c,v),1.);}`],
     objet: ['attribute vec3 p;attribute vec3 q;attribute vec3 k;uniform mat4 M;uniform mat4 N;uniform vec3 O;varying vec3 n;varying vec3 v;varying vec3 c;void main(){vec4 w=N*vec4(p,1.);n=mat3(N[0].xyz,N[1].xyz,N[2].xyz)*q;v=w.xyz-O;c=k;gl_Position=M*w;}', `${HP}varying vec3 n;varying vec3 v;varying vec3 c;uniform float poli;uniform float ombre;${AIR}
@@ -118,14 +118,14 @@
     const G = window.AWW_3d, P = {}, vide = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, vide); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
     for (const k in PROG) { const p = G.programme(gl, ...PROG[k]), U = {}, A = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const u = gl.getActiveUniform(p, i).name; U[u] = gl.getUniformLocation(p, u); } for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i < n; i++) { const u = gl.getActiveAttrib(p, i).name; A[u] = gl.getAttribLocation(p, u); } P[k] = { p, U, A }; }
     const plein = G.tampon(gl, new Float32Array([-1, -1, 3, -1, -1, 3])), ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); let vue = null, actifs = [], bouge = null;
-    const prend = (k) => { const q = P[k]; gl.useProgram(q.p); actifs.forEach((a) => gl.disableVertexAttribArray(a)); actifs = Object.values(q.A); actifs.forEach((a) => gl.enableVertexAttribArray(a)); const { U } = q; if (U.S) gl.uniform3fv(U.S, vue.sun); if (U.vis) gl.uniform1f(U.vis, vue.vis); if (U.M) gl.uniformMatrix4fv(U.M, false, vue.M); if (U.O) gl.uniform3fv(U.O, vue.o); return q; };
+    const prend = (k) => { const q = P[k]; gl.useProgram(q.p); actifs.forEach((a) => gl.disableVertexAttribArray(a)); actifs = Object.values(q.A); actifs.forEach((a) => gl.enableVertexAttribArray(a)); const { U } = q; if (U.S) gl.uniform3fv(U.S, vue.sun); if (U.vis) gl.uniform1f(U.vis, vue.vis); if (U.gris) gl.uniform1f(U.gris, vue.gris || 0); if (U.M) gl.uniformMatrix4fv(U.M, false, vue.M); if (U.O) gl.uniform3fv(U.O, vue.o); return q; };
     const lie = (a, b, n, pas = 0, de = 0) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.vertexAttribPointer(a, n, gl.FLOAT, false, pas * 4, de * 4); };
     const W = {
       // V : { o : œil, c : visé, roulis (°), fov (°), pres, loin, vis, sun, W, H } ; rend la matrice de projection
       debut(V) {
         const asp = V.W / V.H, cr = Math.cos(V.roulis * R), sr = Math.sin(V.roulis * R), rot = new Float32Array([cr, sr, 0, 0, -sr, cr, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), v = G.mul(rot, G.regarde(V.o, V.c)); vue = { ...V, M: G.mul(G.persp(V.fov * R, asp, V.pres, V.loin), v) };
         gl.viewport(0, 0, V.W, V.H); gl.clearColor(.5, .6, .7, 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
-        const q = prend('ciel'), t = Math.tan(V.fov * R / 2); gl.uniformMatrix3fv(q.U.B, false, new Float32Array([v[0], v[4], v[8], v[1], v[5], v[9], -v[2], -v[6], -v[10]])); gl.uniform2f(q.U.F, t * asp, t); lie(q.A.p, plein, 2); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST); return vue.M;
+        const q = prend('ciel'), t = Math.tan(V.fov * R / 2); gl.uniformMatrix3fv(q.U.B, false, new Float32Array([v[0], v[4], v[8], v[1], v[5], v[9], -v[2], -v[6], -v[10]])); gl.uniform2f(q.U.F, t * asp, t); gl.uniform1f(q.U.cirrus, vue.cirrus ?? 1); gl.uniform1f(q.U.bouche, vue.bouche || 0); lie(q.A.p, plein, 2); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST); return vue.M;
       },
       // L : [{ p, q, i, n, tex: [{ t, c: [x0, y0, 1/largeur, 1/hauteur] }] }] ; vol : altitude (m) au-dessus de laquelle le relief est rouge, orange sur `bande` m en dessous ; 1e9 : sans couleur ; pres : [x, y, rayon] où colorer
       sol(L, { vol = 1e9, bande = 305, teinte = 1, pres = [0, 0, 1e9], base = 0, fondu = 1 } = {}) {
@@ -143,7 +143,7 @@
       peint(f) { const q = prend('peint'); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -6); gl.bindTexture(gl.TEXTURE_2D, f.t); gl.uniform1i(q.U.T0, 0); lie(q.A.p, f.b, 3, 5, 0); lie(q.A.t, f.b, 2, 5, 3); gl.drawArrays(gl.TRIANGLE_STRIP, 0, f.n); gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND); },
       // tracé : P = [{ x, y, a, cap, d }]
       tracer(P) { const o = []; for (const p of P) { const n = [Math.cos(p.cap * R), -Math.sin(p.cap * R)]; for (const s of [-1, 1]) o.push(p.x, p.y, p.a, ...n, s, p.d); } return { b: G.tampon(gl, new Float32Array(o)), n: o.length / 7 }; },
-      ruban(f, { larg = 4, col = [.93, .16, .62], X = -1, pas = 90, fort = 1, de = 0 } = {}) { const q = prend('ruban'); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(q.U.larg, larg); gl.uniform3fv(q.U.col, col); gl.uniform1f(q.U.X, X); gl.uniform1f(q.U.pas, pas); gl.uniform1f(q.U.fort, fort); lie(q.A.p, f.b, 3, 7, 0); lie(q.A.n, f.b, 2, 7, 3); lie(q.A.t, f.b, 2, 7, 5); if (f.n - de > 2) gl.drawArrays(gl.TRIANGLE_STRIP, de, f.n - de); gl.depthMask(true); gl.disable(gl.BLEND); },
+      ruban(f, { larg = 4, col = [.93, .16, .62], X = -1, pas = 90, fort = 1, de = 0, fin = f.n } = {}) { const q = prend('ruban'); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(q.U.larg, larg); gl.uniform3fv(q.U.col, col); gl.uniform1f(q.U.X, X); gl.uniform1f(q.U.pas, pas); gl.uniform1f(q.U.fort, fort); lie(q.A.p, f.b, 3, 7, 0); lie(q.A.n, f.b, 2, 7, 3); lie(q.A.t, f.b, 2, 7, 5); if (fin - de > 2) gl.drawArrays(gl.TRIANGLE_STRIP, de, fin - de); gl.depthMask(true); gl.disable(gl.BLEND); },
       // rideaux, contours et repères : sommets [x, y, z, transparence]
       voile: (d) => ({ b: G.tampon(gl, new Float32Array(d)), n: d.length / 4 }),
       mouvant(d, mode, c) { bouge = bouge || gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bouge); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.DYNAMIC_DRAW); W.teinte({ b: bouge, n: d.length / 4 }, mode, c); },
@@ -200,5 +200,5 @@
     };
   }
 
-  window.AWW_decor3d = { soleil, pinceau, tuile, piste, poste, arbres, batiments, dedans };
+  window.AWW_decor3d = { AIR, soleil, pinceau, tuile, piste, poste, arbres, batiments, dedans };
 })();

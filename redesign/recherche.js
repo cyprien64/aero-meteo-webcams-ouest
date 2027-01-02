@@ -32,10 +32,13 @@
     ['Briefing PDF et log', 'à imprimer ou à garder sans réseau', 'pdf imprimer dossier excel log fiche genou', aide('guide:pdf')],
     ['Envoyer vers mon appli', 'SDVFR, SkyDemon, ForeFlight', 'partager gpx garmin mach7 export instructeur', aide('guide:envoyer')],
     ['S\'entraîner sur ce vol', '3D, vol à blanc, examinateur', 'simulation entraînement tour de piste quiz survol', avec('repeter', aide('guide:repeter'))],
+    ['Et si ?', 'comparer deux versions du vol', 'comparer version passager altitude heure variante', avec('etsi', aide('guide:etsi'))],
+    ['Page pour mon passager', 'l\'heure, le lieu, quoi apporter', 'passager invité ami rendez vous consignes sécurité', avec('passager', aide('guide:passager'))],
     ['S\'entraîner au METAR', 'des questions sur les vrais messages', 'quiz décoder apprendre', ouvre('metar')],
     ['Mes check-lists', 'avant le départ et en vol', 'checklist check list liste vérification procédure urgence panne', ouvre('listes')],
     ['Suis-je en forme ?', 'sommeil, santé, fatigue', 'fatigue santé alcool médicament', ouvre('forme')],
     ['Mes vols', 'préparations, traces, carnet, souvenirs', 'carnet historique trace heures photos après bilan', moi('vols')],
+    ['Bilan du mois', 'tes vols et ce qui revient', 'bilan mois statistiques alertes progresser', ouvre('bilan')],
     ['Mon profil et mes avions', 'licence, minimums, avions', 'licence médical certificat minimums avion ajouter immatriculation', moi('profil')],
     ['Alertes et partage', 'groupe, appareils, sortie', 'groupe appareils club amis synchroniser sortie', moi('alertes')],
     ['Widget météo', 'sur l\'écran de ton iPhone ou iPad', 'widget iphone ipad écran accueil scriptable', ouvre('widget')],
@@ -46,6 +49,7 @@
     ['État des données', 'leur âge et leur fiabilité', 'airac cycle fraîcheur panne mise à jour', aide('etat')],
     ['Petits tutos', 'une bulle te montre les boutons', 'aide apprendre comment faire débuter vidéo', ouvre('tutos')],
     ['Guide d\'utilisation', 'tout le site, chapitre par chapitre', 'aide mode emploi notice manuel', aide('guide')],
+    ['Ça m\'a gêné', 'un écran pas clair ? dis-le en un appui', 'gêné gene confus remarque idée avis compliqué', ouvre('gene', () => ({}))],
     ['Signaler un problème', 'le rapport à m\'envoyer', 'bug erreur contact', aide('probleme')],
   ].map(([t, s, m, va]) => ({ t, s, va, M: norm(`${t} ${m}`).split(' ') }));
   const VIDES = new Set('de du des le la les l un une d mon ma mes a au en et pour'.split(' '));

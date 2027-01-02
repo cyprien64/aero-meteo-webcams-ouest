@@ -1,0 +1,5 @@
+/* Bilan du mois (redesign/bilan.js). */
+.l-mois { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; } .l-mois h3 { font: 700 21px/1.3 var(--aww-ff); color: #fff; } [data-sun="1"] .l-mois h3 { color: var(--aww-texte); } .l-mois h3::first-letter { text-transform: uppercase; }
+.l-mois button { width: 52px; height: 52px; border: 0; border-radius: 26px; background: var(--aww-panneau); color: var(--aww-action-barre); font-size: 26px; cursor: pointer; } .l-mois button:disabled { opacity: .4; cursor: default; }
+.l-faits { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; } .p-carte .l-faits p { display: grid; margin: 0; } .l-faits b { font: 750 40px/1.1 var(--aww-ff); font-variant-numeric: tabular-nums; } .l-faits span { font-size: 15px; color: var(--aww-texte-2); }
+.l-al { margin-top: 10px !important; padding: 0; list-style: none; display: grid; gap: 12px; } .l-al :is(b, span) { display: block; } .l-al span { font-size: 15px; color: var(--aww-texte-2); }

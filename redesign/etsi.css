@@ -1,0 +1,13 @@
+/* « Et si ? » (redesign/etsi.js) : deux versions du même vol côte à côte. */
+.t-idees { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.t-idees button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--aww-panneau-2); color: var(--aww-action-barre); font-size: 15px; font-weight: 600; cursor: pointer; }
+.t-f { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-items: end; gap: 14px; margin-top: 16px; } .t-f label { display: grid; gap: 6px; font-size: 15px; font-weight: 600; min-width: 0; }
+.t-f input { width: 100%; min-width: 0; box-sizing: border-box; min-height: 52px; padding: 0 14px; border: 0; border-radius: 18px; background: var(--aww-panneau-2); color: var(--aww-texte); font-size: 17px; }
+.t-f :is(label:last-of-type, .u-etat, button) { grid-column: 1 / -1; }
+.t-res:not(:empty) { margin-top: 12px; } .t-res table { width: 100%; margin-top: 12px; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.t-res :is(th, td) { padding: 10px 6px; text-align: left; vertical-align: top; } .t-res tbody th { padding-left: 0; font-weight: 500; font-size: 14px; color: var(--aww-texte-2); } .t-res td { font-size: 16px; font-weight: 650; }
+.t-res thead th { font-size: 17px; } .t-res thead small { display: block; font-size: 13px; font-weight: 500; color: var(--aww-texte-2); } .t-res tbody tr + tr :is(th, td) { border-top: 1px solid var(--aww-panneau-2); }
+.t-bon { color: var(--aww-ok-texte); } .t-bon::after { content: " ✓"; } .t-non { color: var(--aww-stop); }
+.t-al ul { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; } .t-al h3 + h3, .t-al ul + h3 { margin-top: 18px; } .t-al li :is(b, small) { display: block; } .t-al li small { font-size: 14px; } .t-al li { padding-left: 14px; border-left: 4px solid var(--aww-attention); } .t-al .r-non { border-color: var(--aww-stop); }
+.p-carte .t-lim { margin-top: 12px; padding-left: 14px; border-left: 4px solid var(--aww-attention); font-size: 15px; }
+.t-al .r-info { border-color: var(--aww-ligne); } .p-carte .t-avant { margin-top: 6px; font-size: 14px; color: var(--aww-texte-2); } .t-al .t-avant b { display: inline; }

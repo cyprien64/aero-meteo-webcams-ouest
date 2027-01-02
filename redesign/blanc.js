@@ -36,18 +36,31 @@
   })(), 'avance : distance, altitude, carburant, arrivée, déroutement, panne sèche');
 
   // ---------- imprévus : placés entre 20 et 80 % de la route, jamais deux fois le même
-  const IMPREVUS = ['gps', 'vent', 'jauge', 'plafond', 'ferme', 'passager'];
+  const IMPREVUS = ['gps', 'vent', 'jauge', 'plafond', 'ferme', 'passager', 'radio'], FIN = ['ferme', 'passager', 'radio'], SURPRISE = 9;   // FIN : ceux qui font se dérouter, un seul par vol, en dernier
   function tirage(n, hasard) {
     const L = IMPREVUS.slice(); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(hasard() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
-    return L.slice(0, n).sort((a, b) => (a === 'ferme' || a === 'passager') - (b === 'ferme' || b === 'passager')).map((id, i) => ({ id, a: .2 + .6 * (i + .2 + .6 * hasard()) / n }));   // ceux qui font se dérouter viennent en dernier
+    const seul = L.find((x) => FIN.includes(x));
+    return L.filter((x) => !FIN.includes(x) || x === seul).slice(0, n).sort((a, b) => FIN.includes(a) - FIN.includes(b)).map((id, i) => ({ id, a: .2 + .6 * (i + .2 + .6 * hasard()) / n }));
   }
-  console.assert((() => { let x = 1; const h = () => (x = x * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 200; i++) { const T = tirage(3, h), f = T.findIndex((y) => y.id === 'ferme'); if (T.length !== 3 || new Set(T.map((y) => y.id)).size !== 3 || T.some((y, j) => y.a < .2 || y.a > .8 || (j && y.a <= T[j - 1].a)) || (f === 0)) return false; } return !tirage(0, h).length; })(), 'tirage : imprévus différents, dans l\'ordre, au milieu du vol');
+  // « Surprise » : un à trois imprévus, du début à la fin du vol, et toujours une panne radio ou un terrain fermé
+  function surprise(hasard) {
+    const T = tirage(1 + Math.floor(hasard() * 3), hasard); if (!['radio', 'ferme'].includes(T[T.length - 1].id)) T[T.length - 1].id = hasard() < .5 ? 'radio' : 'ferme';
+    return T.map((x) => ({ ...x, a: .06 + (x.a - .2) * 1.3 }));
+  }
+  console.assert((() => { let x = 1; const h = () => (x = x * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 200; i++) { const T = tirage(3, h), f = T.findIndex((y) => y.id === 'ferme'); if (T.length !== 3 || new Set(T.map((y) => y.id)).size !== 3 || T.some((y, j) => y.a < .2 || y.a > .8 || (j && y.a <= T[j - 1].a)) || (f === 0) || T.filter((y) => FIN.includes(y.id)).length > 1) return false; const S = surprise(h); if (S.length < 1 || S.length > 3 || !['radio', 'ferme'].includes(S[S.length - 1].id) || S.some((y, j) => y.a < .06 || y.a > .85 || (j && y.a <= S[j - 1].a) || S.findIndex((w) => w.id === y.id) !== j)) return false; } return !tirage(0, h).length && tirage(4, h).length === 4; })(), 'tirage : imprévus différents, dans l\'ordre, au milieu du vol');
+
+  // feux de la tour vers un avion en vol et panne radio en VFR : règlement européen SERA, appendice 1 (tableau AP 1-1) et SERA.14083, version française du 17/01/2026
+  const FEUX = {
+    vert: ['un feu vert continu', 'atterrir', 'Feu vert continu : tu es autorisé à atterrir.'], rouge: ['un feu rouge continu', 'circuit', 'Feu rouge continu : cède le passage à un autre avion et reste dans le circuit.'],
+    verts: ['des éclats verts', 'revenir', 'Éclats verts : reviens pour atterrir, l\'autorisation viendra ensuite.'], rouges: ['des éclats rouges', 'ailleurs', 'Éclats rouges : terrain dangereux, n\'atterris pas.'] };
+  const REP = [['atterrir', 'Atterrir'], ['circuit', 'Rester dans le circuit et céder le passage'], ['revenir', 'Revenir pour atterrir, puis attendre un autre signal'], ['ailleurs', 'Ne pas atterrir ici']];
+  console.assert(Object.values(FEUX).every(([, r]) => REP.some(([k]) => k === r)) && new Set(Object.values(FEUX).map((x) => x[1])).size === 4, 'feux de la tour : une bonne réponse chacun');
 
   // ---------- le jeu
   async function joue(trip, et, niveau, force) {
     const PV = A.prep, geo = PV, b = trip[et], R = [{ ...PV.envol.volRoute(trip)[et], et: 0 }], r = R[0]; r.legs = r.legs.map((l) => ({ ...l, et: 0 }));
     const elev = (id) => { const v = PV.vacAt(id) || {}, a = A.aptByIcao[id] || {}; return +v.alt || +a.elev || 0; }, o = { ft: b.f.ft, elevDep: elev(r.dep), elevArr: elev(r.arr) }, total = r.legs.reduce((s, l) => s + l.dist, 0);
-    let e = debut(r, o), T = force ? force.map((x) => ({ ...x })) : tirage(niveau, Math.random), v = 5, pause = false, carte = null, envoie = null, minuteur = 0, vol = null, coupe = 0, arrive = '', dernier = 0, fait = 0;
+    let e = debut(r, o), T = force ? force.map((x) => ({ ...x })) : niveau === SURPRISE ? surprise(Math.random) : tirage(niveau, Math.random), approche = null, v = 5, pause = false, carte = null, envoie = null, minuteur = 0, vol = null, coupe = 0, arrive = '', dernier = 0, fait = 0;
     const N = [], t0 = r.t, box = () => document.getElementById('envol'), journal = (x) => { const y = { s: e.s, ...x }; N.push(y); return y; };
     const src = { now: () => t0 + Math.round(e.s * 1000), ecoute: (f) => { envoie = f; }, fin: (j) => { clearInterval(minuteur); K.ouvre('blanc', { trip, bilan: bilan(j) }); } };
     const position = () => { if (envoie && !coupe) { dernier = e.s; envoie({ coords: { latitude: e.p[0], longitude: e.p[1], heading: e.gs > 5 ? e.trk : null, speed: e.gs / 1.94384, altitude: e.alt / 3.28084, accuracy: 8, altitudeAccuracy: 10 } }); } };
@@ -63,13 +76,20 @@
     const ligneT = ({ a, d }) => { const x = PV.vacAt(a.icao) || {}, m = A.metars[a.icao]; return `<button type="button" data-t="${esc(a.icao)}"><b>${esc(a.icao)} ${esc(a.name)}</b><span>${Math.round(d)} NM au ${PV.r3(geo.bearing(e.p, [a.la, a.lo]))}° · ${(x.rwy || [])[0] ? `piste ${esc(x.rwy[0])}` : 'piste à vérifier'} · ${m ? esc(m.fltCat || 'catégorie inconnue') : 'pas de METAR'}</span></button>`; };
     function demande(x) {   // titre, texte, choix [[id, libellé]], puis suite(id, terrain)
       carte = { ...x, s: e.s, note: journal({ quoi: x.titre, choix: null }) }; fiche.hidden = false; box().classList.add('b-choix');
-      fiche.innerHTML = `<h2>${esc(x.titre)}</h2><p>${esc(x.texte)}</p><div class="b-choix-l">${x.choix.map(([id, t], i) => `<button type="button" data-c="${id}" class="${i ? '' : 'v-fort'}">${esc(t)}</button>`).join('')}</div>`; fiche.querySelector('button').focus({ preventScroll: true });
+      fiche.innerHTML = `<h2>${esc(x.titre)}</h2><p>${esc(x.texte)}</p><div class="b-choix-l">${x.choix.map(([id, t], i) => `<button type="button" data-c="${id}" class="${x.choix.length > 1 || i ? '' : 'v-fort'}">${esc(t)}</button>`).join('')}</div>`; fiche.querySelector('button').focus({ preventScroll: true });
     }
     function terrains() { fiche.innerHTML = `<h2>Vers quel terrain ?</h2><div class="b-choix-l">${proches(5).map(ligneT).join('')}<button type="button" data-c="retour">Revenir aux choix</button></div>`; fiche.querySelector('button').focus({ preventScroll: true }); }
     const clos = (txt, plus = {}) => { Object.assign(carte.note, { choix: txt, delai: e.s - carte.s, ...plus }); carte = null; fiche.hidden = true; box().classList.remove('b-choix'); };
     function vers(id) {
       const a = A.aptByIcao[id], pres = proches(1)[0], d = geo.distNm(e.p, [a.la, a.lo]);
       clos(`déroutement vers ${id}`, { d, pres: pres && pres.a.icao !== id && pres.d < d - 1 ? { id: pres.a.icao, d: pres.d } : null }); e.but = { p: [+a.la, +a.lo], elev: elev(id), id }; e.derive = 0; arrive = id;
+    }
+    const tour = (id) => /TWR/.test(((PV.vacAt(id) || {}).freqs || []).join(' '));
+    function feu(k) {   // près d'un terrain qui a une tour : elle parle avec sa lampe
+      const id = arrive || r.arr, [vu, bon, sens] = FEUX[k]; if (!tour(id)) return;
+      demande({ titre: `La tour de ${id} te fait signe`, texte: `Elle dirige vers toi ${vu}. Que fais-tu ?`, choix: REP, suite: (c) => {
+        const regle = `${c === bon ? 'C\'est bien ça. ' : ''}${sens} De jour, tu réponds en balançant les ailes, sauf en base et en finale.`, dit = REP.find((y) => y[0] === c)[1].toLowerCase();
+        if (c === 'ailleurs') { fermeId = id; carte.note.regle = regle; terrains(); } else clos(dit, { regle }); } });
     }
     const minis = A.store.get('minima', {}).ceil, solIci = () => { const x = r.sol.length ? r.sol.reduce((m, q) => (Math.abs(q[0] - fait) < Math.abs(m[0] - fait) ? q : m))[1] : null; return x ?? (+proches(1)[0].a.elev || 0); };
     const JEU = {
@@ -86,6 +106,15 @@
           suite: (c) => { if (c === 'derouter') { terrains(); return; } if (c === 'demi') { vers(r.dep); return; } clos(`descente à ${base - 200} ft et poursuite`, { id: 'plafond', h, sous: +minis > h ? +minis : 0 }); e.vise = base - 200; if (n === 1) T.unshift({ id: 'plafond2', a: Math.min(.92, fait / total + .12) }); } });
       },
       plafond2() { JEU.plafond(2); },
+      radio(signal) {
+        const feux = Object.keys(FEUX), k = signal || feux[Math.floor(Math.random() * feux.length)];
+        demande({ titre: 'Plus personne ne répond', texte: 'Tu appelles deux fois : silence. Volume, casque et fréquence sont bons. L\'ancienne fréquence ne répond pas non plus. Quel code mets-tu au transpondeur ?', choix: [['7700', '7700'], ['7600', '7600'], ['7500', '7500']], suite: (c) => {
+          clos(`code ${c}`, { regle: `${c === '7600' ? 'C\'est bien ça. ' : ''}7600 : panne radio. 7700 : détresse. 7500 : détournement.` }); approche = () => feu(k);
+          demande({ titre: 'Sans radio, où vas-tu ?', texte: `Tu es toujours en conditions de vol à vue. ${r.arr} est à ${Math.round(resteNm(e, r, geo))} NM${tour(r.arr) ? ' et a une tour' : ''}.`, choix: [['continuer', `Continuer jusqu'à ${r.arr}`], ['demi', `Revenir à ${r.dep}`], ['derouter', 'Choisir un terrain proche']], suite: (d) => {
+            carte.note.regle = 'La règle en vol à vue : reste en conditions de vol à vue, pose-toi à l\'aérodrome approprié le plus proche, puis préviens le contrôle au plus vite, par téléphone par exemple.';
+            if (d === 'derouter') terrains(); else if (d === 'demi') vers(r.dep); else clos(`poursuite vers ${r.arr}`, { d: resteNm(e, r, geo), pres: (() => { const y = proches(1)[0]; return y && y.a.icao !== r.arr && y.d < resteNm(e, r, geo) - 1 ? { id: y.a.icao, d: y.d } : null; })() }); } });
+        } });
+      },
       ferme() { fermeId = r.arr; demande({ titre: `${r.arr} ne peut plus t'accueillir`, texte: 'La piste vient de fermer : un avion y est immobilisé, durée inconnue. Que fais-tu ?', choix: [['derouter', 'Choisir un autre terrain'], ['demi', `Revenir à ${r.dep}`]], suite: (c) => (c === 'demi' ? vers(r.dep) : terrains()) }); },
       passager() { demande({ titre: 'Ton passager ne va pas bien', texte: 'Il est pâle et a du mal à respirer. Que fais-tu ?', choix: [['derouter', 'Me poser au plus vite'], ['continuer', `Continuer jusqu'à ${r.arr}`]], suite: (c) => (c === 'derouter' ? terrains() : clos('poursuite du vol', { reste: resteNm(e, r, geo) / Math.max(60, e.gs) * 60 })) }); },
     };
@@ -101,7 +130,8 @@
         const al = box().querySelector('.v-alerte:not([hidden])'), dt = .25 * (al ? Math.min(v, 5) : v), x0 = e.k, r0 = e.x; e = avance(e, dt, r, o, geo); if (!e.but) fait += e.k === x0 ? e.x - r0 : r.legs[x0].dist - r0 + e.x;
         if (coupe && e.s >= coupe) { const w = vol.etat().vue, d = w && w.est ? geo.distNm(w.p, e.p) : null; coupe = 0; e.derive = 0; const n = N.find((x) => x.id === 'gps'); n.ecart = d; }
         if (e.s - dernier >= 1) position();
-        if (!e.but && !coupe && T.length && fait / total >= T[0].a) { JEU[T.shift().id](); position(); }
+        if (!e.but && !coupe && T.length && fait / total >= T[0].a) { const x = T.shift(); if (x.id === 'radio') JEU.radio(x.signal); else JEU[x.id](); position(); }
+        if (approche && !carte && resteNm(e, r, geo) < 4) { const f = approche; approche = null; f(); }
       }
       if (e.fini) { clearInterval(minuteur); position(); vol.ferme(); }
     }
@@ -127,6 +157,7 @@
       if (n.pres) S.push(`${n.pres.id} était plus proche (${Math.round(n.pres.d)} NM).`);
       if (n.sous) S.push(`Le plafond annoncé (${n.h} ft) était sous ton minimum enregistré (${n.sous} ft).`);
       if (fini(n.reste)) S.push(`Il restait ${Math.round(n.reste)} min de vol.`);
+      if (n.regle) S.push(n.regle);
       return `<li><b>${Math.floor(n.s / 60)} min · ${esc(n.quoi)}</b><span>${esc(S.join(' '))}</span></li>`; };
     const fin = B.sec ? 'Panne de carburant' : !B.fini ? 'Vol arrêté en route' : B.arr === B.prevu ? `Arrivé à ${B.arr}` : B.arr === B.dep ? `Revenu à ${B.dep}` : `Posé à ${B.arr}`;
     z.innerHTML = `<section class="p-carte b-bilan"><h3>${esc(fin)}</h3><div class="b-faits"><p><small>Temps de vol</small><b>${Math.round(B.s / 60)} min</b><span>prévu sans imprévu : ${Math.round(B.prevuS / 60)} min</span></p><p class="${B.L < B.res ? 'b-non' : ''}"><small>${B.fini ? 'Carburant à l\'arrivée' : 'Carburant restant'}</small><b>${L} L</b><span>${B.L < B.res ? 'sous la' : ''} réserve : ${B.res} L</span></p><p><small>Alertes d'espace</small><b>${B.alertes}</b><span>vues dans le vol</span></p></div></section>
@@ -135,7 +166,7 @@
     z.querySelector('[data-n]').addEventListener('click', () => accueil(z, x.trip, x.bilan.niveau, x.bilan.et));
   }
   function accueil(z, trip, niveau = 2, et = 0) {
-    const N = [[0, 'Calme', 'Le vol comme prévu'], [2, 'Normal', 'Deux imprévus'], [4, 'Exigeant', 'Quatre imprévus']], b = () => trip[et];
+    const N = [[0, 'Calme', 'Le vol comme prévu'], [2, 'Normal', 'Deux imprévus'], [4, 'Exigeant', 'Quatre imprévus'], [SURPRISE, 'Surprise', 'Panne radio ou terrain fermé, sans prévenir']], b = () => trip[et];
     const dessine = () => { z.innerHTML = `<section class="p-carte"><h3>${esc(b().f.dep)} → ${esc(b().f.arr)}</h3><p>${Math.round(b().totDist)} NM, ${Math.round(b().totMin)} min prévues. Tu gardes l'écran du mode en vol : jauges, terrains et alertes marchent comme en vrai.</p>
         ${trip.length > 1 ? `<div class="b-puces" role="group" aria-label="Étape">${trip.map((x, i) => `<button type="button" data-et="${i}" aria-pressed="${i === et}">${esc(x.f.dep)} → ${esc(x.f.arr)}</button>`).join('')}</div>` : ''}</section>
       <div class="p-liste b-niveaux" role="group" aria-label="Difficulté">${N.map(([n, t, s]) => `<button type="button" class="p-choix" data-niv="${n}" aria-pressed="${n === niveau}"><b>${t}</b><span>${s}</span></button>`).join('')}</div>

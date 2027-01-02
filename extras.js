@@ -501,7 +501,11 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 150, items: [
+  const NEWS = { v: 151, items: [
+    'Lire le plafond sur une webcam : la crête dessinée sur l\'image, même cachée, et des sommets d\'altitude connue. Cinq webcams des Pyrénées, dans Météo.',
+    'La minute après le décollage : où te poser si le moteur s\'arrête à 300, 500 ou 1 000 ft, sur un plan et en 3D. Dans « S\'entraîner sur ce vol » et « Je pars ».',
+    'Ce que ton œil va croire : pente, largeur, nuit, les pièges de l\'arrivée vus de ton siège.',
+    'Tes « si… alors » : tes limites écrites avant le vol, relues au bon endroit en vol.',
     'En vol : jusqu\'à quand tu peux faire demi-tour, avec ta vraie position et l\'essence lue aux jauges. Bouton « Terrains ».',
     'Ton territoire : la surface où tu peux encore te poser de jour avec ta réserve. Dans « Les portes qui se ferment ».',
     'La première fois : un terrain jamais visité, ses pièges et l\'arrivée en 3D, en trois minutes.',

@@ -1,6 +1,6 @@
 /* Ce que ton œil va croire (redesign/oeil.js) ; .t-idees vient de redesign/etsi.css, .u-l de redesign/suivi.css. */
 .o-ou { margin: 0 0 12px; } .o-ch { margin: 14px 0 0; } .t-idees button[aria-pressed="true"] { background: var(--aww-action-barre); color: var(--aww-action-texte); }
-.o-l { display: grid; gap: 12px; margin: 8px 0 0; padding: 0; list-style: none; line-height: 1.45; } .o-l b { display: block; font-size: 18px; }
+.o-l { display: grid; gap: 12px; margin: 8px 0 0; padding: 0; list-style: none; line-height: 1.45; } .p-carte .o-l li, .p-carte .o-l span { color: var(--aww-texte); font-size: 16px; } .p-carte .o-l b { color: var(--aww-texte); } .o-l b { display: block; font-size: 18px; }
 .o-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .o-deux figure { margin: 0; } .o-deux svg { display: block; width: 100%; border-radius: 14px; } .o-deux figcaption { margin-top: 6px; font-size: 14px; } .o-deux figcaption b { display: block; font-size: 16px; }
 .o-ciel { fill: #BFD9F2; } .o-sol { fill: #7E9A62; } .o-piste { fill: #4A4F57; stroke: #fff; stroke-width: 1; } .o-axe { stroke: #fff; stroke-width: 1.2; stroke-dasharray: 6 5; } .o-hor { stroke: #5C7288; stroke-width: 1; }
 .o-nuit .o-ciel { fill: #0B1220; } .o-nuit .o-sol { fill: #05080D; } .o-nuit .o-piste { fill: #0D1116; stroke: none; } .o-nuit .o-axe { stroke: none; } .o-nuit .o-hor { stroke: #1B2738; } .o-nuit circle { fill: #FFE9A8; }

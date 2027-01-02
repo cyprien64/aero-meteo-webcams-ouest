@@ -15,6 +15,9 @@
     && !forte('Zone de voltige 6660 SITE 1') && !forte('⛔ Zones P / R / D non chargées'), 'forte : alertes jamais repliées');
 
   // points visibles sans rien ouvrir : les alertes fortes toujours, les autres seulement s'il n'y a rien à régler (trois au plus)
+  // avion plus lent que sa fiche sur trois vols au moins (redesign/allure.js) : minutes et litres en plus sur ce trajet, arrondis au-dessus. Jamais en moins, et rien n'est changé dans le calcul. court : litres qui manqueraient à l'étape la plus juste (0 ou moins, ou NaN sans carburant connu : la marge suffit ou n'est pas connue)
+  const plusLent = (trip, C) => { const c = C && C[((trip[0].f || {}).ac || {}).reg]; if (!c || !(c.d <= -3)) return null; let m = 0, l = 0, court = -Infinity; trip.forEach((b) => { const l0 = l; b.legs.forEach((g) => { const x = g.gs > 40 ? (g.dist / Math.max(30, g.gs + c.d) - g.dist / g.gs) * 60 : 0; m += x; l += x / 60 * (b.f.ff || 0); }); court = Math.max(court, Math.ceil(l - l0 - (b.loaded - b.reqFuel))); }); m = Math.ceil(m); return m >= 2 ? { m, l: Math.ceil(l), d: -c.d, n: c.n, s: c.s, court } : null; };
+  console.assert((() => { const T = [{ f: { ac: { reg: 'X' }, ff: 30 }, loaded: 80, reqFuel: 78, legs: [{ dist: 50, gs: 100 }, { dist: 50, gs: 100 }] }]; return JSON.stringify(plusLent(T, { X: { d: -10, n: 4, s: true } })) === '{"m":7,"l":4,"d":10,"n":4,"s":true,"court":2}' && plusLent([{ ...T[0], loaded: 90 }], { X: { d: -10, n: 4 } }).court < 0 && plusLent(T, { X: { d: 10, n: 4 } }) === null && plusLent(T, { Y: { d: -10, n: 4 } }) === null && plusLent(T, null) === null; })(), 'avion plus lent que prévu : temps et carburant en plus, jamais en moins');
   const visibles = (autres, stop) => autres.filter((x, k) => forte(x) || (!stop && k < 3));
   console.assert(visibles(['a', 'b', 'c', 'd', 'SIGMET non disponibles sur le site'], 0).length === 4 && visibles(['a', 'SIGMET non disponibles sur le site'], 1).join() === 'SIGMET non disponibles sur le site', 'visibles : alerte forte jamais repliée');
   // quoi faire, en une phrase : une action par famille de raisons (première famille trouvée). Raison inconnue : phrase générale, jamais « rien à faire »
@@ -271,12 +274,14 @@
     // un seul classement, celui du verdict : à régler (raisons rouges), à surveiller (le reste du verdict et des alertes), bon à savoir
     const vus = visibles(autres, rouges.length), reste = [...autres.filter((x) => !vus.includes(x)), ...plusSur], stop = rouges.length, sur = autres.length + pleins.length + plusSur.length + forts.filter((x) => PV.rang(x.replace(/^étape \d+ : /, '')) === 1).length, info = al.flat().filter((x) => !PV.rang(x)).length;
     const vieux = out.querySelector('.verdict'), li = (c) => (x) => `<li class="${c}">${alerteHtml(x, c === 'r-non')}</li>`;
+    const lent = plusLent(trip, (A.store.get('allure', null) || {}).C), sec = lent && lent.court > 0;
     const r = el('div', 'aww-r'), haut = el('div', 'r-haut'), ciel = window.AWW_sky.skyOf({ sources: sources(trip), night: trip.some((b) => b.night && (b.night.late || b.night.firstDark || b.night.early)), personalWind: +PV.store.get('minima', {}).wind || null });
     haut.innerHTML = `<section class="r-verdict" data-lv="${lv}"><span class="r-rond" aria-hidden="true">${['✓', '!', '✕'][lv]}</span><div><h2>${esc(vieux.querySelector('.vd-txt > b').textContent)}</h2>
         <p class="r-faire">${esc(faire(lv, lv === 2 ? rouges : autres))}</p></div>
-        ${rouges.length + vus.length + pleins.length + forts.length ? `<ul>${rouges.map(li('r-non')).join('')}${[...pleins, ...vus, ...forts].map(li('r-att')).join('')}</ul>` : ''}${reste.length ? `<details><summary>+ ${reste.length} point${reste.length > 1 ? 's' : ''} à surveiller</summary><ul>${reste.map(li('r-att')).join('')}</ul></details>` : ''}
+        ${sec || rouges.length + vus.length + pleins.length + forts.length ? `<ul>${rouges.map(li('r-non')).join('')}${sec ? `<li class="r-att"><b>D'après tes vols, ta marge de carburant ne suffit pas</b>Il manquerait ${lent.court} L. Ce verdict ne le compte pas.</li>` : ''}${[...pleins, ...vus, ...forts].map(li('r-att')).join('')}</ul>` : ''}${reste.length ? `<details><summary>+ ${reste.length} point${reste.length > 1 ? 's' : ''} à surveiller</summary><ul>${reste.map(li('r-att')).join('')}</ul></details>` : ''}
         <p class="r-note">Synthèse automatique : la décision reste celle du pilote (TEMSI, TAF, NOTAM du jour).</p></section>
       ${stop + sur + info ? `<button type="button" class="r-alertes"><span>${[stop && `${stop} à régler`, sur && `${sur} à surveiller`, info && `${info} bon${info > 1 ? 's' : ''} à savoir`].filter(Boolean).join(', ')}</span><i aria-hidden="true">›</i></button>` : ''}
+      ${lent ? `<button type="button" class="r-alertes" data-a="allure"><b>D'après tes vols : compte ${lent.m} min et ${lent.l} L de plus</b><span>${lent.d} kt de moins que prévu sur ${lent.n} vols${lent.s ? '' : ', mesurés avec le vent prévu'}. Non compté dans le verdict ni dans le carburant</span><i aria-hidden="true">›</i></button>` : ''}
       <h3 class="r-suivant">Pour aller plus loin</h3>
       <button type="button" class="r-alertes" data-a="repeter"><b>S'entraîner sur ce vol</b><span>${trip[0].f.dep === trip[trip.length - 1].f.arr ? '3D, vol à blanc, quiz' : '3D, vol à blanc, quiz, retour'}</span><i aria-hidden="true">›</i></button>
       <button type="button" class="r-alertes" data-a="etsi"><b>Et si ?</b><span>Un passager, une autre altitude, une autre heure : compare</span><i aria-hidden="true">›</i></button>
@@ -315,7 +320,7 @@
     // voyage : tableau des étapes, avitaillement, coût… sous l'étape affichée
     const repris = [...out.children].filter((x) => x === vieux || x.matches('details.stage') || x.querySelector('[data-brief-go]') || /^Synthèse automatique/.test(x.textContent)), suite = [...out.children].filter((x) => !repris.includes(x)); if (suite.length) { const s = el('section', 'r-suite'); s.append(...suite); r.append(s); }
     const src = el('p', 'r-ciel', esc(ciel.from ? `Ciel : ${ciel.from}` : 'Ciel neutre : il manque une donnée récente')); r.append(src);
-    const gene = el('button', 'btn r-gene', 'Ça m\'a gêné'); gene.type = 'button'; gene.addEventListener('click', () => window.AWW_kit.ouvre('gene', { ou: 'Mon vol, résultat' })); r.append(gene);
+    const gene = el('button', 'btn r-gene', 'Ça m\'a gêné'); gene.type = 'button'; gene.addEventListener('click', () => window.AWW_kit.ouvre('gene', { ou: 'Mon vol, résultat' })); const pas = el('button', 'btn r-gene', 'Je ne pars pas'); pas.type = 'button'; pas.addEventListener('click', () => window.AWW_kit.ouvre('parti', trip)); r.append(pas, gene);
     if (window.AWW_kit) (window.AWW_bilan ? Promise.resolve() : window.AWW_kit.lire('script', 'src', 'redesign/bilan.js')).then(() => window.AWW_bilan.note(trip)).catch((x) => console.warn('bilan du mois', x));
     const barre = el('div', 'r-actions', `${lv === 2 ? '<button type="button" data-a="corriger">Corriger</button>' : ''}<button type="button" data-a="depart">Je pars</button><button type="button" data-a="pdf">Briefing PDF</button><button type="button" data-a="plus" aria-expanded="false" aria-controls="aww-r-plus">Plus</button>`); barre.dataset.lv = lv;
     // téléphone : onglets repliés, choix gardé ; grand écran : tout est affiché (resultat.css)
@@ -333,7 +338,7 @@
       if (b.dataset.a === 'sortie') { window.AWW_kit.ouvre('sortie', trip); return; }
       if (b.dataset.a === 'relecture') { window.AWW_kit.ouvre('relecture', trip); return; }
       const p = b.closest('.r-etapes') && b.dataset.et; if (p) { montre(+p); return; }
-      if (/^(repeter|nuit|etsi|passager)$/.test(b.dataset.a)) { window.AWW_kit.ouvre(b.dataset.a, trip); return; }   // redesign/envol.js, lu au premier appui
+      if (/^(repeter|nuit|etsi|passager|allure)$/.test(b.dataset.a)) { window.AWW_kit.ouvre(b.dataset.a, trip); return; }   // redesign/envol.js, lu au premier appui
       if (b === tout) { const o = r.classList.contains('r-plie'); deplie(o); PV.store.set('resDetail', o); return; }
       if (b.matches('.r-alertes')) { deplie(true); blocs[n].sec.click(); blocs[n].ga.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
       const a = b.closest('.r-actions') && b.dataset.a; if (!a) return;

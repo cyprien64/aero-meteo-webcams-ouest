@@ -144,9 +144,9 @@
     trace.addLatLng(p); note(t, p, alt, f.gs); if (suiv) suiv.position({ t, p, alt, gs: f.gs, trk: f.trk }, legs.length ? C.reste(legs, S.k ?? 0, p, f.gs).minA : null, legs.length ? R[legs[S.k ?? 0].et].arr : ''); if (grp) grp.position({ p, alt, gs: f.gs, trk: f.trk }, legs.length ? R[legs[S.k ?? 0].et].arr : '', ''); affiche(); sauve();
   }
 
-  // trace gardée pour « Après le vol » : un point toutes les 5 s, 5 h de vol au plus ; au-delà, un point sur deux est retiré
+  // trace gardée pour « Après le vol » : un point toutes les 5 s, 2 s à moins de 3 NM d'un terrain (redesign/atterr.js) ; au-delà, un point sur deux est retiré
   function note(t, p, alt, gs) {
-    const d = TR[TR.length - 1]; if (d && t - d[0] < 5000) return;
+    const d = TR[TR.length - 1]; if (d && t - d[0] < (A.APTS.some((a) => Math.abs(a.la - p[0]) < .05 && Math.abs(a.lo - p[1]) < .07) ? 1900 : 5000)) return;
     TR.push([t, +p[0].toFixed(5), +p[1].toFixed(5), alt == null ? null : Math.round(alt), Math.round(gs)]); if (TR.length > 3600) TR = TR.filter((x, i) => i % 2 === 0);
   }
 

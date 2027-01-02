@@ -16,7 +16,7 @@ html[data-skin="redesign"] .r-tout { display: none; }
 html[data-skin="redesign"] .r-suivant { margin: 10px 0 0 4px; padding: 0; font: 700 15px/1.3 var(--aww-ff); color: #fff; } [data-sun="1"] .r-suivant { color: var(--aww-texte); }
 @media (max-width: 999px) {
   html[data-skin="redesign"] .r-haut { display: contents; }
-  html[data-skin="redesign"] .r-vue { order: 1; } html[data-skin="redesign"] :is(.r-haut [data-a], .r-suivant) { order: 2; } html[data-skin="redesign"] .r-tout { order: 3; display: flex; } html[data-skin="redesign"] .r-onglets { order: 4; } html[data-skin="redesign"] .r-suite { order: 5; } html[data-skin="redesign"] .r-ciel { order: 6; }
+  html[data-skin="redesign"] .r-vue { order: 1; } html[data-skin="redesign"] :is(.r-haut [data-a], .r-suivant) { order: 2; } html[data-skin="redesign"] .r-tout { order: 3; display: flex; } html[data-skin="redesign"] .r-onglets { order: 4; } html[data-skin="redesign"] .r-suite { order: 5; } html[data-skin="redesign"] .r-ciel { order: 6; } html[data-skin="redesign"] .r-gene { order: 7; }
   html[data-skin="redesign"] .r-tout i { transition: transform .2s; } html[data-skin="redesign"] .r-tout[aria-expanded="true"] i { transform: rotate(90deg); }
   html[data-skin="redesign"] .r-plie :is(.r-onglets, .r-suite, .r-ciel) { display: none; }
 }
@@ -49,3 +49,4 @@ html[data-skin="redesign"] .r-pb { margin-top: 12px; font-size: 14px; color: var
 html[data-skin="redesign"] :is(.aww-r li, .d-in li, .t-al li) .x-quoi { display: inline-flex; align-items: center; min-height: 44px; margin: -6px 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--aww-action-barre); font: 600 13px/1.2 var(--aww-ff); cursor: pointer; } html[data-skin="redesign"] .aww-r li:is(.r-non, .r-att) .x-quoi span { color: inherit; } .x-quoi::after { content: " ›"; white-space: pre; } .x-quoi[aria-expanded="true"]::after { content: " ×"; }
 html[data-aide="court"] .x-quoi { min-width: 44px; } html[data-aide="court"] .x-quoi span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } html[data-aide="court"] .x-quoi::before { content: "?"; }
 .x-dit { margin: 2px 0 8px; padding: 10px 14px; border-radius: 16px; background: var(--aww-panneau-2); color: var(--aww-texte); font: 400 14px/1.45 var(--aww-ff); } .x-dit p, .d-in .x-dit p { margin: 0; } .x-dit p + p { margin-top: 6px !important; } .x-dit b, html[data-skin="redesign"] .r-verdict li .x-dit b { display: block; font-weight: 700; }
+html[data-skin="redesign"] .aww-r .btn.r-gene { justify-content: center; min-height: 48px; border: 0; border-radius: 24px; background: var(--aww-panneau); color: var(--aww-texte); font-weight: 600; text-align: center; }   /* lisible sur tous les ciels */

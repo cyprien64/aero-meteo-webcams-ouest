@@ -501,7 +501,14 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 143, items: [
+  const NEWS = { v: 147, items: [
+    'Les jours qui ressemblent à aujourd\'hui : le même ciel les années passées, et l\'heure où il s\'est levé. En bas de Météo, « Mes terrains ».',
+    'Remonter le temps : un vrai jour passé, les METAR du départ, et c\'est toi qui décides de partir, d\'attendre ou de renoncer.',
+    'La panne au pire moment : après un vol, où une panne t\'aurait laissé le moins de choix, en 3D, et ce que 500 ft de plus changeaient.',
+    'Mon avion en vrai : sa vitesse propre et le vent rencontré, mesurés sur tes vols et comparés à ta préparation. Dans Moi, « Mes vols ».',
+    'Et si j\'étais parti ? Touche « Je ne pars pas » en bas du résultat : le site regardera ensuite le temps qu\'il a vraiment fait.',
+    'Calendrier du ciel : pour chaque terrain, les mois et les heures où le vol à vue est le plus souvent possible, sur cinq ans. Dans Aide, ou par la recherche.',
+    'Mes atterrissages : pente, axe et vitesse de chaque finale, revues en 3D, et une course contre le fantôme de tes anciens tours de piste. Dans Moi, « Mes vols ».',
     'Sécurité : un couloir militaire actif sur ta route rend l\'avis rouge, les altitudes par branche sont vérifiées partout, et une zone active sonne toujours en vol.',
     'Carte des possibles : ton temps libre et ton budget, et le site montre où aller et revenir de jour. Dans Préparer, « Temps et budget ».',
     'Vent animé : le vent prévu qui coule sur la carte, à plusieurs altitudes, avec son effet sur ta route.',

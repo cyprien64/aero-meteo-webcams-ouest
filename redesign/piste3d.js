@@ -244,5 +244,8 @@
       && secours({ ...o, z: 20 }, [f, g], sol, { hauteur: 20 }).champs.length === 0 && portee(o, sol, 360).length === 36;
   })(), 'panne : plané, vent, relief, pas de demi-tour en dessous de 500 ft');
 
-  window.AWW_piste3d = { plan, trajet, choisit, deVac, pentes, dans, wfs, lisGrille, solDe, maille, obstacles, champs, secours, portee, cap, ecart, KT, FT, merc, COURT };
+  // atterrissage sur herbe depuis 15 m, masse maximale, sans vent : la longueur qu'il faudrait dans un champ. T : type d'avion ; elev en ft
+  const besoin = (T, elev) => { const L = (T || {}).landing || {}; return L.table ? window.AWW.prep.perfDist(L.table, { elev, temp: 15 - 2 * elev / 1000, mass: L.table.m[0], head: 0, grass: true }) : +L.grass || null; };
+
+  window.AWW_piste3d = { besoin, plan, trajet, choisit, deVac, pentes, dans, wfs, lisGrille, solDe, maille, obstacles, champs, secours, portee, cap, ecart, KT, FT, merc, COURT };
 })();

@@ -177,13 +177,22 @@
     return r.bad.length === 1 && /PROB40 TEMPO : visibilité 4000 m, plafond 700 ft, CB/.test(r.bad[0]); })(), 'tafAt TEMPO');
   console.assert(tafAt({ rawTAF: 'TAF LFBO 121455Z 1214/1318 27010KT 9999 BKN020 BECMG 1212/1214 0800 FG FM121800 9999 SCT030', validTimeFrom: Date.UTC(2026, 10, 12, 12) / 1000, validTimeTo: Date.UTC(2026, 10, 13, 18) / 1000 }, new Date(Date.UTC(2026, 10, 12, 20))).bad.length === 0, 'tafAt FM arrête le BECMG');
   console.assert(tafAt({ rawTAF: 'TAF LFBO 121455Z 1214/1318 27010KT 9999 BKN020 BECMG 1300/1302 0800 FG', validTimeFrom: Date.UTC(2026, 10, 12, 14) / 1000, validTimeTo: Date.UTC(2026, 10, 13, 18) / 1000 }, new Date(Date.UTC(2026, 10, 13, 10))).bad.length === 1, 'tafAt BECMG persistant');
+  // METAR au départ ou à l'arrivée d'un vol dans les 2 h, jugé avec la règle des TAF : { bad, stop } ; null : vol plus tard, ou METAR de plus de 90 min
+  const METAR_VIEUX = 90 * 6e4;
+  function metarAt(m, when, now = Date.now()) {
+    if (!m || !m.rawOb || !m.obsTime || Math.abs(+when - now) > 2 * 36e5 || now - m.obsTime * 1000 > METAR_VIEUX) return null;
+    const rawTAF = m.rawOb.replace(/^(METAR|SPECI)\s+/, '').split(/\s(?:TEMPO|BECMG|NOSIG|RMK)\b/)[0].replace(/\b(\d{4})NDV\b/g, '$1'), r = tafAt({ rawTAF, validTimeFrom: +when / 1000, validTimeTo: +when / 1000 }, new Date(+when));
+    return { stop: r.stop, bad: r.bad.map((x) => x.replace(/^prévision de base : /, '')) };
+  }
+  console.assert((() => { const t = Date.UTC(2027, 0, 5, 12), f = (s, h = 1, age = 20) => { const r = metarAt({ rawOb: `METAR LFBP 051140Z AUTO 24005KT ${s} 08/08 Q1015`, obsTime: t / 1000 - age * 60 }, new Date(t + h * 36e5), t); return !r ? 'x' : (r.stop ? 2 : r.bad.length ? 1 : 0) + r.bad.join(); };
+    return f('0200 R31/0350 FG VV///') === '2visibilité 200 m, FG ciel invisible' && f('0100NDV // ///') .startsWith('2visibilité 100 m') && f('3000 BR OVC012') === '1visibilité 3000 m, plafond 1200 ft' && f('9999 OVC005') === '2plafond 500 ft' && f('CAVOK') === '0' && f('9999 FEW030 15/10 Q1015 TEMPO 0300 FG') === '0' && f('0200 FG', 3) === 'x' && f('0200 FG', 1, 100) === 'x' && f('9999 VCTS SCT040CB')[0] === '1'; })(), 'metarAt : même règle que le TAF');
   console.assert((() => { const h = (x) => Date.UTC(2026, 10, 12, x), f = (s, x = 15) => { const r = tafAt({ rawTAF: `TAF LFBO 121100Z 1212/1312 ${s}`, validTimeFrom: h(12) / 1000, validTimeTo: h(36) / 1000 }, new Date(h(x))); return r.stop ? 2 : r.bad.length ? 1 : 0; };
     return f('24020G40KT 1500 +TSRA BKN004CB') === 2 && f('00000KT 0300 FG VV001') === 2 && f('9999 SCT030 TEMPO 1214/1216 TSRA') === 2 && f('9999 SCT030 PROB30 TEMPO 1214/1216 TSRA') === 1 && f('4000 BR BKN012') === 1 && f('9999 VCTS SCT030') === 1 && f('9999 BKN020') === 0
       && f('1500 BR BKN006') === 1 && f('1400 BR BKN006') === 2 && f('1500 BR BKN005') === 2 && f('0300 FG VV001 BECMG 1213/1214 9999 NSW SCT030') === 0 && f('0300 FG VV001 BECMG 1213/1215 9999 NSW SCT030') === 2 && f('0300 FG VV001 BECMG 1213/1214 25010KT') === 2 && f('9999 BKN020 BECMG 1213/1214 0800 FG') === 2
       && f('9999 TSRA BKN030CB BECMG 1213/1214 9999 SCT040') === 2 && f('9999 -FZRA BKN030 BECMG 1213/1214 9999 SCT040') === 2 && f('0300 FG VV001 BECMG 1213/1214 9999 SCT030') === 0 && ['SHGR', 'SHSN', 'BCFG', 'VV///', 'RASN'].every((x) => f(`9999 ${x}`) === 1) && f('9999 -SHRA BKN020') === 0; })(), 'tafAt : rouge, orange ou rien');
 
   // ---------- NOTAM de fermeture (terrain QFALC, piste QMRLC, ou texte « AD/RWY … CLSD / FERME »)
-  const { isClosure, notamAt, isSummer, atsHours, hoursCheck, outsideHours, adwxHourly, sigmetWhat: what, sigmetLvl: lvl } = window.AWW_outils;   // outils-vol.js, chargé juste avant : partagé avec la carte du nouveau graphisme
+  const { isClosure, isSummer, autrePiste, atsHours, hoursCheck, outsideHours, adwxHourly, sigmetWhat: what, sigmetLvl: lvl } = window.AWW_outils;   // outils-vol.js, chargé juste avant : partagé avec la carte du nouveau graphisme
 
   // ---------- horaires ATS publiés (VAC, rubrique ATS) : fenêtre la plus large de la saison, ignorée si H24 ou introuvable
   // fuseau de l'appareil différent de Paris (tablette en UTC, téléphone à l'étranger) : toutes les « heures locales » saisies seraient décalées
@@ -600,6 +609,13 @@
   const shiftHhmm = (x, min) => { const t = (+x.slice(0, 2) * 60 + +x.slice(2, 4) + min + 1440) % 1440; return String(Math.floor(t / 60)).padStart(2, '0') + String(t % 60).padStart(2, '0'); };
   console.assert(euSummer(Date.UTC(2027, 6, 1)) && !euSummer(Date.UTC(2027, 0, 15)) && !euSummer(Date.UTC(2027, 2, 28, 0, 59)) && euSummer(Date.UTC(2027, 2, 28, 1)) && !euSummer(Date.UTC(2027, 9, 31, 1))
     && shiftHhmm('0800', -60) === '0700' && shiftHhmm('0030', -60) === '2330', 'heure d\'été européenne');
+  // ZRT d'un SUP AIP : un de ses créneaux, rattaché à un jour de validité (veille et lendemain compris), touche-t-il [t0, t1] ?
+  function supTouche(hours, from, to, t0, t1) {
+    for (let j = Math.floor(t0 / 864e5) * 864e5 - 864e5; j <= t1; j += 864e5) { const d = new Date(j).toISOString().slice(0, 10); if ((!from || from <= d) && (!to || to >= d) && hours.some((h) => slotOverlap(h.join('-'), j, t0, t1))) return true; }
+    return false;
+  }
+  console.assert((() => { const t = (x) => Date.parse(`2026-11-${x}Z`), n = [['2200', '0300']], f = (a, b, de, au) => supTouche(n, de, au, t(a), t(b));
+    return f('11T00:00', '11T02:00', '2026-11-01', '2026-11-30') && f('11T00:00', '11T02:00', null, '2026-11-10') && !f('11T00:00', '11T02:00', '2026-11-11', null) && f('10T22:30', '11T00:30', '2026-11-10', null) && !f('11T04:00', '11T06:00', null, null) && f('10T21:00', '11T00:10', null, null); })(), 'supTouche : créneau qui passe minuit');
   function slotOverlap(slot, dayStartMs, t0, t1) {
     const s = +slot.slice(0, 2) * 60 + +slot.slice(2, 4), e = +slot.slice(5, 7) * 60 + +slot.slice(7, 9);
     const a = dayStartMs + s * 6e4, b = dayStartMs + (e <= s ? e + 1440 : e) * 6e4;
@@ -607,30 +623,55 @@
   }
 
   // ---------- activité d'une zone R / D à l'heure du vol, d'après sa remarque AIP et les NOTAM
-  // 'active' (H24, horaire publié couvrant le vol ou NOTAM d'activation), 'inactive' (horaire publié hors du vol), 'activable' (sur NOTAM / AUP, inconnu)
+  // 'active' (H24, horaire publié couvrant le vol ou NOTAM d'activation), 'inactive' (horaire publié hors du vol), 'activable' (sur NOTAM / AUP, inconnu). pendant : faux si l'horaire ne touche que la demi-heure d'avant ou d'après le vol ; lire : horaires publiés à lire par le pilote
   const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  // horaires publiés en tête d'une remarque AIP : { L: [{ J jours, a, b minutes }], ete, ferme, txt } ; null : texte qui ne se lit pas en entier (dates, saisons, SR / SS, exceptions), jamais deviné
+  function horairesZone(r) {
+    const s0 = r.toUpperCase(), D = '(?:(?:PUBLIC\\s+)?HOL|MON|TUE|WED|THU|FRI|SAT|SUN)', d = s0.search(new RegExp(`\\b${D.replace('(?:PUBLIC\\s+)?HOL|', '')}\\b|\\d{4}\\s*-\\s*\\d{4}`));
+    if (d < 0 || /\d|\b(SUM|WIN|ETE)\b/.test(s0.slice(0, d))) return null;
+    const rang = (x) => DAYS.indexOf(x), ferme = /^(ACTIVITY|ACTIVATION|ACTIVE)?[\s:.,-]*$/.test(s0.slice(0, d)), L = [], sauf = []; let s = s0.slice(d), J = null, ete = false, m;
+    const lit = (re) => ((m = re.exec(s)) ? ((s = s.slice(m[0].length)), true) : false);
+    for (;;) {
+      if (lit(/^[\s:.,;/-]+|^AND\b/)) continue;
+      if (lit(new RegExp(`^\\(?EXC(?:EPT)?\\s+(${D}(?:\\s*(?:,|AND)\\s*${D})*)\\)?`))) { sauf.push(...(m[1].match(/[A-Z]{3}/g) || []).map(rang)); continue; }
+      if (lit(new RegExp(`^${D}(?:\\s*(?:-|TO|,|AND)?\\s*${D})*`))) {
+        const T = m[0].replace(/PUBLIC\s+/g, '').match(/HOL|MON|TUE|WED|THU|FRI|SAT|SUN|-|TO/g); J = new Set();
+        T.forEach((x, i) => { if (/^(-|TO)$/.test(x)) { const b = rang(T[i + 1]); for (let q = rang(T[i - 1]), n = 0; n < 8 && b >= 0 && q >= 0; n++, q = (q + 1) % 7) { J.add(q); if (q === b) break; } } else if (x !== 'HOL') J.add(rang(x)); }); continue;
+      }
+      if (lit(/^(\d\d)(\d\d)\s*-\s*(\d\d)(\d\d)(?!\d)/)) { const a = +m[1] * 60 + +m[2], b = +m[3] * 60 + +m[4]; L.push({ J, a, b: b === 1439 ? 1440 : b <= a ? b + 1440 : b }); continue; }
+      if (lit(/^\(?\s*(?:SUM|ETE)\s*:?\s*-\s*1\s*HR?\b\s*\)?/)) { ete = true; continue; }
+      break;
+    }
+    if (!L.length || /\d{4}\s*-\s*\d{4}|\d{4}\s+TO\b/.test(s) || /^\W*(EXC|SAUF|FROM|DU\b|SS\b|SR\b|TO\b|WIN|SUM|\d)/.test(s)) return null;
+    return { L: L.map((x) => ({ ...x, J: [0, 1, 2, 3, 4, 5, 6].filter((q) => (!x.J || x.J.has(q)) && !sauf.includes(q)) })), ete, ferme, txt: r.slice(0, r.length - s.length).replace(/[\s:.,;-]+$/, '').slice(0, 110) };
+  }
+  // un créneau publié touche-t-il [a, b] ? SUM -1HR : tout le créneau recule d'une heure pendant l'heure d'été
+  function horaireTouche(h, a, b) {
+    for (let j = Math.floor(a / 864e5) * 864e5 - 864e5; j <= b + 864e5; j += 864e5) for (const x of h.L) { const r = h.ete && isSummer(new Date(j + 432e5)) ? 60 : 0; if (x.J.includes(new Date(j).getUTCDay()) && j + (x.a - r) * 6e4 < b && j + (x.b - r) * 6e4 > a) return true; }
+    return false;
+  }
   function zoneStatus(z, t0, t1, notams = []) {
     const r = (z.rmk || '').replace(/\s+/g, ' '), key = z.id.replace(/\s/g, '');
     const nt = notams.find((n) => (n.q || '')[0] === 'R' && new RegExp(`\\b${key.replace(/(\D)(\d)/g, '$1 ?$2').replace(/(\d)([A-Z])/g, '$1 ?$2')}\\b`).test(n.e || '') && Date.parse(n.from) < t1 && !(Date.parse(n.to) < t0));
     if (nt) return { st: 'active', why: `NOTAM ${nt.ref}` };
     if (/^(?:Activity\s*:?\s*)?H24\b/i.test(r)) return { st: 'active', why: 'H24' };
-    const m = /^Activity\s*:?\s*(.*?)(?:Other times|Activités|$)/i.exec(r);
-    if (m && !/possible|NOTAM\b.*announced|announced/i.test(m[1].slice(0, 30))) {
-      const sum = /SUM\s*:?\s*-\s*1\s*H/i.test(r) && isSummer(new Date(t0)) ? 60 : 0;
-      const slots = [...m[1].matchAll(/((?:MON|TUE|WED|THU|FRI|SAT|SUN)(?:\s*-\s*(?:MON|TUE|WED|THU|FRI|SAT|SUN))?)[^:]*:\s*(\d{4})\s*-\s*(\d{4})/g)];
-      if (slots.length) {
-        const on = (t) => { const d = new Date(t), dow = d.getUTCDay(), mn = d.getUTCHours() * 60 + d.getUTCMinutes() + sum;
-          return slots.some(([, days, a, b]) => { const [d0, d1 = d0] = days.split(/\s*-\s*/).map((x) => DAYS.indexOf(x)), inDay = d0 <= d1 ? dow >= d0 && dow <= d1 : dow >= d0 || dow <= d1;
-            return inDay && mn >= +a.slice(0, 2) * 60 + +a.slice(2) && mn <= +b.slice(0, 2) * 60 + +b.slice(2); }); };
-        const act = [t0, (t0 + t1) / 2, t1].some(on);
-        return { st: act ? 'active' : 'inactive', why: `horaire AIP ${m[1].slice(0, 70).trim()}${act ? '' : ' (hors horaire, sauf NOTAM)'}` };
-      }
+    const h = horairesZone(r);
+    if (h) {
+      const on = horaireTouche(h, t0, t1), m = Math.min(25 * 6e4, (t1 - t0) / 2);
+      if (h.ferme) return { st: on ? 'active' : 'inactive', why: `horaire AIP ${h.txt}${on ? '' : ' (hors horaire, sauf NOTAM)'}`, pendant: horaireTouche(h, t0 + m, t1 - m + 1) };
+      return { st: 'activable', why: on ? `activation possible, horaires AIP : ${h.txt}` : `hors des horaires AIP (${h.txt}), activation possible par NOTAM`, lire: on };
     }
+    if (/\d{4}\s*-\s*\d{4}|\bSR\b.{0,9}\bSS\b|\b(MON|LUN)\b/i.test(r)) return { st: 'activable', why: `horaires publiés, à lire : ${r.slice(0, 110)}`, lire: true };
     return { st: 'activable', why: /NOTAM/i.test(r) ? 'activation par NOTAM' : /AUP|UUP/.test(r) ? 'activation AUP/UUP' : 'activation possible' };
   }
   console.assert((() => { const wed10 = Date.UTC(2026, 10, 25, 10), sun10 = Date.UTC(2026, 10, 29, 10), z = { id: 'R 13 A1', rmk: 'Activity: MON-THU except HOL: 0700- 2359. FRI: 0700- 1600.Other times, possible activation by NOTAM. SUM:-1HR.' };
     return zoneStatus(z, wed10, wed10 + 36e5).st === 'active' && zoneStatus(z, sun10, sun10 + 36e5).st === 'inactive' && zoneStatus({ id: 'R 9 A', rmk: 'H24 Activités' }, wed10, wed10).st === 'active'
       && zoneStatus({ id: 'R 2', rmk: 'Possible activation H24' }, wed10, wed10).st === 'activable' && zoneStatus({ id: 'R 46 G', rmk: 'Possible activation' }, wed10, wed10 + 36e5, [{ q: 'RRCA', e: 'R46 G ACTIVE', ref: 'X', from: '2026-11-25T08:00Z', to: '2026-11-25T12:00Z' }]).st === 'active'; })(), 'zoneStatus');
+  console.assert((() => { const z = (rmk) => (j, h, n = 1) => { const t = Date.parse(`${j}T${h}Z`), s = zoneStatus({ id: 'R 42', rmk }, t - 18e5, t + n * 36e5 + 18e5); return s.st[0] + (s.lire ? 'l' : '') + (s.pendant === false ? '-' : ''); };   // semaine du lundi 23 novembre 2026
+    const pau = z('MON, TUE, THU: 0900-1100, 1200-1600 WED: 0700-1100 FRI: 0900-1100 SUM -1HR Activités spécifiques Défense.'), nuit = z('MON-THU : 0700-1100 1300-1600 1900-0200 FRI : 0700-1100 (SUM : -1HR) Activités'), sauf = z('0700-1700 (SUM : -1HR) except SUN and public HOL. Possible activation at night by NOTAM.'), poss = z('Possible activation : - MON-FRI except HOL : 0700-2300, - SAT: 0700-1100. SUM : - 1HR Other hours : activity announced by NOTAM.');
+    const date = z('MON-THU except public HOL From 01st OCT to 31st MAR 0700- 1900 (SUM -1HR) From 01st APR to 30th SEP 0700- 2100 Tirs'), four = z('MON-FRI : 0800- 1700 Except from 24th DEC to 01st JAN SUM : -1HR'), notam = z('Activation by NOTAM : TUE and THU : 1100-2300 SUM : - 1 HR'), to = z('MON toFRI except HOL : 0800-2359. TUE-SAT except HOL: 0000-0059 SUM : -1HR. Activités'), soleil = z('MON-FRI except public HOL : SR- SS Tirs');
+    return pau('2026-11-23', '10:15') === 'a' && pau('2026-11-25', '12:30') === 'i-' && pau('2026-11-23', '11:20', .2) === 'a-' && pau('2026-11-28', '10:00') === 'i-' && pau('2026-07-06', '08:10', .5) === 'a' && nuit('2026-11-25', '00:30', .5) === 'a' && nuit('2026-11-23', '00:30', .5) === 'i-' && sauf('2026-11-29', '10:00') === 'i-' && sauf('2026-11-28', '10:00') === 'a'
+      && poss('2026-11-23', '10:00') === 'al' && poss('2026-11-29', '10:00') === 'a' && date('2026-11-23', '10:00') === 'al' && four('2026-11-23', '10:00') === 'al' && notam('2026-11-24', '12:00') === 'al' && to('2026-11-28', '00:10', .5) === 'a' && to('2026-11-29', '00:10', .5) === 'i-' && soleil('2026-11-23', '10:00') === 'al'; })(), 'horaires AIP : plusieurs plages par jour, nuit, heure d\'été, exceptions, texte non lu');
 
   // ================================================================== évitement des zones interdites
   // Graphe de visibilité autour des enveloppes convexes (marge 2 NM) des zones à éviter, puis plus court chemin.
@@ -1548,6 +1589,11 @@
     const m30 = 30 * 6e4, before = +t < st.rise.getTime() - m30, ref = before ? sunTimes(new Date(+t - 864e5), la, lo) || st : st;
     return { night: new Date(ref.set.getTime() + m30), dark: before || +t > st.set.getTime() + m30 };
   }
+  // NOTAM en vigueur (outils-vol.js) ; « SS PLUS30-SR MINUS30 » : seulement la nuit, si la position du terrain est connue
+  function notamAt(n, when, id) {
+    if (!window.AWW_outils.notamAt(n, when)) return false; const a = /^SS\b.*-\s*SR\b[^-]*$/.test(n.d || '') && id && A.aptByIcao[id];
+    return !a || [-18e5, 0, 18e5].some((k) => (nightAt(+when + k, +a.la, +a.lo) || { dark: true }).dark);
+  }
   console.assert((() => { const a = nightAt(new Date('2026-06-21T00:30Z'), 43.38, -0.42), b = nightAt(new Date('2026-06-21T12:00Z'), 43.38, -0.42), c = nightAt(new Date('2026-06-20T21:00Z'), 43.38, -0.42);
     return a.dark && a.night.toISOString().startsWith('2026-06-20T20') && !b.dark && c.dark; })(), 'nightAt : arrivée après minuit UTC = nuit');
   function nightInfo(b) {
@@ -1786,13 +1832,13 @@
     const vGap = (z, ft) => { const { lo, upFt } = vBounds(z); return ft > upFt ? ft - upFt : lo !== null && ft < lo ? ft - lo : 0; };
     const rtbaW = (z) => { const key = z.id.replace(/\s/g, ''); return acts.filter((a) => a.zone === key).flatMap((a) => A.rtbaFenetres(a.slots, a.from, a.to, dayStart)); }, touche = (W, a, b) => W.some((w) => w.t0 < b && w.t1 > a);
     // zones temporaires des SUP AIP en vigueur le jour du vol (contour et limites lus dans le PDF) ; créneaux en UTC, réunis sur toute la période
-    const supDay = depT.toISOString().slice(0, 10);
+    const supDay = depT.toISOString().slice(0, 10), supFin = new Date(t1).toISOString().slice(0, 10);
     // « Horaires d'été -01h00 » dans le SUP (z.ete) : créneaux décalés pendant l'heure d'été
     const summer = euSummer(depT.getTime()), supHours = (z) => (z.ete && summer ? z.hours.map((h) => h.map((x) => shiftHhmm(x, z.ete))) : z.hours);
-    const supZones = (A.SUP || []).filter((s) => s.zones && s.zones.length && (!s.from || s.from <= supDay) && (!s.to || s.to >= supDay)).flatMap((s) => s.zones.map((z) => ({
+    const supZones = (A.SUP || []).filter((s) => s.zones && s.zones.length).flatMap((s) => s.zones.map((z) => ({ z, on: z.hours.length ? supTouche(supHours(z), s.from, s.to, t0, t1) : null })).filter(({ on }) => on || ((!s.from || s.from <= supFin) && (!s.to || s.to >= supDay))).map(({ z, on }) => ({
       id: `SUP ${s.num}`, type: 'ZRT', name: z.name, lower: z.lower, upper: z.upper, poly: z.poly, rtba: false,
       rmk: `${s.title} — ${z.hours.length ? 'activable ' + supHours(z).map((h) => h.join('-')).join(', ') + ` UTC${z.ete && summer ? ' (horaires d\'été)' : ''}` : z.h24 ? 'activable H24' : 'horaires : voir le SUP'}`,
-      sup: { num: s.num, url: s.url, active: z.hours.length ? supHours(z).some((h) => slotOverlap(h.join('-'), dayStart, t0, t1)) : null } })));
+      sup: { num: s.num, url: s.url, active: on } })));
     const allZones = [...((ETAT.ZONES && ETAT.ZONES.data) || []), ...supZones];
     // sommet réel des zones limitées « au-dessus du sol » : relief le plus haut sous la zone (points du contour + centre), une requête pour toutes ;
     // relief illisible -> sommet inconnu, la zone est considérée comme gênante
@@ -1943,7 +1989,7 @@
 
     // --- SUP AIP
     const flightDay = depT.toISOString().slice(0, 10);
-    const sups = (A.SUP || []).filter((s) => (!s.from || s.from <= flightDay) && (!s.to || s.to >= flightDay))
+    const sups = (A.SUP || []).filter((s) => ((!s.from || s.from <= flightDay) && (!s.to || s.to >= flightDay)) || supZones.some((z) => z.sup.num === s.num))
       .map((s) => ({ s, d: Math.min(...s.places.map((p) => routeDist([p.la, p.lo], pts).d), Infinity) }))
       .filter((x) => x.d <= f.cor + 10).sort((a, b) => a.d - b.d);
 
@@ -1960,6 +2006,8 @@
       return { ...x, slots, conflict: touche(W, T0, T1), pendant: touche(W, depT.getTime() - 18e5, eta.getTime() + 18e5) };
     });
     const azbaKnown = Math.abs(horizon) < 1.5 && acts.some((a) => A.rtbaFenetres(a.slots, a.from, a.to, dayStart).some((w) => w.k === 0 || (w.t0 < T1 && w.t1 > T0)));   // publiés pour CE jour, pas seulement pour la veille
+
+    zones.forEach((x) => { x.hors = x.z.rtba ? azbaKnown && !(rtba.find((r) => r.z === x.z) || {}).conflict : x.z.sup ? x.z.sup.active === false : !!x.act && x.act.st === 'inactive'; });   // sans activité pendant le vol : pas d'alerte près du départ ou de l'arrivée (conflictsOf)
 
     // --- Terrains : briefing départ / arrivée
     // réserve météo : +x % du carburant d'étape si vent de face moyen > 15 kt ou météo en route marginale
@@ -1983,7 +2031,7 @@
     const terrain = (id, role) => {
       const v = vacOf(id), a = A.aptByIcao[id];
       const w = wx.find((x) => x.id === id);
-      const m = (w && w.metar) || (w && w.near && w.near.m) || null;
+      const m0 = (w && w.metar) || (w && w.near && w.near.m) || null, vieux = !!(m0 && m0.obsTime && Date.now() - m0.obsTime * 1000 > METAR_VIEUX), m = vieux ? null : m0;   // METAR de plus de 90 min : jamais le vent ni la température du moment
       // vol dans les 2 h : METAR ; plus tard (ou sans METAR) : prévision Open-Meteo à l'heure du décollage / de l'arrivée
       const when = role === 'DÉPART' ? depT : eta, soon = Math.abs(when - Date.now()) < 2 * 3600e3;
       const p = fc[{ 'DÉPART': 0, 'ARRIVÉE': 1, 'DÉGAGEMENT': 2 }[role]], useFc = !!p && (!soon || !m);
@@ -2007,7 +2055,7 @@
       const tod = enPente(f.T.takeoff && f.T.takeoff.table ? perfDist(f.T.takeoff.table, pc) : base ? Math.round(base * factor / 10) * 10 : null, 'tod');
       const ldg = enPente(f.T.landing && f.T.landing.table ? perfDist(f.T.landing.table, pc) : null, 'ldg');
       const cons = classifyConsignes(v);
-      return { id, role, a, v, m, rw, len, grass, doute, decl, nom, toda, lda, nuit, pente, elev, zp, temp, tempIsa: !(useFc && p.temp != null) && !(m && m.temp != null), da, wdir, wspd, gust: useFc ? p.gust : m ? m.wgst : null, wxSrc: useFc ? 'prévision' : 'METAR', when, tod, ldg, factor, cons, infos: infosVac(v), notams: (adNotams.find((x) => x.id === id) || {}).list || [] };
+      return { id, role, a, v, m: m0, vieux: vieux && soon, rw, len, grass, doute, decl, nom, toda, lda, nuit, pente, elev, zp, temp, tempIsa: !(useFc && p.temp != null) && !(m && m.temp != null), da, wdir, wspd, gust: useFc ? p.gust : m ? m.wgst : null, wxSrc: useFc || vieux ? 'prévision' : 'METAR', when, tod, ldg, factor, cons, infos: infosVac(v), notams: (adNotams.find((x) => x.id === id) || {}).list || [] };
     };
     const depInfo = terrain(f.dep, 'DÉPART'), arrInfo = terrain(f.arr, 'ARRIVÉE'), altInfo = f.alt ? terrain(f.alt, 'DÉGAGEMENT') : null;
 
@@ -2255,10 +2303,10 @@
   // pour les fichiers issus du découpage : prep-meteo.js, prep-resultat.js, prep-securite.js, prep-ou.js, prep-complements.js, prep-suivi.js
   Object.assign(PV, {
     $, addLog, adH, adNear, adwxHourly, adwxWindAt, appFormat, APPS, atsHours, azbaHtml, bearing, buildTrip, clearHtml, clearancesOf, climbExtra, CUSTOM, deg, destPt, distNm, esc,
-    ETAT, FLEET, fplHtml, fuelAt, fuelAvail, hhmm, icaoRoute, inPoly, inPolyXY, isAgl, isClosure, isGrass, L, latin, legMinutes, loadAip, localInput, lvl,
+    ETAT, FLEET, fplHtml, fuelAt, fuelAvail, hhmm, icaoRoute, inPoly, inPolyXY, isAgl, autrePiste, isClosure, isGrass, L, latin, legMinutes, loadAip, localInput, lvl,
     massBalance, metnoAt, COLS, creteHeures, margeCrete, mountainHtml, mountainOf, needLibs, nightAlerts, nightAt, nightInfo, notamAt, nuitAgreee, OM_TTL, omCache, omFetch, omSeen, openForm,
     outsideHours, pad, parseAlt, perfDist, pobOf, polyRouteDist, r3, rad, readForm, recentAlerts, regFt, regimeFor, resolvePt, roundHour, routeDist,
     routeText, run, runwayFor, rwyLength, pisteMax, semiCircular, semiOk, showForm, slotOverlap, store, sunTimes, tafAt, tafGroups, TAXI_L, tokenOf, tripSummary,
-    TYPES, tzMismatch, tzWarn, utc, vacAt, waveRisk, what, windsAloft, wxDays, zoneStatus,
+    TYPES, metarAt, tzMismatch, tzWarn, utc, vacAt, waveRisk, what, windsAloft, wxDays, zoneStatus,
   });
 })();

@@ -3,7 +3,28 @@
 (function () {
   const pad = (n) => String(n).padStart(2, '0');
   const isClosure = (n) => /^(FA|MR)LC$/.test(n.q || '') || (!/^MX/.test(n.q || '') && /\b(AD|RWY|AERODROME|PISTE)\b/i.test(n.e || '') && /\b(CLSD|CLOSED|FERMEE?|FERMÉE?)\b/i.test(n.e || ''));
-  const notamAt = (n, when) => { const a = Date.parse(n.from), z = Date.parse(n.to), t = when.getTime(); return !(a > t + 1800e3) && !(z < t - 1800e3); };
+  // créneaux simples d'un NOTAM (« 2000-0700 », « MON-FRI 1800-2000 », « H24 ») : { J jours ou null, L [[a, b] minutes] } ; null : pas lu, donc compté toute la journée
+  const SEM = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  function creneauxNotam(d) {
+    const j = `(?:${SEM.join('|')})`, m = new RegExp(`^(?:(?:DAILY|DLY) )?(?:(${j}(?:[-, ]+${j})*) )?(H24|\\d{4}-\\d{4}(?:[ ,]+\\d{4}-\\d{4})*)$`).exec(String(d || '').toUpperCase().replace(/\s+/g, ' ').replace(/ ?- ?/g, '-').trim()); if (!m) return null;
+    let J = null; if (m[1]) { J = new Set(); const T = m[1].match(/[A-Z]{3}|-/g).map((x) => (x === '-' ? '-' : SEM.indexOf(x))); T.forEach((x, i) => { if (x === '-') for (let q = T[i - 1]; q !== T[i + 1]; q = (q + 1) % 7) J.add(q); else J.add(x); }); }
+    return { J, L: m[2] === 'H24' ? [[0, 1440]] : m[2].match(/\d{4}-\d{4}/g).map((x) => { const a = +x.slice(0, 2) * 60 + +x.slice(2, 4), b = +x.slice(5, 7) * 60 + +x.slice(7); return [a, b === 1439 ? 1440 : b <= a ? b + 1440 : b]; }) };
+  }
+  // NOTAM en vigueur à cette heure, à une demi-heure près, créneaux compris
+  const notamAt = (n, when) => {
+    const t = when.getTime(), a = t - 1800e3, b = t + 1800e3; if (Date.parse(n.from) > b || Date.parse(n.to) < a) return false;
+    const c = n.d ? creneauxNotam(n.d) : null, j0 = Math.floor(t / 864e5) * 864e5;
+    return !c || [-1, 0, 1].some((k) => { const j = j0 + k * 864e5; return (!c.J || c.J.has(new Date(j).getUTCDay())) && c.L.some(([x, y]) => j + x * 6e4 <= b && j + y * 6e4 >= a); });
+  };
+  // fermeture d'une seule piste, et pas celle du calcul (nom « 09L » ou « 09 », herbe ou non) : son nom ; '' : celle du calcul, tout le terrain, ou texte pas sûr
+  function autrePiste(n, nom, herbe) {
+    const e = String(n.e || '').toUpperCase(), P = [...e.matchAll(/\bRWY\s*(\d{2}[LRC]?)\b(?:\s*\/\s*(\d{2}[LRC]?)\b)?|\b(\d{2}[LRC]?)\s*\/\s*(\d{2}[LRC]?)\b/g)]; if (!/^MR/.test(n.q || '') || !nom || !P.length || /\b(AD|AERODROME)\b/.test(e)) return '';
+    const proche = (x) => { const d = Math.abs(+x.slice(0, 2) - +nom.slice(0, 2)) % 36; return Math.min(d, 36 - d) <= 1 && (!x[2] || !nom[2] || x[2] === nom[2]); }, sol = /\bUNPAVED\b/.test(e) ? true : /\bPAVED\b/.test(e) ? false : null;
+    return P.some((x) => x.slice(1).filter(Boolean).some(proche)) && (sol == null || herbe == null || sol === herbe) ? '' : P[0][0].replace(/^RWY\s*/, '');
+  }
+  console.assert((() => { const N = (d, o) => ({ q: 'FALC', from: '2026-11-02T00:00Z', to: '2026-12-14T07:00Z', d, ...o }), f = (d, t) => notamAt(N(d), new Date(`2026-11-${t}Z`)), r = (e, nom, h) => autrePiste({ q: 'MRLC', e }, nom, h);   // le 23 novembre 2026 est un lundi
+    return !f('2000-0700', '23T10:00') && f('2000-0700', '23T19:40') && f('2000-0700', '23T07:20') && f('2000-0700', '24T02:00') && f(null, '23T10:00') && f('MON-FRI 1800-2000', '23T19:00') && !f('MON-FRI 1800-2000', '28T19:00') && f('MON-FRI 2200-0200', '28T01:00') && !f('MON-FRI 2200-0200', '29T01:00') && f('MON-FRI H24', '23T10:00') && f('SS PLUS30-SR MINUS30', '23T10:00') && f('NOV 23 1000-1100', '23T18:00') && !f('0700-1100 1300-1600', '23T12:00') && !f('0700-1100 1300-1600', '23T18:00') && !f('H24', '01T10:00')
+      && r('UNPAVED RWY 09R/27L CLOSED.', '09L', false) === '09R/27L' && r('UNPAVED RWY 03/21 CLSD', '03', false) === '03/21' && r('UNPAVED RWY 03/21 CLSD', '03', true) === '' && r('RWY 13/31 CLSD', '31', false) === '' && r('RWY 13/31 CLSD', '30', false) === '' && r('RWY 20 CLSD', '02', false) === '20' && r('RWY 09R/27L AND 09L/27R CLSD', '27R', false) === '' && r('AERODROME CLSD RWY 04/22', '09', false) === '' && r('RWY CLOSED', '09', false) === ''; })(), 'NOTAM de fermeture : créneaux et piste');
   const isSummer = (d) => /\+2/.test(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', timeZoneName: 'shortOffset' }).format(d));
   console.assert(isSummer(new Date(Date.UTC(2026, 6, 1))) && !isSummer(new Date(Date.UTC(2026, 0, 1))), 'isSummer');
   function atsHours(v) {
@@ -155,5 +176,5 @@
   const sigmetWhat = (s) => `${HZ[s.hz] || s.hz}${s.q ? ` (${s.q})` : ''}`, sigmetLvl = (s) => `${s.base ? `de ${s.base} ft` : 'du sol'} à ${s.top ? `${s.top} ft` : 'un niveau non précisé'}`;
   console.assert(sigmetWhat({ hz: 'TURB', q: 'SEV' }) === 'turbulence forte (SEV)' && sigmetWhat({ hz: 'XX' }) === 'XX' && sigmetLvl({ base: 0, top: 6000 }) === 'du sol à 6000 ft' && sigmetLvl({ base: 2000 }) === 'de 2000 ft à un niveau non précisé', 'sigmetWhat, sigmetLvl');
 
-  window.AWW_outils = { sigmetWhat, sigmetLvl, isClosure, notamAt, isSummer, atsHours, hoursCheck, outsideHours, adwxHourly, fermetures, horairesFiche };
+  window.AWW_outils = { sigmetWhat, sigmetLvl, isClosure, notamAt, autrePiste, isSummer, atsHours, hoursCheck, outsideHours, adwxHourly, fermetures, horairesFiche };
 })();

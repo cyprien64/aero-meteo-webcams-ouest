@@ -5,7 +5,7 @@
   const A = window.AWW, PV = A && A.prep;
   if (!PV) return;
   const {
-    bearing, deg, destPt, distNm, esc, ETAT, hhmm, inPoly, inPolyXY, isClosure, lvl, omFetch, parseAlt, rad, resolvePt, roundHour, routeDist, runwayFor,
+    bearing, deg, destPt, distNm, esc, ETAT, hhmm, inPoly, inPolyXY, isClosure, lvl, metarAt, omFetch, parseAlt, rad, resolvePt, roundHour, routeDist, runwayFor,
     utc, vacAt, what, wxDays,
   } = PV;
 
@@ -17,6 +17,19 @@
     return out;
   }
   const ftOf = (s) => { const v = parseAlt(s); return v == null ? null : v; };
+
+  // ---------- METAR au départ, à l'arrivée et au dégagement d'un vol dans les 2 h : rouge comme un TAF ; celui d'un terrain voisin (15 NM au plus) reste à lire
+  function metarAlerts(b) {
+    const asp = (ETAT.ASP && ETAT.ASP.data) || [];
+    return [b.depInfo, b.arrInfo, b.altInfo].filter((t) => t && t.m).flatMap((t) => {
+      const ici = t.m.icaoId === t.id, d = ici || !t.a || t.m.lat == null ? 0 : distNm([t.a.la, t.a.lo], [t.m.lat, t.m.lon]); if (d > 15) return [];
+      const h = new Date((t.m.obsTime || 0) * 1000), ou = `METAR ${t.m.icaoId}${ici ? '' : `, à ${Math.round(d)} NM de ${t.id},`}`;
+      if (t.vieux) return [`${ou} trop ancien (${utc(h)}, il y a ${Math.round((Date.now() - h) / 36e5)} h) : non utilisé. ${t.wdir == null ? 'Vent inconnu' : 'Vent et température pris dans la prévision'} : à vérifier avant de partir.`];
+      const r = metarAt(t.m, t.when); if (!r || !r.bad.length) return [];
+      const ctr = ici && t.a && asp.some((s) => s.kind === 'CTR' && inPoly([t.a.la, t.a.lo], s.poly)) && /visibilité|plafond/.test(r.bad.join());
+      return [`${r.stop && ici && t.role !== 'DÉGAGEMENT' ? '⛔ ' : ''}${ou} à ${utc(h)} : ${r.bad.join(' ; ')}.${ctr ? ' Sous 1500 ft de plafond ou 5 km dans cette zone de contrôle : VFR spécial sur autorisation seulement.' : ''}${r.stop && t.role === 'DÉGAGEMENT' ? ' Choisis un autre terrain de dégagement.' : ''}`];
+    });
+  }
 
   // ---------- minima VFR (SERA) selon la classe d'espace à l'altitude de croisière
   function vfrMinima(b) {
@@ -37,13 +50,6 @@
       const key = `${p.leg}|${req.lbl}`; if (seen.has(key)) continue; seen.add(key);
       const lg = b.legs[p.leg];
       out.push(`Minima VFR ${lg.from}→${lg.to} vers ${utc(p.at)} : en ${req.lbl} il faut ${req.vis / 1000} km${req.sep ? ` et ${req.sep} ft sous les nuages (1500 m horizontalement)` : ' et rester hors des nuages en vue du sol'} ; prévu ${why.join(', ')} pour une croisière à ${ft} ft.`);
-    }
-    // CTR au départ / à l'arrivée : plafond 1500 ft et 5 km au sol (METAR, vol dans les 2 h)
-    for (const t of [b.depInfo, b.arrInfo]) {
-      if (!t.m || Math.abs(t.when - Date.now()) > 2 * 3600e3 || !asp.some((s) => s.kind === 'CTR' && t.a && inPoly([t.a.la, t.a.lo], s.poly))) continue;
-      const ceil = Math.min(...(t.m.clouds || []).filter((c) => /BKN|OVC|VV/.test(c.cover) && c.base != null).map((c) => c.base), 99999);
-      const vis = t.m.visib != null ? (String(t.m.visib).includes('+') ? 10000 : parseFloat(t.m.visib) * 1609) : 10000;
-      if (ceil < 1500 || vis < 5000) out.push(`CTR de ${t.id} : plafond ${ceil < 99999 ? ceil + ' ft' : '?'} / visibilité ${Math.round(vis / 100) / 10} km sous les minima VFR (1500 ft et 5 km) — VFR spécial sur autorisation seulement.`);
     }
     return out;
   }
@@ -507,6 +513,6 @@
 
   Object.assign(PV, { sunPos,
     airfieldPhoto, airQuality, borderAlerts, borderInfo, efatoPlan, firesNear, glideGaps, grametAt, icingAlerts, inFrance, moreHtml, osmObstacles, paxBrief, planeVers,
-    rescueFields, camImg, routeCamsHtml, routeSamples, safetyAlerts, safetyHtml, sigmetAlerts, specialZones, vfrMinima, waterOf,
+    rescueFields, camImg, metarAlerts, routeCamsHtml, routeSamples, safetyAlerts, safetyHtml, sigmetAlerts, specialZones, vfrMinima, waterOf,
   });
 })();

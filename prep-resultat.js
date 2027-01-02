@@ -130,7 +130,7 @@
     if (ETAT.ASP && ETAT.ASP.failed) al.push('⛔ Espaces aériens non chargés (réseau) : classes, fréquences et plafonds de la route NON vérifiés. Relancer la préparation.');
     // terrains fermés par NOTAM, TAF et horaires à l'heure de passage
     for (const t of [b.depInfo, b.arrInfo, b.altInfo].filter(Boolean)) {
-      t.notams.filter((n) => isClosure(n) && notamAt(n, t.when)).forEach((n) => al.unshift(`⛔ NOTAM ${n.ref} ${t.id} : ${/^MR/.test(n.q || '') ? 'piste fermée' : /^FA/.test(n.q || '') ? 'terrain fermé' : 'fermeture'} à l'heure ${t.role === 'DÉPART' ? 'du départ' : "d'arrivée"} (${utc(t.when)})${n.d ? `, créneaux ${n.d}` : ''} — ${(n.efr || n.e || '').slice(0, 140)}`));
+      t.notams.filter((n) => isClosure(n) && notamAt(n, t.when, t.id)).forEach((n) => { const nom = t.nom || (t.rw ? String(Math.round(t.rw.best.qfu / 10) || 36).padStart(2, '0') : ''), x = PV.autrePiste(n, nom, t.doute ? null : t.grass); al[x ? 'push' : 'unshift'](`${x ? '' : '⛔ '}NOTAM ${n.ref} ${t.id} : ${x ? `piste ${x} fermée, pas celle du calcul (${nom}),` : /^MR/.test(n.q || '') ? 'piste fermée' : /^FA/.test(n.q || '') ? 'terrain fermé' : 'fermeture'} à l'heure ${t.role === 'DÉPART' ? 'du départ' : "d'arrivée"} (${utc(t.when)})${n.d ? `, créneaux ${n.d}` : ''} — ${(n.efr || n.e || '').slice(0, 140)}`); });
       const tf = tafAt(A.tafs[t.id], t.when);
       // dégagement sous un orage ou dans le brouillard : il ne sert plus à rien, mais le vol prévu n'y va pas
       if (tf && tf.bad && tf.bad.length) al.push(`${tf.stop && t.role !== 'DÉGAGEMENT' ? '⛔ ' : ''}TAF ${t.id} vers ${utc(t.when)} : ${tf.bad.join(' ; ')}.${tf.stop && t.role === 'DÉGAGEMENT' ? ' Choisis un autre terrain de dégagement.' : ''}`);
@@ -150,11 +150,14 @@
     if (b.dataAt && b.dataAt.calc && Date.now() - b.dataAt.calc > 3 * 36e5) al.push('Météo de route non actualisée : obtenue il y a plus de 3 h, relancer la préparation avec du réseau.');
     { const N = A.NOTAM || {}, fin = Date.parse(N.generated || '') + (N.horizon || 24) * 36e5; if (+b.eta > fin) al.push(`NOTAM connus seulement jusqu'au ${new Date(fin).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' })} à ${utc(new Date(fin))} : à relire sur SOFIA-Briefing avant le vol.`); }
     { const m = (A.NOTAM || {}).generated ? [...new Set([b.f.dep, b.f.arr, b.f.alt].filter((id) => id && !A.notamAsked(id)))] : []; if (m.length) al.push(`NOTAM de ${m.join(', ')} non collectés : à lire sur SOFIA-Briefing avant le vol.`); }
+    PV.metarAlerts(b).forEach((x) => (x.startsWith('⛔') ? al.unshift(x) : al.push(x)));
     al.push(...PV.vfrMinima(b), ...PV.icingAlerts(b), ...PV.specialZones(b), ...PV.borderAlerts(b), ...nightAlerts(b), ...PV.montagneAlerts(b), ...PV.valleeAlerts(b), ...PV.reelAlerts(b), ...PV.safetyAlerts(b));
     PV.sigmetAlerts(b).forEach((x) => (x.startsWith('⛔') ? al.unshift(x) : al.push(x)));
     PV.dayAlerts(b).forEach((x) => (x.startsWith('⛔') ? al.unshift(x) : al.push(x)));
     { const F = fuelLines(b); if (F.short) al.push(resRaisedTxt(F.R, b.f.res)); }
-    perfWorst(b).filter((x) => !x.ok).forEach((x) => al.push(`${x.t.id} : ${x.k === 'tod' ? 'décollage' : 'atterrissage'} au plus défavorable ${x.worst} m, ${x.need} m avec la marge recommandée, pour ${dispoTxt(x.t, x.k)}${x.t.rw ? ` (${x.t.rw.best.qfu}°)` : ''} — vérifier les performances.${x.k === 'ldg' && !x.t.decl ? ' Seuil décalé non déduit : lire la LDA sur la VAC.' : ''}`));
+    // piste plus courte que la distance sans marge : rouge. Longueur non confirmée ou pente hors de la règle : le calcul ne prouve rien, l'alerte d'à côté le dit
+    perfWorst(b).filter((x) => x.court).forEach((x) => al.unshift(`⛔ ${x.t.id} : piste trop courte pour ${x.k === 'tod' ? 'le décollage' : 'l\'atterrissage'}, ${x.worst} m nécessaires au plus défavorable, sans aucune marge, pour ${dispoTxt(x.t, x.k)}.`));
+    perfWorst(b).filter((x) => !x.ok && !x.court).forEach((x) => al.push(`${x.t.id} : ${x.k === 'tod' ? 'décollage' : 'atterrissage'} au plus défavorable ${x.worst} m, ${x.need} m avec la marge recommandée, pour ${dispoTxt(x.t, x.k)}${x.t.rw ? ` (${x.t.rw.best.qfu}°)` : ''} — vérifier les performances.${x.k === 'ldg' && !x.t.decl ? ' Seuil décalé non déduit : lire la LDA sur la VAC.' : ''}`));
     perfWorst(b).filter((x) => x.da - x.t.elev >= 2000).forEach((x) => al.push(`${x.t.id} : altitude-densité ${x.da} ft au plus chaud (terrain à ${x.t.elev} ft) — performances nettement réduites (décollage plus long, montée plus faible).`));
     recentAlerts(b).forEach((x) => (x.startsWith('⛔') ? al.unshift(x) : al.push(x)));
     semiCircular(b).forEach((x) => al.push(`Règle semi-circulaire : ${x.lg.from}→${x.lg.to} (Rm ${r3(x.lg.tm)}°, vers l'${x.east ? 'est' : 'ouest'}) à ${x.lg.ft || b.f.ft} ft, à plus de 3000 ft sol — prendre ${x.east ? 'un millier impair' : 'un millier pair'} + 500 ft${x.sug ? `, par exemple ${x.sug} ft` : ''}.`));
@@ -204,7 +207,7 @@
     [[b.depInfo, 'haut', 1, 'décollage en montée'], [b.arrInfo, 'bas', -1, 'atterrissage en descente'], [b.altInfo, 'bas', -1, 'atterrissage en descente']].forEach(([t, k, s, l]) => { if (t && t.pente && s * t.pente[k] >= 2 && Math.max(t.pente.haut, -t.pente.bas) <= 4) al.push(`${t.id} piste ${t.nom} : ${l} (${A.penteTxt(t.pente)}) — le vent désigne cette piste, mais l'autre sens est plus favorable à la pente : QFU préférentiel à lire sur la VAC.`); });
     [[b.depInfo, 'tod', 'le décollage (TODA)'], [b.arrInfo, 'ldg', 'l\'atterrissage (LDA)'], [b.altInfo, 'ldg', 'l\'atterrissage (LDA)']].forEach(([t, k, l]) => { if (t && t.decl && dispo(t, k) == null) al.push(`${t.id} piste ${t.nom} : pas de distance publiée, ou illisible, pour ${l} dans ce sens — sens peut-être interdit, à lire sur la VAC.`); });
     if (b.depInfo && b.depInfo.tod == null) al.push(`Distances de décollage et d'atterrissage non calculables pour ${b.f.ac.reg || 'cet avion'} (pas de tableau de performances) — voir le manuel de vol.`);
-    else if (b.f.T.perso && b.arrInfo && b.arrInfo.ldg == null) al.push(`Distance d'atterrissage non calculable pour ${b.f.ac.reg} (pas saisie dans « Mon avion ») — voir le manuel de vol.`);
+    else if (b.arrInfo && b.arrInfo.ldg == null) al.push(`Distance d'atterrissage non calculable pour ${b.f.ac.reg || 'cet avion'} (${b.f.T.perso ? 'pas saisie dans « Mon avion »' : 'absente des données du site'}) — voir le manuel de vol.`);
     const slow = b.legs.filter((lg) => lg.gs != null && lg.gs <= 0.5 * b.f.tas);
     if (slow.length) al.push(`Vitesse sol très faible (${slow.map((lg) => `${lg.from}→${lg.to} ${Math.round(lg.gs)} kt`).join(', ')}) : vent de face très fort annoncé, vérifier le vent et la durée.`);
     for (const t of [b.arrInfo, b.altInfo].filter(Boolean)) if (t.len && t.ldg && dispo(t, 'ldg') != null && t.ldg > dispo(t, 'ldg') * 0.85) al.push(`${t.id} : distance d'atterrissage ${t.ldg} m pour ${dispoTxt(t, 'ldg')} — vérifier les performances.${t.decl ? '' : ' Seuil décalé non déduit : lire la LDA sur la VAC.'}`);
@@ -221,7 +224,9 @@
     const nm1 = (x) => x.toFixed(1).replace('.', ',');
     [...new Map((b.near || []).filter((y) => y.m != null && (b.detours || []).some((d) => d.around === `${y.z.id} ${y.z.name}`)).map((y) => [y.z.id + y.at, y])).values()]
       .forEach((y) => al.push(`${y.z.id} ${y.z.name} contournée à ${nm1(y.m)} NM seulement (point ${y.at} à ${nm1(y.d)} NM de la zone).`));
-    b.zones.filter((x) => x.crossed && x.below && x.act && x.act.st === 'active').forEach((x) => al.push(`⛔ Zone ${x.z.id} ${x.z.name} (${x.z.lower} – ${x.z.upper}) active pendant le vol (${x.act.why}) et ${zoneCross(x.ft || b.f.ft, x.gap, x.z.lower, x.z.upper)} — contourner ou passer au-dessus / en dessous, ou obtenir l'accord du gestionnaire.`));
+    b.zones.filter((x) => x.crossed && x.below && x.act && x.act.st === 'active' && x.act.pendant === false).forEach((x) => al.push(`Zone ${x.z.id} ${x.z.name} (${x.z.lower} – ${x.z.upper}) active à moins d'une demi-heure du vol (${x.act.why}) : tout retard compte.`));
+    b.zones.filter((x) => x.crossed && x.below && x.act && x.act.lire).forEach((x) => al.push(`Zone ${x.z.id} ${x.z.name} (${x.z.lower} – ${x.z.upper}) peut-être active, à vérifier : ${zoneCross(x.ft || b.f.ft, x.gap, x.z.lower, x.z.upper)} — ${x.act.why}. NOTAM, AUP ou SIV.`));
+    b.zones.filter((x) => x.crossed && x.below && x.act && x.act.st === 'active' && x.act.pendant !== false).forEach((x) => al.push(`⛔ Zone ${x.z.id} ${x.z.name} (${x.z.lower} – ${x.z.upper}) active pendant le vol (${x.act.why}) et ${zoneCross(x.ft || b.f.ft, x.gap, x.z.lower, x.z.upper)} — contourner ou passer au-dessus / en dessous, ou obtenir l'accord du gestionnaire.`));
     b.zones.filter((x) => x.crossed && x.below && x.z.sup && x.z.sup.active !== false).forEach((x) => al.push(`${x.z.sup.active ? '⛔ ZRT active pendant le vol' : 'ZRT activable'} : ${x.z.name} (${x.z.id}, ${x.z.lower} – ${x.z.upper}) ${zoneCross(x.ft || b.f.ft, x.gap, x.z.lower, x.z.upper)} — ${x.z.sup.active ? 'contournement obligatoire sauf accord du gestionnaire' : 'vérifier son activation (NOTAM, SIV)'} ; ${x.z.rmk.split(' — ')[1] || ''}.`));
     if (b.wxRoute && b.wxRoute.worst) al.push(`Météo en route : ${PV.WXTXT[b.wxRoute.worst]} (${[...new Set(b.wxRoute.pts.flatMap((p) => p.why))].slice(0, 4).join(', ')}).`);
     if (b.ens && !b.ens.err && b.ens.both < 50) al.push(`Probabilité VFR faible : ${b.ens.both} % des scénarios ECMWF donnent un plafond au-dessus de 1500 ft sol et des rafales sous 25 kt sur toute la route.`);
@@ -283,7 +288,7 @@
       const base = tb ? perfDist(tb, pc) * A.facteurPente(t.pente, k) : t[k] ? Math.round(t[k] * (1 + 0.01 * Math.max(0, tMax - t.temp))) : null;   // t[k] compte déjà la pente
       const worst = base ? Math.round(base * (t.grass && rainy ? wet : 1) / 5) * 5 : null, need = worst ? Math.round(worst * fac / 5) * 5 : null;
       const isa = 15 - 2 * t.elev / 1000, da = Math.round((t.elev + 118.8 * (tMax - isa)) / 100) * 100;
-      return { t, k, normal: t[k], worst, need, fac, tMax: Math.round(tMax), wet: t.grass && rainy, da, daNow: t.da, ok: need == null || !t.len || dispo(t, k) == null || need <= dispo(t, k) };   // non publiée : alerte à part (alertsOf)
+      return { t, k, normal: t[k], worst, need, fac, tMax: Math.round(tMax), wet: t.grass && rainy, da, daNow: t.da, court: worst != null && t.role !== 'DÉGAGEMENT' && !t.doute && !(t.pente && Math.max(Math.abs(t.pente.haut), Math.abs(t.pente.bas)) > 4) && dispo(t, k) != null && worst > dispo(t, k), ok: need == null || !t.len || dispo(t, k) == null || need <= dispo(t, k) };   // non publiée : alerte à part (alertsOf)
     });
   }
   // ---------- ce que change la masse : mêmes calculs au plus défavorable, avec moins de carburant, de passagers ou de bagages, et à la masse maximale
@@ -360,7 +365,7 @@
   function jugeTerrain(b, a, when) {
     const need = b.arrInfo.ldg ? Math.round(b.arrInfo.ldg * 1.43) : 600, v = vacAt(a.icao) || {}, len = pisteMax(v).lda, why = [], good = [];
     if (outsideHours(v, when)) why.push('fermé à cette heure');
-    if (((A.NOTAM || {}).ad || {})[a.icao] && A.NOTAM.ad[a.icao].some((n) => isClosure(n) && notamAt(n, when))) why.push('fermé par NOTAM');
+    if (((A.NOTAM || {}).ad || {})[a.icao] && A.NOTAM.ad[a.icao].some((n) => isClosure(n) && notamAt(n, when, a.icao))) why.push('fermé par NOTAM');
     const tf = tafAt(A.tafs[a.icao], when); if (tf && tf.bad && tf.bad.length) why.push('TAF défavorable'); else if (tf && !tf.out) good.push('TAF correct');
     if (len && len < need) why.push(`piste ${len} m < ${need} m`);
     const fu = fuelAvail(v.escale, b.f.T); if (fu) good.push('carburant'); else if (fu === false) why.push('pas de carburant');
@@ -571,14 +576,14 @@
     const imp = b.optAlt ? b.optAlt.plan.filter((c) => c.hard.length) : [];
     if (imp.length) why.push(`${imp.length} branche${imp.length > 1 ? 's' : ''} sans altitude possible (${imp[0].lg.from}→${imp[0].lg.to} : ${imp[0].hard[0].why})`);
     const F = fuelLines(b); if (F.margin < 0) why.push(`carburant insuffisant (${F.margin} L)`);
-    perfWorst(b).filter((x) => !x.ok).forEach((x) => warn.push(`${x.t.id} : piste juste au plus défavorable (${x.need} m pour ${dispoTxt(x.t, x.k)})`));
+    perfWorst(b).filter((x) => !x.ok && !x.court).forEach((x) => warn.push(`${x.t.id} : piste juste au plus défavorable (${x.need} m pour ${dispoTxt(x.t, x.k)})`));
     PV.crossWinds(b).filter((x) => (x.max && x.worst >= x.max * .8) || (x.pmax != null && x.worst > x.pmax)).forEach((x) => warn.push(`vent traversier jusqu'à ${Math.round(x.worst)} kt à ${x.t.id}`));
     const wx = (b.wxRoute && b.wxRoute.worst) || 0; if (wx === 2) why.push('météo défavorable sur la route'); else if (wx === 1) warn.push('météo marginale sur la route');
     if (b.mb.mass > b.f.T.mtow) why.push(`masse ${Math.round(b.mb.mass)} kg > ${b.f.T.mtow} kg`);
     const cg = cgVerdict(b.mb.status(b.mb.cg, b.mb.mass), b.mb.ldgCg != null ? b.mb.status(b.mb.ldgCg, b.landMass) : 'ok');
     if (cg === 'out') why.push('centrage hors limites'); else if (cg === 'unknown') warn.push('centrage non vérifié');
     // la météo et les données manquantes toujours ; le reste seulement si rien d'autre n'explique l'orange
-    const sur = al.filter((x) => rang(x) && !/^⛔/.test(x)); warn.push(...sur.filter((x) => /^(TAF|NOTAM|SUP AIP|SIGMET|Météo de route non)/.test(x))); if (!stop.length && !why.length && !warn.length) warn.push(...sur);
+    const sur = al.filter((x) => rang(x) && !/^⛔/.test(x)); warn.push(...sur.filter((x) => /^(TAF|METAR|NOTAM|SUP AIP|SIGMET|Météo de route non)/.test(x))); if (!stop.length && !why.length && !warn.length) warn.push(...sur);
     const reasons = [...stop.map((x) => x.replace(/^⛔\s*/, '')), ...why, ...warn];
     const lv = stop.length || why.length ? 2 : warn.length ? 1 : 0;
     return { lv, reasons: reasons.slice(0, 3), all: reasons, stop: stop.length, red: stop.length + why.length, n: reasons.length };   // PDF : les `red` premières de all rendent le verdict rouge

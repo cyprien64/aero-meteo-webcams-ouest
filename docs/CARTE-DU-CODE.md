@@ -23,7 +23,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `prep-complements.js` | ~590 | Altitude optimale, vent traversier, repères, déroutement, centrage, règles, coût, radio, créneaux, heure limite de départ (`limite`), plan B du vol (`deroutements`, avec `jugeTerrain` de `prep-resultat.js`). |
 | `prep-suivi.js` | ~310 | Comparaison avec le briefing précédent, rappels, surveillance, historique, partage par lien. |
 | `prep-coupes.js` | ~380 | Coupe verticale (relief, espaces, nuages) et GRAMET. Altitude prévue de chaque branche : `ftsEntre`, `altsTxt` (à utiliser dans tout contrôle, jamais `b.f.ft` seul). Utilise `AWW.prep`. |
-| `outils-vol.js` | ~160 | Outils partagés, chargés avant `prepavol.js` et par `redesign/carte.js` : fermeture par NOTAM (`isClosure`, `fermetures`), horaires du service (`outsideHours`, `horairesFiche`), prévision des terrains (`adwxHourly`). |
+| `outils-vol.js` | ~160 | Outils partagés, chargés avant `prepavol.js` et par `redesign/carte.js` : fermeture par NOTAM (`isClosure`, `notamAt`, `autrePiste`, `fermetures`), horaires du service (`outsideHours`, `horairesFiche`), prévision des terrains (`adwxHourly`). |
 | `redesign/carte.js` | ~190 | Nouveau graphisme : état des zones écrit sur la carte (`etatZone`), prévision terrain par terrain (`AWW_marques`), haut de la fiche d'un terrain (`AWW_fiche`). Panneau : huit couches courantes (`.aww-couches`), le reste sous « Plus de couches », petite bande sur téléphone (`AWW_tiroir`), `AWW_aller(rubrique, carte)`. |
 | `redesign/depart.js` | ~140 | Écran « Je pars » : recalcul, changements depuis la préparation (`avis`, `tri`), contrôle « Prêt sans réseau » (`lignes`, `etatCopies`). Lu au premier appui. |
 | `redesign/veille.js`, `connector/veille.js` | ~45, ~100 | « Me prévenir, même site fermé » : inscription du vol, puis contrôle toutes les 30 min sur Cloudflare (Cron Trigger, KV) et notification (réception dans `sw.js`). Tests : `connector/test.mjs`. |
@@ -144,10 +144,10 @@ Découpée le 26/12/2026 : les numéros de ligne ci-dessous datent d'avant, cher
 |---|---|
 | Géométrie | `destPt` 34, `segDist` 52, `routeDist` 53, `properX` 63, `inPolyXY` 67 (réutilise `distNm`, `bearing` d'`extras.js`) |
 | Performances | `perfDist` 79, `climbExtra` 100, `windTriangle` ~3420, `legMinutes` ~3425, `massBalance` 1768 |
-| TAF et horaires | `tafAt` 141, `hoursCheck` 257, `outsideHours` 270, `frHolidays` 197 |
+| TAF et horaires | `tafAt` 141, `metarAt` (METAR jugé comme un TAF, vol dans les 2 h), `hoursCheck` 257, `outsideHours` 270, `frHolidays` 197 |
 | Carburant / FPL | `fuelAt` 294, `nextFuel` 356, `fuelAvail` 373, `fplFields` 330 |
 | Météo prévue | `adwxHourly` 496, `metnoHourly` 545, `windsAloft` 572, `surfaceForecast` 598 |
-| Route et zones | `avoidRoute` 693 (contournement P/RTBA), `rtbaActivations` 646, `zoneStatus` 668 ; `valleyRoute` est dans `prep-vallee.js` |
+| Route et zones | `avoidRoute` 693 (contournement P/RTBA), `rtbaActivations` 646, `zoneStatus` 668 (horaires AIP : `horairesZone`, `horaireTouche`), `supTouche` (ZRT autour de minuit) ; `valleyRoute` est dans `prep-vallee.js` |
 | Formulaire et calcul | `openForm` 864, `readForm` 1096, `buildTrip` 1193, `run` 1246, **`compute` 1817** (calcul central de l'étape), `drawRoute` 2307 |
 | Synthèse | `alertsOf` 2378, `verdict` 2716, `oneLine` 2731, `safetyAlerts` 3154, `whatIf` 2756 |
 | Risques | `waveRisk` 2263, `carbIce` 2864, `sigmetAlerts` 3283, `vfrMinima` 2812, `borderAlerts` 2853, `glideGaps` 2997 |

@@ -34,11 +34,13 @@
     const su = L.filter((x) => x.lv != null), pire = su.length ? Math.max(...su.map((x) => x.lv)) : null, bouts = ['départ', 'arrivée'].every((w) => su.some((x) => x.w.startsWith(w))) || (v.S.length === 1 && su.length === 1);
     return { lv: pire === 2 ? 2 : bouts ? pire : null, L };   // un bout sans METAR : seul un mauvais temps prouvé permet de conclure
   }
+  // bon aux deux bouts, mais une station de la route sans METAR : ne jamais écrire « bon partout »
+  const trou = (r) => r.lv === 0 && r.L.some((x) => x.lv == null);
   const bilan = (V) => { const M = V.filter((v) => v.why === 'meteo' && v.r && v.r.lv != null); return { n: M.length, 2: M.filter((v) => v.r.lv === 2).length, 1: M.filter((v) => v.r.lv === 1).length, 0: M.filter((v) => v.r.lv === 0).length }; };
   console.assert((() => {
     const t = Date.UTC(2027, 0, 5, 12), S = [{ i: 'AAAA', la: 43, lo: 0 }, { i: 'BBBB', la: 43.5, lo: 0 }, { i: 'CCCC', la: 44, lo: 0 }, { i: 'LOIN', la: 47, lo: 0 }], s = stations([{ dep: 'AAAA', arr: 'CCCC', t0: t, t1: t + 2 * H, a: [43, 0], b: [44, 0], L: [[43, 0], [44, 0]] }], S);
     const m = (i, h, x) => ({ i, t: t + h * H, raw: `${i} 051200Z 24005KT ${x} 12/05 Q1015` }), v = { dep: t, fin: t + 2 * H, S: s, mins: {} }, bon = compare(v, [m('AAAA', 0, 'CAVOK'), m('BBBB', 1, 'CAVOK'), m('CCCC', 2, 'CAVOK'), m('CCCC', -2, '0400 FG VV001')]), non = compare(v, [m('BBBB', 1, '3000 BR OVC006')]), tr = compare(v, [m('AAAA', 0, 'CAVOK')]);
-    return s.map((x) => x.i).join() === 'AAAA,BBBB,CCCC' && s[0].w === 'départ AAAA' && s[1].w === 'route' && s[2].w === 'arrivée CCCC' && bon.lv === 0 && bon.L[2].F.some((f) => f[1] === 2) && non.lv === 2 && /visibilité 3 km, plafond 600 ft/.test(non.L[1].why) && tr.lv === null && juge(A.parseMetar('LFBP 051200Z 24015G30KT CAVOK 12/05 Q1015'), {}).lv === 1 && juge(A.parseMetar('LFBP 051200Z 24015KT CAVOK 12/05 Q1015'), { wind: 10 }).lv === 1
+    return s.map((x) => x.i).join() === 'AAAA,BBBB,CCCC' && s[0].w === 'départ AAAA' && s[1].w === 'route' && s[2].w === 'arrivée CCCC' && bon.lv === 0 && bon.L[2].F.some((f) => f[1] === 2) && non.lv === 2 && /visibilité 3 km, plafond 600 ft/.test(non.L[1].why) && tr.lv === null && !trou(bon) && trou(compare(v, [m('AAAA', 0, 'CAVOK'), m('CCCC', 2, 'CAVOK')])) && juge(A.parseMetar('LFBP 051200Z 24015G30KT CAVOK 12/05 Q1015'), {}).lv === 1 && juge(A.parseMetar('LFBP 051200Z 24015KT CAVOK 12/05 Q1015'), { wind: 10 }).lv === 1
       && bilan([{ why: 'meteo', r: { lv: 2 } }, { why: 'autre', r: { lv: 2 } }, { why: 'meteo' }, { why: 'meteo', r: { lv: 0 } }]).n === 2;
   })(), 'et si j\'étais parti : stations, METAR, bouts inconnus, bilan');
 
@@ -63,11 +65,11 @@
   const jour = (t) => new Date(t).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }), hh = (t) => new Date(t).getHours(), MOT = { 2: ['stop', 'Mauvais temps confirmé'], 1: ['att', 'Météo limite'], 0: ['ok', 'Le temps est resté bon'], null: ['', 'Impossible à dire'] };
   function phrase(v) {
     const lv = v.r.lv; if (v.why !== 'meteo') return 'Tu avais renoncé pour une autre raison que la météo : rien à juger, c\'est juste pour voir.';
-    return lv === 2 ? 'La météo t\'a donné raison. Tu as évité un vol à vue impossible ou dangereux à un endroit du trajet.' : lv === 1 ? 'C\'était juste quelque part sur le trajet. Renoncer était un bon choix.' : lv === 0 ? 'Les METAR étaient bons partout à l\'heure prévue. Renoncer restait un choix sûr avec ce que tu savais avant.' : 'Il manque le METAR du départ ou de l\'arrivée.';
+    return lv === 2 ? 'La météo t\'a donné raison. Tu as évité un vol à vue impossible ou dangereux à un endroit du trajet.' : lv === 1 ? 'C\'était juste quelque part sur le trajet. Renoncer était un bon choix.' : lv === 0 && trou(v.r) ? 'Les METAR étaient bons au départ et à l\'arrivée, à l\'heure prévue. Mais il manque un METAR entre les deux. Renoncer restait un choix sûr.' : lv === 0 ? `Tous les METAR du trajet étaient bons à l'heure prévue${v.r.L.length > 1 && !v.r.L.some((x) => x.w === 'route') ? ' (aucune station entre le départ et l\'arrivée)' : ''}. Renoncer restait un choix sûr avec ce que tu savais avant.` : 'Il manque le METAR du départ ou de l\'arrivée.';
   }
   const detail = (v, r) => `<ul class="pa-l">${r.L.map((x) => `<li><b>${esc(x.i)}</b><small>${esc(x.w)}${x.d > 2 ? `, à ${x.d} NM` : ''}</small><span>${esc(x.why)}</span><div class="pa-f" aria-hidden="true">${x.F.map(([t, l]) => `<i data-lv="${l == null ? '' : MOT[l][0]}"${t + H > v.dep && t <= v.fin ? ' class="pa-vol"' : ''}>${hh(t)}</i>`).join('')}</div>${x.raw ? `<details><summary>METAR retenu</summary><code>${esc(x.raw)}</code></details>` : ''}</li>`).join('')}</ul>`;
   const ligne = (v) => {
-    const r = v.r, m = MOT[r ? r.lv : null];
+    const r = v.r, m = r && trou(r) ? ['att', 'Bon aux deux bouts, route non vérifiée'] : MOT[r ? r.lv : null];
     return `<section class="p-carte pa-v" data-v="${esc(v.id)}"><h3>${esc(v.titre)}</h3><p>${esc(jour(v.dep))}</p>${!r ? `<p class="u-etat" role="status">${pret(v) ? 'Lecture des METAR…' : 'Réponse une heure après l\'arrivée prévue. Rouvre cet écran à ce moment-là.'}</p>` : `<p class="pa-r" data-lv="${m[0]}"><b>${m[1]}</b></p><p>${phrase(v)}</p>
       ${r.L.length ? detail(v, r) : '<p>Aucune station METAR près de ce trajet.</p>'}`}
       <div class="p-actes"><button type="button" class="p-bt" data-a="oter">Retirer</button></div></section>`;
@@ -89,5 +91,5 @@
     else { liste(); suite(); }
     return () => { mort = true; };
   };
-  Object.assign(window.AWW_parti, { stations, compare, juge, archive, detail, MOT });
+  Object.assign(window.AWW_parti, { stations, compare, trou, juge, archive, detail, MOT });
 })();

@@ -501,7 +501,10 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 140, items: [
+  const NEWS = { v: 141, items: [
+    'En vol : le « Copilote » annonce la suite à voix haute. Le prochain espace et sa fréquence, le point, la descente, l\'arrivée.',
+    'Page passager : ajoute ce qu\'il va voir. Son téléphone lui dit quoi regarder, même sans réseau.',
+    'S\'entraîner sur ce vol : ta route en fichier pour Flight Simulator ou X-Plane.',
     'Survoler la route : les nuages, la visibilité, la pluie et la lumière prévus à ton heure de départ, en 3D.',
     'Après le vol : « Film en 3D » crée une courte vidéo de ton trajet GPS, à envoyer à tes passagers.',
     'Et si ? : deux versions du même vol côte à côte, avec un passager, une autre altitude ou une autre heure.',

@@ -154,10 +154,14 @@
   const freqBranche = (L, de, a) => { const F = L.filter((y) => !y.mont), x = F.find((y) => y.nm >= de - .1 && y.nm < a) || F.filter((y) => y.nm < de).pop(); return x && /\d{3}\.\d/.test(x.freq) && !/^A\/A 123\.500$/.test(x.freq) ? [x.where.replace(/ \([^)]*\)$/, ''), x.freq] : null; };   // « A/A 123.500 » seul : valeur par défaut d'un terrain sans fréquence connue
   console.assert((() => { const F = [{ nm: 0, where: 'D', freq: '118.500' }, { nm: 20, where: 'SIV X (SIV)', freq: '120.575' }, { nm: 70, where: 'A', freq: 'A/A 123.500' }]; return freqBranche(F, 20, 40)[1] === '120.575' && freqBranche(F, 40, 60)[0] === 'SIV X' && freqBranche(F, 60, 80) === null && freqBranche([], 0, 9) === null; })(), 'freqBranche');
   // jusqu'à quand chaque terrain reste possible si l'avion continue comme prévu : minute après minute, position estimée, puis route directe avec le vent prévu, 2 min d'approche et 2 L de plus (comme le plan B).
+  // vent : le prévu, et celui que montre la vitesse sol du moment (écart sur la route suivie) ; le trajet le plus long des deux compte
   // f : { p, trk, gs, k } ; L : litres à bord maintenant ; D : [{ id, p }] ; nuit(t, p) : vrai s'il y fait nuit, null pour un vol déjà de nuit. Rend { id, min (trajet d'ici), L (à l'arrivée), reste : minutes avant la fermeture, -1 déjà fermé, null rien ne ferme avant `fin` ; why }
   function portes({ legs, f, now, L, ff, res, tas, D, nuit, fin }) {
+    const V = tas || Math.max(60, f.gs), l0 = f.k != null && legs[f.k], v0 = (l0 && l0.vent) || { dir: 0, spd: 0 }, tr = f.trk * Math.PI / 180, dx = tas && f.gs > 30 && f.trk != null ? Math.max(-40, Math.min(40, f.gs - 6000 / PV.legMinutes(100, f.trk, l0 && l0.vent, V))) : 0;
+    const vers = (w) => [-w.spd * Math.sin(w.dir * Math.PI / 180), -w.spd * Math.cos(w.dir * Math.PI / 180)], reel = (w) => { const [x, y] = vers(w || v0), e = x + dx * Math.sin(tr), n = y + dx * Math.cos(tr); return { dir: (Math.atan2(-e, -n) * 180 / Math.PI + 360) % 360, spd: Math.hypot(e, n) }; };
+    const trajet = (d, c, w) => Math.max(PV.legMinutes(d, c, w, V), Math.abs(dx) >= 3 ? PV.legMinutes(d, c, reel(w), V) : 0);
     return D.map(({ id, p }) => {
-      const va = (m) => { const e = m ? estime(legs, f, m) : { p: f.p, k: f.k }, lg = e.k != null && legs[e.k], t = PV.legMinutes(distNm(e.p, p), PV.bearing(e.p, p), (lg && lg.vent) || null, tas || Math.max(60, f.gs)) + 2, l = L - (m + t) * ff / 60 - 2; return { t, l, why: !(l >= res) ? 'réserve' : nuit && nuit(now + (m + t) * 6e4, p) ? 'nuit' : '' }; };
+      const va = (m) => { const e = m ? estime(legs, f, m) : { p: f.p, k: f.k }, lg = e.k != null && legs[e.k], t = trajet(distNm(e.p, p), PV.bearing(e.p, p), (lg && lg.vent) || null) + 2, l = L - (m + t) * ff / 60 - 2; return { t, l, why: !(l >= res) ? 'réserve' : nuit && nuit(now + (m + t) * 6e4, p) ? 'nuit' : '' }; };
       const ici = va(0); let m = 0, x = ici; while (!x.why && m < fin) x = va(++m);
       return { id, min: Math.round(ici.t), L: Math.floor(ici.l), reste: x.why ? m - 1 : null, why: x.why };
     });
@@ -165,7 +169,8 @@
   console.assert((() => {
     // 100 NM vers l'est à 100 kt, départ derrière : chaque minute volée coûte deux minutes de retour
     const lo = 1 / Math.cos(44 * Math.PI / 180) / 60, legs = [{ et: 0, a: [44, 0], b: [44, 100 * lo], dist: 100, tc: 90, gs: 100, vent: null }], q = (o) => portes({ legs, f: { p: [44, 20 * lo], trk: 90, gs: 100, k: 0 }, now: 0, L: 100, ff: 30, res: 15, tas: 100, D: [{ id: 'A', p: [44, 0] }], nuit: null, fin: 48, ...o })[0];
-    const n = q({ nuit: (t) => t > 31 * 6e4 }), e = q({ L: 32.5 }); return q({}).reste === null && q({}).min === 14 && n.why === 'nuit' && n.reste === 8 && e.why === 'réserve' && e.reste === 8 && q({ L: 20 }).reste === -1 && q({ D: [{ id: 'B', p: [44, 100 * lo] }], nuit: (t) => t > 70 * 6e4 }).reste === null;
+    const n = q({ nuit: (t) => t > 31 * 6e4 }), e = q({ L: 32.5 }), v = q({ L: 32.5, f: { p: [44, 20 * lo], trk: 90, gs: 130, k: 0 } });   // v : 30 kt arrière non prévus, retour à 70 kt
+    return v.min === 19 && v.reste === 4 && q({}).reste === null && q({}).min === 14 && n.why === 'nuit' && n.reste === 8 && e.why === 'réserve' && e.reste === 8 && q({ L: 20 }).reste === -1 && q({ D: [{ id: 'B', p: [44, 100 * lo] }], nuit: (t) => t > 70 * 6e4 }).reste === null;
   })(), 'portes en vol : nuit, réserve, déjà fermée');
   // plan B de la préparation : un échec ici ne doit pas empêcher de garder la route
   const planPret = (b) => { try { return PV.deroutements(b).map((x) => ({ i: x.a.icao, ou: x.ou, why: x.why, doute: x.doute })); } catch (e) { console.error('plan B', e); return []; } };

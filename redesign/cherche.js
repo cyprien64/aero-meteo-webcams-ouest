@@ -108,8 +108,9 @@
     const DIT = {
       notam() {
         for (const e of trip) for (const [t, quand] of [[e.arrInfo, e.eta], [e.depInfo, e.depT]]) for (const n of (t && t.notams) || []) {
-          const J = new Date(quand), h = /(\d\d)(\d\d)-(\d\d)(\d\d)/.exec(n.d || ''), u = (x, y) => Date.UTC(J.getUTCFullYear(), J.getUTCMonth(), J.getUTCDate(), x, y), I = h ? [u(+h[1], +h[2]), u(+h[3], +h[4])] : [Date.parse(n.from), Date.parse(n.to)]; if (I[1] < I[0]) I[1] += 864e5;
-          if (I[1] - I[0] < 864e5 && Math.abs(I[0] - quand) < 864e5) return `NOTAM ${n.ref || ''} à ${nom(t.id)}, en UTC : ${zt(I[0])} à ${zt(I[1])}, soit ${ht(I[0])} à ${ht(I[1])} pour toi`;
+          const I = [Date.parse(n.from), Date.parse(n.to)], jour = I[1] - I[0] < 864e5, la = `. Tu y es à ${zt(quand)} UTC, ${ht(quand)} pour toi`;   // l'horaire publié est cité tel quel : jours, plusieurs créneaux et lever du soleil ne se convertissent pas sans risque
+          if (n.d) return `NOTAM ${n.ref || ''} à ${nom(t.id)}, horaires en UTC : ${n.d}${la}`;
+          if (jour) return `NOTAM ${n.ref || ''} à ${nom(t.id)}, en UTC : ${zt(I[0])} à ${zt(I[1])}${la}`;
         }
         return `Les NOTAM sont en UTC : tu arrives à ${nom(der.f.arr)} à ${zt(der.eta)} UTC, ${ht(der.eta)} pour toi`;
       },
@@ -123,8 +124,8 @@
     };
     return OUV.map((f) => [f, L.filter((x) => x.f === f).slice(-6).filter((x) => !x.ok).length]).filter((x) => x[1] > 1).sort((x, y) => y[1] - x[1]).map(([f, n]) => ({ f, t: DIT[f](), s: `${NOM[f]} : manqué ${n} fois dans « Cherche l'erreur ». À relire ici` })).filter((x) => x.t).slice(0, 2);
   }
-  console.assert((() => { const J = Date.parse('2026-07-02T14:30:00Z'), b = { f: { dep: 'A', arr: 'B', ft: 2500, tas: 105, T: { mtow: 1000 } }, depT: J - 36e5, eta: J, legs: [{ from: 'A', to: 'B', tm: 265, gs: 95, dist: 95 }], loaded: 80, reqFuel: 61.2, mb: { mass: 950 }, arrInfo: { id: 'B', notams: [{ ref: 'X1', d: '1400-1600' }] } }, r = (f, n = 2) => rappel([b], Array.from({ length: n }, () => ({ f, ok: 0 }))), h = (t) => new Date(t).getHours();
-    return r('notam')[0].t === `NOTAM X1 à B, en UTC : 14:00 à 16:00, soit ${h(J - 18e5)} h à ${h(J + 54e5)} h pour toi` && /pair \+ 500/.test(r('altitude')[0].t) && /62 L, réserve comprise. Tu en as 80/.test(r('carburant')[0].t) && /95 kt au sol/.test(r('route')[0].t) && !r('piste').length && !r('notam', 1).length && !rappel([b], [0, 0, 1, 1, 1, 1, 1].map((ok) => ({ f: 'notam', ok }))).length; })(), 'cherche l\'erreur : rappels sur un vrai vol');
+  console.assert((() => { const J = Date.parse('2026-07-02T14:30:00Z'), b = { f: { dep: 'A', arr: 'B', ft: 2500, tas: 105, T: { mtow: 1000 } }, depT: J - 36e5, eta: J, legs: [{ from: 'A', to: 'B', tm: 265, gs: 95, dist: 95 }], loaded: 80, reqFuel: 61.2, mb: { mass: 950 }, arrInfo: { id: 'B', notams: [{ ref: 'X1', d: 'WED 0630-1100 1400-1600' }] } }, r = (f, n = 2) => rappel([b], Array.from({ length: n }, () => ({ f, ok: 0 }))), h = (t) => new Date(t).getHours();
+    return r('notam')[0].t === `NOTAM X1 à B, horaires en UTC : WED 0630-1100 1400-1600. Tu y es à 14:30 UTC, ${h(J)} h 30 pour toi` && /pair \+ 500/.test(r('altitude')[0].t) && /62 L, réserve comprise. Tu en as 80/.test(r('carburant')[0].t) && /95 kt au sol/.test(r('route')[0].t) && !r('piste').length && !r('notam', 1).length && !rappel([b], [0, 0, 1, 1, 1, 1, 1].map((ok) => ({ f: 'notam', ok }))).length; })(), 'cherche l\'erreur : rappels sur un vrai vol');
 
   // ---------- écran
   window.AWW_cherche = (z) => {

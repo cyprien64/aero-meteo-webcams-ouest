@@ -188,15 +188,16 @@
     const b = R[legs[q.k].et], t0 = S.t0[b.et], j = S.jauge;
     return { b, j, ...C.essence({ L: j ? j.L - (t0 && j.t < t0 ? b.montee : 0) : b.bord - (t0 ? b.montee : 0), min: (now - (j ? j.t : t0 || now)) / 6e4, ff: b.ff, trajet: minA, res: b.res, autres: b.deg + b.wx, plus: t0 ? 0 : b.montee }) };
   }
-  // les portes, avec la vraie position et le carburant du moment : refait toutes les 10 s. Nuit et réserve seulement : le reste est dit avant le départ (plan B)
+  // les portes, avec la vraie position et le carburant du moment : refait toutes les 10 s. L'arrivée suit la route (r, es), les autres terrains vont tout droit. Nuit et réserve seulement : le reste est dit avant le départ (plan B)
   let porte = null;
   function sorties(q, es, r, now, vol) {
     if (!es || !vol || q.k == null) return (porte = null); if (porte && now - porte.t < 1e4 && now >= porte.t && porte.b === es.b) return porte;
-    const b = es.b, ids = [...new Set([b.dep, b.arr, b.degA, ...(b.pb || []).map((x) => x.i)])].filter((i) => A.aptByIcao[i]), D = ids.map((id) => ({ id, p: [+A.aptByIcao[id].la, +A.aptByIcao[id].lo] })), noir = (t, p) => !!(PV.nightAt(t, ...p) || {}).dark, dep = D[0];
-    const X0 = C.portes({ legs, f: q, now, L: es.la, ff: b.ff, res: b.res, tas: b.tas, D, nuit: dep && noir(S.t0[b.et] || now, dep.p) ? null : noir, fin: Math.min(180, Math.ceil(r.minA)) });
-    return (porte = { t: now, b, L: X0.sort((x, y) => (y.id === b.dep) - (x.id === b.dep)) });
+    const b = es.b, ids = [...new Set([b.dep, b.degA, ...(b.pb || []).map((x) => x.i)])].filter((i) => A.aptByIcao[i]), D = ids.map((id) => ({ id, p: [+A.aptByIcao[id].la, +A.aptByIcao[id].lo] })), noir = (t, p) => !!(PV.nightAt(t, ...p) || {}).dark, dep = D[0], arr = A.aptByIcao[b.arr], nuit = dep && noir(S.t0[b.et] || now, dep.p) ? null : noir;
+    const X0 = C.portes({ legs, f: q, now, L: es.la, ff: b.ff, res: b.res, tas: b.tas, D: D.filter((x) => x.id !== b.arr || x.id === b.dep), nuit, fin: Math.min(600, Math.ceil(r.minA)) });
+    const fin = { id: b.arr, fin: true, min: Math.round(r.minA), L: Math.floor(Math.max(0, es.arr)), reste: null, why: es.arr < b.res ? 'sous la réserve' : nuit && arr && nuit(now + r.minA * 6e4, [+arr.la, +arr.lo]) ? 'de nuit' : '' };
+    return (porte = { t: now, b, L: [...X0.filter((x) => x.id === b.dep), fin, ...X0.filter((x) => x.id !== b.dep)] });
   }
-  const porteTxt = (x, b) => (x.id === b.arr && x.reste === null ? `arrivée dans ${x.min} min, ${x.L} L` : x.reste === null ? `possible jusqu'à l'arrivée, ${x.min} min de vol` : x.reste < 0 ? `fermé : ${x.why === 'nuit' ? 'il ferait nuit' : 'sous la réserve'}` : `encore ${x.reste || 'moins de 1'} min (${x.why}), ${x.min} min de vol`);
+  const porteTxt = (x) => (x.fin ? `arrivée dans ${x.min} min, ${x.L} L${x.why ? `, ${x.why}` : ''}` : x.reste === null ? `possible jusqu'à l'arrivée, ${x.min} min de vol` : x.reste < 0 ? `fermé : ${x.why === 'nuit' ? 'il ferait nuit' : 'sous la réserve'}` : `encore ${x.reste || 'moins de 1'} min (${x.why}), ${x.min} min de vol`);
   async function chargeEspaces() { await A.loadAirLayers().catch(() => {}); lu = true; espacesAJour(); }
   // refait dès que les espaces, les SUP AIP, les NOTAM (RTBA) ou le jour UTC changent : ils peuvent arriver après le début du vol
   function espacesAJour() {
@@ -283,7 +284,7 @@
     pose('.v-esp', (incomplet && E ? `<b class="v-att">${esc(incomplet)}</b>` : '') + (!E || manque ? `<b class="v-att">${esc(manque || 'Espaces en cours de chargement')}</b>` : !vol ? 'Alertes d\'espace dès 30 kt'
       : `<span>Ici : ${ici.length ? ici.sort((x, y) => !!x.e.info - !!y.e.info).slice(0, 2).map((x) => `<b>${esc(x.e.nom)}</b> ${x.e.freq || ici.length < 2 ? fr(x.e) : ''}`).join(' · ') : 'aucun espace connu du site'}</span><span>Devant : ${suite ? `<b>${esc(suite.e.nom)}</b> dans ${dit(suite)}` : 'rien à moins de 10 min'}</span>`));
     const pl = plane(q); cercles(pl); pose('.v-planeur', planeTxt(pl));
-    const po = sorties(q, es, r, now, vol), rt = po && po.L[0]; pose('.v-porte', rt && rt.id === es.b.dep && rt.reste != null && rt.reste >= 0 && rt.reste <= 20 ? `<span class="${rt.reste <= 10 ? 'v-att' : ''}">Demi-tour vers <b>${esc(rt.id)}</b> possible encore <b>${rt.reste || 'moins de 1'} min</b> (${rt.why})</span>` : '');
+    const po = sorties(q, es, r, now, vol), rt = po && po.L[0]; pose('.v-porte', rt && rt.id === es.b.dep && rt.reste === -1 ? `<span>Demi-tour vers <b>${esc(rt.id)}</b> fermé : ${rt.why === 'nuit' ? 'il ferait nuit' : 'sous la réserve'}</span>` : rt && rt.id === es.b.dep && rt.reste != null && rt.reste <= 20 ? `<span class="${rt.reste <= 10 ? 'v-att' : ''}">Demi-tour vers <b>${esc(rt.id)}</b> possible encore <b>${rt.reste || 'moins de 1'} min</b> (${rt.why})</span>` : '');
     const debut = !S.vole; if (vol && E) S.vole = true;
     const al = vol && E ? C.alerte(D, S.vu, now, debut) : { une: null, autres: 0, son: false, neufs: [] }, Z = $('.v-alerte');
     // réserve : une minute de suite, pour ne pas sonner sur une vitesse sol passagère ; tout de suite après une lecture des jauges
@@ -324,7 +325,7 @@
   }
 
   function terrains(q, v, es, pl) {
-    const so = porte && porte.L.length ? `<h3>Jusqu'à quand</h3><ul>${porte.L.map((x) => `<li class="${x.reste === null ? '' : x.reste < 0 ? 'v-stop' : 'v-att'}"><b>${esc(x.id)}</b><span>${porteTxt(x, porte.b)}</span></li>`).join('')}</ul><p>Sans marge : décide avant. Nuit et réserve seulement, si tu continues comme maintenant${es && es.j ? '' : '. Carburant prévu : lis tes jauges'}.</p>` : ''; if ($('.v-sorties').innerHTML !== so) $('.v-sorties').innerHTML = so;
+    const so = porte && porte.L.length ? `<h3>Jusqu'à quand</h3><ul>${porte.L.map((x) => `<li class="${x.fin && x.why ? 'v-att' : x.reste === null ? '' : x.reste < 0 ? 'v-stop' : 'v-att'}"><b>${esc(x.id)}</b><span>${porteTxt(x)}</span></li>`).join('')}</ul><p>Sans marge : décide avant. Nuit et réserve seulement, si tu continues comme maintenant, avec le plus gênant du vent prévu et du vent vu au GPS${es && es.j ? '' : '. Carburant prévu : lis tes jauges'}.</p>` : ''; if ($('.v-sorties').innerHTML !== so) $('.v-sorties').innerHTML = so;
     const now = H(), P = new Map(((pl && pl.L) || []).map((x) => [x.a.icao, x])), dit = (i) => { const x = P.get(i); return !pl || pl.non ? '' : !x || x.etat === 'non' ? 'Hors de portée de plané' : x.etat === 'oui' ? 'À portée de plané' : `Plané incertain : ${x.manque.join(', ')} à vérifier`; };
     $('.v-hyp').textContent = !pl ? '' : pl.non ? `Plané non calculé : ${pl.non}.` : `Plané : finesse ${String(pl.fin).replace('.', ',')}${pl.sur ? ' (manuel)' : ' à vérifier'}, ${pl.vent ? `vent prévu ${PV.r3(pl.vent.dir)}° ${Math.round(pl.vent.spd)} kt` : 'vent inconnu'}, arrivée 500 ft au-dessus. Imprécision du GPS déduite, virages non comptés.`;
     const pb = (R[q.k != null ? legs[q.k].et : 0] || {}).pb || [], li = ({ a, d, b }) => {

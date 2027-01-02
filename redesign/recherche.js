@@ -37,6 +37,7 @@
     ['Voler dans un simulateur', 'Flight Simulator, X-Plane', 'simulateur msfs xplane pln fms flight simulator export', avec('simu', aide('guide:simu'))],
     ['Et si ?', 'comparer deux versions du vol', 'comparer version passager altitude heure variante', avec('etsi', aide('guide:etsi'))],
     ['Les portes qui se ferment', 'jusqu\'à quand rentrer ou te poser ailleurs', 'portes demi tour retour nuit carburant déroutement décider heure limite sortie secours', avec('portes', aide('guide:portes'))],
+    ['Tes « si… alors »', 'tes limites écrites avant le vol, relues en vol', 'si alors limite décision demi-tour règle personnelle minima engagement', avec('sialors', aide('guide:sialors'))],
     ['La première fois', 'un terrain jamais visité, en trois minutes', 'première fois nouveau terrain inconnu découvrir pièges vac consignes', avec('premiere', aide('guide:premiere'))],
     ['La mémoire du terrain', 'ta dernière arrivée et ta note', 'mémoire terrain connu visité dernière arrivée trace note piste souvenir', avec('memoire', aide('guide:memoire'))],
     ['Cherche l\'erreur', 'une préparation inventée, une seule faute', 'jeu quiz entraînement erreur faute préparation masse carburant notam', ouvre('cherche')],

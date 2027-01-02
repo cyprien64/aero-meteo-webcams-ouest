@@ -1,0 +1,5 @@
+/* Tes « si… alors » (redesign/sialors.js) ; .t-idees vient de redesign/etsi.css, .u-l de redesign/suivi.css. */
+.sa-et { margin: 0 0 12px; } .sa-et button[aria-pressed="true"] { background: var(--aww-action-barre); color: var(--aww-action-texte); }
+.sa-l { display: grid; gap: 14px; margin: 8px 0 0; padding: 0; list-style: none; } .sa-l li { display: flex; gap: 12px; align-items: center; justify-content: space-between; } .sa-l p { margin: 2px 0 0; line-height: 1.45; } .sa-l small { font-weight: 650; } .sa-l em { font-style: normal; font-weight: 650; color: var(--aww-attention); } .sa-l button { flex: none; }
+.sa-dit { min-height: 1.4em; margin: 8px 0 0; } .sa-f { display: grid; gap: 12px; } .sa-f label { display: grid; gap: 4px; font-weight: 650; } .sa-f label[hidden] { display: none; }
+.sa-f input, .sa-f select { box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--aww-ligne-forte); border-radius: 12px; background: transparent; color: inherit; font: inherit; font-size: 16px; }

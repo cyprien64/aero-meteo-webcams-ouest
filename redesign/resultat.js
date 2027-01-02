@@ -304,6 +304,7 @@
       <button type="button" class="r-alertes" data-a="repeter"><b>S'entraîner sur ce vol</b><span>${trip[0].f.dep === trip[trip.length - 1].f.arr ? '3D, vol à blanc, quiz' : '3D, vol à blanc, quiz, retour'}</span><i aria-hidden="true">›</i></button>
       <button type="button" class="r-alertes" data-a="etsi"><b>Et si ?</b><span>Un passager, une autre altitude, une autre heure : compare</span><i aria-hidden="true">›</i></button>
       <button type="button" class="r-alertes" data-a="portes"><b>Les portes qui se ferment</b><span>Jusqu'à quand tu peux rentrer, ou te poser ailleurs</span><i aria-hidden="true">›</i></button>
+      <button type="button" class="r-alertes" data-a="sialors"><b>Tes « si… alors »</b><span>Décide tes limites maintenant, le site te les relit en vol</span><i aria-hidden="true">›</i></button>
       ${neuf ? `<button type="button" class="r-alertes" data-a="premiere"><b>Première fois à ${esc((A.aptByIcao[neuf] || {}).name || neuf)}</b><span>Le terrain, ses pièges et l'arrivée en 3D, en trois minutes</span><i aria-hidden="true">›</i></button>` : ''}
       ${deja ? `<button type="button" class="r-alertes" data-a="memoire"><b>Tu connais ${esc(deja)}</b><span>Ta dernière arrivée, ta trace et ta note</span><i aria-hidden="true">›</i></button>` : ''}
       ${trip.some((b) => PV.isNightFlight(b.night)) ? '<button type="button" class="r-alertes" data-a="nuit"><b>Fiche nuit</b><span>Lune, nuages, terrains agréés, expérience</span><i aria-hidden="true">›</i></button>' : ''}
@@ -361,7 +362,7 @@
       if (b.dataset.a === 'sortie') { window.AWW_kit.ouvre('sortie', trip); return; }
       if (b.dataset.a === 'relecture') { window.AWW_kit.ouvre('relecture', trip); return; }
       const p = b.closest('.r-etapes') && b.dataset.et; if (p) { montre(+p); return; }
-      if (/^(repeter|nuit|etsi|portes|memoire|premiere|cherche|passager|allure)$/.test(b.dataset.a)) { window.AWW_kit.ouvre(b.dataset.a, trip); return; }   // redesign/envol.js, lu au premier appui
+      if (/^(repeter|nuit|etsi|portes|sialors|memoire|premiere|cherche|passager|allure)$/.test(b.dataset.a)) { window.AWW_kit.ouvre(b.dataset.a, trip); return; }   // redesign/envol.js, lu au premier appui
       if (b === tout) { const o = r.classList.contains('r-plie'); deplie(o); PV.store.set('resDetail', o); return; }
       if (b.matches('.r-alertes')) { deplie(true); blocs[n].sec.click(); blocs[n].ga.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
       const a = b.closest('.r-actions') && b.dataset.a; if (!a) return;

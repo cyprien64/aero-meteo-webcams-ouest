@@ -23,6 +23,7 @@
     blanc: { t: 'Vol à blanc', css: 1, va: (z, trip, ferme) => window.AWW_blanc(z, trip, ferme) },
     portes: { t: 'Les portes qui se ferment', css: 1, avant: ['prep', 'minicarte'], style: ['suivi', 'bilan', 'etsi'], va: (z, trip) => window.AWW_portes(z, trip) },
     cherche: { t: 'Cherche l\'erreur', css: 1, style: ['etsi'], va: (z) => window.AWW_cherche(z) },
+    sialors: { t: 'Tes « si… alors »', css: 1, style: ['suivi', 'etsi'], va: (z, trip) => window.AWW_sialors(z, trip) },
     premiere: { t: 'La première fois', css: 1, avant: ['prep'], style: ['suivi', 'bilan', 'etsi'], va: (z, trip) => window.AWW_premiere(z, { trip, ids: window.AWW_points.neufs(trip).concat(trip.map((b) => b.f.arr)).filter((i, k, T) => T.indexOf(i) === k) }) },
     memoire: { t: 'La mémoire du terrain', css: 1, avant: ['prep', 'apres', 'atterr'], style: ['suivi', 'bilan', 'etsi'], va: (z, trip) => window.AWW_memoire(z, trip) },
     etsi: { t: 'Et si ?', css: 1, avant: ['prep'], style: ['suivi'], va: (z, trip) => window.AWW_etsi(z, trip) },

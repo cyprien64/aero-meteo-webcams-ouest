@@ -216,6 +216,7 @@
       try {
         const list = lireVols().filter((x) => x && x.id !== id);
         ecrireVols(list);
+        const at = A.store.get('atterr', null); if (at) A.store.set('atterr', { vols: at.vols.filter((x) => x !== id), L: at.L.filter((x) => x.v !== id) });   // ses atterrissages (redesign/atterr.js)
         if (carte) { carte.remove(); carte = null; }
         if (window.AWW_kit.effacePhotos) await window.AWW_kit.effacePhotos(vol);
         racine.innerHTML = '<p role="status">Vol supprimé de cet appareil.</p>';

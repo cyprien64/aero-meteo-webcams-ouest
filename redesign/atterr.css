@@ -1,0 +1,7 @@
+/* Mes atterrissages (redesign/atterr.js) ; .l-faits vient de redesign/bilan.css. */
+.at-f { margin: 14px 0; } .at-f small { font-size: 14px; color: var(--aww-texte-2); } .p-carte .at-f b { font-size: 30px; }
+.at-ou, .at-c label { display: grid; gap: 6px; font-size: 15px; color: var(--aww-texte-2); } .at-ou { margin-bottom: 14px; } .at-c { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 10px 0; }
+:is(.at-ou, .at-c) select { min-height: 46px; padding: 0 14px; border: 0; border-radius: 23px; background: var(--aww-panneau-2); color: var(--aww-texte); font: 600 16px var(--aww-ff); min-width: 0; width: 100%; }
+.at-p { display: block; width: 100%; max-width: 640px; height: auto; margin: 0 auto; } .at-p text { font: 500 13px var(--aww-ff); fill: var(--aww-texte-2); } .at-p :is(path, polyline) { fill: none; stroke: var(--aww-texte-2); } .at-g { opacity: .18; } .at-s { opacity: .6; } .at-p .at-r { stroke: var(--aww-texte); stroke-width: 5; }
+.at-p .at-a { opacity: .42; stroke-width: 1.5; } .at-p .at-m { stroke: var(--aww-bleu); stroke-width: 3; stroke-linejoin: round; }
+.at-d { overflow-x: auto; } .at-d table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; } .at-d :is(th, td) { padding: 9px 10px 9px 0; text-align: right; font-weight: 600; } .at-d :is(th:first-child) { text-align: left; } .at-d thead th { font-size: 13px; font-weight: 500; color: var(--aww-texte-2); vertical-align: bottom; } .at-d tbody th { font-weight: 500; }

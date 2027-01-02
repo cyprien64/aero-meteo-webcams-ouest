@@ -501,7 +501,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 143, items: [
+  const NEWS = { v: 144, items: [
+    'Mes atterrissages : pente, axe et vitesse de chaque finale, revues en 3D, et une course contre le fantôme de tes anciens tours de piste. Dans Moi, « Mes vols ».',
     'Sécurité : un couloir militaire actif sur ta route rend l\'avis rouge, les altitudes par branche sont vérifiées partout, et une zone active sonne toujours en vol.',
     'Carte des possibles : ton temps libre et ton budget, et le site montre où aller et revenir de jour. Dans Préparer, « Temps et budget ».',
     'Vent animé : le vent prévu qui coule sur la carte, à plusieurs altitudes, avec son effet sur ta route.',

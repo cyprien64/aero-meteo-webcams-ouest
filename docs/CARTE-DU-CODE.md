@@ -46,6 +46,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `redesign/simu.js` | | Route en fichier pour Flight Simulator 2024 / 2020 (`pln`) et X-Plane (`fms`). |
 | `redesign/gene.js` | ~55 | « Ça m'a gêné » : remarque envoyée dans la boîte du groupe (usage `gene`, 90 jours) ou par le partage du téléphone. Bouton posé par `cadre` (`plus.js`) et le résultat. |
 | `redesign/bilan.js`, `redesign/bilan.css` | ~75 | Bilan du mois : `note(trip)` à chaque résultat garde les familles d'alertes (`aww.bilanAlertes`), `point` choisit le conseil (`N`). |
+| `redesign/atterr.js`, `redesign/atterr.css` | ~150 | Mes atterrissages : `approches(pts, sens)` retrouve finales, posés-décollés et tours de piste dans la trace GPS (altitude calée sur le roulage), `mesures`, `tourDe`, mémoire `aww.atterr` (80 traces, 600 lignes). La 3D et la course : `rejoue` et l'argument `rejeu` de `redesign/tdp.js`. |
 | `redesign/blanc.js` (surprise) | | Niveau « Surprise » (`surprise`), panne radio (`JEU.radio`) et feux de la tour (`FEUX`, règlement SERA, appendice 1). |
 | `redesign/widget.js`, `redesign/widget-iphone.js` | ~30, ~45 | Widget iPhone : la page qui copie le script, et le script collé dans Scriptable (hors du site, lit `data/live/metar.json`). Testé par `tests/test_site.js`. |
 | `redesign/mots.js` | ~35 | Mots techniques expliqués d'un appui (`AWW_mots(zone)`), lu par le résultat. |

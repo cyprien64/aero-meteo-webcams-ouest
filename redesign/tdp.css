@@ -7,3 +7,5 @@
 .t3-q :is(h3, p) { margin: 0; } .t3-q h3 { font-size: 20px; } .t3-q p { font-size: 15px; } .t3-q small { font-size: 13px; color: var(--aww-texte-2); } .t3-q iframe { width: 100%; flex: 1 1 420px; min-height: 160px; border: 0; border-radius: 16px; background: #fff; }
 /* reconnaître le terrain : le même écran sans le circuit */
 .t3-reco :is([data-s="lire"], [data-s="vitesse"], [data-s="cote"], [data-s="panne"], [data-v="poste"], [data-v="suite"], [data-k="genre"], [data-k="piste"], [data-k="d0"]) { display: none; }
+/* revoir une approche ou un tour (redesign/atterr.js) : la trace GPS remplace le circuit */
+.t3-rejeu :is(.t3-choix, [data-s="panne"]) { display: none; } .s-noms .t3-f { background: rgba(176, 84, 0, .95); color: #fff; }

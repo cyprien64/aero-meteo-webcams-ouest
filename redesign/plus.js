@@ -26,6 +26,8 @@
     passager: { t: 'Page passager', avant: ['prep', 'boite', 'visite'], style: ['suivi', 'relecture'], va: (z, trip) => { window.AWW_passager(z, trip); } },
     gene: { t: 'Ça m\'a gêné', avant: ['boite'], style: ['suivi', 'groupe'], va: (z, x) => { window.AWW_gene(z, x); } },
     bilan: { t: 'Bilan du mois', css: 1, avant: ['apres'], va: (z) => { window.AWW_bilan(z); } },
+    atterr: { t: 'Mes atterrissages', css: 1, avant: ['apres'], style: ['bilan'], va: (z) => window.AWW_atterr(z) },
+    rejeu: { t: 'Revoir en 3D', fichier: 'tdp', css: 1, large: true, avant: ['prep', 'survol', 'decor3d', 'piste3d'], style: ['survol'], va: (z, x) => window.AWW_tdp(z, x.ap, null, x) },
     cas: { t: 'Que fais-tu ici ?', avant: ['prep', 'examen'], style: ['examen'], va: (z) => window.AWW_cas(z) },
     examen: { t: 'L\'examinateur', css: 1, va: (z, trip) => window.AWW_examen(z, trip) },
     ecoute: { t: 'Écouter le briefing', css: 1, avant: ['prep', 'briefing'], va: (z, trip) => { const b = el('div'), C = window.AWW_briefing(trip); z.append(b); return window.AWW_ecoute(b, C[0].P, C); } },
@@ -120,10 +122,11 @@
   // sous le bilan d'un vol : ses photos et l'image souvenir, chargées seulement si on les demande
   function images(z, vol) {
     const T = (vol && vol.trace) || []; if (!T.length) return;
-    const c = el('section', 'p-carte', '<h3>Images du vol</h3><div class="p-actes"><button type="button" class="p-bt" data-i="photos">Photos du vol</button><button type="button" class="p-bt" data-i="film">Film en 3D</button><button type="button" class="p-bt" data-i="souvenir">Image souvenir</button></div><div class="p-images"></div>'); z.append(c);
+    const c = el('section', 'p-carte', '<h3>Images du vol</h3><div class="p-actes"><button type="button" class="p-bt" data-i="photos">Photos du vol</button><button type="button" class="p-bt" data-i="film">Film en 3D</button><button type="button" class="p-bt" data-i="souvenir">Image souvenir</button><button type="button" class="p-bt" data-i="atterr">Mes atterrissages</button></div><div class="p-images"></div>'); z.append(c);
     c.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-i]'); if (!b) return;
       if (b.dataset.i === 'photos') { await charge('photos'); window.AWW_photos.montre(c.querySelector('.p-images'), album(vol), T); return; }
+      if (b.dataset.i === 'atterr') { K.ouvre('atterr'); return; }
       const R = vol.route || [], ids = R.length ? [R[0].dep, ...R.map((x) => x.arr)] : [], r = window.AWW_apres.analyse(vol);
       K.ouvre(b.dataset.i, { points: R.flatMap((x) => (x.legs || []).slice(0, -1).filter((l) => Array.isArray(l.b)).map((l) => ({ nom: l.to, la: +l.b[0], lo: +l.b[1] }))), titre: ids.length ? ids.map(nom).join(' → ') : 'Mon vol', date: T[0][0], trace: T, distance: `${Math.round(r.distanceNm)} NM`, duree: r.duree ? `${Math.floor(r.duree / 36e5)} h ${String(Math.round(r.duree / 6e4) % 60).padStart(2, '0')}` : null, terrains: [...new Set(ids)].filter((id) => A.aptByIcao[id]).map((id) => ({ nom: nom(id), la: +A.aptByIcao[id].la, lo: +A.aptByIcao[id].lo })) });
     });

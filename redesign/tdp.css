@@ -9,3 +9,4 @@
 .t3-reco :is([data-s="lire"], [data-s="vitesse"], [data-s="cote"], [data-s="panne"], [data-v="poste"], [data-v="suite"], [data-k="genre"], [data-k="piste"], [data-k="d0"]) { display: none; }
 /* revoir une approche ou un tour (redesign/atterr.js) : la trace GPS remplace le circuit */
 .t3-rejeu :is(.t3-choix, [data-s="panne"]) { display: none; } .s-noms .t3-f { background: rgba(176, 84, 0, .95); color: #fff; }
+.s-noms .t3-flou { background: #A34A00; }

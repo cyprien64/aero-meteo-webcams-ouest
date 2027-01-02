@@ -501,7 +501,9 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 139, items: [
+  const NEWS = { v: 140, items: [
+    'Survoler la route : les nuages, la visibilité, la pluie et la lumière prévus à ton heure de départ, en 3D.',
+    'Après le vol : « Film en 3D » crée une courte vidéo de ton trajet GPS, à envoyer à tes passagers.',
     'Et si ? : deux versions du même vol côte à côte, avec un passager, une autre altitude ou une autre heure.',
     'Page pour ton passager : l\'heure, le lieu, quoi apporter et les règles de sécurité, dans un simple lien.',
     'Vol à blanc, niveau Surprise : panne radio ou terrain fermé, sans prévenir.',

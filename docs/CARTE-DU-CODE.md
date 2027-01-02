@@ -60,6 +60,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `redesign/cables.js` | IGN BD TOPO | Couche de la carte « Câbles et lignes électriques ». |
 | `redesign/altitude.js` | `map.js` (case « Relief par rapport à mon altitude ») | Relief rouge ou orange selon l'altitude choisie. |
 | `redesign/montagne.js` | `prepavol.js` (`mountainOf`, `creteHeures`, `reliefFin`, `COLS`) | Vol en montagne : coupe, vent et nuages heure par heure, cols. |
+| `redesign/ciel3d.js`, `film.js` | `survol.js`, `decor3d.js`, `prep-meteo.js` (`wxAt`) | `ciel3d.js` : ciel prévu du survol (`points`, `heures`, `bilan` : route dans les nuages ; `dessinateur` : couche de nuages, pluie). `film.js` : vidéo de la trace GPS (`prepare`), par la porte `{ film }` d'`AWW_survol`. |
 | `redesign/survol.js`, `relief.js`, `relief-worker.js`, `blanc.js`, `examen.js`, `ecoute.js`, `voix.js` | | « Répéter ce vol » : relief 3D (`place` : nom de chaque espace sans recouvrement), reconnaissance, vol à blanc, examinateur, briefing lu. |
 | `redesign/trafic.js`, `connector/trafic.js`, `ogn.js`, `alertes.js`, `etat.js`, `volable.js`, `boite.js`, `suivi.js`, `panne.js` | | Service Cloudflare et ses écrans : avions reçus (ADS-B, FLARM), alertes site fermé, état des services, créneau volable, boîtes chiffrées, suivi d'un proche, pannes. Redéployé à la main (`wrangler deploy`). |
 | `prep-docs.js` | ~1130 | Documents : log Excel (modèle ACB), briefing PDF, carte de navigation, GPX, plan de vol FPL. |

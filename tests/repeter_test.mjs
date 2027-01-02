@@ -5,12 +5,12 @@ import { readFile } from 'node:fs/promises';
 import { deflateSync } from 'node:zlib';
 import { extname, join, normalize } from 'node:path';
 process.env.TZ = 'UTC';
-const ROOT = process.argv[2] || '.', PORT = +(process.argv[3] || 8797), SHOT = process.env.SHOT, SEUL = (process.env.SEUL || 'blanc,examen,survol,tdp,montagne,sejour,depart,ecrans,tutos,minuit').split(',');
+const ROOT = process.argv[2] || '.', PORT = +(process.argv[3] || 8797), SHOT = process.env.SHOT, SEUL = (process.env.SEUL || 'blanc,examen,survol,ciel,tdp,montagne,sejour,depart,ecrans,tutos,minuit').split(',');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const server = createServer(async (q, r) => { const p = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
   try { const b = await readFile(join(ROOT, p.endsWith('/') ? p + 'index.html' : p)); r.writeHead(200, { 'Content-Type': TYPES[extname(p)] || 'application/octet-stream' }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(PORT);
 let pw; try { pw = await import('playwright'); } catch { pw = await import('playwright-core'); }
-const inconnus = SEUL.filter((k) => !/^(blanc|examen|survol|tdp|montagne|sejour|depart|ecrans|tutos|minuit)$/.test(k)); if (inconnus.length) { console.error(`Jeu inconnu : ${inconnus}`); process.exit(1); }   // jamais « OK » pour un jeu qui n'existe pas
+const inconnus = SEUL.filter((k) => !/^(blanc|examen|survol|ciel|tdp|montagne|sejour|depart|ecrans|tutos|minuit)$/.test(k)); if (inconnus.length) { console.error(`Jeu inconnu : ${inconnus}`); process.exit(1); }   // jamais « OK » pour un jeu qui n'existe pas
 const problems = [], CLOCK = '2026-12-26T19:47:00Z', VOL = { dep: 'LFBP', arr: 'LFBZ', ft: 2500, m1: 75, m2: 70, m3: 0, fuel: 80, time: '2026-12-28T13:00:00.000Z' };
 
 // tuile Terrarium 256 × 256 : plaine à 200 m et une colline de 1 000 m au milieu de chaque tuile
@@ -28,6 +28,7 @@ async function prepare(br, o, tuiles = true, vent = true, vol = VOL, om = null) 
     if (om && /open-meteo\.com/.test(u)) return r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(om(new URL(u))) });
     if (/open-meteo\.com/.test(u)) return r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":true}' });
     if (/elevation-tiles-prod/.test(u)) { dehors.push(u); if (process.env.RELIEF === 'vrai') return r.continue(); return tuiles ? r.fulfill({ contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: tuiles === true ? TUILE : tuiles }) : r.abort(); }
+    if (process.env.RELIEF === 'vrai' && /data\.geopf\.fr/.test(u)) return r.continue();
     return r.abort(); });
   // prévision publiée des terrains (absente du dépôt) : fabriquée, beau temps et vent d'ouest, trois jours à partir du jour du vol
   await ctx.route('**/data/live/runways.json*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: { LFBZ: [{ id: '09/27', h: [89, 269], l: 2250, w: 45, s: 'ASP', closed: false }] } }) }));   // absent du dépôt aussi
@@ -113,6 +114,26 @@ async function survol(name, br, o, fmt) {
   if (fmt === 'iphone') {   // sans réseau : pas de sol inventé
     const x = await prepare(br, o, false); await x.p.evaluate(() => window.AWW_kit.ouvre('survol', window.AWW_LASTTRIP)); dit(await attend(x.p, () => /Relief non chargé/.test((document.querySelector('.s-etat') || {}).innerText || ''), 15000, 100) && !await x.p.$('.s-vue[data-pret]'), 'sans tuiles : le relief manquant n\'est pas dit'); await x.ctx.close();
   }
+}
+
+// ciel prévu : nuages de plus en plus bas vers l'arrivée, pluie, puis ciel dégagé l'après-midi ; une valeur absente est dite
+async function cielPrevu(name, br, o, fmt) {
+  const dit = (ok, m) => { if (!ok) problems.push(`[${name} ${fmt}] ciel prévu : ${m}`); }, { ctx, p, errs } = await prepare(br, o); ctx.setDefaultTimeout(60000);
+  const pose = (trou) => p.evaluate((absent) => { const T = window.AWW_LASTTRIP, b = T[0], PV = window.AWW.prep, t0 = Math.round(+b.depT / 36e5) * 36e5, time = Array.from({ length: 30 }, (_, i) => new Date(t0 + (i - 4) * 36e5).toISOString().slice(0, 16)), met = (id, p0, elev, f) => { const E = (i) => (i >= 8 ? 2 : i >= 6 ? 1 : 0), h = { time }, v = { temperature_2m: 12, dew_point_2m: [12 - (1 - f) * 6 - 2, 4, 2], cloud_cover_low: absent && f > .4 && f < .6 ? null : [85, 42, 5], visibility: [14000 - 8000 * f, 40000, 40000], precipitation: [f > .5 ? 2.5 : 0, 0, 0], weather_code: 3, wind_speed_10m: 8, wind_direction_10m: 270, wind_gusts_10m: 12, wind_speed_180m: 10, wind_direction_180m: 270, cape: 0 }; for (const k in v) h[k] = time.map((_, i) => (Array.isArray(v[k]) ? v[k][E(i)] : v[k])); return { id, p: p0, elev, h, kind: 'route' }; };
+    b.dayWx = { pts: [met('LFBP', b.legs[0].a, 600, 0), ...[1, 2, 3, 4, 5].map((k) => met(`R1-${k / 6}`, PV.routePosAt(b, b.totDist * k / 6).p, 500, k / 6)), met('LFBZ', b.legs[b.legs.length - 1].b, 245, 1)] }; }, trou);
+  const ouvre = async () => { await p.evaluate(() => window.AWW_kit.ouvre('survol', window.AWW_LASTTRIP)); return attend(p, () => !!document.querySelector('.s-vue[data-pret]'), 25000, 100); }, va = async (n) => { await p.$eval('.s-bas input', (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, n); await attend(p, (v) => Math.abs(+document.querySelector('.s-vue').dataset.x / 48.9 - v / 1000) < .02, 8000, 50, n); };
+  const image = () => p.locator('.s-vue canvas').screenshot(), photo = async (k) => { if (SHOT) { await attend(p, () => false, process.env.RELIEF === 'vrai' ? 5000 : 500, 100); await p.screenshot({ path: `${SHOT}-${name}-${fmt}-ciel-${k}.png` }); } };
+  await pose(false); if (await p.evaluate(() => !document.createElement('canvas').getContext('webgl'))) { dit(name !== 'chromium', 'Chromium sans WebGL : non vérifié'); await ctx.close(); return; }
+  if (!await ouvre()) { problems.push(`[${name} ${fmt}] ciel : vue jamais prête, « ${await T(p, '.s-etat')} » ${errs.join(' | ')}`); await ctx.close(); return; }
+  await p.click('[data-s="lire"]'); await va(250); let i = await T(p, '.s-info'), m = `${await T(p, '.s-alerte')} ${await T(p, '.s-ciel')}`; dit(/nuages bas 85 %, base vers \d+ ft/.test(i) && /visibilité/.test(i), `prévision à l'endroit : ${i}`); dit(/dans les nuages ou au-dessus de \d+ à \d+ NM/.test(m) && /épaisseur des nuages est dessinée/.test(m), `phrase de la route : ${m}`); dit(/Départ \d\d:\d\d défavorable|à surveiller/.test(await T(p, '.s-met b')), `heure : ${await T(p, '.s-met b')}`); await photo('suite');
+  const gris = await image(); await p.click('[data-s="meteo"]'); dit(await attend(p, () => document.querySelector('.s-vue').dataset.meteo === '', 5000, 50), 'le bouton Météo ne coupe pas'); dit(/illustration, pas la météo/.test(await T(p, '.s-ciel')) && !/À \d\d:/.test(await T(p, '.s-info')), 'ciel coupé : texte'); dit(!gris.equals(await image()), 'image pareille avec et sans météo'); await p.click('[data-s="meteo"]');
+  await p.click('[data-v="poste"]'); await va(150); await photo('poste'); await va(800); i = await T(p, '.s-info'); dit(/pluie 2,5 mm\/h/.test(i), `pluie : ${i}`); await photo('pluie'); await p.click('[data-v="haut"]'); await va(500); await photo('haut');
+  const part = (h) => p.$eval('.s-met input', (e, n) => { e.value = n < 0 ? e.max : n; e.dispatchEvent(new Event('input', { bubbles: true })); }, h); await part(6); await p.click('[data-v="suite"]'); await photo('cumulus');
+  await part(-1); await attend(p, () => +document.querySelector('.s-vue').dataset.meteo > 5, 5000, 50); dit(/pas de nuage bas/.test(await T(p, '.s-info')) && !await T(p, '.s-alerte'), `départ plus tard : ${await T(p, '.s-info')} ${await T(p, '.s-ciel')}`);
+  dit(!(await tailles(p, '.p-cadre:last-of-type')).length, `boutons : ${await tailles(p, '.p-cadre:last-of-type')}`); await p.keyboard.press('Escape');
+  await pose(true); await ouvre(); await p.click('[data-s="lire"]'); await va(500); dit(/nuages bas non prévus, à vérifier/.test(await T(p, '.s-info')) && /Prévision incomplète/.test(await T(p, '.s-alerte')), `valeur absente : ${await T(p, '.s-info')}`); await p.keyboard.press('Escape');
+  await p.evaluate(() => { window.AWW_LASTTRIP[0].dayWx = null; }); await ouvre(); dit(/Prévision de la route absente/.test(await T(p, '.s-met')), 'sans prévision : pas dit');
+  if (errs.length) problems.push(`[${name} ${fmt}] ciel, erreurs JS : ${[...new Set(errs)].join(' | ')}`); await ctx.close();
 }
 
 // tour de piste en 3D : IGN simulé (relief plat à 180 m, au nord-est de Pau, une prairie libre et une autre sous une ligne à haute tension)
@@ -306,12 +327,12 @@ async function tutos(name, br, o, fmt) {
   if (errs.length) problems.push(`[${name} ${fmt}] tutos, erreurs JS : ${[...new Set(errs)].join(' | ')}`); await ctx.close();
 }
 
-const JEUX = { blanc, examen, survol, tdp, montagne, sejour, depart, ecrans, tutos, minuit }, FORMATS = [['iphone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'light' }], ['mac', { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' }]];
+const JEUX = { blanc, examen, survol, ciel: cielPrevu, tdp, montagne, sejour, depart, ecrans, tutos, minuit }, FORMATS = [['iphone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'light' }], ['mac', { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' }]];
 for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
   // 3D : le survol doit vraiment être dessiné. Carte graphique sur Mac, rendu logiciel sur le serveur de tests (très lent : une page à la fois, et jamais pour les autres écrans)
   const lance = (args) => pw[name].launch(name === 'chromium' ? { args, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) } : {});
   const joue = async (k, br, [f, o]) => { try { await JEUX[k](name, br, o, f); } catch (e) { problems.push(`[${name} ${f}] ${k} interrompu : ${e.message.split('\n').slice(0, 9).join(' ')}`); } };
-  const plats = SEUL.filter((k) => JEUX[k] && !['survol', 'tdp'].includes(k)), trois = ['survol', 'tdp'].filter((k) => SEUL.includes(k));
+  const plats = SEUL.filter((k) => JEUX[k] && !['survol', 'ciel', 'tdp'].includes(k)), trois = ['survol', 'ciel', 'tdp'].filter((k) => SEUL.includes(k));
   if (plats.length) { const br = await lance([]); await Promise.all(plats.flatMap((k) => FORMATS.map((F) => joue(k, br, F)))); await br.close(); }
   if (trois.length) { const br = await lance([...(process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--ignore-gpu-blocklist']); for (const k of trois) for (const F of FORMATS) await joue(k, br, F); await br.close(); }
 }

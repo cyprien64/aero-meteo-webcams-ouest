@@ -79,4 +79,5 @@
         ${carte('Toi et l\'avion', L([...al, `Réserve finale de nuit comptée : ${r.min} min`, 'Une lampe portable autonome par membre d\'équipage, à portée de main']))}`;
     }).join('') + '<p class="p-mot">« Agréé » ne veut pas dire « allumé » : horaires, demande préalable et état du balisage se vérifient dans la VAC et les NOTAM. Lune calculée à 1° près environ, sans le relief.</p>'; trousNoirs(z, trip);
   };
+  Object.assign(window.AWW_nuit, { lampes, eclaire });   // lus par redesign/oeil.js
 })();

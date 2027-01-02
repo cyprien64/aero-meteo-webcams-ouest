@@ -60,7 +60,7 @@
     sortie: { t: 'Sortie à plusieurs', css: 1, avant: ['prep', 'boite'], style: ['suivi', 'groupe', 'relecture'], va: (z, x) => window.AWW_sortie(z, x) },
     relecture: { t: 'Relecture par un instructeur', avant: ['boite'], style: ['suivi', 'relecture'], va: async (z, x) => { await window.AWW_loadPrep(); return window.AWW_relecture(z, x); } },
     forme: { t: 'Suis-je en forme ?', css: 1, va: (z) => { window.AWW_forme(z); } },
-    nuit: { t: 'Fiche nuit', style: ['suivi'], va: (z, trip) => { window.AWW_nuit(z, trip); } },
+    nuit: { t: 'Fiche nuit', css: 1, style: ['suivi'], va: (z, trip) => { window.AWW_nuit(z, trip); } },
     sol: { t: 'Test au sol', css: 1, avant: ['prep', 'copies'], style: ['suivi'], va: (z, x) => window.AWW_sol(z, x) },
     airac: { t: 'VAC modifiées', css: 1, style: ['suivi'], va: (z, x) => window.AWW_airac(z, x) },
     panne: { t: 'Pannes du site', style: ['suivi'], va: (z) => { window.AWW_panne(z); } },

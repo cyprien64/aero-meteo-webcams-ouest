@@ -32,7 +32,7 @@
     try { S = await PV.departureSlots([retour]); } catch (e) { console.warn('séjour', e.message); }
     if (!z.isConnected) return;
     if (!S || !S.week.length) { z.innerHTML = `<p class="p-vide" role="alert">Prévisions indisponibles pour ${esc(nom(ici))} et ${esc(nom(base))} à ces dates. Réessaie plus près du vol.</p>`; return; }
-    const N = A.NOTAM || {}, ferme = (id, t) => ((N.ad || {})[id] || []).some((n) => PV.isClosure(n) && PV.notamAt(n, t));   // tous les NOTAM du terrain, pas seulement ceux de l'heure de l'aller
+    const N = A.NOTAM || {}, ferme = (id, t) => ((N.ad || {})[id] || []).some((n) => PV.isClosure(n) && PV.notamAt(n, t, id));   // tous les NOTAM du terrain, pas seulement ceux de l'heure de l'aller
     const sansNotam = [ici, base].filter((id) => N.lite || !(A.notamAsked && A.notamAsked(id)));
     const J = S.week.map((w) => {
       const L = w.slots.filter((s) => +s.t0 > Date.now() && +s.t0 >= +bN.eta + H / 2), hors = (s) => { const o = PV.outsideHours(PV.vacAt(ici), s.t0); return o && (o.closed || !o.ppr) ? `${ici} ${o.closed ? 'fermé' : 'hors horaires'}` : ''; };

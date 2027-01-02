@@ -501,7 +501,10 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 147, items: [
+  const NEWS = { v: 148, items: [
+    'Sécurité, météo : si tu pars dans les deux heures, le brouillard du METAR rend l\'avis rouge, même sur un petit terrain. Un METAR de plus de 90 minutes n\'est plus utilisé.',
+    'Sécurité, zones : les horaires publiés des zones R et D sont lus (R 41 et R 42 à Pau, par exemple), même tout près du départ, et les zones temporaires sont suivies après minuit.',
+    'Sécurité, pistes : une piste plus courte que la distance calculée rend l\'avis rouge. Un NOTAM qui ferme une autre piste, ou à une autre heure, ne bloque plus ton vol.',
     'Les jours qui ressemblent à aujourd\'hui : le même ciel les années passées, et l\'heure où il s\'est levé. En bas de Météo, « Mes terrains ».',
     'Remonter le temps : un vrai jour passé, les METAR du départ, et c\'est toi qui décides de partir, d\'attendre ou de renoncer.',
     'La panne au pire moment : après un vol, où une panne t\'aurait laissé le moins de choix, en 3D, et ce que 500 ft de plus changeaient.',

@@ -22,7 +22,7 @@
       let cur = null;
       profile.forEach((pp, i) => {
         const inside = inPoly(pp.p, kind.poly);
-        if (inside && !cur) cur = { name, from: pp.along, to: pp.along, lower, upper, color, cls, aglL: /ASFC|AGL/i.test(String(kind.lowerS)), aglU: /ASFC|AGL/i.test(String(kind.upperS)), ter: [], pts: [], lowerS: kind.lowerS, upperS: kind.upperS, freq: kind.freq };
+        if (inside && !cur) cur = { name, from: pp.along, to: pp.along, lower, upper, color, cls, aglL: /ASFC|AGL/i.test(String(kind.lowerS)), aglU: /ASFC|AGL/i.test(String(kind.upperS)), ter: [], pts: [], zone: kind.zone, lowerS: kind.lowerS, upperS: kind.upperS, freq: kind.freq };
         if (inside) { cur.to = pp.along; cur.ter.push(pp.ft); cur.pts.push([pp.along, pp.ft]); }
         if ((!inside || i === profile.length - 1) && cur) { segs.push(cur); cur = null; }
       });
@@ -38,7 +38,7 @@
       if (!x.crossed) continue;
       const lo = parseAlt(x.z.lower), up = parseAlt(x.z.upper);
       if (lo === null || lo > 12000) continue;
-      add(`${x.z.id} ${x.z.name}`, { poly: x.z.poly, lowerS: x.z.lower, upperS: x.z.upper }, lo, Math.min(up ?? 12000, 12000), x.z.rtba ? '#ff3b30' : x.z.type === 'P' ? '#d81b60' : x.z.type === 'D' ? '#fb8c00' : x.z.type === 'ZRT' ? '#e65100' : '#8e24aa');
+      add(`${x.z.id} ${x.z.name}`, { poly: x.z.poly, lowerS: x.z.lower, upperS: x.z.upper, zone: !x.hors }, lo, Math.min(up ?? 12000, 12000), x.z.rtba ? '#ff3b30' : x.z.type === 'P' ? '#d81b60' : x.z.type === 'D' ? '#fb8c00' : x.z.type === 'ZRT' ? '#e65100' : '#8e24aa');
     }
     const maxTer = Math.max(...profile.map((x) => x.ft));
     const total = profile[profile.length - 1].along;
@@ -48,7 +48,7 @@
   // cruiseFt : une altitude, ou (espace) => altitudes des branches qui le touchent
   function conflictsOf(segs, total, cruiseFt) {
     return segs.filter((sg) => {
-      if (sg.cls !== 'A' && (sg.to <= 8 || sg.from >= total - 8)) return false;   // CTR / zones au départ ou à l'arrivée : attendues ; la classe A, jamais
+      if (sg.cls !== 'A' && !sg.zone && (sg.to <= 8 || sg.from >= total - 8)) return false;   // CTR et TMA au départ ou à l'arrivée : attendues ; la classe A et les zones P, R, D, ZRT, jamais
       const tmax = Math.max(0, ...sg.ter);
       const lo = sg.lower + (sg.aglL ? tmax : 0), up = sg.upper + (sg.aglU ? tmax : 0);
       return (typeof cruiseFt === 'function' ? cruiseFt(sg) : [cruiseFt]).some((ft) => ft >= lo && ft <= up);
@@ -62,7 +62,7 @@
   }
   const altsTxt = (b) => `${[...new Set(b.legs.map((l) => l.ft || b.f.ft))].join(' / ')} ft`;
   console.assert((() => { const L = [{ dist: 30, ft: 3000 }, { dist: 30, ft: 5500 }], tma = { name: 'TMA', from: 40, to: 50, lower: 4500, upper: 6500, ter: [] }, a = { ...tma, from: 0, to: 6, lower: 1500, cls: 'A' }, f = (sg) => ftsEntre(L, 3000, sg.from, sg.to);
-    return conflictsOf([tma], 60, f).length === 1 && !conflictsOf([{ ...tma, from: 10, to: 20 }], 60, f).length && conflictsOf([a], 60, 3000).length === 1 && !conflictsOf([{ ...a, cls: 'D' }], 60, 3000).length
+    return conflictsOf([tma], 60, f).length === 1 && !conflictsOf([{ ...tma, from: 10, to: 20 }], 60, f).length && conflictsOf([a], 60, 3000).length === 1 && !conflictsOf([{ ...a, cls: 'D' }], 60, 3000).length && conflictsOf([{ ...a, cls: null, zone: true }], 60, 3000).length === 1 && !conflictsOf([{ ...a, cls: null, zone: false }], 60, 3000).length
       && ftsEntre(L, 3000, 20, 40).join() === '3000,5500' && ftsEntre([{ dist: 9 }], 2500, 4).join() === '2500' && altsTxt({ f: { ft: 3000 }, legs: L }) === '3000 / 5500 ft'; })(), 'altitudes par branche : espaces de chaque branche, classe A même près du départ');
   console.assert((() => { const sg = { name: 'TMA', from: 20, to: 40, lower: 1500, upper: 6500, ter: [300], aglL: false, aglU: false }, ctr = { ...sg, from: 0, to: 6 };
     return conflictsOf([sg, ctr], 60, 2500).length === 1 && !conflictsOf([sg], 60, 1000).length && !conflictsOf([sg], 60, 7000).length; })(), 'conflictsOf');

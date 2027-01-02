@@ -83,6 +83,8 @@ html[data-skin="redesign"] body.aww-envol .leaflet-control-zoom a { width: 56px;
   .v-vals { grid-template-columns: repeat(3, 1fr); gap: 6px 10px; } .v-val b { font-size: 32px; } .v-barre { margin-top: auto; } .v-note { display: none; }
 }
 
+.v-si { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--aww-action-barre); color: var(--aww-action-texte); } .v-si[hidden] { display: none; } .v-si p { grid-column: 1 / -1; margin: 0; font-size: 18px; font-weight: 700; line-height: 1.35; } .v-si small { display: block; font-size: 14px; font-weight: 600; } #envol .v-si button { min-height: 52px; border: 2px solid currentColor; border-radius: 12px; background: transparent; color: inherit; font-weight: 700; }
+#envol .v-si:not([hidden]) ~ .v-note { display: none; }
 .v-prop { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; font-weight: 650; } #envol .v-prop button { min-width: 64px; }
 
 /* avions du groupe : âge toujours écrit ; position ancienne : dessin estompé, cadre en tirets et le mot */
@@ -150,3 +152,5 @@ body.aww-rouge #envol .b-barre { background: #000; color: #F01800; box-shadow: i
 /* avions reçus : la pastille coupe ou montre, en un appui */
 #envol .v-trafic { position: absolute; left: calc(12px + var(--v-cote, 0px)); top: calc(env(safe-area-inset-top, 0px) + 12px); min-height: 56px; padding: 4px 14px; display: grid; align-content: center; justify-items: start; text-align: left; font-size: 15px; font-variant-numeric: tabular-nums; } #envol .v-trafic[hidden] { display: none; } .v-trafic small { font-size: 13px; font-weight: 500; }
 @media (max-width: 700px) { #envol.v-ouvert .v-bas { max-height: calc(100% - 88px - env(safe-area-inset-top, 0px)); } }   /* une longue feuille (plan B) ne passe pas sous « Urgence » */
+@media (max-width: 700px) { #envol:has(.v-si:not([hidden])) .v-bas { max-height: calc(100% - 88px - env(safe-area-inset-top, 0px)); } }   /* la phrase « si… alors » ne passe pas sous « Urgence » */
+body.aww-rouge .v-si { background: #000; color: #F01800; border: 2px solid #F01800; }

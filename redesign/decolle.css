@@ -1,0 +1,5 @@
+/* La minute après le décollage (redesign/decolle.js). */
+.de-ch { display: flex; gap: 8px; margin: 0 -2px 14px; padding: 2px; overflow-x: auto; } .de-ch .p-bt { flex: none; } .de-ch [aria-pressed="true"] { background: var(--aww-action-barre); color: var(--aww-action-texte); }
+.de-plan { display: block; width: 100%; max-height: 62vh; margin-top: 12px; border-radius: 16px; background: #E9EEF2; } .de-f { fill: #CFDCC4; stroke: #fff; stroke-width: 12; } .de-b { fill: #3E9B57; } .de-c { fill: #E58A2B; }
+.de-axe { stroke: #5C6B7A; stroke-width: 22; stroke-dasharray: 90 70; } .de-p { stroke: #2B333C; stroke-width: 80; } .de-t { stroke: #17202A; stroke-width: 24; } .de-plan circle { fill: #fff; stroke: #17202A; stroke-width: 28; } .de-plan text { fill: #17202A; stroke: #fff; stroke-width: 50; paint-order: stroke; font-size: 230px; font-weight: 700; }
+.de-l { display: grid; gap: 18px; margin: 8px 0 0; padding: 0; list-style: none; line-height: 1.45; } .p-carte .de-l h4 { color: var(--aww-texte); margin: 0; font-size: 20px; } .de-l p { margin: 4px 0 8px; } .p-carte .de-dit { color: var(--aww-texte); font-size: 20px; line-height: 1.45; }

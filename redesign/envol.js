@@ -3,7 +3,7 @@
    Aide de secours : une valeur inconnue ou ancienne est écrite comme telle, jamais complétée. */
 (function () {
   const A = window.AWW, K = window.AWW_kit, { el } = K, map = A.map, esc = A.esc, H6 = 6 * 36e5;
-  const VIDE = { on: false, t: 0, route: null, k: null, t0: {}, jauge: null, muet: false, vu: {}, cop: null, fix: null, essence: null, mont: [], o2: null, et: null, pres: null, pose: 0, ciel: null };   // et : dernière étape permise ; pres : étape dont l'arrivée a été approchée en vol ; pose : dernier arrêt au bout d'une étape ; ciel : nuit (true) ou jour (false) pour lequel l'affichage a déjà été choisi
+  const VIDE = { on: false, t: 0, route: null, k: null, t0: {}, jauge: null, muet: false, vu: {}, cop: null, fix: null, essence: null, mont: [], o2: null, et: null, pres: null, pose: 0, ciel: null, si: null, siDit: null };   // si, siDit : phrases « si… alors » déjà répondues, déjà lues ; et : dernière étape permise ; pres : étape dont l'arrivée a été approchée en vol ; pose : dernier arrêt au bout d'une étape ; ciel : nuit (true) ou jour (false) pour lequel l'affichage a déjà été choisi
   let S = { ...VIDE }, PV = null, X = null, C = null, R = [], legs = [], E = null, manque = '', incomplet = '', lu = false, source = [], box = null, veille = null, gps = null, minuteur = 0, ref = null, hist = [], suivi = true, feuille = '', litres = 0, garde = 0, gardeT = 0, relance = 0, refus = false, flou = 0, ctx = null;
   let avion = null, trace = null, ligne = null, contour = null, vue = null;
   let sim = null, TR = [], suiv = null;   // sim : vol à blanc (redesign/blanc.js), ses positions et son heure remplacent celles de l'appareil, rien n'est gardé ; TR : trace du vol ; suiv : suivi par un proche
@@ -198,6 +198,18 @@
     return (porte = { t: now, b, L: [...X0.filter((x) => x.id === b.dep), fin, ...X0.filter((x) => x.id !== b.dep)] });
   }
   const porteTxt = (x) => (x.fin ? `arrivée dans ${x.min} min, ${x.L} L${x.why ? `, ${x.why}` : ''}` : x.reste === null ? `possible jusqu'à l'arrivée, ${x.min} min de vol` : x.reste < 0 ? `fermé : ${x.why === 'nuit' ? 'il ferait nuit' : 'sous la réserve'}` : `encore ${x.reste || 'moins de 1'} min (${x.why}), ${x.min} min de vol`);
+  // tes « si… alors » (redesign/sialors.js) : lus sur l'appareil au départ ; le fichier n'est chargé que s'il y en a
+  let SI = [];
+  async function chargeSi() {
+    SI = []; const T = A.store.get('siAlors', {}), L = R.flatMap((b) => (T[`${b.dep}>${b.arr}`] || []).map((x) => ({ ...x, et: b.et }))); if (!L.length) return;
+    try { if (!window.AWW_sialors) await K.lire('script', 'src', 'redesign/sialors.js'); SI = L; } catch (e) { console.error('si… alors', e); }
+  }
+  function relit(q, l, r, now, vol, libre, alerte) {   // libre : aucune alerte ne parle en ce moment ; alerte : une alerte est à l'écran, elle garde la place tant qu'elle n'est pas touchée
+    const z = $('.v-si'), W = window.AWW_sialors, x = SI.length && l && vol ? W.choisit(W.dues(SI.filter((y) => y.et === l.et), { legs, k: q.k, min: r.min, nmA: r.nmA, now, vus: S.si = S.si || {}, debut: S.t0[l.et] || 0 }), S.siDit = S.siDit || {}, now) : null, h = x ? `<p><small>Tu l'as écrit avant de partir</small>${esc(W.phrase(x))}</p><button type="button" data-a="si-ok">Tout va bien</button><button type="button" data-a="si-fait">Je le fais</button>` : '';
+    z.hidden = !x || alerte; z.dataset.id = x ? x.id : ''; if (z.innerHTML !== h && z.dataset.h !== h) { z.innerHTML = z.dataset.h = h; }
+    if (x && libre && !S.siDit[x.id]) { S.siDit = { ...S.siDit, [x.id]: now }; bip([660, 880]); parle('suite', `Tu l'as écrit avant de partir. ${W.phrase(x).replace(/(\d)\s+ft\b/g, '$1 pieds').replace(/(\d)\s+L\b/g, '$1 litres')}`); sauve(true); return true; }
+    return false;
+  }
   async function chargeEspaces() { await A.loadAirLayers().catch(() => {}); lu = true; espacesAJour(); }
   // refait dès que les espaces, les SUP AIP, les NOTAM (RTBA) ou le jour UTC changent : ils peuvent arriver après le début du vol
   function espacesAJour() {
@@ -298,7 +310,8 @@
     if (al.une && S.derAl !== al.une.e.nom) { S.derAl = al.une.e.nom; S.nAl = (S.nAl || 0) + 1; }
     const haut = !!m && (m.al || []).some((x) => x.lv === 2);   // relief trop haut devant, même lu : jamais « début de descente »
     if (al.son) { bip([880, 1175, 880]); parle('danger', dits.join(' '), haut ? 'suite' : ''); sauve(true); }
-    else if (vol && !haut) copilote(q, D, l, r, now);
+    const si = relit(q, l, r, now, vol, !al.son, !!(al.une || ess || mt.une || S.bat === 1));
+    if (!al.son && !si && vol && !haut) copilote(q, D, l, r, now);
     if (vol && l && q.k !== S.kDit) { const suit = S.kDit != null && q.k > S.kDit && l.et === legs[S.kDit].et; S.kDit = q.k; if (suit && X) ditPoint(q, v); }   // passage d'un point tournant ; ni au départ, ni après un retour en arrière
     if (!vol) S.rappel = 0; else if (!S.rappel) S.rappel = now; else if (now - S.rappel >= 9e5) { S.rappel = now; if (X) ditRappel(now, es); }
     const mo = mt.une && (mt.une.lv === 2 || (!al.une && !ess)) ? mt.une : null;   // le relief trop haut et le dernier demi-tour passent devant tout ; le reste de la montagne, après les espaces et la réserve
@@ -369,6 +382,7 @@
     const a = b.dataset.a;
     if (a === 'route' || a === 'libre') partir(a === 'route' ? A.store.get('envolRoute', []) : null);
     else if (a === 'annuler') ferme();
+    else if (a === 'si-ok' || a === 'si-fait') { S.si = { ...S.si, [$('.v-si').dataset.id]: a === 'si-ok' ? 1 : 2 }; sauve(true); affiche(); if (a === 'si-fait' && feuille !== 'terrains') $('[data-a="terrains"]').click(); }   // « Je le fais » ouvre les terrains : cap et distance tout de suite
     else if (a === 'proche') K.ouvre('suivi', A.store.get('envolRoute', []));
     else if (a === 'listes') K.ouvre('listes');
     else if (a === 'nuit') choisitNuit(!rouge());
@@ -398,14 +412,14 @@
     R = S.route || []; legs = R.flatMap((b) => b.legs); suivi = true; feuille = '';
     box.className = legs.length ? '' : 'v-libre';
     box.innerHTML = `<button type="button" class="v-trafic" data-a="trafic" hidden></button><button type="button" class="v-alerte" data-a="vu" role="alert" hidden></button><button type="button" class="v-centre" data-a="centre" hidden>Recentrer</button><p class="v-retard" hidden>Position en retard, pas un anticollision</p>
-      <section class="v-bas" aria-label="Mode en vol"><div class="v-gps" role="status" hidden></div><div class="v-prop" role="status" hidden></div><div class="v-titre"></div><div class="v-vals"></div><div class="v-esp"></div><div class="v-planeur v-esp"></div><div class="v-porte v-esp"></div><div class="v-mont v-esp"></div><div class="v-feuille" hidden></div>
+      <section class="v-bas" aria-label="Mode en vol"><div class="v-gps" role="status" hidden></div><div class="v-prop" role="status" hidden></div><div class="v-si" role="status" hidden></div><div class="v-titre"></div><div class="v-vals"></div><div class="v-esp"></div><div class="v-planeur v-esp"></div><div class="v-porte v-esp"></div><div class="v-mont v-esp"></div><div class="v-feuille" hidden></div>
       <div class="v-barre"><button type="button" data-a="terrains">${svg('terrains')}<span>Terrains</span></button>${legs.length ? `<button type="button" data-a="essence">${svg('essence')}<span>Jauges</span></button>` : ''}${R.some((b) => b.mont) ? `<button type="button" data-a="montagne">${svg('mont')}<span>Relief</span></button>` : ''}<button type="button" data-a="son"></button><button type="button" data-a="voix">${svg('voix')}<span>Voix</span></button><button type="button" data-a="nuit">${svg('nuit')}<span>Nuit</span></button><button type="button" data-a="quitter">${svg('quitter')}<span>Quitter</span></button></div>
       <p class="v-note">Aide de secours : ne remplace ni la carte, ni l'estime, ni les instruments, ni la radio.</p></section><button type="button" class="v-sos" data-a="sos" aria-live="polite">Urgence</button><section class="v-urg" role="dialog" aria-modal="true" aria-label="Urgence" hidden></section>`;
     document.body.classList.add('aww-envol'); document.dispatchEvent(new Event('aww-envol')); trafic(); sonTxt(); nuitTxt(); if (taille) taille.observe($('.v-bas'));
     trace = A.L.polyline(TR.length ? TR.map((x) => [x[1], x[2]]) : S.fix ? [S.fix.p] : [], { color: '#1F6FEB', weight: 4, opacity: .8, interactive: false }).addTo(map);
     if (legs.length) ligne = A.L.polyline(R.map((b) => [b.legs[0].a, ...b.legs.map((l) => l.b)]), { color: '#C2188B', weight: 4, interactive: false }).addTo(map);
     traits(); map.on('dragstart', glisse); document.addEventListener('visibilitychange', reveil); window.addEventListener('pagehide', reveil0);
-    allume(); ecoute(); chargeEspaces().then(affiche); affiche(); sauve(true); minuteur = setInterval(affiche, 1000);
+    allume(); ecoute(); chargeEspaces().then(affiche); chargeSi().then(affiche); affiche(); sauve(true); minuteur = setInterval(affiche, 1000);
     if (!sim) K.ouvre('suivi', { discret: true }).then((x) => { suiv = x || null; }).catch(() => {});
     if (!sim) { bat = null; (window.AWW_sol ? Promise.resolve() : K.lire('script', 'src', 'redesign/sol.js')).then(litBatterie).catch((e) => console.warn('batterie', e)); batM = setInterval(litBatterie, 3e5); }
     const ici = box; if (!sim) K.ouvre('groupe', { discret: true, donne: true }).then((g) => { if (g && box === ici && S.on) { ageTxt = g.age; grp = g.vol(); } }).catch(() => {});

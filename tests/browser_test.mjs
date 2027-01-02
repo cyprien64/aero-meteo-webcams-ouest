@@ -150,6 +150,7 @@ async function run(name) {
     {   // écran Résultat (redesign/resultat.js) : rien de bloquant derrière un appui, sur grand écran et sur téléphone
       for (const [w, h] of [[1440, 900], [390, 844]]) {
         await prep.setViewportSize({ width: w, height: h }); await prep.waitForTimeout(700);
+        await prep.waitForFunction(() => ['#detail-close', '#pf-edit'].every((k) => { const r = document.querySelector(k).getBoundingClientRect(); return r.height >= 44 && r.left >= 0 && r.right <= innerWidth; }), null, { timeout: 5000 }).catch(() => {});   // Safari sur une machine chargée finit parfois sa mise en page après 700 ms ; un vrai défaut est encore là 5 s plus tard
         const e = await prep.evaluate(() => {
           const out = [], q = (s) => document.querySelector(s), vu = (x) => !!x && x.getClientRects().length > 0, V = window.AWW.prep.verdict(window.AWW_LASTTRIP[0]), v = q('.r-verdict'), b = q('#detail-body');
           const texte = (x) => (x.querySelector('small') || x).textContent;   // texte entier de l'alerte, sous l'action en gras

@@ -204,9 +204,9 @@
     SI = []; const T = A.store.get('siAlors', {}), L = R.flatMap((b) => (T[`${b.dep}>${b.arr}`] || []).map((x) => ({ ...x, et: b.et }))); if (!L.length) return;
     try { if (!window.AWW_sialors) await K.lire('script', 'src', 'redesign/sialors.js'); SI = L; } catch (e) { console.error('si… alors', e); }
   }
-  function relit(q, l, r, now, vol, libre) {   // libre : aucune alerte ne parle en ce moment
+  function relit(q, l, r, now, vol, libre, alerte) {   // libre : aucune alerte ne parle en ce moment ; alerte : une alerte est à l'écran, elle garde la place tant qu'elle n'est pas touchée
     const z = $('.v-si'), W = window.AWW_sialors, x = SI.length && l && vol ? W.dues(SI.filter((y) => y.et === l.et), { legs, k: q.k, min: r.min, nmA: r.nmA, now, vus: S.si = S.si || {} })[0] : null, h = x ? `<p><small>Tu l'as écrit avant de partir</small>${esc(W.phrase(x))}</p><button type="button" data-a="si-ok">Tout va bien</button><button type="button" data-a="si-fait">Je le fais</button>` : '';
-    z.hidden = !x; z.dataset.id = x ? x.id : ''; if (z.innerHTML !== h && z.dataset.h !== h) { z.innerHTML = z.dataset.h = h; }
+    z.hidden = !x || alerte; z.dataset.id = x ? x.id : ''; if (z.innerHTML !== h && z.dataset.h !== h) { z.innerHTML = z.dataset.h = h; }
     if (x && libre && S.siDit !== x.id) { S.siDit = x.id; bip([660, 880]); parle('suite', `Tu l'as écrit avant de partir. ${W.phrase(x).replace(/(\d)\s+ft\b/g, '$1 pieds').replace(/(\d)\s+L\b/g, '$1 litres')}`); sauve(true); return true; }
     return false;
   }
@@ -310,7 +310,7 @@
     if (al.une && S.derAl !== al.une.e.nom) { S.derAl = al.une.e.nom; S.nAl = (S.nAl || 0) + 1; }
     const haut = !!m && (m.al || []).some((x) => x.lv === 2);   // relief trop haut devant, même lu : jamais « début de descente »
     if (al.son) { bip([880, 1175, 880]); parle('danger', dits.join(' '), haut ? 'suite' : ''); sauve(true); }
-    const si = relit(q, l, r, now, vol, !al.son);
+    const si = relit(q, l, r, now, vol, !al.son, !!(al.une || ess || mt.une || S.bat === 1));
     if (!al.son && !si && vol && !haut) copilote(q, D, l, r, now);
     if (vol && l && q.k !== S.kDit) { const suit = S.kDit != null && q.k > S.kDit && l.et === legs[S.kDit].et; S.kDit = q.k; if (suit && X) ditPoint(q, v); }   // passage d'un point tournant ; ni au départ, ni après un retour en arrière
     if (!vol) S.rappel = 0; else if (!S.rappel) S.rappel = now; else if (now - S.rappel >= 9e5) { S.rappel = now; if (X) ditRappel(now, es); }

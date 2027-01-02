@@ -68,6 +68,7 @@
     panne: { t: 'Pannes du site', style: ['suivi'], va: (z) => { window.AWW_panne(z); } },
     trafic: { t: 'Avions autour du terrain', css: 1, style: ['suivi'], va: (z, x) => { window.AWW_trafic(z, x); } },
     beau: { t: 'Comparer la webcam', css: 1, style: ['suivi'], va: (z, x) => { window.AWW_beau(z, x); } },
+    mesure: { t: 'Lire le plafond sur une webcam', css: 1, style: ['suivi'], va: (z, x) => { window.AWW_mesure(z, { ...x, trip: window.AWW_LASTTRIP }); } },
     widget: { t: 'Widget météo', style: ['suivi'], va: (z) => { window.AWW_widget(z); } },
     siri: { t: 'Dis Siri', style: ['suivi'], va: (z) => { window.AWW_siri(z); } },
     volable: { t: 'Préviens-moi quand c\'est volable', avant: ['prep', 'veille', 'alertes'], style: ['suivi', 'groupe'], va: (z) => { window.AWW_volable(z); } },

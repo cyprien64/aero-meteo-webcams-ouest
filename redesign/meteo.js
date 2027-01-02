@@ -195,7 +195,7 @@
     },
     webcams() {
       const C = camsDe(A.favs()), vues = C.filter((c) => c.e[0] < 3), liens = C.filter((c) => c.e[0] === 3), gel = C.filter((c) => c.e[0] >= 4), n = wide.matches ? 12 : 8, st = A.camStatus, grille = (l) => `<div class="m-cams">${l.map((c) => (c.e[0] < 3 ? `<div class="m-camb">${camHtml(c)}<button type="button" class="i-btn" data-beau="${esc(c.e[2])}" data-nom="${esc(c.s.n)}" data-page="${esc(c.s.u)}" data-age="${esc(c.e[1])}" aria-label="Comparer ${esc(c.s.n)} avec le beau temps">Comparer</button></div>` : camHtml(c))).join('')}</div>`, t = st && Date.parse(st.img_checked || st.checked || '');
-      corps.innerHTML = `<p class="m-note">Récentes d'abord · favoris, puis par distance (25 km). ${t ? `Heure des images : dernier contrôle, le ${date(t)} à ${heure(t)}.` : att('Contrôle des webcams non disponible : heures inconnues')}</p>${C.length ? (vues.length ? grille(vues.slice(0, n)) : '<p class="m-note">Aucune image de webcam près de mes favoris.</p>') : '<p class="m-note">Aucune webcam référencée à moins de 25 km de mes favoris.</p>'}
+      corps.innerHTML = `<button type="button" class="m-btn" data-mesure>Lire le plafond sur une webcam</button><p class="m-note">Récentes d'abord · favoris, puis par distance (25 km). ${t ? `Heure des images : dernier contrôle, le ${date(t)} à ${heure(t)}.` : att('Contrôle des webcams non disponible : heures inconnues')}</p>${C.length ? (vues.length ? grille(vues.slice(0, n)) : '<p class="m-note">Aucune image de webcam près de mes favoris.</p>') : '<p class="m-note">Aucune webcam référencée à moins de 25 km de mes favoris.</p>'}
         ${vues.length > n ? `<details><summary>Autres images (${vues.length - n})</summary>${grille(vues.slice(n))}</details>` : ''}${liens.length ? `<p class="m-note">Sans aperçu récent : à ouvrir sur leur site</p>${grille(liens.slice(0, n))}${liens.length > n ? `<details><summary>Autres liens (${liens.length - n})</summary>${grille(liens.slice(n))}</details>` : ''}` : ''}${gel.length ? `<details><summary>Figées ou hors service, repliées (${gel.length} sur ${C.length})</summary>${grille(gel)}</details>` : ''}`;
     },
     radar() {
@@ -227,6 +227,7 @@
   S.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.o) change(d.o); else if (d.sel) { sel = d.sel; dessine(); } else if (d.apt) { const a = A.aptByIcao[d.apt]; if (a) A.showAerodrome(a.icao); }
+    else if ('mesure' in d) K.ouvre('mesure', { etat: (s) => etatCam(s, A.camStatus) });
     else if (d.beau) K.ouvre('beau', { nom: d.nom, img: d.beau, page: d.page, age: d.age });
     else if ('dash' in d) $('#q-dash').click(); else if ('favs' in d) { store.set('meteoCmp', []); change('comparer'); }
     else if ('ventvif' in d) K.ouvre('ventvif'); else if ('jum' in d) K.ouvre('meteopassee', sel);

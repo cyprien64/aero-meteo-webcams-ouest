@@ -39,7 +39,7 @@
   console.assert(monteeNm({ climb: { table: [[0, 0, 0, 0], [2000, 3, 2, 4], [4000, 6, 3, 9]] } }, 1000, 3000) === 4.5 && monteeNm({ climb: {} }, 0, 3000) === null && monteeNm({ climb: { table: [[0, 0, 0, 0], [2000, 3, 2, 4]] } }, 0, 3000) === null, 'montagne : montée');
 
   function coupe(b, m, h, n, cols) {
-    const P = b.vprofile.profile.filter((p) => Math.abs(p.along - m.hi.along) <= 12), W = 720, H = 300, x0 = P[0].along, x1 = P[P.length - 1].along, ft = b.f.ft, haut = Math.max(ft, n.min) + 1200, bas = Math.max(0, Math.min(...P.map((p) => p.ft)) - 600);
+    const P = b.vprofile.profile.filter((p) => Math.abs(p.along - m.hi.along) <= 12), W = 720, H = 300, x0 = P[0].along, x1 = P[P.length - 1].along, ft = m.lg.ft || b.f.ft, haut = Math.max(ft, n.min) + 1200, bas = Math.max(0, Math.min(...P.map((p) => p.ft)) - 600);
     const X = (a) => (a - x0) / (x1 - x0 || 1) * W, Y = (z) => H - (z - bas) / (haut - bas) * H, xc = X(m.hi.along), sol = P.map((p) => `${X(p.along).toFixed(1)},${Y(p.ft).toFixed(1)}`).join(' '), v = h.wind ? pousse(h.wind, m.lg.tm ?? m.lg.tc) : 0;
     const bord = (y, t, k, fin) => `<text x="${fin ? W - 8 : 8}" y="${y}" class="m-t ${k}"${fin ? ' text-anchor="end"' : ''}>${t}</text>`;
     // filets d'air : montent au vent, plongent sous le vent ; dessin de principe, pas un calcul d'écoulement

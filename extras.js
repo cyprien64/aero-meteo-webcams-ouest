@@ -501,7 +501,8 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 142, items: [
+  const NEWS = { v: 143, items: [
+    'Sécurité : un couloir militaire actif sur ta route rend l\'avis rouge, les altitudes par branche sont vérifiées partout, et une zone active sonne toujours en vol.',
     'Carte des possibles : ton temps libre et ton budget, et le site montre où aller et revenir de jour. Dans Préparer, « Temps et budget ».',
     'Vent animé : le vent prévu qui coule sur la carte, à plusieurs altitudes, avec son effet sur ta route.',
     'En vol : le « Copilote » annonce la suite à voix haute. Le prochain espace et sa fréquence, le point, la descente, l\'arrivée.',

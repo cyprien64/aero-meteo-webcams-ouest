@@ -14,7 +14,7 @@
   console.assert(sameType({}, {}) && sameType(5, undefined) && !sameType(null, {}) && !sameType('x', {}) && !sameType({}, []) && !sameType([1], {}) && sameType('a', 'b'), 'store : type de la valeur par défaut');
   const store = {
     get(k, d) { try { const v = localStorage.getItem('aww.' + k); if (v === null) return d; const p = JSON.parse(v); return sameType(p, d) ? p : d; } catch { return d; } },
-    set(k, v) { try { localStorage.setItem('aww.' + k, JSON.stringify(v)); } catch { /* ignore */ } },
+    set(k, v) { try { localStorage.setItem('aww.' + k, JSON.stringify(v)); } catch { window.AWW_plein && window.AWW_plein(); } },
   };
 
   // ---------- Fenêtres webcam (comme les window.open du site d'origine) ----------
@@ -1621,7 +1621,7 @@
   function bindPratique(el, icao, a) {
     const save = el.querySelector('#prat-save');
     if (save) save.addEventListener('click', () => {
-      try { const v = el.querySelector('#prat-note').value.trim(); if (v) localStorage.setItem('aww.prat.' + icao, v); else localStorage.removeItem('aww.prat.' + icao); save.textContent = '✅ Enregistré'; } catch { /* ignore */ }
+      try { const v = el.querySelector('#prat-note').value.trim(); if (v) localStorage.setItem('aww.prat.' + icao, v); else localStorage.removeItem('aww.prat.' + icao); save.textContent = '✅ Enregistré'; } catch { window.AWW_plein && window.AWW_plein(); }
     });
     const share = el.querySelector('#prat-share');
     if (share) share.addEventListener('click', () => {
@@ -1680,7 +1680,7 @@
       try {
         if (v) localStorage.setItem('aww.fee.' + icao, JSON.stringify({ tarif: v, maj: new Date().toISOString().slice(0, 7) }));
         else localStorage.removeItem('aww.fee.' + icao);
-      } catch { /* ignore */ }
+      } catch { window.AWW_plein && window.AWW_plein(); }
       showAerodrome(icao, false); drawAerodromes();
     });
     const share = el.querySelector('#fee-share');

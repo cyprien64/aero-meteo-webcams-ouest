@@ -23,19 +23,20 @@
     if (!b.wxRoute || !b.wxRoute.pts) return [];
     const asp = (ETAT.ASP && ETAT.ASP.data) || [], out = [], seen = new Set();
     for (const p of b.wxRoute.pts) {
-      const inside = asp.filter((s) => s.kind !== 'SIV' && inPoly(p.p, s.poly) && (ftOf(s.lower) ?? 0) <= b.f.ft && (ftOf(s.upper) ?? 99999) + (/ASFC|AGL/i.test(s.upper || '') ? p.elevFt : 0) >= b.f.ft);
+      const ft = b.legs[p.leg].ft || b.f.ft;
+      const inside = asp.filter((s) => s.kind !== 'SIV' && inPoly(p.p, s.poly) && (ftOf(s.lower) ?? 0) <= ft && (ftOf(s.upper) ?? 99999) + (/ASFC|AGL/i.test(s.upper || '') ? p.elevFt : 0) >= ft);
       const ctl = inside.find((s) => /^[ABCDE]$/.test(s.cls || '') || s.kind === 'CTR');
-      const low = b.f.ft <= Math.max(3000, (p.elevFt || 0) + 1000);
-      const req = ctl ? { vis: b.f.ft >= 10000 ? 8000 : 5000, sep: 1000, lbl: `classe ${ctl.cls || 'D'} (${ctl.name})` }
+      const low = ft <= Math.max(3000, (p.elevFt || 0) + 1000);
+      const req = ctl ? { vis: ft >= 10000 ? 8000 : 5000, sep: 1000, lbl: `classe ${ctl.cls || 'D'} (${ctl.name})` }
         : low ? { vis: 1500, sep: 0, lbl: 'classe G sous 3000 ft / 1000 ft sol' } : { vis: 5000, sep: 1000, lbl: 'classe G au-dessus de 3000 ft' };
       const cloudy = p.low != null && p.low >= 50 && p.baseAmsl != null;
       const why = [];
       if (p.vis != null && p.vis < req.vis) why.push(`visibilité ${Math.floor(p.vis / 100) / 10} km`);
-      if (cloudy && p.baseAmsl < b.f.ft + req.sep) why.push(`base ~${p.baseAmsl} ft`);
+      if (cloudy && p.baseAmsl < ft + req.sep) why.push(`base ~${p.baseAmsl} ft`);
       if (!why.length) continue;
       const key = `${p.leg}|${req.lbl}`; if (seen.has(key)) continue; seen.add(key);
       const lg = b.legs[p.leg];
-      out.push(`Minima VFR ${lg.from}→${lg.to} vers ${utc(p.at)} : en ${req.lbl} il faut ${req.vis / 1000} km${req.sep ? ` et ${req.sep} ft sous les nuages (1500 m horizontalement)` : ' et rester hors des nuages en vue du sol'} ; prévu ${why.join(', ')} pour une croisière à ${b.f.ft} ft.`);
+      out.push(`Minima VFR ${lg.from}→${lg.to} vers ${utc(p.at)} : en ${req.lbl} il faut ${req.vis / 1000} km${req.sep ? ` et ${req.sep} ft sous les nuages (1500 m horizontalement)` : ' et rester hors des nuages en vue du sol'} ; prévu ${why.join(', ')} pour une croisière à ${ft} ft.`);
     }
     // CTR au départ / à l'arrivée : plafond 1500 ft et 5 km au sol (METAR, vol dans les 2 h)
     for (const t of [b.depInfo, b.arrInfo]) {
@@ -450,14 +451,14 @@
   function specialZones(b) {
     const S = ETAT.SPECIAL || {}, smp = routeSamples(b, 1), al = [], seen = new Set();
     for (const z of S.zsm || []) {
-      const hit = smp.find((x) => inPoly(x.p, z.poly));
-      if (hit && b.f.ft < z.ft && !seen.has(z.name)) { seen.add(z.name); al.push(`ZSM gypaète « ${z.name} » traversée à ${b.f.ft} ft (vers ${hit.along.toFixed(0)} NM) : survol motorisé au-dessus de ${z.ft} ft, ou contourner (zones de sensibilité majeure du STAC, en période de reproduction).`); }
+      const hit = smp.find((x) => inPoly(x.p, z.poly) && (x.lg.ft || b.f.ft) < z.ft);
+      if (hit && !seen.has(z.name)) { seen.add(z.name); al.push(`ZSM gypaète « ${z.name} » traversée à ${hit.lg.ft || b.f.ft} ft (vers ${hit.along.toFixed(0)} NM) : survol motorisé au-dessus de ${z.ft} ft, ou contourner (zones de sensibilité majeure du STAC, en période de reproduction).`); }
     }
     for (const a of S.act || []) {
-      const d = Math.min(...smp.map((x) => distNm(x.p, [a.la, a.lo])));
+      const L = smp.map((x) => ({ d: distNm(x.p, [a.la, a.lo]), ft: x.lg.ft || b.f.ft })), d = Math.min(...L.map((x) => x.d));
       const ground = /ASFC|AGL/i.test(a.upper) ? ((b.profile || []).reduce((m, q) => (!m || distNm(q.p, [a.la, a.lo]) < distNm(m.p, [a.la, a.lo]) ? q : m), null) || { ft: 0 }).ft : 0;
       const up = /^FL/.test(a.upper) ? +a.upper.replace(/\D/g, '') * 100 : parseInt(a.upper, 10) + ground;
-      if (d <= 3 && b.f.ft <= up + 500) al.push(`Zone de ${a.kind} ${a.num} ${a.name} à ${d.toFixed(1)} NM de la route (jusqu'à ${a.upper}, ${a.hours}) — ${a.rmk.slice(0, 120)}`);
+      if (L.some((x) => x.d <= 3 && x.ft <= up + 500)) al.push(`Zone de ${a.kind} ${a.num} ${a.name} à ${d.toFixed(1)} NM de la route (jusqu'à ${a.upper}, ${a.hours}) — ${a.rmk.slice(0, 120)}`);
     }
     return al;
   }
@@ -467,15 +468,15 @@
   const grametAt = (c, ft) => { const lv = c.lv; for (let k = 0; k < lv.length - 1; k++) if (lv[k].z <= ft && lv[k + 1].z >= ft) { const r = (ft - lv[k].z) / (lv[k + 1].z - lv[k].z); return { cc: lv[k].cc + (lv[k + 1].cc - lv[k].cc) * r, T: lv[k].T + (lv[k + 1].T - lv[k].T) * r }; } return null; };
   function cruiseIcing(b) {
     const g = b.gramet; if (!g || g.err || !g.cols) return [];
-    return g.cols.map((c) => { const v = grametAt(c, b.f.ft); return v && { along: c.along, cc: v.cc, T: v.T, cloud: v.cc >= 50, icing: v.cc >= 50 && v.T <= 0 && v.T >= -15, iso0: c.iso0 }; }).filter(Boolean);
+    return g.cols.map((c) => { const ft = PV.ftsEntre(b.legs, b.f.ft, c.along)[0], v = grametAt(c, ft); return v && { along: c.along, ft, cc: v.cc, T: v.T, cloud: v.cc >= 50, icing: v.cc >= 50 && v.T <= 0 && v.T >= -15, iso0: c.iso0 }; }).filter(Boolean);
   }
   function icingAlerts(b) {
     const pts = cruiseIcing(b), al = [];
     const spans = (pred) => { const r = []; let cur = null; pts.forEach((p) => { if (pred(p)) { if (!cur) cur = { a: p.along, z: p.along }; cur.z = p.along; } else if (cur) { r.push(cur); cur = null; } }); if (cur) r.push(cur); return r; };
     const fmt = (s) => s.map((x) => `${x.a.toFixed(0)}-${x.z.toFixed(0)} NM`).join(', ');
-    const ic = spans((p) => p.icing), cl = spans((p) => p.cloud && !p.icing), iso = pts.filter((p) => p.iso0 != null && p.iso0 < b.f.ft);
-    if (ic.length) al.push(`Givrage probable à ${b.f.ft} ft (nuage entre 0 et -15 °C) sur ${fmt(ic)} — descendre sous l'isotherme 0 °C (${Math.round(Math.min(...pts.map((p) => p.iso0 ?? 99999)) / 100) * 100} ft) ou reporter.`);
-    if (cl.length) al.push(`Croisière à ${b.f.ft} ft dans les nuages prévus sur ${fmt(cl)} (couverture ≥ 50 % au niveau de vol) — VFR impossible à cette altitude.`);
+    const ic = spans((p) => p.icing), cl = spans((p) => p.cloud && !p.icing), iso = pts.filter((p) => p.iso0 != null && p.iso0 < p.ft);
+    if (ic.length) al.push(`Givrage probable à ${PV.altsTxt(b)} (nuage entre 0 et -15 °C) sur ${fmt(ic)} — descendre sous l'isotherme 0 °C (${Math.round(Math.min(...pts.map((p) => p.iso0 ?? 99999)) / 100) * 100} ft) ou reporter.`);
+    if (cl.length) al.push(`Croisière à ${PV.altsTxt(b)} dans les nuages prévus sur ${fmt(cl)} (couverture ≥ 50 % au niveau de vol) — VFR impossible à cette altitude.`);
     if (iso.length && !ic.length) al.push(`Croisière au-dessus de l'isotherme 0 °C sur ${iso.length} point(s) du GRAMET : risque de givrage en cas de nuage ou de précipitations.`);
     return al;
   }

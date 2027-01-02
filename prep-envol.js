@@ -198,6 +198,9 @@
     sup.filter((s) => (!s.from || s.from <= jour) && (!s.to || s.to >= jour)).forEach((s) => (s.zones || []).forEach((z) => add({ nom: z.name, long: `SUP AIP ${s.num}`, freq: '', etat: 'ZRT, activité à vérifier', fam: z.name }, z)));
     return L;
   }
+  // zones dont l'activité du jour manque au mode en vol : ZRT des SUP AIP, RTBA des NOTAM
+  const sansActivite = (sup, notam, now) => { const L = [!sup && 'SUP AIP (ZRT)', !notam ? 'NOTAM (RTBA)' : now - Date.parse(notam) > 864e5 && 'NOTAM du jour (RTBA)'].filter(Boolean); return L.length ? `${L.join(' et ')} non chargés : pas d'alerte pour ces zones` : ''; };
+  console.assert(sansActivite('x', '2026-06-01T10:00:00Z', Date.parse('2026-06-01T20:00:00Z')) === '' && /^SUP AIP \(ZRT\) et NOTAM \(RTBA\) non/.test(sansActivite(null, '', 0)) && /^NOTAM du jour/.test(sansActivite('x', '2026-06-01T10:00:00Z', Date.parse('2026-06-03T10:00:00Z'))), 'sansActivite');
   // l'altitude GPS n'est pas l'altitude au QNH : 500 ft de marge, 1000 ft pour une limite en niveau de vol, plus si le GPS se dit moins précis
   const MARGE = 500, COTE = .5;   // COTE : NM de part et d'autre de la trajectoire
   const dansPoly = (p, q) => { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][0] > p[0]) !== (q[j][0] > p[0]) && p[1] < (q[j][1] - q[i][1]) * (p[0] - q[i][0]) / (q[j][0] - q[i][0]) + q[i][1]) c = !c; return c; };
@@ -222,12 +225,12 @@
     return out.sort((x, y) => x.min - y.min || !!y.e.stop - !!x.e.stop);
   }
   // une alerte par espace : vu (nom → { t : dernière fois devant ou dedans, ok : lu par le pilote }) ; oublié après 15 min loin de l'espace.
-  // Rend l'espace à montrer en grand et s'il faut sonner. Pas de son pour un espace de même fréquence (ou même zone) que celui où l'avion est déjà
+  // Rend l'espace à montrer en grand et s'il faut sonner. Pas de son pour un espace de même fréquence (ou même zone) que celui où l'avion est déjà, sauf zone interdite ou active et classe A : toujours, même dedans au départ
   function alerte(D, vu, now, debut) {
     for (const k of Object.keys(vu)) if (now - vu[k].t > 15 * 6e4) delete vu[k];
     const ici = new Set(D.filter((x) => x.dedans && !x.e.info).map((x) => x.e.fam)); let son = false;
     const A = D.filter((x) => !x.e.info && x.min <= 3);
-    A.forEach((x) => { const v = vu[x.e.nom]; if (!v) { vu[x.e.nom] = { t: now, ok: debut && x.dedans }; if (!(debut && x.dedans) && (x.dedans || !ici.has(x.e.fam))) son = true; } else v.t = now; });
+    A.forEach((x) => { const v = vu[x.e.nom], grave = x.e.stop || x.e.etat === 'classe A', des = debut && x.dedans && !grave; if (!v) { vu[x.e.nom] = { t: now, ok: des }; if (!des && (grave || x.dedans || !ici.has(x.e.fam))) son = true; } else v.t = now; });
     const L = A.filter((x) => !vu[x.e.nom].ok);
     return { une: L[0] || null, autres: L.length - 1, son };
   }
@@ -243,6 +246,9 @@
   console.assert((() => { const e = (nom, fam) => ({ nom, fam }), vu = {}, a = alerte([{ e: e('R 31 A1', 'R 31'), min: 2.8 }], vu, 0), b = alerte([{ e: e('R 31 A1', 'R 31'), min: 1 }], vu, 6e4); vu['R 31 A1'].ok = true;
     const c = alerte([{ e: e('R 31 A1', 'R 31'), min: 0, dedans: true }, { e: e('R 31 A2', 'R 31'), min: 2 }], vu, 12e4), d = alerte([{ e: e('R 31 A1', 'R 31'), min: 2 }], vu, 20 * 6e4), z = {}, f = alerte([{ e: e('CTR', '1'), min: 0, dedans: true }], z, 0, true);
     return a.son && a.une && !b.son && b.une && !c.son && c.une.e.nom === 'R 31 A2' && d.son && !f.son && !f.une && !alerte([{ e: e('X', 'x'), min: 4 }], {}, 0).une; })(), 'alerte : une seule sonnerie par espace, de nouveau après 15 min loin de lui');
+
+  console.assert((() => { const e = (nom, x) => ({ nom, fam: 'R 31', ...x }), ici = { e: e('R 31 A1'), min: 0, dedans: true }, s = (x, debut) => alerte([ici, x], { 'R 31 A1': { t: 0, ok: true } }, 0, debut);
+    return s({ e: e('R 31 A2', { stop: true }), min: 2 }).son && s({ e: e('TMA 4', { etat: 'classe A' }), min: 2 }).son && !s({ e: e('R 31 A2'), min: 2 }).son && s({ e: e('P 5', { stop: true }), min: 0, dedans: true }, true).son && s({ e: e('P 5', { stop: true }), min: 0, dedans: true }, true).une.e.nom === 'P 5'; })(), 'alerte : zone interdite ou active et classe A sonnent toujours');
 
   // direction en toutes lettres, pour situer l'avion par rapport à un terrain : 0 → « au nord »
   const vers8 = (deg) => ['au nord', 'au nord-est', 'à l\'est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\'ouest', 'au nord-ouest'][Math.round((((deg % 360) + 360) % 360) / 45) % 8];
@@ -270,5 +276,5 @@
     return e(T(44.565)) === 'oui' && e(T(44.575)) === 'non' && e(T(44.565), { vent: { dir: 0, spd: 20 } }) === 'non' && e(T(44.565), { vent: { dir: 180, spd: 20 } }) === 'oui' && e(T(44.575), { vent: { dir: 180, spd: 40 } }) === 'non' && e(T(44.565), { vent: null }) === 'doute' && e(T(44.565), { vf: null }) === 'doute' && e(T(44.565), { finSur: false }) === 'doute'
       && e(T(44.565, 0, null)) === 'doute' && e(T(44.565, 0, 1000)) === 'non' && e(T(44.565), { legs: [{ ...legs[0], mx: 1500 }] }) === 'non' && e(T(44.565), { legs: [] }) === 'doute' && relief(legs, [44.5, 0], [44.5, .3]) === null && relief(legs, [44.99, 0], [45.05, 0]) === null; })(), 'plane : vent, relief et données absentes');
 
-  Object.assign(PV, { flightMode, envol: { branche, volee, volRoute, estime, reste, essence, espaces, devant, alerte, plane, vers8 } });
+  Object.assign(PV, { flightMode, envol: { branche, volee, volRoute, estime, reste, essence, espaces, sansActivite, devant, alerte, plane, vers8 } });
 })();

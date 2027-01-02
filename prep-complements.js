@@ -263,7 +263,7 @@
         for (const a of A.APTS) { const d = distNm(p, [a.la, a.lo]); if (!best || d < best.d) best = { a, d }; if (d <= 10 && (!near.has(a.icao) || near.get(a.icao).d > d)) near.set(a.icao, { a, d, along: lg.dist * k / n }); }
         if (best && best.d > worst.d) worst = { d: best.d, at: lg.dist * k / n, a: best.a };
       }
-      const glide = lg.safe ? Math.max(0, (b.f.ft - lg.safe.terrain) * finesse / 6076) : null;
+      const glide = lg.safe ? Math.max(0, ((lg.ft || b.f.ft) - lg.safe.terrain) * finesse / 6076) : null;
       return { lg, list: [...near.values()].filter((x) => x.a.icao !== lg.from && x.a.icao !== lg.to).sort((x, y) => x.along - y.along), worst, glide };
     });
   }

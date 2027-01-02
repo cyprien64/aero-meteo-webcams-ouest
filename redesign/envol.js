@@ -4,7 +4,7 @@
 (function () {
   const A = window.AWW, K = window.AWW_kit, { el } = K, map = A.map, esc = A.esc, H6 = 6 * 36e5;
   const VIDE = { on: false, t: 0, route: null, k: null, t0: {}, jauge: null, muet: false, vu: {}, cop: null, fix: null, essence: null, mont: [], o2: null, et: null, pres: null, pose: 0, ciel: null };   // et : dernière étape permise ; pres : étape dont l'arrivée a été approchée en vol ; pose : dernier arrêt au bout d'une étape ; ciel : nuit (true) ou jour (false) pour lequel l'affichage a déjà été choisi
-  let S = { ...VIDE }, PV = null, X = null, C = null, R = [], legs = [], E = null, manque = '', box = null, veille = null, gps = null, minuteur = 0, ref = null, hist = [], suivi = true, feuille = '', litres = 0, garde = 0, gardeT = 0, relance = 0, refus = false, flou = 0, ctx = null;
+  let S = { ...VIDE }, PV = null, X = null, C = null, R = [], legs = [], E = null, manque = '', incomplet = '', lu = false, source = [], box = null, veille = null, gps = null, minuteur = 0, ref = null, hist = [], suivi = true, feuille = '', litres = 0, garde = 0, gardeT = 0, relance = 0, refus = false, flou = 0, ctx = null;
   let avion = null, trace = null, ligne = null, contour = null, vue = null;
   let sim = null, TR = [], suiv = null;   // sim : vol à blanc (redesign/blanc.js), ses positions et son heure remplacent celles de l'appareil, rien n'est gardé ; TR : trace du vol ; suiv : suivi par un proche
   let grp = null, ageTxt = null, avions = null, avionsK = '', anneaux = null, planeK = '', arme = 0, tra = null;   // grp : partage de position avec « Mon groupe » (redesign/groupe.js), s'il est coché ; avions : ceux des autres, sur la carte ; tra : avions reçus en ADS-B et FLARM (redesign/trafic.js)
@@ -188,10 +188,12 @@
     const b = R[legs[q.k].et], t0 = S.t0[b.et], j = S.jauge;
     return { b, j, ...C.essence({ L: j ? j.L - (t0 && j.t < t0 ? b.montee : 0) : b.bord - (t0 ? b.montee : 0), min: (now - (j ? j.t : t0 || now)) / 6e4, ff: b.ff, trajet: minA, res: b.res, autres: b.deg + b.wx, plus: t0 ? 0 : b.montee }) };
   }
-  async function chargeEspaces() {
-    await A.loadAirLayers().catch(() => {});
+  async function chargeEspaces() { await A.loadAirLayers().catch(() => {}); lu = true; espacesAJour(); }
+  // refait dès que les espaces, les SUP AIP, les NOTAM (RTBA) ou le jour UTC changent : ils peuvent arriver après le début du vol
+  function espacesAJour() {
+    const jour = new Date().toISOString().slice(0, 10), vus = [A.AIR, A.SUP, A.NOTAM, jour]; if (!lu || vus.every((x, i) => x === source[i])) return; source = vus;
     const a = A.AIR || {}, z = (a.zones || []).length, s = (a.asp || []).length;
-    E = C.espaces(a.asp || [], a.zones || [], A.SUP || [], A.rtbaToday(), new Date().toISOString().slice(0, 10));
+    E = C.espaces(a.asp || [], a.zones || [], A.SUP || [], A.rtbaToday(), jour); incomplet = C.sansActivite(A.SUPGEN, (A.NOTAM || {}).generated, Date.now());
     manque = !s && !z ? 'Espaces et zones non chargés : aucune alerte' : !s ? 'Espaces non chargés : alertes pour les zones seulement' : !z ? 'Zones P, R, D non chargées : alertes pour les espaces seulement' : '';
   }
 
@@ -238,7 +240,7 @@
   // ---------- écran
   const val = (t, v, u, s, c = '') => `<div class="v-val${c}"><small>${t}</small><b>${v}${u ? `<i>${u}</i>` : ''}</b><span>${s}</span></div>`;
   function affiche() {
-    if (!S.on || !box) return; groupe();
+    if (!S.on || !box) return; espacesAJour(); groupe();
     const now = H(), q = vue = situation(now), G = $('.v-gps'), g = (cl, h) => { G.hidden = !h; G.dataset.lv = cl; if (h && G.innerHTML !== h) G.innerHTML = h; };
     if ((!q || q.perdu) && now - relance > 30000 && !refus) ecoute();   // Safari n'envoie parfois plus rien : on redemande la position
     if (refus) g('2', '<b>Position refusée</b> Autorise la position pour ce site dans les réglages, puis recharge la page.');
@@ -269,8 +271,8 @@
     // espaces : où je suis, ce qui vient, et l'alerte à 3 minutes
     const ici = D.filter((x) => x.dedans), suite = D.filter((x) => !x.dedans && !x.e.info)[0], fr = (e) => (e.freq ? esc(e.freq) : 'fréquence à vérifier');
     const dit = (x) => (x.min < 1 ? 'moins d\'une minute' : `${Math.round(x.min)}\u00a0min`);
-    pose('.v-esp', !E || manque ? `<b class="v-att">${esc(manque || 'Espaces en cours de chargement')}</b>` : !vol ? 'Alertes d\'espace dès 30 kt'
-      : `<span>Ici : ${ici.length ? ici.sort((x, y) => !!x.e.info - !!y.e.info).slice(0, 2).map((x) => `<b>${esc(x.e.nom)}</b> ${x.e.freq || ici.length < 2 ? fr(x.e) : ''}`).join(' · ') : 'aucun espace connu du site'}</span><span>Devant : ${suite ? `<b>${esc(suite.e.nom)}</b> dans ${dit(suite)}` : 'rien à moins de 10 min'}</span>`);
+    pose('.v-esp', (incomplet && E ? `<b class="v-att">${esc(incomplet)}</b>` : '') + (!E || manque ? `<b class="v-att">${esc(manque || 'Espaces en cours de chargement')}</b>` : !vol ? 'Alertes d\'espace dès 30 kt'
+      : `<span>Ici : ${ici.length ? ici.sort((x, y) => !!x.e.info - !!y.e.info).slice(0, 2).map((x) => `<b>${esc(x.e.nom)}</b> ${x.e.freq || ici.length < 2 ? fr(x.e) : ''}`).join(' · ') : 'aucun espace connu du site'}</span><span>Devant : ${suite ? `<b>${esc(suite.e.nom)}</b> dans ${dit(suite)}` : 'rien à moins de 10 min'}</span>`));
     const pl = plane(q); cercles(pl); pose('.v-planeur', planeTxt(pl));
     const debut = !S.vole; if (vol && E) S.vole = true;
     const su = new Set(Object.keys(S.vu)), al = vol && E ? C.alerte(D, S.vu, now, debut) : { une: null, autres: 0, son: false }, Z = $('.v-alerte');

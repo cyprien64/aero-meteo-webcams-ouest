@@ -1,6 +1,6 @@
 // Vol simulé du mode en vol (redesign/envol.js) : position GPS fabriquée, horloge avancée à la main, aucune requête extérieure (Open-Meteo répond 429).
 // Prouve : alerte d'espace (une sonnerie), perte puis retour du GPS, carburant lu aux jauges, reprise après rechargement, sortie protégée, bouton du résultat d'une vraie préparation, affichage de nuit rouge (aucun pixel clair ou d'une autre couleur, contrastes), avions du groupe (boîte simulée : rien ne part sans accord ni en vol à blanc), alertes parlées (synthèse simulée), batterie, terrains à portée de plané, mode urgence.
-// Usage : node tests/envol_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=vol,retour,libre,nuit,groupe,trafic,voix,batterie,plane,montagne,urgence,resultat,horsLigne ; SHOT=<préfixe> pour garder des captures.
+// Usage : node tests/envol_test.mjs [dossier du site] [port]. BROWSERS=chromium,webkit ; CHROMIUM_PATH ; SEUL=vol,retour,libre,nuit,groupe,trafic,voix,batterie,plane,montagne,urgence,resultat,portes,horsLigne ; SHOT=<préfixe> pour garder des captures.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -98,6 +98,17 @@ async function vol(name, br) {   // vol complet, iPhone
   errs.forEach((e) => problems.push(`[${name}] ${e}`)); await ctx.close();
 }
 
+async function portes(name, br) {   // Pau → Biarritz au coucher du soleil : le demi-tour se ferme en vol, à l'heure où l'on arriverait de nuit ; puis la réserve, avec des jauges basses
+  const t0 = Date.parse('2026-11-25T16:10:00Z'), A0 = [43.38, -0.4186], B0 = [43.4684, -1.5233], X = (f) => [A0[0] + (B0[0] - A0[0]) * f, A0[1] + (B0[1] - A0[1]) * f];
+  const dit = (ok, m) => { if (!ok) problems.push(`[${name}] portes : ${m}`); }, { ctx, p, errs } = await page0(br, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, timezoneId: 'Europe/Paris', deviceScaleFactor: SHOT ? 2 : 1 }, new Date(t0));
+  await p.addInitScript((r) => { localStorage.setItem('aww.envolRoute', r); if (navigator.serviceWorker) navigator.serviceWorker.register = () => new Promise(() => {}); }, JSON.stringify([{ ...ROUTE[0], dep: 'LFBP', arr: 'LFBZ', degA: 'LFBY', t: t0, bord: 90, ff: 30, res: 15, tas: 105, legs: [{ et: 0, from: 'LFBP', to: 'LFBZ', a: A0, b: B0, dist: 48.5, tc: 276.7, gs: 100, vent: null }] }]));
+  await p.goto(`http://localhost:${PORT}/map.html`); await attend(p, () => !!document.querySelector('#aww-envol-btn')); await p.click('#aww-envol-btn'); await attend(p, () => !!document.querySelector('#envol [data-a="route"]')); await p.click('#envol [data-a="route"]'); await attend(p, () => !!window.AWW.AIR);
+  const V = () => p.evaluate(() => { const r = (s) => { const e = document.querySelector(s); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }; return { l: r('#envol .v-porte'), f: r('#envol .v-sorties') }; }); let n = 0; const vole = async (min) => { for (let i = 0; i < min * 2; i++) { await p.evaluate(([a, b]) => window.__fix(a, b, 276.7, 100, 2500), X(n * .5 * 100 / 60 / 48.5)); n++; await p.clock.runFor(30000); } };
+  await vole(3); let v = await V(); dit(!v.l, `ligne montrée trop tôt : ${v.l}`); await vole(8); v = await V(); const m = +(/Demi-tour vers LFBP possible encore (\d+) min \(nuit\)/.exec(v.l) || [])[1];
+  const juste = await p.evaluate(([k, x]) => { const P = window.AWW.prep, nm = (q) => P.distNm(q, [43.38, -0.4186]), d = nm(x), noir = (j) => P.nightAt(Date.now() + (j + (d + j * 100 / 60) / 105 * 60 + 2) * 6e4, 43.38, -0.4186).dark; return [noir(Math.max(0, k - 1)), noir(k + 2)]; }, [m, X((n - 1) * .5 * 100 / 60 / 48.5)]); dit(m >= 0 && !juste[0] && juste[1], `demi-tour avant la nuit : « ${v.l} » ${juste}`);
+  await p.click('#envol [data-a="terrains"]'); await p.clock.runFor(1500); v = await V(); dit(/Jusqu'à quand LFBP encore \d+ min \(nuit\)/.test(v.f) && /LFBZ arrivée dans \d+ min, \d+ L/.test(v.f) && /LFBY/.test(v.f) && /Carburant prévu : lis tes jauges/.test(v.f), `feuille Terrains : ${v.f}`); if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-portes.png` });
+  await vole(17); v = await V(); dit(/LFBP fermé : il ferait nuit/.test(v.f) && /Demi-tour vers LFBP fermé : il ferait nuit/.test(v.l), `demi-tour fermé : ${JSON.stringify(v)}`); errs.forEach((e) => problems.push(`[${name}] portes : ${e}`)); await ctx.close();
+}
 async function retour(name, br) {   // aller-retour : décollage à l'opposé de la route avec des jauges lues 25 min plus tôt, puis vrai demi-tour à l'arrivée
   const dit = (ok, m) => { if (!ok) problems.push(`[${name}] aller-retour : ${m}`); }, { ctx, p, errs } = await page0(br, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, new Date(ROUTE[0].t));
   const AR = [{ ...ROUTE[0], bord: 100, legs: [leg('LFAA', 'LFBB', -12, 18)] }, { ...ROUTE[0], et: 1, dep: 'LFBB', arr: 'LFAA', bord: 100, legs: [{ et: 1, from: 'LFBB', to: 'LFAA', a: P(18), b: P(-12), dist: 30, tc: 270, gs: 100 }] }];
@@ -383,7 +394,7 @@ async function horsLigne(name, br0) {   // sans réseau : service worker install
 
 for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
   const br = await pw[name].launch(process.env.CHROMIUM_PATH && name === 'chromium' ? { executablePath: process.env.CHROMIUM_PATH } : {});
-  const F = [vol, nuit, libre, groupe, trafic, voix, resultat, batterie, plane, montagne, urgence, retour, horsLigne].filter((f) => !process.env.SEUL || process.env.SEUL.split(",").includes(f.name));
+  const F = [vol, nuit, libre, groupe, trafic, voix, resultat, batterie, plane, montagne, urgence, retour, portes, horsLigne].filter((f) => !process.env.SEUL || process.env.SEUL.split(",").includes(f.name));
   while (F.length) await Promise.all(F.splice(0, 4).map((f) => f(name, br).catch((e) => problems.push(`[${name}] ${f.name} : ${e.message.split('\n')[0]} ${[...new Set(e.message.split('\n').filter((l) => /intercepts|not (visible|stable|enabled)|waiting for/.test(l)).map((l) => l.trim().slice(0, 200)))].slice(-3).join(' ')} ${(e.stack.match(/envol_test.mjs:\d+/) || [''])[0]}`))));
   await br.close();
 }

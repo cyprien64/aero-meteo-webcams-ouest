@@ -188,6 +188,16 @@
     const b = R[legs[q.k].et], t0 = S.t0[b.et], j = S.jauge;
     return { b, j, ...C.essence({ L: j ? j.L - (t0 && j.t < t0 ? b.montee : 0) : b.bord - (t0 ? b.montee : 0), min: (now - (j ? j.t : t0 || now)) / 6e4, ff: b.ff, trajet: minA, res: b.res, autres: b.deg + b.wx, plus: t0 ? 0 : b.montee }) };
   }
+  // les portes, avec la vraie position et le carburant du moment : refait toutes les 10 s. L'arrivée suit la route (r, es), les autres terrains vont tout droit. Nuit et réserve seulement : le reste est dit avant le départ (plan B)
+  let porte = null;
+  function sorties(q, es, r, now, vol) {
+    if (!es || !vol || q.k == null) return (porte = null); if (porte && now - porte.t < 1e4 && now >= porte.t && porte.b === es.b) return porte;
+    const b = es.b, ids = [...new Set([b.dep, b.degA, ...(b.pb || []).map((x) => x.i)])].filter((i) => A.aptByIcao[i]), D = ids.map((id) => ({ id, p: [+A.aptByIcao[id].la, +A.aptByIcao[id].lo] })), noir = (t, p) => !!(PV.nightAt(t, ...p) || {}).dark, dep = D[0], arr = A.aptByIcao[b.arr], nuit = dep && noir(S.t0[b.et] || now, dep.p) ? null : noir;
+    const X0 = C.portes({ legs, f: q, now, L: es.la, ff: b.ff, res: b.res, tas: b.tas, D: D.filter((x) => x.id !== b.arr || x.id === b.dep), nuit, fin: Math.min(600, Math.ceil(r.minA)) });
+    const fin = { id: b.arr, fin: true, min: Math.round(r.minA), L: Math.floor(Math.max(0, es.arr)), reste: null, why: es.arr < b.res ? 'sous la réserve' : nuit && arr && nuit(now + r.minA * 6e4, [+arr.la, +arr.lo]) ? 'de nuit' : '' };
+    return (porte = { t: now, b, L: [...X0.filter((x) => x.id === b.dep), fin, ...X0.filter((x) => x.id !== b.dep)] });
+  }
+  const porteTxt = (x) => (x.fin ? `arrivée dans ${x.min} min, ${x.L} L${x.why ? `, ${x.why}` : ''}` : x.reste === null ? `possible jusqu'à l'arrivée, ${x.min} min de vol` : x.reste < 0 ? `fermé : ${x.why === 'nuit' ? 'il ferait nuit' : 'sous la réserve'}` : `encore ${x.reste || 'moins de 1'} min (${x.why}), ${x.min} min de vol`);
   async function chargeEspaces() { await A.loadAirLayers().catch(() => {}); lu = true; espacesAJour(); }
   // refait dès que les espaces, les SUP AIP, les NOTAM (RTBA) ou le jour UTC changent : ils peuvent arriver après le début du vol
   function espacesAJour() {
@@ -274,6 +284,7 @@
     pose('.v-esp', (incomplet && E ? `<b class="v-att">${esc(incomplet)}</b>` : '') + (!E || manque ? `<b class="v-att">${esc(manque || 'Espaces en cours de chargement')}</b>` : !vol ? 'Alertes d\'espace dès 30 kt'
       : `<span>Ici : ${ici.length ? ici.sort((x, y) => !!x.e.info - !!y.e.info).slice(0, 2).map((x) => `<b>${esc(x.e.nom)}</b> ${x.e.freq || ici.length < 2 ? fr(x.e) : ''}`).join(' · ') : 'aucun espace connu du site'}</span><span>Devant : ${suite ? `<b>${esc(suite.e.nom)}</b> dans ${dit(suite)}` : 'rien à moins de 10 min'}</span>`));
     const pl = plane(q); cercles(pl); pose('.v-planeur', planeTxt(pl));
+    const po = sorties(q, es, r, now, vol), rt = po && po.L[0]; pose('.v-porte', rt && rt.id === es.b.dep && rt.reste === -1 ? `<span>Demi-tour vers <b>${esc(rt.id)}</b> fermé : ${rt.why === 'nuit' ? 'il ferait nuit' : 'sous la réserve'}</span>` : rt && rt.id === es.b.dep && rt.reste != null && rt.reste <= 20 ? `<span class="${rt.reste <= 10 ? 'v-att' : ''}">Demi-tour vers <b>${esc(rt.id)}</b> possible encore <b>${rt.reste || 'moins de 1'} min</b> (${rt.why})</span>` : '');
     const debut = !S.vole; if (vol && E) S.vole = true;
     const al = vol && E ? C.alerte(D, S.vu, now, debut) : { une: null, autres: 0, son: false, neufs: [] }, Z = $('.v-alerte');
     // réserve : une minute de suite, pour ne pas sonner sur une vitesse sol passagère ; tout de suite après une lecture des jauges
@@ -314,6 +325,7 @@
   }
 
   function terrains(q, v, es, pl) {
+    const so = porte && porte.L.length ? `<h3>Jusqu'à quand</h3><ul>${porte.L.map((x) => `<li class="${x.fin && x.why ? 'v-att' : x.reste === null ? '' : x.reste < 0 ? 'v-stop' : 'v-att'}"><b>${esc(x.id)}</b><span>${porteTxt(x)}</span></li>`).join('')}</ul><p>Sans marge : décide avant. Nuit et réserve seulement, si tu continues comme maintenant, avec le plus gênant du vent prévu et du vent vu au GPS${es && es.j ? '' : '. Carburant prévu : lis tes jauges'}.</p>` : ''; if ($('.v-sorties').innerHTML !== so) $('.v-sorties').innerHTML = so;
     const now = H(), P = new Map(((pl && pl.L) || []).map((x) => [x.a.icao, x])), dit = (i) => { const x = P.get(i); return !pl || pl.non ? '' : !x || x.etat === 'non' ? 'Hors de portée de plané' : x.etat === 'oui' ? 'À portée de plané' : `Plané incertain : ${x.manque.join(', ')} à vérifier`; };
     $('.v-hyp').textContent = !pl ? '' : pl.non ? `Plané non calculé : ${pl.non}.` : `Plané : finesse ${String(pl.fin).replace('.', ',')}${pl.sur ? ' (manuel)' : ' à vérifier'}, ${pl.vent ? `vent prévu ${PV.r3(pl.vent.dir)}° ${Math.round(pl.vent.spd)} kt` : 'vent inconnu'}, arrivée 500 ft au-dessus. Imprécision du GPS déduite, virages non comptés.`;
     const pb = (R[q.k != null ? legs[q.k].et : 0] || {}).pb || [], li = ({ a, d, b }) => {
@@ -325,7 +337,7 @@
   function ouvre(f) {
     feuille = feuille === f ? '' : f; const F = $('.v-feuille'); F.hidden = !feuille; box.classList.toggle('v-ouvert', !!feuille);
     box.querySelectorAll('.v-barre [data-a]').forEach((b) => b.setAttribute('aria-expanded', String(b.dataset.a === feuille)));
-    if (feuille === 'terrains') { F.innerHTML = `<h2>${R.some((b) => (b.pb || []).length) ? 'Plan B et terrains proches' : 'Terrains les plus proches'}</h2><p>Ouverture, piste et NOTAM à vérifier.</p><p class="v-hyp"></p><ul class="v-liste"></ul><button type="button" data-a="fermer">Fermer</button>`; affiche(); }
+    if (feuille === 'terrains') { F.innerHTML = `<h2>${R.some((b) => (b.pb || []).length) ? 'Plan B et terrains proches' : 'Terrains les plus proches'}</h2><p>Ouverture, piste et NOTAM à vérifier.</p><div class="v-sorties"></div><p class="v-hyp"></p><ul class="v-liste"></ul><button type="button" data-a="fermer">Fermer</button>`; affiche(); }
     if (feuille === 'montagne') { F.innerHTML = '<h2>Montagne</h2><p>Altitudes du GPS, comptées 200 ft plus bas. Ton altimètre fait foi.</p><div class="v-mt"></div><button type="button" data-a="fermer">Fermer</button>'; affiche(); }
     if (feuille === 'essence') {
       const q = vue, es = q && legs.length && carburant(q, H(), C.reste(legs, q.k ?? 0, q.p, q.gs).minA); litres = Math.floor(es ? es.la : S.jauge ? S.jauge.L : R[0].bord);
@@ -386,7 +398,7 @@
     R = S.route || []; legs = R.flatMap((b) => b.legs); suivi = true; feuille = '';
     box.className = legs.length ? '' : 'v-libre';
     box.innerHTML = `<button type="button" class="v-trafic" data-a="trafic" hidden></button><button type="button" class="v-alerte" data-a="vu" role="alert" hidden></button><button type="button" class="v-centre" data-a="centre" hidden>Recentrer</button><p class="v-retard" hidden>Position en retard, pas un anticollision</p>
-      <section class="v-bas" aria-label="Mode en vol"><div class="v-gps" role="status" hidden></div><div class="v-prop" role="status" hidden></div><div class="v-titre"></div><div class="v-vals"></div><div class="v-esp"></div><div class="v-planeur v-esp"></div><div class="v-mont v-esp"></div><div class="v-feuille" hidden></div>
+      <section class="v-bas" aria-label="Mode en vol"><div class="v-gps" role="status" hidden></div><div class="v-prop" role="status" hidden></div><div class="v-titre"></div><div class="v-vals"></div><div class="v-esp"></div><div class="v-planeur v-esp"></div><div class="v-porte v-esp"></div><div class="v-mont v-esp"></div><div class="v-feuille" hidden></div>
       <div class="v-barre"><button type="button" data-a="terrains">${svg('terrains')}<span>Terrains</span></button>${legs.length ? `<button type="button" data-a="essence">${svg('essence')}<span>Jauges</span></button>` : ''}${R.some((b) => b.mont) ? `<button type="button" data-a="montagne">${svg('mont')}<span>Relief</span></button>` : ''}<button type="button" data-a="son"></button><button type="button" data-a="voix">${svg('voix')}<span>Voix</span></button><button type="button" data-a="nuit">${svg('nuit')}<span>Nuit</span></button><button type="button" data-a="quitter">${svg('quitter')}<span>Quitter</span></button></div>
       <p class="v-note">Aide de secours : ne remplace ni la carte, ni l'estime, ni les instruments, ni la radio.</p></section><button type="button" class="v-sos" data-a="sos" aria-live="polite">Urgence</button><section class="v-urg" role="dialog" aria-modal="true" aria-label="Urgence" hidden></section>`;
     document.body.classList.add('aww-envol'); document.dispatchEvent(new Event('aww-envol')); trafic(); sonTxt(); nuitTxt(); if (taille) taille.observe($('.v-bas'));

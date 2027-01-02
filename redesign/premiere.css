@@ -1,0 +1,4 @@
+/* La première fois (redesign/premiere.js) ; .l-faits vient de redesign/bilan.css, .t-idees de redesign/etsi.css, .u-l de redesign/suivi.css. */
+.me-ou { margin: 0 0 12px; } .t-idees button[aria-pressed="true"] { background: var(--aww-action-barre); color: var(--aww-action-texte); }
+.pr-f { margin-bottom: 12px; } .pr-v { display: grid; gap: 10px; margin: 8px 0 0; padding: 0; list-style: none; } .pr-v li { padding-left: 14px; border-left: 3px solid var(--aww-attention); line-height: 1.45; } details .pr-v li { border-color: var(--aww-ligne-forte); }
+a.p-bt { display: inline-flex; align-items: center; box-sizing: border-box; text-decoration: none; }

@@ -89,6 +89,16 @@
     && /au-dessus de ta limite/.test(action('LFBP : vent traversier 12 kt sur la piste 31 (TAF) : le pire cas dépasse ta limite personnelle de 15 kt.')) && !/plus tôt/.test(action('Nuit aéronautique à partir de LFBP (passage 05:30Z, nuit 17:04Z).')) && action('Une alerte ajoutée plus tard') === '', 'action : tirée du texte, jamais devinée');
   // action en gras, texte entier dessous ; sans action connue, le texte entier seul
   const alerteHtml = (x, rouge) => { const a = action(x, rouge); return `${a ? `<b>${esc(a)}</b><small>${esc(x)}</small>` : esc(x)}<button type="button" class="x-quoi" aria-expanded="false" data-quoi="${esc(x)}"><span>Je ne comprends pas</span></button>`; };
+  // zones de parachutage et de voltige : une ligne qui s'ouvre, chaque alerte entière dedans. Une alerte rouge ou bloquante n'est jamais regroupée
+  const ZONE = /^(?:étape \d+ : )?Zone de (parachutage|voltige) (\d+)/;
+  function grouper(L) {
+    const Z = L.filter((x) => ZONE.test(x)); if (Z.length < 2) return L.map((x) => [x]);
+    const g = ['parachutage', 'voltige'].map((k) => [k, [...new Set(Z.filter((x) => ZONE.exec(x)[1] === k).map((x) => ZONE.exec(x)[2]))]]).filter((y) => y[1].length), i = L.indexOf(Z[0]), pres = Math.min(...Z.map((x) => +(/à ([\d.,]+) NM/.exec(x) || [0, 'x'])[1].replace(',', '.')).filter((d) => d >= 0)), mots = g.map(([k, n]) => `${n.length} zone${n.length > 1 ? 's' : ''} de ${k} (n° ${n.join(', ')})`).join(' et ');
+    return L.flatMap((x, j) => (j === i ? [[`${mots} sur ta route${pres < Infinity ? `, la plus proche à ${String(pres).replace('.', ',')} NM` : ''} : demande à la radio si elles sont actives`, Z]] : Z.includes(x) ? [] : [[x]]));
+  }
+  console.assert((() => { const z = (k, n) => `Zone de ${k} ${n} X à 0.2 NM de la route`, G = grouper(['A', z('parachutage', 307), 'B', `étape 2 : ${z('parachutage', 329)}`, z('voltige', 66)]); return G.length === 3 && G[1][1].length === 3 && /^2 zones de parachutage \(n° 307, 329\) et 1 zone de voltige \(n° 66\) sur ta route, la plus proche à 0,2 NM/.test(G[1][0]) && grouper([z('voltige', 1), 'A']).length === 2 && grouper([`⛔ ${z('voltige', 1)}`, z('voltige', 2)]).length === 2; })(), 'grouper : zones en une ligne, rien de perdu');
+  // liste d'alertes ; li(contenu) fabrique la ligne
+  const listeHtml = (L, li) => grouper(L).map(([x, Z]) => li(Z ? `<details class="x-zones"><summary><b>${esc(x)}</b><small>Voir les ${Z.length} alertes</small></summary><ul>${Z.map((y) => `<li>${alerteHtml(y)}</li>`).join('')}</ul></details>` : alerteHtml(x))).join('');
   // réglage « Explications » (Moi, Réglages) : habitué = bouton réduit à « ? », sans mots soulignés ni conseils. Les alertes ne changent jamais
   document.documentElement.dataset.aide = A.store.get('aide', '');
   document.addEventListener('click', async (e) => {
@@ -106,7 +116,7 @@
     const plusSur = [...new Set(al.flatMap((a, i) => a.filter((x) => PV.rang(x) === 1 && !V[i].all.includes(x)).map((x) => et(i) + x)).filter((x) => !forts.some((y) => x.endsWith(y))))];
     return { V, al, et, rouges, autres, pleins, forts, plusSur };
   }
-  window.AWW_points = { points, alerteHtml, resumeHtml };   // redesign/depart.js
+  window.AWW_points = { points, alerteHtml, listeHtml, resumeHtml, neufs };   // redesign/depart.js
 
   // tronçons de la météo de route : un point tous les ~12 NM, chacun vaut jusqu'à mi-chemin du suivant ; point sans visibilité ni nuages : non calculé (-1), jamais vert
   const niveau = (p) => (p.level > 0 ? p.level : p.vis == null || p.low == null ? -1 : 0);
@@ -271,6 +281,9 @@
   window.addEventListener('aww-clear', () => { vivant = false; });
 
   // premier terrain d'arrivée déjà visité : une approche gardée, une note, ou un vol suivi qui y arrivait (redesign/memoire.js)
+  const connuIci = (ids) => connu(ids, (A.store.get('atterr', null) || {}).L || [], A.store.get('adnotes', {}), A.store.get('apres.vols', []));
+  // arrivées jamais visitées, sauf le terrain d'où part le vol (redesign/premiere.js)
+  function neufs(trip) { return trip.map((b) => b.f.arr).filter((i) => i !== trip[0].f.dep && !connuIci([i])); }
   const connu = (ids, L, notes, vols) => ids.find((i) => L.some((x) => x.ap === i) || notes[i] || vols.some((v) => v && v.vol && (v.vol.route || []).some((r) => r.arr === i))) || '';
   console.assert(connu(['A', 'B'], [{ ap: 'B' }], {}, []) === 'B' && connu(['A'], [], { A: 'x' }, []) === 'A' && connu(['A'], [], {}, [{ vol: { route: [{ arr: 'A' }] } }]) === 'A' && connu(['A'], [], {}, [null, {}]) === '', 'terrain déjà visité');
   function range(trip, out) {
@@ -278,12 +291,12 @@
     // un seul classement, celui du verdict : à régler (raisons rouges), à surveiller (le reste du verdict et des alertes), bon à savoir
     const vus = visibles(autres, rouges.length), reste = [...autres.filter((x) => !vus.includes(x)), ...plusSur], stop = rouges.length, sur = autres.length + pleins.length + plusSur.length + forts.filter((x) => PV.rang(x.replace(/^étape \d+ : /, '')) === 1).length, info = al.flat().filter((x) => !PV.rang(x)).length;
     const vieux = out.querySelector('.verdict'), li = (c) => (x) => `<li class="${c}">${alerteHtml(x, c === 'r-non')}</li>`;
-    const deja = connu(trip.map((b) => b.f.arr), (A.store.get('atterr', null) || {}).L || [], A.store.get('adnotes', {}), A.store.get('apres.vols', []));
+    const deja = connuIci(trip.map((b) => b.f.arr)), neuf = neufs(trip)[0];
     const lent = plusLent(trip, (A.store.get('allure', null) || {}).C), sec = lent && lent.court > 0;
     const r = el('div', 'aww-r'), haut = el('div', 'r-haut'), ciel = window.AWW_sky.skyOf({ sources: sources(trip), night: trip.some((b) => b.night && (b.night.late || b.night.firstDark || b.night.early)), personalWind: +PV.store.get('minima', {}).wind || null });
     haut.innerHTML = `<section class="r-verdict" data-lv="${lv}"><span class="r-rond" aria-hidden="true">${['✓', '!', '✕'][lv]}</span><div><h2>${esc(vieux.querySelector('.vd-txt > b').textContent)}</h2>
         <p class="r-faire">${esc(faire(lv, lv === 2 ? rouges : autres))}</p></div>
-        ${sec || rouges.length + vus.length + pleins.length + forts.length ? `<ul>${rouges.map(li('r-non')).join('')}${sec ? `<li class="r-att"><b>D'après tes vols, ta marge de carburant ne suffit pas</b>Il manquerait ${lent.court} L. Ce verdict ne le compte pas.</li>` : ''}${[...pleins, ...vus, ...forts].map(li('r-att')).join('')}</ul>` : ''}${reste.length ? `<details><summary>+ ${reste.length} point${reste.length > 1 ? 's' : ''} à surveiller</summary><ul>${reste.map(li('r-att')).join('')}</ul></details>` : ''}
+        ${sec || rouges.length + vus.length + pleins.length + forts.length ? `<ul>${rouges.map(li('r-non')).join('')}${sec ? `<li class="r-att"><b>D'après tes vols, ta marge de carburant ne suffit pas</b>Il manquerait ${lent.court} L. Ce verdict ne le compte pas.</li>` : ''}${listeHtml([...pleins, ...vus, ...forts], (h) => `<li class="r-att">${h}</li>`)}</ul>` : ''}${reste.length ? `<details><summary>+ ${reste.length} point${reste.length > 1 ? 's' : ''} à surveiller</summary><ul>${listeHtml(reste, (h) => `<li class="r-att">${h}</li>`)}</ul></details>` : ''}
         <p class="r-note">Synthèse automatique : la décision reste celle du pilote (TEMSI, TAF, NOTAM du jour).</p></section>
       ${stop + sur + info ? `<button type="button" class="r-alertes"><span>${[stop && `${stop} à régler`, sur && `${sur} à surveiller`, info && `${info} bon${info > 1 ? 's' : ''} à savoir`].filter(Boolean).join(', ')}</span><i aria-hidden="true">›</i></button>` : ''}
       ${lent ? `<button type="button" class="r-alertes" data-a="allure"><b>D'après tes vols : compte ${lent.m} min et ${lent.l} L de plus</b><span>${lent.d} kt de moins que prévu sur ${lent.n} vols${lent.s ? '' : ', mesurés avec le vent prévu'}. Non compté dans le verdict ni dans le carburant</span><i aria-hidden="true">›</i></button>` : ''}
@@ -291,10 +304,13 @@
       <button type="button" class="r-alertes" data-a="repeter"><b>S'entraîner sur ce vol</b><span>${trip[0].f.dep === trip[trip.length - 1].f.arr ? '3D, vol à blanc, quiz' : '3D, vol à blanc, quiz, retour'}</span><i aria-hidden="true">›</i></button>
       <button type="button" class="r-alertes" data-a="etsi"><b>Et si ?</b><span>Un passager, une autre altitude, une autre heure : compare</span><i aria-hidden="true">›</i></button>
       <button type="button" class="r-alertes" data-a="portes"><b>Les portes qui se ferment</b><span>Jusqu'à quand tu peux rentrer, ou te poser ailleurs</span><i aria-hidden="true">›</i></button>
+      ${neuf ? `<button type="button" class="r-alertes" data-a="premiere"><b>Première fois à ${esc((A.aptByIcao[neuf] || {}).name || neuf)}</b><span>Le terrain, ses pièges et l'arrivée en 3D, en trois minutes</span><i aria-hidden="true">›</i></button>` : ''}
       ${deja ? `<button type="button" class="r-alertes" data-a="memoire"><b>Tu connais ${esc(deja)}</b><span>Ta dernière arrivée, ta trace et ta note</span><i aria-hidden="true">›</i></button>` : ''}
       ${trip.some((b) => PV.isNightFlight(b.night)) ? '<button type="button" class="r-alertes" data-a="nuit"><b>Fiche nuit</b><span>Lune, nuages, terrains agréés, expérience</span><i aria-hidden="true">›</i></button>' : ''}
       ${trip.length > 1 ? `<div class="r-etapes" role="group" aria-label="Étapes">${trip.map((b, i) => { const v = V[i]; return `<button type="button" data-et="${i}">${esc(b.f.dep)} → ${esc(b.f.arr)}<small>${['✓ rien de bloquant', '! à surveiller', `✕ ${v.red} à régler`][v.lv]}</small></button>`; }).join('')}</div>` : ''}`;
     if (window.AWW_fil) haut.prepend(window.AWW_fil('verifier', trip)); r.append(haut);
+    // points faibles vus dans « Cherche l'erreur » : rappelés ici avec les chiffres de ce vol. L'exercice n'est lu que s'il y a eu des erreurs
+    if (A.store.get('cherche', []).filter((x) => !x.ok).length > 1 && window.AWW_kit) window.AWW_kit.lire('script', 'src', 'redesign/cherche.js').then(() => { const R = window.AWW_cherche.rappel(trip, A.store.get('cherche', [])); if (R.length) haut.querySelector('.r-verdict').after(...R.map((x) => { const n = el('button', 'r-alertes r-rappel', `<b>${esc(x.t)}</b><span>${esc(x.s)}</span><i aria-hidden="true">›</i>`); n.type = 'button'; n.dataset.a = 'cherche'; return n; })); }).catch((e) => console.warn('rappel', e));
     const blocs = trip.map((b, i) => {
       const c = b.changes, e = b.ens, dr = el('div', 'r-vue'), ga = el('div', 'r-onglets');
       dr.innerHTML = `<section class="r-frise"><div class="r-dessin"></div>
@@ -345,7 +361,7 @@
       if (b.dataset.a === 'sortie') { window.AWW_kit.ouvre('sortie', trip); return; }
       if (b.dataset.a === 'relecture') { window.AWW_kit.ouvre('relecture', trip); return; }
       const p = b.closest('.r-etapes') && b.dataset.et; if (p) { montre(+p); return; }
-      if (/^(repeter|nuit|etsi|portes|memoire|passager|allure)$/.test(b.dataset.a)) { window.AWW_kit.ouvre(b.dataset.a, trip); return; }   // redesign/envol.js, lu au premier appui
+      if (/^(repeter|nuit|etsi|portes|memoire|premiere|cherche|passager|allure)$/.test(b.dataset.a)) { window.AWW_kit.ouvre(b.dataset.a, trip); return; }   // redesign/envol.js, lu au premier appui
       if (b === tout) { const o = r.classList.contains('r-plie'); deplie(o); PV.store.set('resDetail', o); return; }
       if (b.matches('.r-alertes')) { deplie(true); blocs[n].sec.click(); blocs[n].ga.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
       const a = b.closest('.r-actions') && b.dataset.a; if (!a) return;

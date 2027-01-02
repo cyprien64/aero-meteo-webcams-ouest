@@ -102,6 +102,31 @@
   function suivante(L, rnd) { const d = L[L.length - 1], P = OUV.filter((f) => !d || f !== d.f).map((f) => { const V = L.filter((x) => x.f === f).slice(-4); return [f, V.length ? 1 + V.filter((x) => !x.ok).length * 2 : 3]; }); let r = rnd() * P.reduce((s, x) => s + x[1], 0); return (P.find((x) => (r -= x[1]) < 0) || P[0])[0]; }
   console.assert((() => { const r = (n, ok, f = 'route') => ({ n, ok, f }), b = [r(1, 1), r(1, 1), r(1, 1)], S = new Set(Array.from({ length: 60 }, (_, i) => suivante([r(1, 1)], des(i * 35000011 + 5)))); return niveau([]) === 1 && niveau(b) === 2 && niveau([...b, r(2, 1), r(2, 0), r(2, 1), r(2, 1)]) === 2 && niveau([...b, r(2, 1), r(2, 1), r(2, 1)]) === 3 && niveau([...b, r(2, 0), r(2, 0), r(2, 0)]) === 1 && !S.has('route') && S.size === 7; })(), 'cherche l\'erreur : finesse et tirage');
 
+  // tes points faibles, sur un vrai vol : une famille manquée au moins deux fois sur ses six dernières parties. Rend au plus deux phrases { f, t, s }, avec les chiffres du vol ; une donnée absente ne donne aucune phrase
+  function rappel(trip, L) {
+    const ht = (t) => { const d = new Date(t), m = d.getMinutes(); return `${d.getHours()} h${m ? ` ${deux(m)}` : ''}`; }, zt = (t) => { const d = new Date(t); return `${deux(d.getUTCHours())}:${deux(d.getUTCMinutes())}`; }, der = trip[trip.length - 1], b = trip[0], nom = (i) => ((A.aptByIcao || {})[i] || {}).name || i, W = [...trip].sort((x, y) => (x.loaded - x.reqFuel) - (y.loaded - y.reqFuel))[0];
+    const DIT = {
+      notam() {
+        for (const e of trip) for (const [t, quand] of [[e.arrInfo, e.eta], [e.depInfo, e.depT]]) for (const n of (t && t.notams) || []) {
+          const I = [Date.parse(n.from), Date.parse(n.to)], jour = I[1] - I[0] < 864e5, la = `. Tu y es à ${zt(quand)} UTC, ${ht(quand)} pour toi`;   // l'horaire publié est cité tel quel : jours, plusieurs créneaux et lever du soleil ne se convertissent pas sans risque
+          if (n.d) return `NOTAM ${n.ref || ''} à ${nom(t.id)}, horaires en UTC : ${n.d}${la}`;
+          if (jour) return `NOTAM ${n.ref || ''} à ${nom(t.id)}, en UTC : ${zt(I[0])} à ${zt(I[1])}${la}`;
+        }
+        return `Les NOTAM sont en UTC : tu arrives à ${nom(der.f.arr)} à ${zt(der.eta)} UTC, ${ht(der.eta)} pour toi`;
+      },
+      horaires: () => (der.night && der.night.night ? `Arrivée ${ht(der.eta)}, soit ${zt(der.eta)} UTC. La nuit commence à ${ht(der.night.night)}` : `Arrivée ${ht(der.eta)}, soit ${zt(der.eta)} UTC`),
+      meteo: () => `Dans le TAF, lis le groupe qui couvre ${zt(der.eta)} UTC à ${nom(der.f.arr)}, TEMPO et BECMG compris`,
+      carburant: () => (W.loaded > 0 && W.reqFuel > 0 ? `${W.f.dep} → ${W.f.arr} : il faut ${Math.ceil(W.reqFuel)} L, réserve comprise. Tu en as ${Math.floor(W.loaded)}` : ''),
+      charge: () => (b.mb && b.mb.mass > 0 && b.f.T && b.f.T.mtow ? `Masse au décollage : ${nb(Math.round(b.mb.mass))} kg, maximum ${nb(b.f.T.mtow)} kg. As-tu compté tout le monde et les bagages ?` : ''),
+      altitude: () => { const l = b.varKnown !== false && b.legs.find((x) => x.tm != null); return l ? `Route magnétique ${cap(Math.round(l.tm) % 360)}° : au-dessus de 3 000 ft sol, niveau ${l.tm < 180 ? 'impair' : 'pair'} + 500 ft. Tu as prévu ${nb(l.ft || b.f.ft)} ft` : ''; },
+      route: () => { const l = [...b.legs].sort((x, y) => Math.abs(y.gs - b.f.tas) - Math.abs(x.gs - b.f.tas))[0]; return l && l.gs > 0 && b.f.tas ? `${l.from} → ${l.to} : ${Math.round(l.gs)} kt au sol pour ${Math.round(b.f.tas)} kt dans l'air, ${Math.round(l.dist)} NM en ${Math.round(l.dist / l.gs * 60)} min` : ''; },
+      piste: () => { const t = der.arrInfo, q = t && (t.nom || (t.rw ? deux(Math.round(t.rw.best.qfu / 10) || 36) : '')); return q ? `${nom(der.f.arr)} : piste ${q} prévue${t.wspd != null ? `, vent ${t.wdir == null ? 'variable' : `${cap(Math.round(t.wdir))}°`} ${Math.round(t.wspd)} kt` : ''}${t.ldg && t.len ? `. ${nb(t.ldg)} m pour te poser, ${nb(t.lda || t.len)} m de piste` : ''}` : ''; },
+    };
+    return OUV.map((f) => [f, L.filter((x) => x.f === f).slice(-6).filter((x) => !x.ok).length]).filter((x) => x[1] > 1).sort((x, y) => y[1] - x[1]).map(([f, n]) => ({ f, t: DIT[f](), s: `${NOM[f]} : manqué ${n} fois dans « Cherche l'erreur ». À relire ici` })).filter((x) => x.t).slice(0, 2);
+  }
+  console.assert((() => { const J = Date.parse('2026-07-02T14:30:00Z'), b = { f: { dep: 'A', arr: 'B', ft: 2500, tas: 105, T: { mtow: 1000 } }, depT: J - 36e5, eta: J, legs: [{ from: 'A', to: 'B', tm: 265, gs: 95, dist: 95 }], loaded: 80, reqFuel: 61.2, mb: { mass: 950 }, arrInfo: { id: 'B', notams: [{ ref: 'X1', d: 'WED 0630-1100 1400-1600' }] } }, r = (f, n = 2) => rappel([b], Array.from({ length: n }, () => ({ f, ok: 0 }))), h = (t) => new Date(t).getHours();
+    return r('notam')[0].t === `NOTAM X1 à B, horaires en UTC : WED 0630-1100 1400-1600. Tu y es à 14:30 UTC, ${h(J)} h 30 pour toi` && /pair \+ 500/.test(r('altitude')[0].t) && /62 L, réserve comprise. Tu en as 80/.test(r('carburant')[0].t) && /95 kt au sol/.test(r('route')[0].t) && !r('piste').length && !r('notam', 1).length && !rappel([b], [0, 0, 1, 1, 1, 1, 1].map((ok) => ({ f: 'notam', ok }))).length; })(), 'cherche l\'erreur : rappels sur un vrai vol');
+
   // ---------- écran
   window.AWW_cherche = (z) => {
     let L = store.get(CLE, []), n = niveau(L), D, faux, indice, fini;
@@ -127,5 +152,5 @@
     });
     tire();
   };
-  Object.assign(window.AWW_cherche, { dossier, controle, des, OUV, cartes, explique });
+  Object.assign(window.AWW_cherche, { rappel, dossier, controle, des, OUV, cartes, explique });
 })();

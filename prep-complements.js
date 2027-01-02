@@ -275,11 +275,14 @@
   }
   // Ce qui ne va pas (why) et ce qui n'a pas pu être contrôlé (doute) sont rendus à part : un terrain n'est jamais « bon » par silence
   // aller tout droit vers le terrain a depuis le mille nm de la route ; dec : départ décalé de tant de ms (aussi : redesign/portes.js)
-  // ici = { at, brule } : heure et carburant brûlé déjà connus à cet endroit (redesign/portes.js) ; sans lui, rien ne change pour le plan B
+  // litres brûlés après m NM : le roulage et la montée d'une branche sont comptés dès son début, jamais étalés dessus
+  function brules(b, m) { let s = 0, a = 0; b.legs.forEach((l, i) => { if (i && m <= a) return; const cr = Math.min(l.fuel, Math.round(Math.round(l.dist / l.gs * 60) * b.f.ff / 60)); s += l.fuel - cr + cr * Math.max(0, Math.min(1, (m - a) / l.dist)); a += l.dist; }); return s; }
+  console.assert(((b) => brules(b, 0) === 6 && brules(b, 50) === 21 && brules(b, 100) === 36 && brules(b, 150) === 53)({ f: { ff: 30 }, legs: [{ dist: 100, gs: 100, fuel: 36 }, { dist: 100, gs: 100, fuel: 32 }] }), 'brules : roulage et montée comptés dès le départ');
+  // ici : heure déjà connue à cet endroit (redesign/portes.js) ; sans elle, celle de la route
   function versTerrain(b, a, nm, ou, ici = null) {
-    const pl = (x) => [+x.la, +x.lo], brule = (m) => b.legs.reduce((s, l) => { const k = Math.max(0, Math.min(1, m / l.dist)); m -= l.dist; return s + l.fuel * k; }, 0);
+    const pl = (x) => [+x.la, +x.lo];
     const q = PV.routePosAt(b, nm), lg = b.legs[PV.routeDist(q.p, b.pts).leg] || b.legs[b.legs.length - 1], d = distNm(q.p, pl(a)), tc = PV.bearing(q.p, pl(a)), min = Math.round(PV.legMinutes(d, tc, lg.wind, b.f.tas)) + 2, L = Math.round(min * b.f.ff / 60) + 2;   // + 2 min et + 2 L : comme le dégagement de la préparation
-    const at = new Date((ici ? ici.at : +q.at) + min * 6e4), j = PV.jugeTerrain(b, a, at), why = [...j.why], doute = [], reste = Math.floor(b.loaded - (ici ? ici.brule : brule(nm)) - L), nu = PV.nightAt(at, ...pl(a));
+    const at = new Date((ici == null ? +q.at : ici) + min * 6e4), j = PV.jugeTerrain(b, a, at), why = [...j.why], doute = [], reste = Math.floor(b.loaded - brules(b, nm) - L), nu = PV.nightAt(at, ...pl(a));
     const P = ((ETAT.ZONES && ETAT.ZONES.data) || []).filter((z) => z.type === 'P' && polyRouteDist(z.poly, [q.p, pl(a)]) === 0);   // à toute altitude : un déroutement descend
     if (P.length) why.push(`zone interdite sur la route directe, à contourner : ${P.map((z) => `${z.id} ${z.name} (${z.lower} – ${z.upper})`).join(', ')}`);
     if (!((ETAT.ZONES && ETAT.ZONES.data) || []).length) doute.push('zones interdites'); if (!vacAt(a.icao)) doute.push('VAC');
@@ -632,7 +635,7 @@
 
   Object.assign(PV, {
     altitudeCompare, callPoints, cgSvg, CHECK_ITEMS, checkHtml, checkKey, climatology, climHtml, compareRoutes, costCsv, costHtml, crossHtml, crossWinds,
-    deroutements, versTerrain, limite, deadReckoning, departureSlots, diversions, diversionsHtml, drHtml, landmarkHtml, landmarksHtml, landmarksOf, loadHtml, loadMargins, optAltHtml,
+    deroutements, versTerrain, brules, limite, deadReckoning, departureSlots, diversions, diversionsHtml, drHtml, landmarkHtml, landmarksHtml, landmarksOf, loadHtml, loadMargins, optAltHtml,
     optimalAltitudes, planBHtml, radioCard, radioHtml, rulesHtml, rwyNum, slotsHtml, tripCost,
   });
 })();

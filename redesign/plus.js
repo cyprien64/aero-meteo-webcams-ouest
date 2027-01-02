@@ -11,6 +11,8 @@
     apres: { t: 'Après le vol', css: 1, va: (z, vol) => { window.AWW_apres(z, vol); appris(z, vol); images(z, vol); return () => { if (z.__awwApres) z.__awwApres(); }; } },
     vols: { t: 'Vols suivis par GPS', fichier: 'apres', css: 1, va: (z) => mesVols(z) },
     terrains: { seul: true, css: 1, va: (z, carnet) => { window.AWW_terrains(null, carnet); } },
+    apresvol: { t: 'Après le vol : tous mes vols', fichier: '', va: (z, carnet) => menu(z, 'apresvol', carnet) },
+    meteopassee: { t: 'Météo passée', fichier: '', va: (z, id) => menu(z, 'meteopassee', id) },
     repeter: { t: 'S\'entraîner sur ce vol', fichier: '', va: (z, trip) => repeter(z, trip) },
     survol: { t: 'Survoler la route', css: 1, large: true, avant: ['decor3d', 'ciel3d'], va: (z, x) => window.AWW_survol(z, x.trip || x, x.vers) },
     tdp: { t: 'Tour de piste en 3D', css: 1, large: true, avant: ['prep', 'survol', 'decor3d', 'piste3d'], style: ['survol'], va: (z, x) => window.AWW_tdp(z, x) },
@@ -19,8 +21,9 @@
     reel: { t: 'Conditions réelles', css: 1, avant: ['prep', 'decor3d'], va: (z, trip) => window.AWW_reel(z, trip) },
     pret: { t: 'Prêt pour la montagne', css: 1, avant: ['prep'], va: (z, trip) => window.AWW_pret(z, trip) },
     blanc: { t: 'Vol à blanc', css: 1, va: (z, trip, ferme) => window.AWW_blanc(z, trip, ferme) },
-    portes: { t: 'Les portes qui se ferment', css: 1, avant: ['prep'], style: ['suivi', 'bilan', 'etsi'], va: (z, trip) => window.AWW_portes(z, trip) },
+    portes: { t: 'Les portes qui se ferment', css: 1, avant: ['prep', 'minicarte'], style: ['suivi', 'bilan', 'etsi'], va: (z, trip) => window.AWW_portes(z, trip) },
     cherche: { t: 'Cherche l\'erreur', css: 1, style: ['etsi'], va: (z) => window.AWW_cherche(z) },
+    premiere: { t: 'La première fois', css: 1, avant: ['prep'], style: ['suivi', 'bilan', 'etsi'], va: (z, trip) => window.AWW_premiere(z, { trip, ids: window.AWW_points.neufs(trip).concat(trip.map((b) => b.f.arr)).filter((i, k, T) => T.indexOf(i) === k) }) },
     memoire: { t: 'La mémoire du terrain', css: 1, avant: ['prep', 'apres', 'atterr'], style: ['suivi', 'bilan', 'etsi'], va: (z, trip) => window.AWW_memoire(z, trip) },
     etsi: { t: 'Et si ?', css: 1, avant: ['prep'], style: ['suivi'], va: (z, trip) => window.AWW_etsi(z, trip) },
     ventvif: { t: 'Vent animé', css: 1, large: true, avant: ['prep', 'minicarte'], va: (z, trip) => window.AWW_ventvif(z, trip) },
@@ -57,7 +60,7 @@
     sortie: { t: 'Sortie à plusieurs', css: 1, avant: ['prep', 'boite'], style: ['suivi', 'groupe', 'relecture'], va: (z, x) => window.AWW_sortie(z, x) },
     relecture: { t: 'Relecture par un instructeur', avant: ['boite'], style: ['suivi', 'relecture'], va: async (z, x) => { await window.AWW_loadPrep(); return window.AWW_relecture(z, x); } },
     forme: { t: 'Suis-je en forme ?', css: 1, va: (z) => { window.AWW_forme(z); } },
-    nuit: { t: 'Fiche nuit', style: ['suivi'], va: (z, trip) => { window.AWW_nuit(z, trip); } },
+    nuit: { t: 'Fiche nuit', css: 1, style: ['suivi'], va: (z, trip) => { window.AWW_nuit(z, trip); } },
     sol: { t: 'Test au sol', css: 1, avant: ['prep', 'copies'], style: ['suivi'], va: (z, x) => window.AWW_sol(z, x) },
     airac: { t: 'VAC modifiées', css: 1, style: ['suivi'], va: (z, x) => window.AWW_airac(z, x) },
     panne: { t: 'Pannes du site', style: ['suivi'], va: (z) => { window.AWW_panne(z); } },
@@ -156,6 +159,16 @@
   const butDe = (trip) => trip.map((b) => b.f.arr).reverse().find((i) => i !== trip[0].f.dep) || trip[0].f.arr;
   console.assert(butDe([{ f: { dep: 'A', arr: 'B' } }, { f: { dep: 'B', arr: 'A' } }]) === 'B' && butDe([{ f: { dep: 'A', arr: 'A' } }]) === 'A', 'terrain à reconnaître');
   const carte = (id, titre, txt) => `<button type="button" class="p-choix" data-va="${id}"><b>${titre}</b><span>${txt}</span></button>`;
+  // deux entrées qui rangent les écrans du passé : ce que tu as volé, et le temps qu'il a fait
+  const MENUS = {
+    apresvol: [['vols', 'Vols suivis par GPS', 'heures, trace, photos et film de tes derniers vols'], ['atterr', 'Mes atterrissages', 'pente, axe et vitesse de tes finales, course contre ton fantôme'], ['allure', 'Mon avion en vrai', 'sa vraie vitesse et le vent rencontré, d\'après tes vols'], ['bilan', 'Bilan du mois', 'tes vols, ce qui revient, un point à travailler'], ['terrains', 'Terrains visités', 'la carte des terrains où tu t\'es posé'], ['rex', 'Retours d\'expérience', 'ce que tu as appris, terrain par terrain']],
+    meteopassee: [['jumeaux', 'Les jours qui ressemblent à aujourd\'hui', 'le même ciel les années passées, et ce qu\'il est devenu'], ['calendrier', 'Calendrier du ciel', 'les mois et les heures où le vol à vue est le plus souvent possible'], ['fiabilite', 'La prévision disait vrai ?', 'les TAF des 60 derniers jours, comparés aux METAR'], ['parti', 'Et si j\'étais parti ?', 'tes vols annulés, comparés au temps qu\'il a vraiment fait'], ['remonte', 'Remonter le temps', 'un vrai jour passé : tu pars, tu attends ou tu renonces']],
+  };
+  function menu(z, k, x) {
+    z.innerHTML = `<div class="p-liste">${MENUS[k].map((m) => carte(...m)).join('')}</div>`;
+    z.addEventListener('click', (e) => { const b = e.target.closest('[data-va]'); if (b) K.ouvre(b.dataset.va, /^(jumeaux|calendrier|terrains)$/.test(b.dataset.va) ? x : undefined); });   // x : terrain choisi dans Météo, ou carnet du pilote (Moi)
+  }
+  console.assert(Object.values(MENUS).flat().every(([id]) => E[id]), 'menus du passé : tous les écrans existent');
   function repeter(z, trip) {
     const autre = trip[0].f.dep !== trip[trip.length - 1].f.arr, radio = lienRadio(trip);
     z.innerHTML = `<div class="p-liste">${carte('survol', 'Survoler la route', 'Le relief, les espaces et tes points, vus du ciel')}${carte('ventvif', 'Vent animé', 'Le vent prévu sur ta route, à plusieurs altitudes')}${carte('tdp', 'Tour de piste en 3D', `L'arrivée, le circuit et les champs autour de ${[...new Set(trip.flatMap((b) => [b.f.dep, b.f.arr]))].map(A.esc).join(', ')}`)}${trip.some((b) => b.mountain) ? carte('montagne', 'Vol en montagne', 'Le passage du relief heure par heure, le vent et les cols') : ''}${trip.some((b) => b.vallee || b.mountain) ? carte('vallee', 'Vallée et demi-tour', 'La place pour faire demi-tour, la montée et la route de mauvais temps') + carte('reel', 'Conditions réelles', 'Vent mesuré, webcams, soleil, câbles et NOTAM de montagne') + carte('pret', 'Prêt pour la montagne', 'Difficulté du vol, équipement à emporter, et que faire après un posé d\'urgence') : ''}${carte('blanc', 'Vol à blanc', 'Joue le vol avec des imprévus, avant de le faire')}${carte('simu', 'Voler dans un simulateur', 'Ta route pour Flight Simulator ou X-Plane')}${carte('examen', 'L\'examinateur', 'Dix questions sur ta propre préparation')}${radio ? `<a class="p-choix" href="${A.esc(radio)}" target="_blank" rel="noopener"><b>Parler à la radio</b><span>Tes messages, fréquence par fréquence, sur le site de phraséologie</span></a>` : ''}${carte('reco', `Reconnaître ${A.esc(butDe(trip))}`, 'Le terrain en 3D avec sa photo, et chaque piste vue en finale')}${carte('ecoute', 'Écouter le briefing', 'Le résumé du vol, lu à voix haute')}${autre ? carte('sejour', 'Rentrer un autre jour', 'Le risque de rester bloqué sur place') : ''}</div>`;

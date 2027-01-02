@@ -501,7 +501,14 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 149, items: [
+  const NEWS = { v: 150, items: [
+    'En vol : jusqu\'à quand tu peux faire demi-tour, avec ta vraie position et l\'essence lue aux jauges. Bouton « Terrains ».',
+    'Ton territoire : la surface où tu peux encore te poser de jour avec ta réserve. Dans « Les portes qui se ferment ».',
+    'La première fois : un terrain jamais visité, ses pièges et l\'arrivée en 3D, en trois minutes.',
+    'Les trous noirs : les parties de ta route sans aucune lumière au sol. Dans la Fiche nuit, qui liste aussi de nouveau les autres terrains agréés de nuit.',
+    'Tes erreurs de « Cherche l\'erreur » sont rappelées sur ton vrai vol, avec ses chiffres.',
+    'Plus simple : les zones de parachutage en une ligne, et les écrans du passé rangés dans « Après le vol » et « Météo passée ».',
+    'Carburant : au déroutement, le roulage et la montée sont comptés dès le départ. L\'essence restante affichée est plus basse de quelques litres.',
     'Les portes qui se ferment : jusqu\'à quelle heure tu peux faire demi-tour, ou te poser ailleurs. Dans le résultat de ton vol.',
     'La mémoire du terrain : ta dernière arrivée, ta trace et ta note, quand tu retournes quelque part.',
     'Cherche l\'erreur : une préparation inventée, une seule faute à trouver. Dans Aide, « Pour progresser ».',

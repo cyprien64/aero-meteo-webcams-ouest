@@ -270,11 +270,15 @@
   window.AWW_revoir = () => { const d = $('#detail'); if (!vivant || !d.querySelector('#pf-out > .aww-r')) return false; if (!d.hidden) return false; d.hidden = false; mode(); return true; };
   window.addEventListener('aww-clear', () => { vivant = false; });
 
+  // premier terrain d'arrivée déjà visité : une approche gardée, une note, ou un vol suivi qui y arrivait (redesign/memoire.js)
+  const connu = (ids, L, notes, vols) => ids.find((i) => L.some((x) => x.ap === i) || notes[i] || vols.some((v) => v && v.vol && (v.vol.route || []).some((r) => r.arr === i))) || '';
+  console.assert(connu(['A', 'B'], [{ ap: 'B' }], {}, []) === 'B' && connu(['A'], [], { A: 'x' }, []) === 'A' && connu(['A'], [], {}, [{ vol: { route: [{ arr: 'A' }] } }]) === 'A' && connu(['A'], [], {}, [null, {}]) === '', 'terrain déjà visité');
   function range(trip, out) {
     const { V, al, et, rouges, autres, pleins, forts, plusSur } = points(trip), lv = Math.max(...V.map((v) => v.lv));
     // un seul classement, celui du verdict : à régler (raisons rouges), à surveiller (le reste du verdict et des alertes), bon à savoir
     const vus = visibles(autres, rouges.length), reste = [...autres.filter((x) => !vus.includes(x)), ...plusSur], stop = rouges.length, sur = autres.length + pleins.length + plusSur.length + forts.filter((x) => PV.rang(x.replace(/^étape \d+ : /, '')) === 1).length, info = al.flat().filter((x) => !PV.rang(x)).length;
     const vieux = out.querySelector('.verdict'), li = (c) => (x) => `<li class="${c}">${alerteHtml(x, c === 'r-non')}</li>`;
+    const deja = connu(trip.map((b) => b.f.arr), (A.store.get('atterr', null) || {}).L || [], A.store.get('adnotes', {}), A.store.get('apres.vols', []));
     const lent = plusLent(trip, (A.store.get('allure', null) || {}).C), sec = lent && lent.court > 0;
     const r = el('div', 'aww-r'), haut = el('div', 'r-haut'), ciel = window.AWW_sky.skyOf({ sources: sources(trip), night: trip.some((b) => b.night && (b.night.late || b.night.firstDark || b.night.early)), personalWind: +PV.store.get('minima', {}).wind || null });
     haut.innerHTML = `<section class="r-verdict" data-lv="${lv}"><span class="r-rond" aria-hidden="true">${['✓', '!', '✕'][lv]}</span><div><h2>${esc(vieux.querySelector('.vd-txt > b').textContent)}</h2>
@@ -286,6 +290,8 @@
       <h3 class="r-suivant">Pour aller plus loin</h3>
       <button type="button" class="r-alertes" data-a="repeter"><b>S'entraîner sur ce vol</b><span>${trip[0].f.dep === trip[trip.length - 1].f.arr ? '3D, vol à blanc, quiz' : '3D, vol à blanc, quiz, retour'}</span><i aria-hidden="true">›</i></button>
       <button type="button" class="r-alertes" data-a="etsi"><b>Et si ?</b><span>Un passager, une autre altitude, une autre heure : compare</span><i aria-hidden="true">›</i></button>
+      <button type="button" class="r-alertes" data-a="portes"><b>Les portes qui se ferment</b><span>Jusqu'à quand tu peux rentrer, ou te poser ailleurs</span><i aria-hidden="true">›</i></button>
+      ${deja ? `<button type="button" class="r-alertes" data-a="memoire"><b>Tu connais ${esc(deja)}</b><span>Ta dernière arrivée, ta trace et ta note</span><i aria-hidden="true">›</i></button>` : ''}
       ${trip.some((b) => PV.isNightFlight(b.night)) ? '<button type="button" class="r-alertes" data-a="nuit"><b>Fiche nuit</b><span>Lune, nuages, terrains agréés, expérience</span><i aria-hidden="true">›</i></button>' : ''}
       ${trip.length > 1 ? `<div class="r-etapes" role="group" aria-label="Étapes">${trip.map((b, i) => { const v = V[i]; return `<button type="button" data-et="${i}">${esc(b.f.dep)} → ${esc(b.f.arr)}<small>${['✓ rien de bloquant', '! à surveiller', `✕ ${v.red} à régler`][v.lv]}</small></button>`; }).join('')}</div>` : ''}`;
     if (window.AWW_fil) haut.prepend(window.AWW_fil('verifier', trip)); r.append(haut);
@@ -339,7 +345,7 @@
       if (b.dataset.a === 'sortie') { window.AWW_kit.ouvre('sortie', trip); return; }
       if (b.dataset.a === 'relecture') { window.AWW_kit.ouvre('relecture', trip); return; }
       const p = b.closest('.r-etapes') && b.dataset.et; if (p) { montre(+p); return; }
-      if (/^(repeter|nuit|etsi|passager|allure)$/.test(b.dataset.a)) { window.AWW_kit.ouvre(b.dataset.a, trip); return; }   // redesign/envol.js, lu au premier appui
+      if (/^(repeter|nuit|etsi|portes|memoire|passager|allure)$/.test(b.dataset.a)) { window.AWW_kit.ouvre(b.dataset.a, trip); return; }   // redesign/envol.js, lu au premier appui
       if (b === tout) { const o = r.classList.contains('r-plie'); deplie(o); PV.store.set('resDetail', o); return; }
       if (b.matches('.r-alertes')) { deplie(true); blocs[n].sec.click(); blocs[n].ga.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
       const a = b.closest('.r-actions') && b.dataset.a; if (!a) return;

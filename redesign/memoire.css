@@ -1,0 +1,6 @@
+/* La mémoire du terrain (redesign/memoire.js) ; .l-faits vient de redesign/bilan.css, .t-idees de redesign/etsi.css. */
+.me-ou { margin: 0 0 12px; } .t-idees button[aria-pressed="true"] { background: var(--aww-action-barre); color: var(--aww-action-texte); }
+.me-f { font-weight: 600; } .me-f[data-f="meme"] { color: var(--aww-ok-texte); } .me-f:is([data-f="inverse"], [data-f="autre"]) { color: var(--aww-attention); }
+.me-p { display: block; width: 100%; max-width: 560px; height: auto; margin: 14px auto 0; border-radius: 22px; background: var(--aww-panneau-2); } .me-p text { font: 600 14px var(--aww-ff); fill: var(--aww-texte); }
+.me-p :is(polyline, path) { fill: none; stroke-linecap: round; stroke-linejoin: round; } .me-r { stroke: var(--aww-texte-2); stroke-width: 5; opacity: .5; } .me-ici { stroke-width: 8; opacity: 1; } .me-t { stroke: var(--aww-bleu); stroke-width: 3; } .me-s { fill: var(--aww-bleu); stroke: var(--aww-panneau); stroke-width: 2; } .me-n { stroke: var(--aww-texte-2); stroke-width: 2; }
+.me-l { display: grid; gap: 8px; margin-top: 10px; } .me-l textarea { width: 100%; box-sizing: border-box; padding: 12px 16px; border: 0; border-radius: 18px; background: var(--aww-panneau-2); color: var(--aww-texte); font: 500 17px/1.4 var(--aww-ff); resize: vertical; }

@@ -103,7 +103,7 @@ jobs:
         include:
           - { part: répéter, cmd: 'SEUL=blanc,examen,survol node tests/repeter_test.mjs _site 8801' }
           - { part: vue 3D et montagne, cmd: 'SEUL=tdp,montagne node tests/repeter_test.mjs _site 8805' }
-          - { part: retour et boutons, cmd: 'SEUL=sejour,depart,ecrans node tests/repeter_test.mjs _site 8802 && node tests/suivi_test.mjs _site 8803 && node tests/verdict_test.mjs _site 8812' }
+          - { part: retour et boutons, cmd: 'SEUL=sejour,depart,ecrans node tests/repeter_test.mjs _site 8802 && node tests/suivi_test.mjs _site 8803 && node tests/verdict_test.mjs _site 8812 && node tests/trois_test.mjs _site 8813' }
           - { part: ciel prévu et film, cmd: 'SEUL=ciel node tests/repeter_test.mjs _site 8806 && node tests/film_test.mjs _site 8807 && node tests/atterr_test.mjs _site 8808 && node tests/parti_test.mjs _site 8809 && node tests/trace_test.mjs _site 8810 && node tests/passe_test.mjs _site 8811' }
           - { part: possibles, cmd: 'BROWSERS=chromium,webkit node tests/possibles_test.mjs _site 8809' }
           - { part: compagnon, cmd: 'BROWSERS=chromium,webkit node tests/compagnon_test.mjs _site 8808' }

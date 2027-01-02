@@ -17,6 +17,8 @@
     ['Préparer un vol', 'le trajet, l\'heure, puis la réponse', 'mon vol calculer route navigation nav trajet escale aller retour', () => rub('preparer')],
     ['Où voler ?', 'les terrains à ta portée, selon la météo', 'destination idée balade où aller', () => { rub('carte'); clic('#q-where'); }],
     ['Carburant, masse et centrage', 'dans Mon vol, avec les performances', 'essence autonomie réserve poids bagages pesée passagers performances décollage atterrissage distance devis', resultat('res', '2')],
+    ['Carte des possibles', 'où aller avec ce temps et ce budget', 'budget prix coût temps libre destination idée balade aller retour', ouvre('possibles')],
+    ['Vent animé', 'le vent prévu, à plusieurs altitudes', 'vent altitude windy flux carte wintem', ouvre('ventvif')],
     ['Météo de mes terrains', 'METAR, TAF, vent, plafond', 'metar taf vent rafales plafond visibilité prévision temps nuages température qnh', meteo('terrains')],
     ['Webcams', 'le ciel en images', 'caméra image photo direct', meteo('webcams')],
     ['Radar de pluie', 'où il pleut en ce moment', 'averse précipitations orage grain foudre', meteo('radar')],

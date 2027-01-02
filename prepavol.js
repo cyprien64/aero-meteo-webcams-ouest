@@ -2254,7 +2254,7 @@
   });
   // pour les fichiers issus du découpage : prep-meteo.js, prep-resultat.js, prep-securite.js, prep-ou.js, prep-complements.js, prep-suivi.js
   Object.assign(PV, {
-    $, addLog, adH, adNear, adwxHourly, appFormat, APPS, atsHours, azbaHtml, bearing, buildTrip, clearHtml, clearancesOf, climbExtra, CUSTOM, deg, destPt, distNm, esc,
+    $, addLog, adH, adNear, adwxHourly, adwxWindAt, appFormat, APPS, atsHours, azbaHtml, bearing, buildTrip, clearHtml, clearancesOf, climbExtra, CUSTOM, deg, destPt, distNm, esc,
     ETAT, FLEET, fplHtml, fuelAt, fuelAvail, hhmm, icaoRoute, inPoly, inPolyXY, isAgl, isClosure, isGrass, L, latin, legMinutes, loadAip, localInput, lvl,
     massBalance, metnoAt, COLS, creteHeures, margeCrete, mountainHtml, mountainOf, needLibs, nightAlerts, nightAt, nightInfo, notamAt, nuitAgreee, OM_TTL, omCache, omFetch, omSeen, openForm,
     outsideHours, pad, parseAlt, perfDist, pobOf, polyRouteDist, r3, rad, readForm, recentAlerts, regFt, regimeFor, resolvePt, roundHour, routeDist,

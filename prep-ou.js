@@ -47,14 +47,14 @@
   const wherePts = new Map(), whereKey = (p, days) => `${p[0].toFixed(3)},${p[1].toFixed(3)}|${days[0]}|${days[days.length - 1]}`;
   const whereSort = (idx, key, now) => { const vus = [], neufs = []; idx.forEach((i) => { const c = wherePts.get(key(i)); (c && now - c.t < OM_TTL ? vus : neufs).push(i); }); return [vus, neufs]; };
   console.assert((() => { wherePts.set('a', { t: 1000 }); wherePts.set('b', { t: 1000 - OM_TTL }); const r = JSON.stringify(whereSort([0, 1, 2], (i) => 'abc'[i], 2000)); wherePts.clear(); return r === '[[0],[1,2]]'; })(), 'whereSort : seuls les points absents ou de plus de 30 min sont redemandés');
-  async function whereToFly(f, maxMin, say) {
+  async function whereToFly(f, maxMin, say, choix = (l) => l.slice(0, 40)) {   // choix : terrains gardés parmi ceux à portée, du plus loin au plus proche (carte des possibles)
     if (f.inconnu) throw new Error(f.inconnu);
     const a0 = A.aptByIcao[f.dep]; if (!a0) throw new Error('Indique un terrain de départ connu.');
     const depT = new Date(f.time); if (isNaN(depT)) throw new Error('Heure de départ invalide.');
     say('Chargement des terrains et des zones…'); await loadAip();
     const maxNm = f.tas * Math.max(0, maxMin - 10) / 60, P0 = [+a0.la, +a0.lo];   // les 10 min de départ et d'arrivée comptent dans la durée choisie
-    const cand = A.APTS.filter((a) => /^LF[A-Z]{2}$/.test(a.icao) && a.icao !== f.dep && vacAt(a.icao)).map((a) => ({ a, d: distNm(P0, [+a.la, +a.lo]) }))
-      .filter((x) => x.d >= 15 && x.d <= maxNm).sort((x, y) => y.d - x.d).slice(0, 40);   // 80 points météo : Open-Meteo compte chaque point comme un appel
+    const cand = choix(A.APTS.filter((a) => /^LF[A-Z]{2}$/.test(a.icao) && a.icao !== f.dep && vacAt(a.icao)).map((a) => ({ a, d: distNm(P0, [+a.la, +a.lo]) }))
+      .filter((x) => x.d >= 15 && x.d <= maxNm).sort((x, y) => y.d - x.d));   // 40 terrains : 80 points météo : Open-Meteo compte chaque point comme un appel
     if (!cand.length) throw new Error(`Aucun terrain avec VAC entre 15 et ${Math.round(maxNm)} NM.`);
     cand.forEach((x) => { x.min = x.d / f.tas * 60 + 10; x.eta = new Date(depT.getTime() + x.min * 6e4); x.mid = destPt(P0, bearing(P0, [+x.a.la, +x.a.lo]), x.d / 2); });
     say(`Météo sur ${cand.length} destinations…`);

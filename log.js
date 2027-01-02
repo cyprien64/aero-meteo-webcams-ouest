@@ -83,9 +83,9 @@
   window.AWW_plein = () => {
     if (plein || !document.body || document.getElementById('envol')) return; plein = true;   // jamais par-dessus le mode en vol : dit au prochain refus
     const d = document.createElement('div'); d.setAttribute('role', 'alert'); d.id = 'aww-plein';
-    d.style.cssText = 'position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;width:min(420px,calc(100% - 24px));box-sizing:border-box;background:#3a2a0d;color:#fff;border-radius:10px;padding:10px 12px;font:15px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.4)';
-    d.innerHTML = 'Ton appareil refuse d\'enregistrer (stockage plein ou navigation privée) : tes derniers réglages et vols ne sont pas gardés. Fais une sauvegarde dans « Moi », puis libère de la place.<br><button type="button" style="margin-top:8px;min-height:44px;padding:0 16px">Compris</button>';
-    d.querySelector('button').onclick = () => d.remove(); document.body.appendChild(d); setTimeout(() => d.remove(), 3e4);
+    d.style.cssText = 'position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));pointer-events:none;transform:translateX(-50%);z-index:99999;width:min(420px,calc(100% - 24px));box-sizing:border-box;background:#3a2a0d;color:#fff;border-radius:10px;padding:10px 12px;font:15px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.4)';
+    d.innerHTML = 'Ton appareil refuse d\'enregistrer (stockage plein ou navigation privée) : tes derniers réglages et vols ne sont pas gardés. Fais une sauvegarde dans « Moi », puis libère de la place.';
+    document.body.appendChild(d); setTimeout(() => d.remove(), 15e3);   // sans bouton et traversé par les appuis : ne bloque jamais un écran
   };
 
   // Requêtes : on note les échecs et celles qui prennent plus de 4 s

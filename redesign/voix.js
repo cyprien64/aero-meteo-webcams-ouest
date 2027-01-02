@@ -17,10 +17,10 @@
   // D : espaces devant (prep-envol.js) ; l : branche en cours, n : suivante ; r : temps restants ; tod : minutes avant la descente prévue ; arr : { nom, freq } ; dits : clé → heure, oublié après 15 min
   function suite({ D, l, n, r, tod, arr, dits, now }) {
     for (const k of Object.keys(dits)) if (now - dits[k] > 9e5) delete dits[k];
-    const L = [], dans = (m) => `Dans ${minutes(Math.max(1, Math.round(m)))}`, prep = (f) => (/à vérifier/.test(freq(f)) ? 'Fréquence à vérifier' : `Prépare la ${freq(f).toLowerCase()}`), ici = new Set(D.filter((x) => x.dedans).map((x) => x.e.fam));
-    for (const x of D) { const k = `e${x.e.fam}`;
-      if (dits[k] || x.dedans || ici.has(x.e.fam)) { dits[k] = now; continue; }   // même fréquence ou même zone que celle où l'avion est, ou déjà annoncée
-      if (x.e.info ? x.min <= 3 : x.min > 3.5 && x.min <= 6) L.push({ k, txt: `${dans(x.min)}, ${x.e.stop ? (x.e.etat === 'interdite' ? 'zone interdite, ' : 'zone active, ') : ''}${nom(x.e.nom)}. ${x.e.stop ? 'Prépare ton contournement' : prep(x.e.freq)}.` }); }
+    const L = [], dans = (m) => `Dans ${minutes(Math.max(1, Math.round(m)))}`, prep = (f) => (/à vérifier/.test(freq(f)) ? 'Fréquence à vérifier' : `Prépare la ${freq(f).toLowerCase()}`), dedans = (siv) => new Set(D.filter((x) => x.dedans && (siv || !x.e.info)).map((x) => x.e.fam)), ici = dedans(false), iciSiv = dedans(true);
+    for (const x of D) { const A = x.e.etat === 'classe A', seul = x.e.stop || A, k = seul ? `z${x.e.nom}` : `${x.e.info ? 'i' : 'e'}${x.e.fam}`;   // zone active ou classe A : chacune est dite, jamais cachée par sa voisine ; un SIV ne cache pas un espace à clairance de même fréquence
+      if (dits[k] || x.dedans || (!seul && (x.e.info ? iciSiv : ici).has(x.e.fam))) { dits[k] = now; continue; }   // même fréquence ou même zone que celle où l'avion est, ou déjà annoncée
+      if (x.e.info ? x.min <= 3 : x.min > 3.5 && x.min <= 6) L.push({ k, txt: `${dans(x.min)}, ${x.e.stop ? (x.e.etat === 'interdite' ? 'zone interdite, ' : 'zone active, ') : ''}${nom(x.e.nom)}${A ? ', classe A, interdite en V F R' : ''}. ${seul ? 'Prépare ton contournement' : prep(x.e.freq)}.` }); }
     if (l && r) {
       if (tod != null && tod <= 2 && tod > 0) L.push({ k: `d${l.et}`, txt: `${dans(tod)}, début de descente prévu.` });
       if (r.minA <= 8 && r.minA > 4 && arr) L.push({ k: `a${l.et}`, txt: `Arrivée à ${nom(arr.nom)} ${dans(r.minA).toLowerCase()}. ${prep(arr.freq)}.` });
@@ -30,8 +30,9 @@
   }
   console.assert((() => {
     const e = (nom, min, o) => ({ min, dedans: false, e: { nom, fam: nom, freq: '', etat: '', ...o } }), f = (o) => (suite({ D: [], dits: {}, now: 1e6, ...o }) || {}).txt, l = { et: 0, to: 'PT1', dist: 20, gs: 100, ft: 3500 }, n = { et: 0, hm: 94, ft: 4500 };
-    return f({ D: [e('SIV PYRENEES', 2.9, { info: true, freq: '128.805' })] }) === 'Dans 3 minutes, S I V Pyrenees. Prépare la fréquence unité deux huit décimale huit zéro cinq.' && !f({ D: [e('SIV PYRENEES', 4, { info: true })] }) && !f({ D: [e('SIV X', 2, { info: true })], dits: { 'eSIV X': 9e5 } })
+    return f({ D: [e('SIV PYRENEES', 2.9, { info: true, freq: '128.805' })] }) === 'Dans 3 minutes, S I V Pyrenees. Prépare la fréquence unité deux huit décimale huit zéro cinq.' && !f({ D: [e('SIV PYRENEES', 4, { info: true })] }) && !f({ D: [e('SIV X', 2, { info: true })], dits: { 'iSIV X': 9e5 } })
       && f({ D: [e('CTR X', 5.6)] }) === 'Dans 6 minutes, C T R X. Fréquence à vérifier.' && !f({ D: [e('CTR X', 2)] }) && /zone interdite, P 5\. Prépare ton contournement\.$/.test(f({ D: [e('P 5', 5, { stop: true, etat: 'interdite' })] })) && !f({ D: [{ ...e('TMA 1', 0, { fam: 'x' }), dedans: true }, e('TMA 2', 5, { fam: 'x' })] })
+      && /^Dans 5 minutes, T M A 1\./.test(f({ D: [{ ...e('SIV A', 0, { info: true, fam: 'x' }), dedans: true }, e('TMA 1', 5, { fam: 'x' })] })) && /zone active, R 46 E 2/.test(f({ D: [{ ...e('R 46 E1', 0, { fam: 'R 46' }), dedans: true }, e('R 46 E2', 5, { fam: 'R 46', stop: true, etat: 'active' })], dits: { 'eR 46': 9e5 } })) && /classe A, interdite en V F R\. Prépare ton contournement\.$/.test(f({ D: [e('TMA P', 5, { etat: 'classe A', freq: '120.5' })] }))
       && f({ l, n, r: { min: 1.8, minA: 20 } }) === 'Dans 2 minutes, P T 1. Ensuite, cap zéro neuf quatre, altitude 4500 pieds.' && !f({ l, n, r: { min: .5, minA: 20 } }) && f({ l, r: { min: 7, minA: 7 }, arr: { nom: 'Dax', freq: '118.5' } }) === 'Arrivée à Dax dans 7 minutes. Prépare la fréquence unité unité huit décimale cinq.' && f({ l, r: { min: 9, minA: 9 }, tod: .4 }) === 'Dans une minute, début de descente prévu.';
   })(), 'voix : suite du copilote');
 
@@ -51,10 +52,10 @@
   }
   function tais() { file = []; cours = null; clearTimeout(attente); clearTimeout(garde); attente = 0; if (la) try { S.cancel(); } catch (e) { console.warn('voix', e); } }
   // danger : coupe la phrase en cours, laisse sonner le bip, puis parle ; la phrase coupée est redite après
-  function dit(sorte, txt) {
+  function dit(sorte, txt, sans) {   // sans : sorte retirée de l'attente, jamais redite (le copilote, après une alerte de relief)
     if (!voix || !regle()[sorte]) return; const x = { sorte, txt, t: Date.now() };
     if (sorte !== 'danger') { file.push(x); if (!attente) suivant(); return; }
-    const coupe = cours, avant = file; tais(); file = [x, ...(coupe ? [coupe] : []), ...avant]; attente = setTimeout(suivant, 900);
+    const reste = (y) => y.sorte !== sans, coupe = cours && reste(cours) && cours, avant = file.filter(reste); tais(); file = [x, ...(coupe ? [coupe] : []), ...avant]; attente = setTimeout(suivant, 900);
   }
   function essai() { panne = ''; tais(); if (voix) { file = [{ txt: `Essai de la voix. Cap ${cap(271)}. ${freq('121.500')}.`, t: Date.now() }]; suivant(); } change(); }
   // Safari ne parle qu'après un appui : phrase muette lancée par le bouton qui débloque déjà le bip

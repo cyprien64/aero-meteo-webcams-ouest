@@ -49,7 +49,7 @@
 
   // ---------- voix : mêmes moments que le bip pour les dangers ; coupée avec le son
   const VOIX = { danger: ['Dangers', 'zones, carburant, GPS perdu'], suite: ['Copilote', 'annonce la suite : espace, point, descente, arrivée'], point: ['Points tournants', 'cap, altitude et fréquence suivants'], rappel: ['Toutes les 15 min', 'heure et carburant'] };
-  const parle = (sorte, txt) => { if (X && !S.muet && !S.urg) X.dit(sorte, txt); };
+  const parle = (sorte, txt, sans) => { if (X && !S.muet && !S.urg) X.dit(sorte, txt, sans); };
   const voixEtat = () => (X ? X.etat() : 'La voix n\'a pas pu se charger : seul le bip sonne.');
   const voixTxt = () => { if (!box) return; box.querySelectorAll('.v-voix').forEach((e) => { e.textContent = voixEtat(); e.hidden = !e.textContent; }); if (X) box.querySelectorAll('[data-voix]').forEach((b) => { const on = X.regle()[b.dataset.voix]; b.setAttribute('aria-pressed', String(on)); b.querySelector('i').textContent = on ? 'Oui' : 'Non'; }); };
   const minutes = (m) => X.minutes(m);
@@ -283,8 +283,9 @@
     pose('.v-mont', montLigne(m) + (vol && O2.al.length ? `<span>Au-dessus de 10 000 ft : <b class="${O2.m >= 30 ? 'v-att' : ''}">${O2.m} min sur 30 sans oxygène</b></span>` : ''));
     if (mt.neuves.length) { al.son = true; dits.unshift(...mt.neuves.sort((x, y) => y.lv - x.lv).map((x) => x.dit)); S.nAl = (S.nAl || 0) + 1; }
     if (al.une && S.derAl !== al.une.e.nom) { S.derAl = al.une.e.nom; S.nAl = (S.nAl || 0) + 1; }
-    if (al.son) { bip([880, 1175, 880]); parle('danger', dits.join(' ')); sauve(true); }
-    else if (vol) copilote(q, D, l, r, now);
+    const haut = !!m && (m.al || []).some((x) => x.lv === 2);   // relief trop haut devant, même lu : jamais « début de descente »
+    if (al.son) { bip([880, 1175, 880]); parle('danger', dits.join(' '), haut ? 'suite' : ''); sauve(true); }
+    else if (vol && !haut) copilote(q, D, l, r, now);
     if (vol && l && q.k !== S.kDit) { const suit = S.kDit != null && q.k > S.kDit && l.et === legs[S.kDit].et; S.kDit = q.k; if (suit && X) ditPoint(q, v); }   // passage d'un point tournant ; ni au départ, ni après un retour en arrière
     if (!vol) S.rappel = 0; else if (!S.rappel) S.rappel = now; else if (now - S.rappel >= 9e5) { S.rappel = now; if (X) ditRappel(now, es); }
     const mo = mt.une && (mt.une.lv === 2 || (!al.une && !ess)) ? mt.une : null;   // le relief trop haut et le dernier demi-tour passent devant tout ; le reste de la montagne, après les espaces et la réserve

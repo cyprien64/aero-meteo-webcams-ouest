@@ -275,10 +275,11 @@
   }
   // Ce qui ne va pas (why) et ce qui n'a pas pu être contrôlé (doute) sont rendus à part : un terrain n'est jamais « bon » par silence
   // aller tout droit vers le terrain a depuis le mille nm de la route ; dec : départ décalé de tant de ms (aussi : redesign/portes.js)
-  function versTerrain(b, a, nm, ou, dec = 0) {
+  // ici = { at, brule } : heure et carburant brûlé déjà connus à cet endroit (redesign/portes.js) ; sans lui, rien ne change pour le plan B
+  function versTerrain(b, a, nm, ou, ici = null) {
     const pl = (x) => [+x.la, +x.lo], brule = (m) => b.legs.reduce((s, l) => { const k = Math.max(0, Math.min(1, m / l.dist)); m -= l.dist; return s + l.fuel * k; }, 0);
     const q = PV.routePosAt(b, nm), lg = b.legs[PV.routeDist(q.p, b.pts).leg] || b.legs[b.legs.length - 1], d = distNm(q.p, pl(a)), tc = PV.bearing(q.p, pl(a)), min = Math.round(PV.legMinutes(d, tc, lg.wind, b.f.tas)) + 2, L = Math.round(min * b.f.ff / 60) + 2;   // + 2 min et + 2 L : comme le dégagement de la préparation
-    const at = new Date(+q.at + dec + min * 6e4), j = PV.jugeTerrain(b, a, at), why = [...j.why], doute = [], reste = Math.floor(b.loaded - brule(nm) - L), nu = PV.nightAt(at, ...pl(a));
+    const at = new Date((ici ? ici.at : +q.at) + min * 6e4), j = PV.jugeTerrain(b, a, at), why = [...j.why], doute = [], reste = Math.floor(b.loaded - (ici ? ici.brule : brule(nm)) - L), nu = PV.nightAt(at, ...pl(a));
     const P = ((ETAT.ZONES && ETAT.ZONES.data) || []).filter((z) => z.type === 'P' && polyRouteDist(z.poly, [q.p, pl(a)]) === 0);   // à toute altitude : un déroutement descend
     if (P.length) why.push(`zone interdite sur la route directe, à contourner : ${P.map((z) => `${z.id} ${z.name} (${z.lower} – ${z.upper})`).join(', ')}`);
     if (!((ETAT.ZONES && ETAT.ZONES.data) || []).length) doute.push('zones interdites'); if (!vacAt(a.icao)) doute.push('VAC');

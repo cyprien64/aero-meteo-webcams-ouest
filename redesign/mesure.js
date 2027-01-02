@@ -19,36 +19,37 @@
   };
   const cleDe = (img) => (/\/capture\/([\w-]+)\.jpg/.exec(img || '') || [])[1];
 
-  // v : pour chaque repère, du plus bas au plus haut, true (vu), false (caché) ou undefined. Le plus bas des sommets cachés compte, même si un plus haut se voit.
+  // v : pour chaque repère, du plus bas au plus haut, true (vu), false (caché) ou undefined. Le plus bas des sommets cachés compte, même si un plus haut se voit. Jamais de tranche : un sommet vu ne dégage que le regard vers lui, et un nuage bas et proche suffit à cacher un sommet lointain.
   function lis(r, v, alt = 0) {
     const vus = r.filter((_, i) => v[i] === true), caches = r.filter((_, i) => v[i] === false), h = vus[vus.length - 1], c = caches[0], loin = c && c[4] > 10 ? ` ${c[2]} est à ${Math.round(c[4])} km : la brume peut aussi le cacher.` : '';
     if (!h && !c) return null;
-    if (!c) return { lv: 0, t: `Dégagé jusqu'à ${ft(h[3])} au moins`, e: `Tu vois ${h[2]}. ${v.filter((x) => x === undefined).length || h !== r[r.length - 1] ? 'Regarde aussi les autres repères.' : 'Au-dessus, l\'image ne dit rien.'}` };
+    if (!c) return { lv: 0, t: `Dégagé vers ${h[2]}, à ${ft(h[3])}`, e: `Ailleurs, l'image ne dit rien. ${v.filter((x) => x === undefined).length || h !== r[r.length - 1] ? 'Regarde aussi les autres sommets.' : ''}` };
     if (!h) return { lv: 2, t: `Nuages sous ${ft(c[3])}`, e: `Tu ne vois pas ${c[2]}.${alt ? ` La caméra est vers ${ft(alt)} : si l'image est toute grise, le nuage est descendu jusque-là.` : ' Si l\'image est toute grise, la caméra est dans le nuage.'}${loin}` };
-    if (h[3] > c[3]) return { lv: 1, t: `Nuages par endroits : compte sous ${ft(c[3])}`, e: `Tu vois ${h[2]}, mais pas ${c[2]}, plus bas. Garde le plus bas des deux.${loin}` };
-    return { lv: 1, t: `Bas des nuages entre ${ft(h[3])} et ${ft(c[3])}`, e: `Tu vois ${h[2]}, mais pas ${c[2]}.${loin}` };
+    return { lv: 1, t: `Nuages sous ${ft(c[3])}`, e: `Tu vois ${h[2]} (${ft(h[3])}), mais pas ${c[2]}. De ce côté-là, ils peuvent être bien plus bas : l'image ne dit pas de combien.${loin}` };
   }
   console.assert((() => { const r = [[0, 0, 'A', 2000, 5], [0, 0, 'B', 2500, 8], [0, 0, 'C', 3000, 18]], t = (...v) => { const x = lis(r, v); return x && x.lv + x.t; }, p = (s) => s.replace(/\s/g, '');
-    return t() === null && /^0.*9.840 ft/.test(t(true, true, true)) && /^2.*6.560 ft/.test(t(false)) && p(t(true, false)) === p('1Bas des nuages entre 6560 ft et 8200 ft') && /^1Nuages par endroits.*6.560/.test(t(false, true, true)) && /brume/.test(lis(r, [true, true, false]).e) && /4.920 ft/.test(lis(r, [false], 1500).e)
+    return t() === null && /^0.*9.840 ft/.test(t(true, true, true)) && /^2.*6.560 ft/.test(t(false)) && p(t(true, false)) === p('1Nuages sous 8200 ft') && /^1Nuages sous 6.560/.test(t(false, true, true)) && /brume/.test(lis(r, [true, true, false]).e) && /4.920 ft/.test(lis(r, [false], 1500).e)
       && cleDe('https://x/live/modules/timelapse/capture/psm-ha.jpg') === 'psm-ha' && Object.values(CAMS).every((c) => c.r.every((x, i) => x[0] > 0 && x[0] < 1 && x[1] > 0 && x[1] < 1 && (!i || x[3] >= c.r[i - 1][3]))); })(), 'webcam qui mesure : plafond lu sur les sommets');
 
   function dessin(c, v, crete) {
     return `<svg viewBox="0 0 1600 900" aria-hidden="true">${crete ? `<polyline class="me-l" points="${c.l.split(' ').map((p) => { const [x, y] = p.split(','); return `${x * 1.6},${y * .9}`; }).join(' ')}"/>` : ''}${c.r.map(([x, y], i) => `<g class="${v[i] === true ? 'me-vu' : v[i] === false ? 'me-non' : ''}" transform="translate(${(x * 1600).toFixed(0)} ${(y * 900).toFixed(0)})"><path d="M0 -8V-62"/><circle cy="-92" r="34"/><text y="-79">${i + 1}</text></g>`).join('')}</svg>`;
   }
-  window.AWW_mesure = (z, { trip, etat, img } = {}) => {
+  window.AWW_mesure = async (z, { trip, img } = {}) => {
+    if (!window.AWW_etatCam) { await window.AWW_kit.lire('script', 'src', 'redesign/meteo.js'); if (!z.isConnected) return; }   // ouvert par la recherche avant l'écran Météo
     const T = trip && trip.length ? trip : null, pts = T ? T.flatMap((b) => [b.legs[0].a, ...b.legs.map((l) => l.b)]) : null, haut = T ? Math.max(...T.map((b) => +b.f.ft || 0)) : 0;
-    const L = A.SOURCES.filter((s) => s.t === 'cam' && CAMS[cleDe(s.img)]).map((s) => { const k = cleDe(s.img), c = CAMS[k]; return { k, c, s, e: etat ? etat(s) : null, d: pts ? PV.routeDist(c.p, pts).d : null }; }).sort((a, b) => (pts ? a.d - b.d : 0));
+    const L = A.SOURCES.filter((s) => s.t === 'cam' && CAMS[cleDe(s.img)]).map((s) => { const k = cleDe(s.img), c = CAMS[k]; return { k, c, s, e: window.AWW_etatCam(s, A.camStatus), d: pts ? PV.routeDist(c.p, pts).d : null }; }).sort((a, b) => (a.e[0] > 2) - (b.e[0] > 2) || (pts ? a.d - b.d : 0));
     if (!L.length) { z.innerHTML = '<section class="p-carte"><p>Aucune de ces webcams n\'est dans la liste du site.</p></section>'; return; }
     let k = (L.find((x) => img && x.k === cleDe(img)) || L[0]).k, crete = true; const V = {};
     const dessine = (foyer) => {
       const o = L.find((x) => x.k === k), { c, s, e } = o, v = V[k] = V[k] || [], R = lis(c.r, v, c.alt), S = A.sunTimes(new Date(), ...c.p), n = Date.now(), nuit = S && (n < +S.rise || n > +S.set), pres = T && o.d < 20 && haut;
       z.innerHTML = `<div class="me-ch" role="group" aria-label="Webcam">${L.map((x) => `<button type="button" class="p-bt" data-k="${x.k}" aria-pressed="${x.k === k}">${esc(x.c.nom)}</button>`).join('')}</div>
-        ${nuit ? '<p class="p-alerte">Il fait nuit là-bas : les sommets ne se voient pas. Reviens de jour.</p>' : ''}
+        ${nuit ? '<section class="p-carte"><p><b>Il fait nuit là-bas.</b> Les sommets ne se voient pas : reviens de jour.</p></section>' : ''}
+        ${e[0] > 2 ? `<section class="p-carte"><p><b>${esc(e[1])}.</b> Cette image ne dit rien du temps actuel : choisis une autre webcam.</p></section>` : `${e[0] ? `<section class="p-carte"><p><b>${esc(e[1])}.</b> ${e[0] === 1 ? 'Le ciel a pu changer depuis.' : 'Regarde la date écrite sur l\'image avant de t\'en servir.'}</p></section>` : ''}
         <section class="p-carte"><div class="me-i"><img alt="${esc(c.nom)}, image actuelle vers ${esc(c.vers)}" src="${esc(s.img)}">${dessin(c, v, crete)}</div>
-          <p class="p-mot">Vers ${esc(c.vers)}.${e ? ` ${esc(e[1])}.` : ''} Le trait pointillé montre où est la crête.</p>
+          <p class="p-mot">Vers ${esc(c.vers)}.${e[0] ? '' : ` ${esc(e[1])}.`} Le trait pointillé montre où est la crête.</p>
           <div class="p-actes"><button type="button" class="p-bt" data-crete aria-pressed="${crete}">${crete ? 'Cacher la crête' : 'Montrer la crête'}</button></div></section>
         <section class="p-carte"><h3>Que vois-tu ?</h3><ul class="me-r">${c.r.map((r, i) => `<li><span><b>${i + 1}. ${esc(r[2])}</b> ${ft(r[3])}, à ${Math.round(r[4])} km</span><span class="me-b" role="group" aria-label="${esc(r[2])}"><button type="button" class="p-bt" data-v="${i}" data-o="1" aria-pressed="${v[i] === true}">Vu</button><button type="button" class="p-bt" data-v="${i}" data-o="0" aria-pressed="${v[i] === false}">Caché</button></span></li>`).join('')}</ul></section>
-        <section class="p-carte me-res" role="status">${R ? `<h3>${R.t}</h3><p>${esc(R.e)}</p>${pres ? `<p>Ta route passe à ${Math.round(o.d)} NM, à ${nb(haut)} ft.</p>` : ''}` : '<p>Réponds pour au moins un sommet.</p>'}</section>
+        <section class="p-carte me-res" role="status">${R ? `<h3>${R.t}</h3><p>${esc(R.e)}</p>${pres ? `<p>Ta route passe à ${Math.round(o.d)} NM, à ${nb(haut)} ft.</p>` : ''}` : '<p>Réponds pour au moins un sommet.</p>'}</section>`}
         <p class="p-mot">Hauteurs au-dessus de la mer, dans cette direction seulement. Si le trait ne suit plus la montagne, la caméra a bougé : ne t'en sers pas. Le METAR, le TAF et la carte du temps significatif passent avant.</p><div class="p-actes"><a class="p-bt u-a" href="${esc(s.u)}" target="_blank" rel="noopener">Ouvrir le site de la webcam</a></div>`;
       const f = foyer && z.querySelector(foyer); if (f) f.focus({ preventScroll: true });
     };

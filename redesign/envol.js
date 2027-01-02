@@ -3,7 +3,7 @@
    Aide de secours : une valeur inconnue ou ancienne est écrite comme telle, jamais complétée. */
 (function () {
   const A = window.AWW, K = window.AWW_kit, { el } = K, map = A.map, esc = A.esc, H6 = 6 * 36e5;
-  const VIDE = { on: false, t: 0, route: null, k: null, t0: {}, jauge: null, muet: false, vu: {}, cop: null, fix: null, essence: null, mont: [], o2: null, et: null, pres: null, pose: 0, ciel: null, si: null, siDit: '' };   // si : phrases « si… alors » déjà répondues ; et : dernière étape permise ; pres : étape dont l'arrivée a été approchée en vol ; pose : dernier arrêt au bout d'une étape ; ciel : nuit (true) ou jour (false) pour lequel l'affichage a déjà été choisi
+  const VIDE = { on: false, t: 0, route: null, k: null, t0: {}, jauge: null, muet: false, vu: {}, cop: null, fix: null, essence: null, mont: [], o2: null, et: null, pres: null, pose: 0, ciel: null, si: null, siDit: null };   // si, siDit : phrases « si… alors » déjà répondues, déjà lues ; et : dernière étape permise ; pres : étape dont l'arrivée a été approchée en vol ; pose : dernier arrêt au bout d'une étape ; ciel : nuit (true) ou jour (false) pour lequel l'affichage a déjà été choisi
   let S = { ...VIDE }, PV = null, X = null, C = null, R = [], legs = [], E = null, manque = '', incomplet = '', lu = false, source = [], box = null, veille = null, gps = null, minuteur = 0, ref = null, hist = [], suivi = true, feuille = '', litres = 0, garde = 0, gardeT = 0, relance = 0, refus = false, flou = 0, ctx = null;
   let avion = null, trace = null, ligne = null, contour = null, vue = null;
   let sim = null, TR = [], suiv = null;   // sim : vol à blanc (redesign/blanc.js), ses positions et son heure remplacent celles de l'appareil, rien n'est gardé ; TR : trace du vol ; suiv : suivi par un proche
@@ -205,9 +205,9 @@
     try { if (!window.AWW_sialors) await K.lire('script', 'src', 'redesign/sialors.js'); SI = L; } catch (e) { console.error('si… alors', e); }
   }
   function relit(q, l, r, now, vol, libre, alerte) {   // libre : aucune alerte ne parle en ce moment ; alerte : une alerte est à l'écran, elle garde la place tant qu'elle n'est pas touchée
-    const z = $('.v-si'), W = window.AWW_sialors, x = SI.length && l && vol ? W.dues(SI.filter((y) => y.et === l.et), { legs, k: q.k, min: r.min, nmA: r.nmA, now, vus: S.si = S.si || {} })[0] : null, h = x ? `<p><small>Tu l'as écrit avant de partir</small>${esc(W.phrase(x))}</p><button type="button" data-a="si-ok">Tout va bien</button><button type="button" data-a="si-fait">Je le fais</button>` : '';
+    const z = $('.v-si'), W = window.AWW_sialors, x = SI.length && l && vol ? W.choisit(W.dues(SI.filter((y) => y.et === l.et), { legs, k: q.k, min: r.min, nmA: r.nmA, now, vus: S.si = S.si || {}, debut: S.t0[l.et] || 0 }), S.siDit = S.siDit || {}, now) : null, h = x ? `<p><small>Tu l'as écrit avant de partir</small>${esc(W.phrase(x))}</p><button type="button" data-a="si-ok">Tout va bien</button><button type="button" data-a="si-fait">Je le fais</button>` : '';
     z.hidden = !x || alerte; z.dataset.id = x ? x.id : ''; if (z.innerHTML !== h && z.dataset.h !== h) { z.innerHTML = z.dataset.h = h; }
-    if (x && libre && S.siDit !== x.id) { S.siDit = x.id; bip([660, 880]); parle('suite', `Tu l'as écrit avant de partir. ${W.phrase(x).replace(/(\d)\s+ft\b/g, '$1 pieds').replace(/(\d)\s+L\b/g, '$1 litres')}`); sauve(true); return true; }
+    if (x && libre && !S.siDit[x.id]) { S.siDit = { ...S.siDit, [x.id]: now }; bip([660, 880]); parle('suite', `Tu l'as écrit avant de partir. ${W.phrase(x).replace(/(\d)\s+ft\b/g, '$1 pieds').replace(/(\d)\s+L\b/g, '$1 litres')}`); sauve(true); return true; }
     return false;
   }
   async function chargeEspaces() { await A.loadAirLayers().catch(() => {}); lu = true; espacesAJour(); }

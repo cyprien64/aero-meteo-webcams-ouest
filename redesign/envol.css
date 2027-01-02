@@ -84,7 +84,7 @@ html[data-skin="redesign"] body.aww-envol .leaflet-control-zoom a { width: 56px;
 }
 
 .v-si { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--aww-action-barre); color: var(--aww-action-texte); } .v-si[hidden] { display: none; } .v-si p { grid-column: 1 / -1; margin: 0; font-size: 18px; font-weight: 700; line-height: 1.35; } .v-si small { display: block; font-size: 14px; font-weight: 600; } #envol .v-si button { min-height: 52px; border: 2px solid currentColor; border-radius: 12px; background: transparent; color: inherit; font-weight: 700; }
-#envol .v-si:not([hidden]) ~ :is(.v-planeur, .v-note) { display: none; }
+#envol .v-si:not([hidden]) ~ .v-note { display: none; }
 .v-prop { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; font-weight: 650; } #envol .v-prop button { min-width: 64px; }
 
 /* avions du groupe : âge toujours écrit ; position ancienne : dessin estompé, cadre en tirets et le mot */

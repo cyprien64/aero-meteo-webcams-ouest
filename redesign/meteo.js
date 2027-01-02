@@ -2,7 +2,7 @@
    Quatre onglets : mes terrains, webcams, radar et alertes, comparer. Aucun calcul ni seuil de vol ici : catégories, vent sur les pistes, minimums, tendance et alertes viennent de map.js (AWW).
    Une donnée absente ou ancienne est écrite comme telle et perd sa couleur : elle ne ressemble jamais à une bonne donnée. */
 (function () {
-  const A = window.AWW, K = window.AWW_kit; if (!A || !K || !A.favAlertList) return;
+  const A = window.AWW, K = window.AWW_kit; if (!A || !K || !A.favAlertList || window.AWW_meteo) return;   // déjà lu par redesign/mesure.js
   const { symbole, windSvg, ventTxt, raf, orage, ico, el } = K, { esc, store, L } = A, $ = (s) => document.querySelector(s);
   const wide = matchMedia('(min-width: 1001px)');
   const heure = (ms) => `${new Date(ms).toISOString().slice(11, 16)}Z`, date = (ms) => new Date(ms).toISOString().slice(0, 10).split('-').reverse().join('/');
@@ -85,6 +85,7 @@
       <button type="button" class="m-btn" data-apt="${esc(i)}">Ouvrir la fiche ${esc(i)}</button></article>`;
   }
 
+  window.AWW_etatCam = etatCam;   // lu par redesign/mesure.js
   // ---------- webcams à moins de 25 km d'un favori (même rayon que la fiche d'un terrain)
   function camsDe(list) {
     const vues = new Set(), F = list.map((i) => A.aptByIcao[i]).filter(Boolean), st = A.camStatus;
@@ -227,7 +228,7 @@
   S.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.o) change(d.o); else if (d.sel) { sel = d.sel; dessine(); } else if (d.apt) { const a = A.aptByIcao[d.apt]; if (a) A.showAerodrome(a.icao); }
-    else if ('mesure' in d) K.ouvre('mesure', { etat: (s) => etatCam(s, A.camStatus) });
+    else if ('mesure' in d) K.ouvre('mesure');
     else if (d.beau) K.ouvre('beau', { nom: d.nom, img: d.beau, page: d.page, age: d.age });
     else if ('dash' in d) $('#q-dash').click(); else if ('favs' in d) { store.set('meteoCmp', []); change('comparer'); }
     else if ('ventvif' in d) K.ouvre('ventvif'); else if ('jum' in d) K.ouvre('meteopassee', sel);

@@ -95,8 +95,9 @@
   const ouvre = (k) => { const d = corps.querySelector(`[data-ch="${k}"]`); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); d.firstChild.focus({ preventScroll: true }); } };
   const ACTES = {
     journal: () => X.donnees().then(() => window.AWW_DASH.state()), points: () => X.points(), signaler: () => $('#btn-log').click(), zip: () => $('#btn-zip').click(), panne: () => window.AWW_kit.ouvre('panne'), gene: () => window.AWW_kit.ouvre('gene', {}), calendrier: () => window.AWW_kit.ouvre('calendrier'), jumeaux: () => window.AWW_kit.ouvre('jumeaux'), remonte: () => window.AWW_kit.ouvre('remonte'), services: () => window.AWW_kit.ouvre('services'), airac: () => window.AWW_kit.ouvre('airac'), metar: () => window.AWW_kit.ouvre('metar'), tutos: () => window.AWW_kit.ouvre('tutos'), but: (b) => window.AWW_kit.ouvre('tutos', b.dataset.id), exemple: () => window.AWW_kit.ouvre('exemple'), fiabilite: () => window.AWW_kit.ouvre('fiabilite'),
-    lien: (b) => document.querySelectorAll('#tools button')[+b.dataset.n].click(), relire: (b) => remplit(b.closest('[data-c]').dataset.c), film,
+    cherche: () => window.AWW_kit.ouvre('cherche'), lien: (b) => document.querySelectorAll('#tools button')[+b.dataset.n].click(), relire: (b) => remplit(b.closest('[data-c]').dataset.c), film,
   };
+  console.assert([...Object.entries(CARTES).filter(([k]) => /^(aide|entrainement|tutos)$/.test(k)).map(([, f]) => f()).join('').matchAll(/data-a="(\w+)"/g)].every((m) => ACTES[m[1]]), 'aide : un bouton sans action');
   S.addEventListener('click', (e) => {
     const b = e.target.closest('[data-a]'); if (b) { ACTES[b.dataset.a](b); return; }
     const l = e.target.closest('.a-txt a[href^="#"]'); if (l) { e.preventDefault(); ouvre(l.getAttribute('href').slice(1)); }

@@ -177,15 +177,15 @@
     return r.bad.length === 1 && /PROB40 TEMPO : visibilité 4000 m, plafond 700 ft, CB/.test(r.bad[0]); })(), 'tafAt TEMPO');
   console.assert(tafAt({ rawTAF: 'TAF LFBO 121455Z 1214/1318 27010KT 9999 BKN020 BECMG 1212/1214 0800 FG FM121800 9999 SCT030', validTimeFrom: Date.UTC(2026, 10, 12, 12) / 1000, validTimeTo: Date.UTC(2026, 10, 13, 18) / 1000 }, new Date(Date.UTC(2026, 10, 12, 20))).bad.length === 0, 'tafAt FM arrête le BECMG');
   console.assert(tafAt({ rawTAF: 'TAF LFBO 121455Z 1214/1318 27010KT 9999 BKN020 BECMG 1300/1302 0800 FG', validTimeFrom: Date.UTC(2026, 10, 12, 14) / 1000, validTimeTo: Date.UTC(2026, 10, 13, 18) / 1000 }, new Date(Date.UTC(2026, 10, 13, 10))).bad.length === 1, 'tafAt BECMG persistant');
-  // METAR au départ ou à l'arrivée d'un vol dans les 2 h, jugé avec la règle des TAF : { bad, stop } ; null : vol plus tard, ou METAR de plus de 90 min
+  // METAR au départ ou à l'arrivée d'un vol dans les 2 h, jugé avec la règle des TAF, tendance de 2 h comprise (le pire des deux) : { bad, stop } ; null : vol plus tard, ou METAR de plus de 90 min
   const METAR_VIEUX = 90 * 6e4;
   function metarAt(m, when, now = Date.now()) {
     if (!m || !m.rawOb || !m.obsTime || Math.abs(+when - now) > 2 * 36e5 || now - m.obsTime * 1000 > METAR_VIEUX) return null;
-    const rawTAF = m.rawOb.replace(/^(METAR|SPECI)\s+/, '').split(/\s(?:TEMPO|BECMG|NOSIG|RMK)\b/)[0].replace(/\b(\d{4})NDV\b/g, '$1'), r = tafAt({ rawTAF, validTimeFrom: +when / 1000, validTimeTo: +when / 1000 }, new Date(+when));
+    const j = (t) => new Date(t).toISOString().replace(/^.{8}(\d\d)T(\d\d).*$/, '$1$2'), rawTAF = m.rawOb.replace(/^(METAR|SPECI)\s+/, '').split(/\s(?:NOSIG|RMK)\b/)[0].replace(/\b(\d{4})NDV\b/g, '$1').replace(/\b(?:FM|TL|AT)\d{4}\b/g, '').replace(/\b(?:TEMPO|BECMG)\b/g, `TEMPO ${j(+when - 36e5)}/${j(+when + 72e5)}`), r = tafAt({ rawTAF, validTimeFrom: +when / 1000, validTimeTo: +when / 1000 }, new Date(+when));
     return { stop: r.stop, bad: r.bad.map((x) => x.replace(/^prévision de base : /, '')) };
   }
   console.assert((() => { const t = Date.UTC(2027, 0, 5, 12), f = (s, h = 1, age = 20) => { const r = metarAt({ rawOb: `METAR LFBP 051140Z AUTO 24005KT ${s} 08/08 Q1015`, obsTime: t / 1000 - age * 60 }, new Date(t + h * 36e5), t); return !r ? 'x' : (r.stop ? 2 : r.bad.length ? 1 : 0) + r.bad.join(); };
-    return f('0200 R31/0350 FG VV///') === '2visibilité 200 m, FG ciel invisible' && f('0100NDV // ///') .startsWith('2visibilité 100 m') && f('3000 BR OVC012') === '1visibilité 3000 m, plafond 1200 ft' && f('9999 OVC005') === '2plafond 500 ft' && f('CAVOK') === '0' && f('9999 FEW030 15/10 Q1015 TEMPO 0300 FG') === '0' && f('0200 FG', 3) === 'x' && f('0200 FG', 1, 100) === 'x' && f('9999 VCTS SCT040CB')[0] === '1'; })(), 'metarAt : même règle que le TAF');
+    return f('0200 R31/0350 FG VV///') === '2visibilité 200 m, FG ciel invisible' && f('0100NDV // ///') .startsWith('2visibilité 100 m') && f('3000 BR OVC012') === '1visibilité 3000 m, plafond 1200 ft' && f('9999 OVC005') === '2plafond 500 ft' && f('CAVOK') === '0' && f('9999 FEW030 15/10 Q1015 NOSIG') === '0' && f('9999 FEW030 15/10 Q1015 TEMPO 0300 FG')[0] === '2' && f('0300 FG VV001 04/04 Q1015 BECMG TL1230 9999 NSW')[0] === '2' && f('0200 FG', 3) === 'x' && f('0200 FG', 1, 100) === 'x' && f('9999 VCTS SCT040CB')[0] === '1'; })(), 'metarAt : même règle que le TAF');
   console.assert((() => { const h = (x) => Date.UTC(2026, 10, 12, x), f = (s, x = 15) => { const r = tafAt({ rawTAF: `TAF LFBO 121100Z 1212/1312 ${s}`, validTimeFrom: h(12) / 1000, validTimeTo: h(36) / 1000 }, new Date(h(x))); return r.stop ? 2 : r.bad.length ? 1 : 0; };
     return f('24020G40KT 1500 +TSRA BKN004CB') === 2 && f('00000KT 0300 FG VV001') === 2 && f('9999 SCT030 TEMPO 1214/1216 TSRA') === 2 && f('9999 SCT030 PROB30 TEMPO 1214/1216 TSRA') === 1 && f('4000 BR BKN012') === 1 && f('9999 VCTS SCT030') === 1 && f('9999 BKN020') === 0
       && f('1500 BR BKN006') === 1 && f('1400 BR BKN006') === 2 && f('1500 BR BKN005') === 2 && f('0300 FG VV001 BECMG 1213/1214 9999 NSW SCT030') === 0 && f('0300 FG VV001 BECMG 1213/1215 9999 NSW SCT030') === 2 && f('0300 FG VV001 BECMG 1213/1214 25010KT') === 2 && f('9999 BKN020 BECMG 1213/1214 0800 FG') === 2
@@ -623,7 +623,7 @@
   }
 
   // ---------- activité d'une zone R / D à l'heure du vol, d'après sa remarque AIP et les NOTAM
-  // 'active' (H24, horaire publié couvrant le vol ou NOTAM d'activation), 'inactive' (horaire publié hors du vol), 'activable' (sur NOTAM / AUP, inconnu). pendant : faux si l'horaire ne touche que la demi-heure d'avant ou d'après le vol ; lire : horaires publiés à lire par le pilote
+  // 'active' (H24, horaire publié couvrant le vol ou NOTAM d'activation), 'inactive' (horaire publié hors du vol), 'activable' (sur NOTAM / AUP, inconnu). pendant : faux si l'horaire ne touche que la demi-heure d'avant ou d'après le vol ; lire : horaires fermes que le site n'a pas su lire
   const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
   // horaires publiés en tête d'une remarque AIP : { L: [{ J jours, a, b minutes }], ete, ferme, txt } ; null : texte qui ne se lit pas en entier (dates, saisons, SR / SS, exceptions), jamais deviné
   function horairesZone(r) {
@@ -650,28 +650,38 @@
     for (let j = Math.floor(a / 864e5) * 864e5 - 864e5; j <= b + 864e5; j += 864e5) for (const x of h.L) { const r = h.ete && isSummer(new Date(j + 432e5)) ? 60 : 0; if (x.J.includes(new Date(j).getUTCDay()) && j + (x.a - r) * 6e4 < b && j + (x.b - r) * 6e4 > a) return true; }
     return false;
   }
+  // NOTAM qui active plusieurs parties d'une zone (« LF-R49 A1 A2 D ACT ») : { n, on } ; on faux : le numéro est cité sans liste claire ; null : rien, ou une liste claire sans cette partie
+  function notamListe(z, t0, t1, notams) {
+    const [, l, num, part] = /^([A-Z]+)\s*(\d+)\s*(.*)$/.exec(z.id) || []; if (!num || !part) return null;
+    for (const n of notams) { if ((n.q || '')[0] !== 'R' || !(Date.parse(n.from) < t1) || Date.parse(n.to) < t0) continue;
+      const m = new RegExp(`\\b${l}\\s?${num}((?:[\\s,/&+]*(?:AND\\s|ET\\s)?\\s*[A-Z]\\d?\\b)*)(\\s*(?:-|TO\\b|THRU\\b|A\\b))?(?!\\d)`).exec(n.e || ''); if (!m) continue;
+      const L = m[1].match(/\b[A-Z]\d?\b/g) || []; if (L.includes(part)) return { n, on: true }; if (!L.length || m[2]) return { n, on: false }; }
+    return null;
+  }
   function zoneStatus(z, t0, t1, notams = []) {
     const r = (z.rmk || '').replace(/\s+/g, ' '), key = z.id.replace(/\s/g, '');
     const nt = notams.find((n) => (n.q || '')[0] === 'R' && new RegExp(`\\b${key.replace(/(\D)(\d)/g, '$1 ?$2').replace(/(\d)([A-Z])/g, '$1 ?$2')}\\b`).test(n.e || '') && Date.parse(n.from) < t1 && !(Date.parse(n.to) < t0));
     if (nt) return { st: 'active', why: `NOTAM ${nt.ref}` };
+    const cite = notamListe(z, t0, t1, notams); if (cite) return cite.on ? { st: 'active', why: `NOTAM ${cite.n.ref}` } : { st: 'activable', why: `le NOTAM ${cite.n.ref} cite cette zone ou ses voisines, à lire`, lire: true };
     if (/^(?:Activity\s*:?\s*)?H24\b/i.test(r)) return { st: 'active', why: 'H24' };
     const h = horairesZone(r);
     if (h) {
       const on = horaireTouche(h, t0, t1), m = Math.min(25 * 6e4, (t1 - t0) / 2);
       if (h.ferme) return { st: on ? 'active' : 'inactive', why: `horaire AIP ${h.txt}${on ? '' : ' (hors horaire, sauf NOTAM)'}`, pendant: horaireTouche(h, t0 + m, t1 - m + 1) };
-      return { st: 'activable', why: on ? `activation possible, horaires AIP : ${h.txt}` : `hors des horaires AIP (${h.txt}), activation possible par NOTAM`, lire: on };
+      return { st: 'activable', why: on ? `activation possible, horaires AIP : ${h.txt}` : `hors des horaires AIP (${h.txt}), activation possible par NOTAM` };
     }
-    if (/\d{4}\s*-\s*\d{4}|\bSR\b.{0,9}\bSS\b|\b(MON|LUN)\b/i.test(r)) return { st: 'activable', why: `horaires publiés, à lire : ${r.slice(0, 110)}`, lire: true };
+    if (/\d{4}\s*-\s*\d{4}|\bSR\b.{0,9}\bSS\b|\b(MON|LUN)\b/i.test(r)) return { st: 'activable', why: `horaires publiés, à lire : ${r.slice(0, 110)}`, lire: !/possible|activable|NOTAM|annonc/i.test(r.slice(0, 70)) };   // « activation possible » : bon à savoir, comme avant ; horaire ferme non lu : à surveiller
     return { st: 'activable', why: /NOTAM/i.test(r) ? 'activation par NOTAM' : /AUP|UUP/.test(r) ? 'activation AUP/UUP' : 'activation possible' };
   }
   console.assert((() => { const wed10 = Date.UTC(2026, 10, 25, 10), sun10 = Date.UTC(2026, 10, 29, 10), z = { id: 'R 13 A1', rmk: 'Activity: MON-THU except HOL: 0700- 2359. FRI: 0700- 1600.Other times, possible activation by NOTAM. SUM:-1HR.' };
     return zoneStatus(z, wed10, wed10 + 36e5).st === 'active' && zoneStatus(z, sun10, sun10 + 36e5).st === 'inactive' && zoneStatus({ id: 'R 9 A', rmk: 'H24 Activités' }, wed10, wed10).st === 'active'
-      && zoneStatus({ id: 'R 2', rmk: 'Possible activation H24' }, wed10, wed10).st === 'activable' && zoneStatus({ id: 'R 46 G', rmk: 'Possible activation' }, wed10, wed10 + 36e5, [{ q: 'RRCA', e: 'R46 G ACTIVE', ref: 'X', from: '2026-11-25T08:00Z', to: '2026-11-25T12:00Z' }]).st === 'active'; })(), 'zoneStatus');
+      && zoneStatus({ id: 'R 2', rmk: 'Possible activation H24' }, wed10, wed10).st === 'activable' && zoneStatus({ id: 'R 46 G', rmk: 'Possible activation' }, wed10, wed10 + 36e5, [{ q: 'RRCA', e: 'R46 G ACTIVE', ref: 'X', from: '2026-11-25T08:00Z', to: '2026-11-25T12:00Z' }]).st === 'active'
+      && ((f) => f('A2', 'AREAS LF-R13 A1 A2 D ACT') === 'active' && f('D', 'AREAS LF-R13 A1 A2 D ACT') === 'active' && f('B1', 'AREAS LF-R13 A1 A2 D ACT') === 'inactive' && f('B1', 'LF-R13 A1, A2 AND B1 ACT') === 'active' && f('B1', 'LF-R13 ACT') === 'activable' && f('B1', 'LF-R13 A1 TO D ACT') === 'activable' && f('A2', 'LF-R13 A1 ACT') === 'inactive' && f('A2', 'LF-R135 A2 ACT') === 'inactive')((p, e) => zoneStatus({ id: `R 13 ${p}`, rmk: z.rmk }, sun10, sun10 + 36e5, [{ q: 'RRCA', e, ref: 'X', from: '2026-11-29T08:00Z', to: '2026-11-29T12:00Z' }]).st); })(), 'zoneStatus');
   console.assert((() => { const z = (rmk) => (j, h, n = 1) => { const t = Date.parse(`${j}T${h}Z`), s = zoneStatus({ id: 'R 42', rmk }, t - 18e5, t + n * 36e5 + 18e5); return s.st[0] + (s.lire ? 'l' : '') + (s.pendant === false ? '-' : ''); };   // semaine du lundi 23 novembre 2026
     const pau = z('MON, TUE, THU: 0900-1100, 1200-1600 WED: 0700-1100 FRI: 0900-1100 SUM -1HR Activités spécifiques Défense.'), nuit = z('MON-THU : 0700-1100 1300-1600 1900-0200 FRI : 0700-1100 (SUM : -1HR) Activités'), sauf = z('0700-1700 (SUM : -1HR) except SUN and public HOL. Possible activation at night by NOTAM.'), poss = z('Possible activation : - MON-FRI except HOL : 0700-2300, - SAT: 0700-1100. SUM : - 1HR Other hours : activity announced by NOTAM.');
     const loin = z('Activity: MON-THU except HOL: 0700- 2359. FRI: 0700- 1600.Other times, possible activation by NOTAM. SUM:-1HR.'), date = z('MON-THU except public HOL From 01st OCT to 31st MAR 0700- 1900 (SUM -1HR) From 01st APR to 30th SEP 0700- 2100 Tirs'), four = z('MON-FRI : 0800- 1700 Except from 24th DEC to 01st JAN SUM : -1HR'), notam = z('Activation by NOTAM : TUE and THU : 1100-2300 SUM : - 1 HR'), to = z('MON toFRI except HOL : 0800-2359. TUE-SAT except HOL: 0000-0059 SUM : -1HR. Activités'), soleil = z('MON-FRI except public HOL : SR- SS Tirs');
     return pau('2026-11-23', '10:15') === 'a' && pau('2026-11-25', '12:30') === 'i-' && pau('2026-11-23', '11:20', .2) === 'a-' && pau('2026-11-28', '10:00') === 'i-' && pau('2026-07-06', '08:10', .5) === 'a' && loin('2026-07-06', '05:50', .5) === 'a' && loin('2026-11-23', '05:50', .5) === 'i-' && nuit('2026-11-25', '00:30', .5) === 'a' && nuit('2026-11-23', '00:30', .5) === 'i-' && sauf('2026-11-29', '10:00') === 'i-' && sauf('2026-11-28', '10:00') === 'a'
-      && poss('2026-11-23', '10:00') === 'al' && poss('2026-11-29', '10:00') === 'a' && date('2026-11-23', '10:00') === 'al' && four('2026-11-23', '10:00') === 'al' && notam('2026-11-24', '12:00') === 'al' && to('2026-11-28', '00:10', .5) === 'a' && to('2026-11-29', '00:10', .5) === 'i-' && soleil('2026-11-23', '10:00') === 'al'; })(), 'horaires AIP : plusieurs plages par jour, nuit, heure d\'été, exceptions, texte non lu');
+      && poss('2026-11-23', '10:00') === 'a' && poss('2026-11-29', '10:00') === 'a' && date('2026-11-23', '10:00') === 'al' && four('2026-11-23', '10:00') === 'al' && notam('2026-11-24', '12:00') === 'a' && z('MON-FRI possible activation H24 Except public HOL')('2026-11-24', '12:00') === 'a' && to('2026-11-28', '00:10', .5) === 'a' && to('2026-11-29', '00:10', .5) === 'i-' && soleil('2026-11-23', '10:00') === 'al'; })(), 'horaires AIP : plusieurs plages par jour, nuit, heure d\'été, exceptions, texte non lu');
 
   // ================================================================== évitement des zones interdites
   // Graphe de visibilité autour des enveloppes convexes (marge 2 NM) des zones à éviter, puis plus court chemin.
@@ -1591,8 +1601,8 @@
   }
   // NOTAM en vigueur (outils-vol.js) ; « SS PLUS30-SR MINUS30 » : seulement la nuit, si la position du terrain est connue
   function notamAt(n, when, id) {
-    if (!window.AWW_outils.notamAt(n, when)) return false; const a = /^SS\b.*-\s*SR\b[^-]*$/.test(n.d || '') && id && A.aptByIcao[id];
-    return !a || [-18e5, 0, 18e5].some((k) => (nightAt(+when + k, +a.la, +a.lo) || { dark: true }).dark);
+    if (!window.AWW_outils.notamAt(n, when)) return false; const m = /^SS(?:\s*(PLUS|MINUS)\s*(\d+))?\s*-\s*SR(?:\s*(PLUS|MINUS)\s*(\d+))?$/.exec((n.d || '').trim()), a = m && id && A.aptByIcao[id], dec = (s, x) => (s ? (s === 'PLUS' ? 1 : -1) * x : 0);   // autre écriture (« SS-SR SAT SUN H24 ») : compté fermé
+    return !a || [-60 - dec(m[3], m[4]), 0, 60 - dec(m[1], m[2])].some((k) => (nightAt(+when + k * 6e4, +a.la, +a.lo) || { dark: true }).dark);   // la nuit aéro commence à SS + 30 ; marge de 30 min
   }
   console.assert((() => { const a = nightAt(new Date('2026-06-21T00:30Z'), 43.38, -0.42), b = nightAt(new Date('2026-06-21T12:00Z'), 43.38, -0.42), c = nightAt(new Date('2026-06-20T21:00Z'), 43.38, -0.42);
     return a.dark && a.night.toISOString().startsWith('2026-06-20T20') && !b.dark && c.dark; })(), 'nightAt : arrivée après minuit UTC = nuit');

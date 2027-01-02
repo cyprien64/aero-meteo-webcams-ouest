@@ -115,7 +115,7 @@
     return r.lines.map((l) => l.t + (l.stop ? '!' : '')).join() === 'R1!,carburant insuffisant!,masse > MTOW!,vent traversier' && r.more === 2; })(), 'pdfVerdictAlerts : rouges du verdict d\'abord, jamais coupées');
   // rang d'une alerte : 2 à régler avant de partir, 1 à surveiller, 0 bon à savoir (sans effet sur le verdict). Un texte inconnu d'ici est « à surveiller »
   const ZONE = /^(P|R|D|ZRT)\b/, REGLER = /^(⛔|Carburant insuffisant|Masse au décollage|Centrage hors limites|Météo en route : VFR défavorable)/;
-  const SAVOIR = /^(\d* ?zones? de (parachutage|voltige) |Hors de portée de plané|QNH de \d|Soleil bas|Turbulence thermique|Givrage carburateur fort probable en descente|Route modifiée pour contourner|Pas de TAF pour |\w{4} : longueur de (la )?piste (\d+° )?non confirmée|\w{4} : pente de la piste inconnue|(Licence|Certificat médical).* valable jusqu'au|[^:]+ \(RMZ, )/i;
+  const SAVOIR = /^(\d* ?zones? de (parachutage|voltige) |Hors de portée de plané|QNH de \d|Soleil bas|Turbulence thermique|Givrage carburateur fort probable en descente|Route modifiée pour contourner|Pas de TAF pour |\w{4} : longueur de (la )?piste (\d+° )?non confirmée|\w{4} : pente de la piste inconnue|(Licence|Certificat médical).* valable jusqu'au|Distance d'atterrissage inconnue pour |[^:]+ \(RMZ, )/i;
   function rang(x) {
     if (REGLER.test(x)) return 2;
     if (/^Zone de parachutage .* à 0\.\d NM de la route/.test(x)) return 1;   // à moins de 1 NM : des parachutistes peuvent tomber sur la route
@@ -123,7 +123,7 @@
     return SAVOIR.test(x) || (c && !c[1].split(', ').some((n) => ZONE.test(n))) ? 0 : 1;
   }
   console.assert([['⛔ TAF LFDH vers 13:26Z', 2], ['Carburant insuffisant : 20 L', 2], ['Zone de voltige 6660 SITE 1', 0], ['Zone de parachutage 307 WRIGHT à 1.0 NM de la route', 0], ['Zone de parachutage 307 WRIGHT à 0.4 NM de la route', 1], ['⛔ Classe A', 2], ['Coupe verticale : à 2500 ft la route pénètre TMA PYRENEES 1 (D) — clairance', 0], ['Coupe verticale : à 3000 / 5500 ft la route pénètre TMA PYRENEES 1 (D) — clairance', 0], ['Coupe verticale : à 2500 ft la route pénètre R 46 G , TMA PYRENEES 1 (D) — clairance', 1],
-    ['ZRT activable : ZRT SEYRESSE', 1], ['Givrage carburateur fort probable en croisière (T 5 °C)', 1], ['NOTAM : non chargés', 1], ['P 4 LACQ contournée à 0,8 NM seulement', 1], ['Une alerte ajoutée plus tard', 1]].every(([x, n]) => rang(x) === n), 'rang des alertes');
+    ['ZRT activable : ZRT SEYRESSE', 1], ['Distance d\'atterrissage inconnue pour F-HAFF', 0], ['Distance d\'atterrissage non calculable pour F-HAFF', 1], ['Givrage carburateur fort probable en croisière (T 5 °C)', 1], ['NOTAM : non chargés', 1], ['P 4 LACQ contournée à 0,8 NM seulement', 1], ['Une alerte ajoutée plus tard', 1]].every(([x, n]) => rang(x) === n), 'rang des alertes');
   function alertsOf(b) {
     const al = [];
     if (ETAT.ZONES && ETAT.ZONES.failed) al.push('⛔ Zones P / R / D non chargées (réseau) : contournement et traversées NON vérifiés. Relancer la préparation, ou vérifier sur la carte OACI.');
@@ -207,7 +207,10 @@
     [[b.depInfo, 'haut', 1, 'décollage en montée'], [b.arrInfo, 'bas', -1, 'atterrissage en descente'], [b.altInfo, 'bas', -1, 'atterrissage en descente']].forEach(([t, k, s, l]) => { if (t && t.pente && s * t.pente[k] >= 2 && Math.max(t.pente.haut, -t.pente.bas) <= 4) al.push(`${t.id} piste ${t.nom} : ${l} (${A.penteTxt(t.pente)}) — le vent désigne cette piste, mais l'autre sens est plus favorable à la pente : QFU préférentiel à lire sur la VAC.`); });
     [[b.depInfo, 'tod', 'le décollage (TODA)'], [b.arrInfo, 'ldg', 'l\'atterrissage (LDA)'], [b.altInfo, 'ldg', 'l\'atterrissage (LDA)']].forEach(([t, k, l]) => { if (t && t.decl && dispo(t, k) == null) al.push(`${t.id} piste ${t.nom} : pas de distance publiée, ou illisible, pour ${l} dans ce sens — sens peut-être interdit, à lire sur la VAC.`); });
     if (b.depInfo && b.depInfo.tod == null) al.push(`Distances de décollage et d'atterrissage non calculables pour ${b.f.ac.reg || 'cet avion'} (pas de tableau de performances) — voir le manuel de vol.`);
-    else if (b.arrInfo && b.arrInfo.ldg == null) al.push(`Distance d'atterrissage non calculable pour ${b.f.ac.reg || 'cet avion'} (${b.f.T.perso ? 'pas saisie dans « Mon avion »' : 'absente des données du site'}) — voir le manuel de vol.`);
+    else if (b.arrInfo && b.arrInfo.ldg == null) {
+      const l = b.arrInfo.doute ? null : dispo(b.arrInfo, 'ldg'), large = l && b.depInfo && l >= 2 * b.depInfo.tod;   // piste très longue pour cet avion : bon à savoir, sinon l'avis serait orange à chaque vol
+      al.push(`${large ? 'Distance d\'atterrissage inconnue' : 'Distance d\'atterrissage non calculable'} pour ${b.f.ac.reg || 'cet avion'} (${b.f.T.perso ? 'pas saisie dans « Mon avion »' : 'absente des données du site'}) — voir le manuel de vol.${large ? ` Piste de ${l} m à ${b.f.arr}.` : ''}`);
+    }
     const slow = b.legs.filter((lg) => lg.gs != null && lg.gs <= 0.5 * b.f.tas);
     if (slow.length) al.push(`Vitesse sol très faible (${slow.map((lg) => `${lg.from}→${lg.to} ${Math.round(lg.gs)} kt`).join(', ')}) : vent de face très fort annoncé, vérifier le vent et la durée.`);
     for (const t of [b.arrInfo, b.altInfo].filter(Boolean)) if (t.len && t.ldg && dispo(t, 'ldg') != null && t.ldg > dispo(t, 'ldg') * 0.85) al.push(`${t.id} : distance d'atterrissage ${t.ldg} m pour ${dispoTxt(t, 'ldg')} — vérifier les performances.${t.decl ? '' : ' Seuil décalé non déduit : lire la LDA sur la VAC.'}`);

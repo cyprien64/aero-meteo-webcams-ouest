@@ -199,7 +199,7 @@
         ${vues.length > n ? `<details><summary>Autres images (${vues.length - n})</summary>${grille(vues.slice(n))}</details>` : ''}${liens.length ? `<p class="m-note">Sans aperçu récent : à ouvrir sur leur site</p>${grille(liens.slice(0, n))}${liens.length > n ? `<details><summary>Autres liens (${liens.length - n})</summary>${grille(liens.slice(n))}</details>` : ''}` : ''}${gel.length ? `<details><summary>Figées ou hors service, repliées (${gel.length} sur ${C.length})</summary>${grille(gel)}</details>` : ''}`;
     },
     radar() {
-      corps.innerHTML = `<div class="m-cote m-radar"><div><div class="m-hote"></div><p class="m-note" id="m-radar" role="status"></p><button type="button" class="m-btn" data-carte>Animer le radar sur la carte</button></div><div>${alertes()}</div></div>`;
+      corps.innerHTML = `<div class="m-cote m-radar"><div><div class="m-hote"></div><p class="m-note" id="m-radar" role="status"></p><button type="button" class="m-btn" data-carte>Animer le radar sur la carte</button><button type="button" class="m-btn" data-ventvif>Vent animé, à plusieurs altitudes</button></div><div>${alertes()}</div></div>`;
       ciel(mini('radar', corps.querySelector('.m-hote')).map);
     },
     comparer() {
@@ -229,6 +229,7 @@
     if (d.o) change(d.o); else if (d.sel) { sel = d.sel; dessine(); } else if (d.apt) { const a = A.aptByIcao[d.apt]; if (a) A.showAerodrome(a.icao); }
     else if (d.beau) K.ouvre('beau', { nom: d.nom, img: d.beau, page: d.page, age: d.age });
     else if ('dash' in d) $('#q-dash').click(); else if ('favs' in d) { store.set('meteoCmp', []); change('comparer'); }
+    else if ('ventvif' in d) K.ouvre('ventvif');
     else if ('carte' in d) { montre(false); marque('carte'); const c = $('input[data-layer="radar"]'); if (c && !c.checked) c.click(); }
   });
   S.addEventListener('keydown', (e) => { if (!e.target.dataset.o || !/^Arrow(Left|Right)$/.test(e.key)) return; const n = ONGLETS.length, i = ONGLETS.findIndex(([k]) => k === onglet); change(ONGLETS[(i + (e.key === 'ArrowRight' ? 1 : n - 1)) % n][0]); $(`#m-t-${onglet}`).focus(); });

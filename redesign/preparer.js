@@ -154,6 +154,7 @@
     if (h && h.form) bouton('Dernière préparation', () => PV.redo(h)).title = [h.form.dep, h.form.arr].filter(Boolean).join(' → ');
     const ouC = carte('p-ou', ou); ouC.hidden = true;
     bouton('Où voler ?', (b) => { ouC.hidden = !ouC.hidden; b.setAttribute('aria-expanded', String(!ouC.hidden)); }).setAttribute('aria-expanded', 'false');
+    bouton('Temps et budget', () => window.AWW_kit.ouvre('possibles'));
     const ter = (k) => {
       const l = lab(`#pf-${k}`), pk = l.querySelector('.pick-btn'), hd = el('div', 'p-tete'); hd.dataset.villes = ''; l.firstChild.textContent = k === 'dep' ? 'Départ' : 'Arrivée';
       hd.append(l, el('span', 'p-nom'), el('span', 'p-cat'), pk); const c = carte('p-terrain', hd, el('div', 'p-info')); c.dataset.ad = k; return c;

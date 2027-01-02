@@ -501,7 +501,9 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 141, items: [
+  const NEWS = { v: 142, items: [
+    'Carte des possibles : ton temps libre et ton budget, et le site montre où aller et revenir de jour. Dans Préparer, « Temps et budget ».',
+    'Vent animé : le vent prévu qui coule sur la carte, à plusieurs altitudes, avec son effet sur ta route.',
     'En vol : le « Copilote » annonce la suite à voix haute. Le prochain espace et sa fréquence, le point, la descente, l\'arrivée.',
     'Page passager : ajoute ce qu\'il va voir. Son téléphone lui dit quoi regarder, même sans réseau.',
     'S\'entraîner sur ce vol : ta route en fichier pour Flight Simulator ou X-Plane.',

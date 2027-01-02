@@ -20,7 +20,7 @@ const petites = path.join(T, 'petites'); fs.mkdirSync(petites, { recursive: true
 const reduit = (s, nom, args) => { const o = path.join(petites, nom + '.jpg'); if (!fs.existsSync(o) || fs.statSync(o).mtimeMs < fs.statSync(s).mtimeMs) execFileSync(MAGICK, [s, ...args, o]); return url(o); };
 const source = Object.fromEntries(fs.readdirSync(path.join(T, 'ecrans')).filter((f) => f.endsWith('.jpg')).map((f) => [f.slice(0, -4), path.join(T, 'ecrans', f)]));
 source['mac-radar'] = path.join(RACINE, 'redesign/guide/mac-radar.webp');   // radar : l'image du guide en ligne (le service peut être injoignable ici)
-const ecransPour = (nom) => Object.fromEntries(Object.entries(source).map(([k, f]) => [k, nom !== 'guide' ? reduit(f, 'grand-' + k, ['-quality', '84']) : reduit(f, k, ['-resize', /^tel/.test(k) ? '560x>' : /onglet/.test(k) ? '620x>' : '1550x>', '-quality', '73'])]));
+const ecransPour = (nom) => Object.fromEntries(Object.entries(source).map(([k, f]) => [k, nom !== 'guide' ? reduit(f, 'grand-' + k, ['-quality', '84']) : reduit(f, k, ['-resize', /^tel/.test(k) ? '560x>' : /onglet/.test(k) ? '620x>' : '1550x>', '-quality', '66'])]));
 let ecrans = {};
 const etape = (k, l = 400) => reduit(path.join(T, 'tutos/etapes', k + '.jpg'), `${k}-${l}`, ['-resize', l + 'x', '-gravity', 'southeast', '-background', '#1d2b3a', '-splice', `0x${Math.round(l * .056)}`, '-font', process.env.POLICE || '/System/Library/Fonts/Supplemental/Arial.ttf', '-pointsize', String(Math.round(l * .036)), '-fill', '#ffffff', '-annotate', `+${Math.round(l * .03)}+${Math.round(l * .01)}`, 'Météo simulée', '-quality', l > 500 ? '82' : '62']);
 // ---------- tutos : une image par étape importante ; un simple « Appuie sur Carte » rejoint l'étape suivante

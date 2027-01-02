@@ -501,7 +501,9 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 151, items: [
+  const NEWS = { v: 152, items: [
+    'Les rendez-vous du ciel : pleine lune au couchant, éclipses, mer de nuages et neige au couchant autour de ton terrain, avec l\'heure et la direction. Dans Moi, « Me prévenir ».',
+    'Perdu ! : le GPS est mort près de ta route. Regarde dehors, touche la carte, et vois de combien tu te trompes. Dans « S\'entraîner sur ce vol » et Aide.',
     'Lire le plafond sur une webcam : la crête dessinée sur l\'image, même cachée, et des sommets d\'altitude connue. Cinq webcams des Pyrénées, dans Météo.',
     'La minute après le décollage : où te poser si le moteur s\'arrête à 300, 500 ou 1 000 ft, sur un plan et en 3D. Dans « S\'entraîner sur ce vol » et « Je pars ».',
     'Ce que ton œil va croire : pente, largeur, nuit, les pièges de l\'arrivée vus de ton siège.',

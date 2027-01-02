@@ -22,7 +22,7 @@
   let jour = 'today';
 
   const S = el('section', 'aww-ciel'); S.id = 'aww-accueil'; S.dataset.ciel = 'neutre'; S.hidden = true; S.setAttribute('aria-label', 'Accueil');
-  S.innerHTML = '<h2>Accueil</h2><div class="h-cherche" role="search"><input type="search" aria-label="Chercher un terrain ou une fonction" placeholder="Chercher : Biarritz, carburant, nuit…" autocomplete="off" enterkeyhint="go"><div class="i-carte" aria-live="polite" hidden></div></div><div class="h-corps"><div class="h-col"><section class="i-carte" data-c="bienvenue" hidden></section><section class="i-carte" data-c="habituel" hidden></section><section class="i-carte" data-c="aller"></section><section class="i-carte" data-c="vol" hidden></section></div><div class="h-col"><section class="i-carte" data-c="attention"></section><section class="i-carte" data-c="terrains"></section><section class="i-carte" data-c="suite"></section></div></div>';
+  S.innerHTML = '<h2>Accueil</h2><div class="h-cherche" role="search"><input type="search" aria-label="Chercher un terrain ou une fonction" placeholder="Chercher : Biarritz, carburant, nuit…" autocomplete="off" enterkeyhint="go"><div class="i-carte" aria-live="polite" hidden></div></div><div class="h-corps"><div class="h-col"><section class="i-carte" data-c="bienvenue" hidden></section><section class="i-carte" data-c="habituel" hidden></section><section class="i-carte" data-c="aller"></section><section class="i-carte" data-c="vol" hidden></section></div><div class="h-col"><section class="i-carte" data-c="attention"></section><section class="i-carte" data-c="terrains"></section><section class="i-carte" data-c="ciel" hidden></section><section class="i-carte" data-c="suite"></section></div></div>';
   const z = (k) => S.querySelector(`[data-c="${k}"]`), pose = (k, h) => { const e = z(k); if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; } e.hidden = !h; };
 
   // ---------- première visite : trois questions, gardées sur l'appareil. « Plus tard » : le site marche quand même
@@ -97,9 +97,10 @@
       return `<button type="button" class="h-rang h-ad" data-a="apt" data-id="${esc(i)}">${symbole(cat)}<span><b>${esc(nomDe(i))}</b><small>${esc(t)}</small></span><i aria-hidden="true">›</i></button>`; }).join('') || '<p>Aucun terrain : ouvre la fiche d\'un terrain et appuie sur ★.</p>'}
       <div class="i-actes">${bt('meteo', 'Météo', 'data-id="terrains"')}${bt('meteo', 'Webcams', 'data-id="webcams"')}${bt('meteo', 'Radar', 'data-id="radar"')}</div>`;
   }
+  let ciel = null;   // rendez-vous du ciel des trois prochains jours (redesign/rdv.js), si demandé
   const suite = () => `<h3>Besoin d'aide ?</h3>${rang('aide', 'Comment faire ?', 'des réponses courtes, avec les vrais boutons')}${store.get('newsSeen', 0) < (window.AWW_aideKit || { version: 0 }).version ? rang('neuf', 'Nouveautés du site', 'ce qui a changé depuis ta dernière visite') : ''}
     <p class="i-note">Outil d'aide : la préparation officielle reste SOFIA-Briefing, le SIA et aviation.meteo.fr.</p>`;
-  const dessine = () => { pose('habituel', monHabituel()); pose('vol', vol()); pose('attention', attention()); pose('terrains', terrains()); pose('suite', suite()); };
+  const dessine = () => { pose('habituel', monHabituel()); pose('vol', vol()); pose('attention', attention()); pose('terrains', terrains()); pose('ciel', ciel && store.get('rdv', null) ? `<h3>Dans le ciel</h3>${rang('rdv', esc(ciel.titre), esc(`${ciel.jour}, ${ciel.quand}. ${ciel.s}.`))}` : ''); pose('suite', suite()); };
 
   // une seule recherche : les terrains d'abord, puis les pages du site (redesign/recherche.js) ; un mot exact (« carburant ») passe devant
   const qui = S.querySelector('.h-cherche input'), trouves = qui.nextSibling; let pages = [];
@@ -129,7 +130,7 @@
       try { await window.AWW_loadPrep(); window.AWW_PILOTE.redo({ form: { ...x.form, time: x.quand.toLocaleString('sv').replace(' ', 'T').slice(0, 16) } }); marque('preparer'); if (await attend(() => $('.p-barre') && window.AWW_confirmer)) window.AWW_confirmer(`${titreHab(x)} : c'est bien ça ?`); }
       catch (e) { console.error('vol habituel', e); alert('La préparation n\'a pas pu se charger. Vérifie le réseau, puis réessaie.'); } finally { b.disabled = false; }
     },
-    exemple() { K.ouvre('exemple'); },
+    exemple() { K.ouvre('exemple'); }, rdv() { K.ouvre('rdv'); },
     plustard() { store.set('tourDone', 1); bienvenue(); },
   };
   const SAISIES = {
@@ -166,6 +167,7 @@
     montre(true); setTimeout(() => { if (!S.hidden) marque('accueil'); });
     await Promise.all([K.style('redesign/moi.css'), K.villes ? 0 : K.lire('script', 'src', 'redesign/villes.js')]);
     if (!fait) { aller(); fait = true; } bienvenue(); dessine(); if (!S.contains(document.activeElement)) S.scrollTop = 0;
+    if (store.get('rdv', null)) K.ouvre('rdv', { discret: true }).then((x) => { ciel = x || null; dessine(); });
     if (!store.get('tourDone', 0) && !window.AIRCRAFT) window.AWW_loadPrep().then(() => { const i = z('bienvenue').querySelector('[name="ad"]'), v = i && i.value; bienvenue(); const j = z('bienvenue').querySelector('[name="ad"]'); if (j && v) j.value = v; }, () => {});   // liste des avions
   };
 })();

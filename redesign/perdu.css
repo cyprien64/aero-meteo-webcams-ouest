@@ -1,0 +1,10 @@
+/* Perdu ! (redesign/perdu.js) */
+.pe-q p { font-size: 18px; line-height: 1.45; } .pe-h { display: block; margin-top: 4px; font-size: 22px; }
+.pe-deux { display: grid; gap: 10px; margin: 12px 0; } .pe-vue, .pe-carte { position: relative; height: 38vh; min-height: 230px; border-radius: 22px; overflow: hidden; background: #9db6d3; } .pe-carte { z-index: 0; }
+.pe-moteur, .pe-moteur .s-vue { position: absolute; inset: 0; height: 100%; max-height: none; min-height: 0; margin: 0; border-radius: 0; } .pe-moteur canvas { width: 100%; height: 100%; } .pe-moteur :is(.s-bas, .s-info, .s-noms, .s-etat) { display: none; }
+.pe-att { position: absolute; inset: auto 12px 12px; z-index: 2; margin: 0; padding: 10px 14px; border-radius: 16px; background: var(--aww-panneau); color: var(--aww-texte); font-weight: 600; } .pe-att[hidden] { display: none; }
+.pe-aide { margin: 0 4px 10px; color: #fff; font-weight: 600; } [data-sun="1"] .pe-aide { color: var(--aww-texte); } .pe-aide:empty { display: none; } .pe-res { margin-top: 12px; } .pe-res h3:focus { outline: none; }
+.pe-nom { padding: 2px 9px; border: 0; border-radius: 9px; background: #14315F; color: #fff; font: 700 13px/1.4 var(--aww-ff); box-shadow: none; } .pe-nom::before { display: none; }
+@media (min-width: 900px) { .pe-deux { grid-template-columns: 1fr 1fr; } .pe-vue, .pe-carte { height: 52vh; } }
+.p-cadre:has(.pe-deux) > :is(.p-tete, .p-corps) { max-width: 1180px; }
+.pe-b[hidden] { display: none; } @media (max-width: 480px) { .pe-b { display: grid; grid-template-columns: 1fr 1fr; } .p-actes.pe-b .p-bt { padding: 0 10px; } .pe-b .p-fort { grid-column: 1 / -1; } .pe-vue, .pe-carte { height: 31vh; min-height: 200px; } }

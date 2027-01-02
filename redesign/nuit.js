@@ -9,7 +9,8 @@
     const l = (218.316 + 13.176396 * d + 6.289 * Math.sin(M) + 1.274 * Math.sin(2 * D - M) + 0.658 * Math.sin(2 * D) - 0.186 * Math.sin(g)) * R, b = 5.128 * Math.sin(F) * R;
     const ra = Math.atan2(Math.sin(l) * Math.cos(e) - Math.tan(b) * Math.sin(e), Math.cos(l)), dec = Math.asin(Math.sin(b) * Math.cos(e) + Math.cos(b) * Math.sin(e) * Math.sin(l));
     const H = (((18.697374558 + 24.06570982441908 * d) % 24) * 15 + lo) * R - ra, el = Math.asin(Math.sin(la * R) * Math.sin(dec) + Math.cos(la * R) * Math.cos(dec) * Math.cos(H)) / R;
-    return { el: el - 0.95 * Math.cos(el * R), part: (1 - Math.cos(b) * Math.cos(l - soleil)) / 2 };   // 0,95° : la lune est proche, on la voit plus bas que depuis le centre de la Terre
+    const az = (Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(la * R) - Math.tan(dec) * Math.cos(la * R)) / R + 540) % 360;
+    return { az, el: el - 0.95 * Math.cos(el * R), part: (1 - Math.cos(b) * Math.cos(l - soleil)) / 2 };   // 0,95° : la lune est proche, on la voit plus bas que depuis le centre de la Terre
   }
   // pleine lune du 24/12/2026 à 1 h 28 UTC, nouvelle lune du 9/12/2026 à 0 h 52 UTC
   console.assert((() => { const p = lune(Date.UTC(2026, 11, 24, 1, 28), 43.38, -0.42), n = lune(Date.UTC(2026, 11, 9, 0, 52), 43.38, -0.42), j = lune(Date.UTC(2026, 11, 24, 12), 43.38, -0.42); return p.part > 0.995 && n.part < 0.005 && p.el > 45 && n.el < -45 && j.el < -10; })(), 'lune : pleine, nouvelle, haute et couchée');
@@ -79,5 +80,5 @@
         ${carte('Toi et l\'avion', L([...al, `Réserve finale de nuit comptée : ${r.min} min`, 'Une lampe portable autonome par membre d\'équipage, à portée de main']))}`;
     }).join('') + '<p class="p-mot">« Agréé » ne veut pas dire « allumé » : horaires, demande préalable et état du balisage se vérifient dans la VAC et les NOTAM. Lune calculée à 1° près environ, sans le relief.</p>'; trousNoirs(z, trip);
   };
-  Object.assign(window.AWW_nuit, { lampes, eclaire });   // lus par redesign/oeil.js
+  Object.assign(window.AWW_nuit, { lampes, eclaire, lune });   // lus par redesign/oeil.js et redesign/rdv.js
 })();

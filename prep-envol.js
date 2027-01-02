@@ -153,9 +153,23 @@
   // première fréquence à utiliser sur la branche qui commence à `de` NM et finit à `a` NM, sinon la dernière d'avant : [qui, fréquence], null si inconnue
   const freqBranche = (L, de, a) => { const F = L.filter((y) => !y.mont), x = F.find((y) => y.nm >= de - .1 && y.nm < a) || F.filter((y) => y.nm < de).pop(); return x && /\d{3}\.\d/.test(x.freq) && !/^A\/A 123\.500$/.test(x.freq) ? [x.where.replace(/ \([^)]*\)$/, ''), x.freq] : null; };   // « A/A 123.500 » seul : valeur par défaut d'un terrain sans fréquence connue
   console.assert((() => { const F = [{ nm: 0, where: 'D', freq: '118.500' }, { nm: 20, where: 'SIV X (SIV)', freq: '120.575' }, { nm: 70, where: 'A', freq: 'A/A 123.500' }]; return freqBranche(F, 20, 40)[1] === '120.575' && freqBranche(F, 40, 60)[0] === 'SIV X' && freqBranche(F, 60, 80) === null && freqBranche([], 0, 9) === null; })(), 'freqBranche');
+  // jusqu'à quand chaque terrain reste possible si l'avion continue comme prévu : minute après minute, position estimée, puis route directe avec le vent prévu, 2 min d'approche et 2 L de plus (comme le plan B).
+  // f : { p, trk, gs, k } ; L : litres à bord maintenant ; D : [{ id, p }] ; nuit(t, p) : vrai s'il y fait nuit, null pour un vol déjà de nuit. Rend { id, min (trajet d'ici), L (à l'arrivée), reste : minutes avant la fermeture, -1 déjà fermé, null rien ne ferme avant `fin` ; why }
+  function portes({ legs, f, now, L, ff, res, tas, D, nuit, fin }) {
+    return D.map(({ id, p }) => {
+      const va = (m) => { const e = m ? estime(legs, f, m) : { p: f.p, k: f.k }, lg = e.k != null && legs[e.k], t = PV.legMinutes(distNm(e.p, p), PV.bearing(e.p, p), (lg && lg.vent) || null, tas || Math.max(60, f.gs)) + 2, l = L - (m + t) * ff / 60 - 2; return { t, l, why: !(l >= res) ? 'réserve' : nuit && nuit(now + (m + t) * 6e4, p) ? 'nuit' : '' }; };
+      const ici = va(0); let m = 0, x = ici; while (!x.why && m < fin) x = va(++m);
+      return { id, min: Math.round(ici.t), L: Math.floor(ici.l), reste: x.why ? m - 1 : null, why: x.why };
+    });
+  }
+  console.assert((() => {
+    // 100 NM vers l'est à 100 kt, départ derrière : chaque minute volée coûte deux minutes de retour
+    const lo = 1 / Math.cos(44 * Math.PI / 180) / 60, legs = [{ et: 0, a: [44, 0], b: [44, 100 * lo], dist: 100, tc: 90, gs: 100, vent: null }], q = (o) => portes({ legs, f: { p: [44, 20 * lo], trk: 90, gs: 100, k: 0 }, now: 0, L: 100, ff: 30, res: 15, tas: 100, D: [{ id: 'A', p: [44, 0] }], nuit: null, fin: 48, ...o })[0];
+    const n = q({ nuit: (t) => t > 31 * 6e4 }), e = q({ L: 32.5 }); return q({}).reste === null && q({}).min === 14 && n.why === 'nuit' && n.reste === 8 && e.why === 'réserve' && e.reste === 8 && q({ L: 20 }).reste === -1 && q({ D: [{ id: 'B', p: [44, 100 * lo] }], nuit: (t) => t > 70 * 6e4 }).reste === null;
+  })(), 'portes en vol : nuit, réserve, déjà fermée');
   // plan B de la préparation : un échec ici ne doit pas empêcher de garder la route
   const planPret = (b) => { try { return PV.deroutements(b).map((x) => ({ i: x.a.icao, ou: x.ou, why: x.why, doute: x.doute })); } catch (e) { console.error('plan B', e); return []; } };
-  const volRoute = (trip) => trip.map((b, et) => { const F = PV.freqTimeline(b), desc = PV.arrivalPlan(b); let nm = 0; return { et, dep: b.f.dep, arr: b.f.arr, t: +b.depT, ff: b.f.ff, bord: b.loaded, montee: b.climb ? b.climb.fuel : TAXI_L, reg: b.f.ac.reg || '', mont: PV.montVol(b), tod: desc.drop ? desc.todAlong : null, pob: PV.pobOf(b.f), pobSur: !(b.f.m3 > 0), fin: b.f.T.glide || null, vf: +(b.f.T.speeds || {})['V finesse max'] || null, res: b.resFuel, resMin: b.resMin || +b.f.res,
+  const volRoute = (trip) => trip.map((b, et) => { const F = PV.freqTimeline(b), desc = PV.arrivalPlan(b); let nm = 0; return { et, dep: b.f.dep, arr: b.f.arr, t: +b.depT, ff: b.f.ff, bord: b.loaded, montee: b.climb ? b.climb.fuel : TAXI_L, reg: b.f.ac.reg || '', tas: b.f.tas, mont: PV.montVol(b), tod: desc.drop ? desc.todAlong : null, pob: PV.pobOf(b.f), pobSur: !(b.f.m3 > 0), fin: b.f.T.glide || null, vf: +(b.f.T.speeds || {})['V finesse max'] || null, res: b.resFuel, resMin: b.resMin || +b.f.res,
     pb: planPret(b), deg: b.altLeg ? b.altLeg.fuel : 0, degA: b.altLeg ? b.altLeg.to : '', wx: b.wxRes ? b.wxRes.L : 0, vari: b.varKnown === false ? null : b.varDeg, sol: b.vprofile ? b.vprofile.profile.map((q) => [Math.round(q.along * 10) / 10, Math.round(q.ft)]) : [],
     legs: b.legs.map((l) => ({ et, from: l.from, to: l.to, a: l.a, b: l.b, dist: l.dist, tc: l.tc, gs: l.gs, hm: l.wind ? l.hm : null, ft: l.ft || b.f.ft, vent: l.wind ? { dir: l.wind.dir, spd: l.wind.spd } : null, mx: l.safe ? l.safe.terrain : null, fq: freqBranche(F, nm, nm += l.dist) })) }; });
 
@@ -277,5 +291,5 @@
     return e(T(44.565)) === 'oui' && e(T(44.575)) === 'non' && e(T(44.565), { vent: { dir: 0, spd: 20 } }) === 'non' && e(T(44.565), { vent: { dir: 180, spd: 20 } }) === 'oui' && e(T(44.575), { vent: { dir: 180, spd: 40 } }) === 'non' && e(T(44.565), { vent: null }) === 'doute' && e(T(44.565), { vf: null }) === 'doute' && e(T(44.565), { finSur: false }) === 'doute'
       && e(T(44.565, 0, null)) === 'doute' && e(T(44.565, 0, 1000)) === 'non' && e(T(44.565), { legs: [{ ...legs[0], mx: 1500 }] }) === 'non' && e(T(44.565), { legs: [] }) === 'doute' && relief(legs, [44.5, 0], [44.5, .3]) === null && relief(legs, [44.99, 0], [45.05, 0]) === null; })(), 'plane : vent, relief et données absentes');
 
-  Object.assign(PV, { flightMode, envol: { branche, volee, volRoute, estime, reste, essence, espaces, sansActivite, devant, alerte, plane, vers8 } });
+  Object.assign(PV, { flightMode, envol: { branche, volee, volRoute, portes, estime, reste, essence, espaces, sansActivite, devant, alerte, plane, vers8 } });
 })();

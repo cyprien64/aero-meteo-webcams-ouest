@@ -95,6 +95,7 @@
           : `<section class="d-chg"><h3>Changements</h3><p>${depuis ? `Aucun depuis ta préparation du ${esc(depuis.toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))} (NOTAM, TAF, vent, zones).` : 'Pas de préparation de plus de 45 min pour ce vol : rien à comparer.'}</p></section>`}
         ${dus.length ? `<section><h3>Données à vérifier</h3>${ul(dus)}</section>` : ''}${sans.length ? `<p class="d-note">Non publiés pour ces terrains : ${esc(sans.join(', '))}.</p>` : ''}
         ${limites.length ? `<section class="d-si"><h3>Tes limites : relis-les</h3><ul>${limites.map((x) => `<li><i aria-hidden="true">•</i><span>Si <b>${esc(x.si)}</b>, alors <b>${esc(x.alors)}</b></span></li>`).join('')}</ul></section>` : ''}
+        <section><h3>Avant de t'aligner</h3><div class="d-act"><button type="button" data-d="decolle">Panne au décollage : où te poser</button></div></section>
         <section class="d-obs" hidden></section>
         <section><h3>Autour du terrain</h3><div class="d-act"><button type="button" data-d="trafic">Avions autour du terrain</button><button type="button" data-d="airac">VAC modifiées à ce cycle</button></div></section>
         <section><h3>Toi et ton appareil</h3><div class="d-act"><button type="button" data-d="forme">Suis-je en forme ?</button><button type="button" data-d="sol">Tester l'appareil et la batterie</button></div></section>
@@ -116,6 +117,7 @@
       else if (d === 'forme' || d === 'sol') K.ouvre(d);
       else if (d === 'parti') { ferme(); K.ouvre('parti', T); }
       else if (d === 'trafic') K.ouvre('trafic', [...new Set(T.flatMap((b) => [b.f.dep, b.f.arr]))]);
+      else if (d === 'decolle') K.ouvre('decolle', T);
       else if (d === 'airac') K.ouvre('airac', [...new Set(T.flatMap((b) => [b.f.dep, b.f.arr, b.f.alt]).filter(Boolean))]);
       else if (d === 'vol') { ferme(); PV.flightMode(T); }
       else if (d === 'garder') { e.target.closest('button').disabled = true; await Promise.all([PV.saveOfflineMap(T[0], '-0', (t) => { dit = t; }), PV.saveVac(T)]); copies().catch(() => {}); }

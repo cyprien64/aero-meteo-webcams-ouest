@@ -501,7 +501,10 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 148, items: [
+  const NEWS = { v: 149, items: [
+    'Les portes qui se ferment : jusqu\'à quelle heure tu peux faire demi-tour, ou te poser ailleurs. Dans le résultat de ton vol.',
+    'La mémoire du terrain : ta dernière arrivée, ta trace et ta note, quand tu retournes quelque part.',
+    'Cherche l\'erreur : une préparation inventée, une seule faute à trouver. Dans Aide, « Pour progresser ».',
     'Sécurité, météo : si tu pars dans les deux heures, le brouillard du METAR rend l\'avis rouge, même sur un petit terrain. Un METAR de plus de 90 minutes n\'est plus utilisé.',
     'Sécurité, zones : les horaires publiés des zones R et D sont lus (R 41 et R 42 à Pau, par exemple), même tout près du départ, et les zones temporaires sont suivies après minuit.',
     'Sécurité, pistes : une piste plus courte que la distance calculée rend l\'avis rouge. Un NOTAM qui ferme une autre piste, ou à une autre heure, ne bloque plus ton vol.',

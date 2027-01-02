@@ -17,7 +17,7 @@
   function moments(T, P) {
     const M = []; P.forEach((p) => p.E.forEach((e, i) => { if (!i) { if (e.lv === 2) M.push({ t: T[0], p, k: 'jamais', why: e.c }); return; } const v = p.E[i - 1]; if ((e.lv === 2) !== (v.lv === 2)) M.push({ t: e.lv === 2 ? T[i - 1] : T[i], p, k: e.lv === 2 ? 'ferme' : 'ouvre', why: e.c }); }));
     const N = T.map((t, i) => { const O = P.filter((p) => p.E[i].lv < 2); return { t, i, n: O.length, min: O.length ? Math.min(...O.map((p) => p.E[i].min)) : Infinity }; });
-    return { M: M.sort((a, b) => a.t - b.t), N, seul: N.reduce((m, x) => (x.min > m.min ? x : m)), peu: N.reduce((m, x) => (x.n < m.n ? x : m)) };
+    return { M: M.sort((a, b) => a.t - b.t), seul: N.reduce((m, x) => (x.min > m.min ? x : m)), peu: N.reduce((m, x) => (x.n < m.n ? x : m)) };
   }
   console.assert((() => {
     const f = (o, c = {}) => etat({ why: [], doute: ['relief et autres zones'], min: 9, at: 0, reste: 40, ...o }, c), T = [0, 1, 2, 3], e = (...L) => L.map(([lv, min]) => ({ lv, min, c: lv === 2 ? ['x'] : [] })), r = moments(T, [{ id: 'A', E: e([0, 5], [0, 9], [2, 12], [2, 20]) }, { id: 'B', E: e([2, 30], [1, 25], [0, 15], [0, 4]) }]);
@@ -47,7 +47,7 @@
     const F = R.M.filter((m) => m.k === 'ferme'), J = R.M.filter((m) => m.k === 'jamais'), D = R.P[0], dj = J.find((m) => m.p === D), df = F.find((m) => m.p === D), c = (w) => w.join(', ');
     if (!R.peu.n) return { lv: 2, t: `À ${h(R.peu.t)}, il ne reste aucune porte ouverte`, s: 'Change l\'heure de départ, le carburant ou la route.' };
     if (dj) return { lv: 2, t: 'Dès le décollage, le retour est fermé', s: `${maj(c(dj.why))}.` };
-    if (df) return { lv: 1, t: `Jusqu'à ${h(df.t)}, tu peux rentrer à ${D.court}`, s: `Après : ${c(df.why)}.` };
+    if (df) return { lv: 1, t: `Jusqu'à ${h(df.t)}, tu peux rentrer à ${D.court}`, s: `Après : ${c(df.why)}. L'orange est à vérifier avant d'y compter.` };
     if (F.length) return { lv: 1, t: `Le retour reste possible. ${F[0].p.court} se ferme à ${h(F[0].t)}`, s: `Après : ${c(F[0].why)}.` };
     return { lv: 0, t: 'Aucune porte ne se ferme pendant le vol', s: J.length ? `Mais ${J.map((m) => m.p.court).join(', ')} : fermé dès le départ.` : 'Lis quand même ce qui reste à vérifier.' };
   }
@@ -73,10 +73,11 @@
         <section class="p-carte"><h3>À savoir</h3><ul class="u-l"><li>Une porte est fermée si tu arriverais sous ta réserve, de nuit${R.prevu ? ' (pas compté ici : ton vol est déjà de nuit)' : ''}, avec une météo prévue défavorable, sur un terrain fermé par NOTAM ou une piste trop courte.</li><li>Le trajet est compté tout droit, avec le vent prévu et 2 minutes d'approche. Le relief et les zones actives ne sont pas vérifiés.</li><li>Le ciel sur le chemin du retour n'est pas vérifié non plus : regarde-le avant de faire demi-tour.</li><li>La nuit commence 30 minutes après le coucher du soleil. Ces heures sont sans marge : décide avant.</li></ul></section>`;
       bouge();
     }
+    const compte = (k) => { const [o, v] = [0, 1].map((l) => R.P.filter((p) => p.E[k].lv === l).length), s = o > 1 ? 's' : ''; return [o && `${o} porte${s} ouverte${s}`, v && `${v}${o ? '' : ` porte${v > 1 ? 's' : ''}`} à vérifier`].filter(Boolean).join(', ') || 'aucune porte ouverte'; };
     function bouge() {
-      const n = R.T.length - 1 || 1, c = z.querySelector('.po-c'), r = z.querySelector('input'); c.style.left = `${i / n * 100}%`; r.setAttribute('aria-valuetext', `${h(R.T[i])}, ${R.P.filter((p) => p.E[i].lv < 2).length} portes ouvertes`);
-      const O = R.P.filter((p) => p.E[i].lv < 2).length, pl = R.plane && !R.plane[i];
-      z.querySelector('.po-m').innerHTML = `<h3>${h(R.T[i])}, ${O ? `${O} porte${O > 1 ? 's' : ''} ouverte${O > 1 ? 's' : ''}` : 'aucune porte ouverte'}</h3><p>À ${Math.round(R.N[i])} NM du départ sur ${Math.round(R.b.totDist)}.${pl ? ' <b>Aucun terrain en plané ici.</b>' : ''}</p><ul class="po-d">${R.P.map((p) => ({ p, e: p.E[i] })).sort((x, y) => (x.e.lv === 2) - (y.e.lv === 2) || x.e.min - y.e.min).map(({ p, e }) => `<li data-lv="${e.lv}"><div><b>${esc(p.nom)}</b><span>${MOT[e.lv]}</span></div><p>${e.min} min, arrivée ${h(e.at)}, il te resterait ${Math.max(0, e.reste)} L</p>${e.c.length ? `<p class="po-n">${esc(maj(e.c.join(', ')))}</p>` : ''}${e.d.length ? `<p class="p-mot">À vérifier : ${esc(e.d.join(', '))}</p>` : ''}</li>`).join('')}</ul>`;
+      const n = R.T.length - 1 || 1, c = z.querySelector('.po-c'), r = z.querySelector('input'); c.style.left = `${i / n * 100}%`; r.setAttribute('aria-valuetext', `${h(R.T[i])}, ${compte(i)}`);
+      const pl = R.plane && !R.plane[i];
+      z.querySelector('.po-m').innerHTML = `<h3>${h(R.T[i])}, ${compte(i)}</h3><p>À ${Math.round(R.N[i])} NM du départ sur ${Math.round(R.b.totDist)}.${pl ? ' <b>Aucun terrain en plané ici.</b>' : ''}</p><ul class="po-d">${R.P.map((p) => ({ p, e: p.E[i] })).sort((x, y) => (x.e.lv === 2) - (y.e.lv === 2) || x.e.min - y.e.min).map(({ p, e }) => `<li data-lv="${e.lv}"><div><b>${esc(p.nom)}</b><span>${MOT[e.lv]}</span></div><p>${e.min} min, arrivée ${h(e.at)}, il te resterait ${Math.max(0, e.reste)} L</p>${e.c.length ? `<p class="po-n">${esc(maj(e.c.join(', ')))}</p>` : ''}${e.d.length ? `<p class="p-mot">À vérifier : ${esc(e.d.join(', '))}</p>` : ''}</li>`).join('')}</ul>`;
     }
     z.addEventListener('input', (e) => { if (e.target.type === 'range') { i = +e.target.value; bouge(); } });
     z.addEventListener('click', (e) => { const b = e.target.closest('[data-et], [data-dec]'); if (!b) return; const q = b.dataset.et != null ? `[data-et="${et = +b.dataset.et}"]` : `[data-dec="${dec = +b.dataset.dec}"]`; if (b.dataset.et != null) dec = 0; const y = z.parentElement.scrollTop; dessine(); z.parentElement.scrollTop = y; (z.querySelector(q) || z).focus({ preventScroll: true }); });

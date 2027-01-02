@@ -136,5 +136,5 @@
     if (x.m.ond != null && y.m.ond != null && Math.abs(x.m.ond - y.m.ond) > 10) dit.push(`ta descente est ${x.m.ond < y.m.ond ? 'plus régulière' : 'moins régulière'}`);
     return `<div class="at-d"><table><thead><tr><th></th><th scope="col">Toi</th><th scope="col">Fantôme</th></tr></thead><tbody>${[['Durée du tour', mn(x.c), mn(y.c)], ['Largeur de la vent arrière', c(p.l, 'm', 50), c(q.l, 'm', 50)], ['Hauteur en vent arrière', c(p.h, 'ft', 10), c(q.h, 'ft', 10)], ['Hauteur : elle varie de', c(p.dh, 'ft', 10), c(q.dh, 'ft', 10)], ['Longueur de finale', c(x.m.lf, 'm', 50), c(y.m.lf, 'm', 50)], ['Pente', x.m.pente == null ? '—' : `${vg(x.m.pente)} %`, y.m.pente == null ? '—' : `${vg(y.m.pente)} %`]].map(([t, u, v]) => `<tr><th scope="row">${t}</th><td>${u}</td><td>${v}</td></tr>`).join('')}</tbody></table></div><p>${dit.length ? `<b>Ce qui change :</b> ${dit.join(', ')}.` : 'Ces deux tours se ressemblent.'}</p>`;
   }
-  Object.assign(window.AWW_atterr, { approches, sensDe });
+  Object.assign(window.AWW_atterr, { approches, sensDe, note });   // redesign/memoire.js
 })();

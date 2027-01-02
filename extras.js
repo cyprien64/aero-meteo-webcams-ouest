@@ -501,7 +501,9 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 145, items: [
+  const NEWS = { v: 146, items: [
+    'La panne au pire moment : après un vol, où une panne t\'aurait laissé le moins de choix, en 3D, et ce que 500 ft de plus changeaient.',
+    'Mon avion en vrai : sa vitesse propre et le vent rencontré, mesurés sur tes vols et comparés à ta préparation. Dans Moi, « Mes vols ».',
     'Et si j\'étais parti ? Touche « Je ne pars pas » en bas du résultat : le site regardera ensuite le temps qu\'il a vraiment fait.',
     'Calendrier du ciel : pour chaque terrain, les mois et les heures où le vol à vue est le plus souvent possible, sur cinq ans. Dans Aide, ou par la recherche.',
     'Mes atterrissages : pente, axe et vitesse de chaque finale, revues en 3D, et une course contre le fantôme de tes anciens tours de piste. Dans Moi, « Mes vols ».',

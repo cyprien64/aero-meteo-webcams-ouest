@@ -15,6 +15,9 @@
     && !forte('Zone de voltige 6660 SITE 1') && !forte('⛔ Zones P / R / D non chargées'), 'forte : alertes jamais repliées');
 
   // points visibles sans rien ouvrir : les alertes fortes toujours, les autres seulement s'il n'y a rien à régler (trois au plus)
+  // avion plus lent que sa fiche sur trois vols au moins (redesign/allure.js) : minutes et litres en plus sur ce trajet, arrondis au-dessus. Jamais en moins, et rien n'est changé dans le calcul
+  const plusLent = (trip, C) => { const c = C && C[((trip[0].f || {}).ac || {}).reg]; if (!c || !(c.d <= -3)) return null; let m = 0, l = 0; trip.forEach((b) => b.legs.forEach((g) => { const x = g.gs > 40 ? (g.dist / Math.max(30, g.gs + c.d) - g.dist / g.gs) * 60 : 0; m += x; l += x / 60 * (b.f.ff || 0); })); m = Math.ceil(m); return m >= 2 ? { m, l: Math.ceil(l), d: -c.d, n: c.n } : null; };
+  console.assert((() => { const T = [{ f: { ac: { reg: 'X' }, ff: 30 }, legs: [{ dist: 50, gs: 100 }, { dist: 50, gs: 100 }] }]; return JSON.stringify(plusLent(T, { X: { d: -10, n: 4 } })) === '{"m":7,"l":4,"d":10,"n":4}' && plusLent(T, { X: { d: 10, n: 4 } }) === null && plusLent(T, { Y: { d: -10, n: 4 } }) === null && plusLent(T, null) === null; })(), 'avion plus lent que prévu : temps et carburant en plus, jamais en moins');
   const visibles = (autres, stop) => autres.filter((x, k) => forte(x) || (!stop && k < 3));
   console.assert(visibles(['a', 'b', 'c', 'd', 'SIGMET non disponibles sur le site'], 0).length === 4 && visibles(['a', 'SIGMET non disponibles sur le site'], 1).join() === 'SIGMET non disponibles sur le site', 'visibles : alerte forte jamais repliée');
   // quoi faire, en une phrase : une action par famille de raisons (première famille trouvée). Raison inconnue : phrase générale, jamais « rien à faire »
@@ -279,6 +282,7 @@
       ${stop + sur + info ? `<button type="button" class="r-alertes"><span>${[stop && `${stop} à régler`, sur && `${sur} à surveiller`, info && `${info} bon${info > 1 ? 's' : ''} à savoir`].filter(Boolean).join(', ')}</span><i aria-hidden="true">›</i></button>` : ''}
       <h3 class="r-suivant">Pour aller plus loin</h3>
       <button type="button" class="r-alertes" data-a="repeter"><b>S'entraîner sur ce vol</b><span>${trip[0].f.dep === trip[trip.length - 1].f.arr ? '3D, vol à blanc, quiz' : '3D, vol à blanc, quiz, retour'}</span><i aria-hidden="true">›</i></button>
+      ${(() => { const v = plusLent(trip, (A.store.get('allure', null) || {}).C); return v ? `<button type="button" class="r-alertes" data-a="allure"><b>D'après tes vols : compte ${v.m} min de plus</b><span>${v.d} kt de moins que prévu sur ${v.n} vols, environ ${v.l} L en plus. Non compté ci-dessous</span><i aria-hidden="true">›</i></button>` : ''; })()}
       <button type="button" class="r-alertes" data-a="etsi"><b>Et si ?</b><span>Un passager, une autre altitude, une autre heure : compare</span><i aria-hidden="true">›</i></button>
       ${trip.some((b) => PV.isNightFlight(b.night)) ? '<button type="button" class="r-alertes" data-a="nuit"><b>Fiche nuit</b><span>Lune, nuages, terrains agréés, expérience</span><i aria-hidden="true">›</i></button>' : ''}
       ${trip.length > 1 ? `<div class="r-etapes" role="group" aria-label="Étapes">${trip.map((b, i) => { const v = V[i]; return `<button type="button" data-et="${i}">${esc(b.f.dep)} → ${esc(b.f.arr)}<small>${['✓ rien de bloquant', '! à surveiller', `✕ ${v.red} à régler`][v.lv]}</small></button>`; }).join('')}</div>` : ''}`;
@@ -333,7 +337,7 @@
       if (b.dataset.a === 'sortie') { window.AWW_kit.ouvre('sortie', trip); return; }
       if (b.dataset.a === 'relecture') { window.AWW_kit.ouvre('relecture', trip); return; }
       const p = b.closest('.r-etapes') && b.dataset.et; if (p) { montre(+p); return; }
-      if (/^(repeter|nuit|etsi|passager)$/.test(b.dataset.a)) { window.AWW_kit.ouvre(b.dataset.a, trip); return; }   // redesign/envol.js, lu au premier appui
+      if (/^(repeter|nuit|etsi|passager|allure)$/.test(b.dataset.a)) { window.AWW_kit.ouvre(b.dataset.a, trip); return; }   // redesign/envol.js, lu au premier appui
       if (b === tout) { const o = r.classList.contains('r-plie'); deplie(o); PV.store.set('resDetail', o); return; }
       if (b.matches('.r-alertes')) { deplie(true); blocs[n].sec.click(); blocs[n].ga.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
       const a = b.closest('.r-actions') && b.dataset.a; if (!a) return;

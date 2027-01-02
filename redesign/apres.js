@@ -217,6 +217,7 @@
         const list = lireVols().filter((x) => x && x.id !== id);
         ecrireVols(list);
         const at = A.store.get('atterr', null); if (at) A.store.set('atterr', { vols: at.vols.filter((x) => x !== id), L: at.L.filter((x) => x.v !== id) });   // ses atterrissages (redesign/atterr.js)
+        if (window.AWW_allure) window.AWW_allure.oublie(id);   // ses mesures (redesign/allure.js)
         if (carte) { carte.remove(); carte = null; }
         if (window.AWW_kit.effacePhotos) await window.AWW_kit.effacePhotos(vol);
         racine.innerHTML = '<p role="status">Vol supprimé de cet appareil.</p>';
@@ -260,6 +261,6 @@
     if (enregistre.log) { const b = $('[data-a="carnet"]', racine); if (b) b.textContent = 'Déjà dans mon carnet'; }
     return racine;
   }
-  AWW_apres.vols = lireVols; AWW_apres.analyse = analyse;
+  Object.assign(AWW_apres, { vols: lireVols, analyse, branche, prevu: planned });
   window.AWW_apres = AWW_apres;
 })();

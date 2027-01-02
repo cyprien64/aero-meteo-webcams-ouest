@@ -1,0 +1,4 @@
+/* La panne au pire moment (redesign/pire.js) ; .l-faits vient de redesign/bilan.css, .u-l de redesign/suivi.css. */
+.pi-un .l-faits { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+.pi-l { list-style: none; margin: 10px 0 0 !important; padding: 0; display: grid; gap: 10px; } .pi-l li { display: grid; gap: 6px; padding: 14px 16px; border-radius: 18px; background: var(--aww-panneau-2); } .pi-l span { color: var(--aww-texte-2); } .pi-l .p-bt { justify-self: start; min-height: 44px; background: var(--aww-panneau); }
+.pi-un .l-faits b { font-size: 30px; overflow-wrap: normal; }

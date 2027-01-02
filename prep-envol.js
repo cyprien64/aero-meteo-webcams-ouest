@@ -228,11 +228,11 @@
   // Rend l'espace à montrer en grand et s'il faut sonner. Pas de son pour un espace de même fréquence (ou même zone) que celui où l'avion est déjà, sauf zone interdite ou active et classe A : toujours, même dedans au départ
   function alerte(D, vu, now, debut) {
     for (const k of Object.keys(vu)) if (now - vu[k].t > 15 * 6e4) delete vu[k];
-    const ici = new Set(D.filter((x) => x.dedans && !x.e.info).map((x) => x.e.fam)); let son = false;
+    const ici = new Set(D.filter((x) => x.dedans && !x.e.info).map((x) => x.e.fam)), neufs = []; let son = false;
     const A = D.filter((x) => !x.e.info && x.min <= 3);
-    A.forEach((x) => { const v = vu[x.e.nom], grave = x.e.stop || x.e.etat === 'classe A', des = debut && x.dedans && !grave; if (!v) { vu[x.e.nom] = { t: now, ok: des }; if (!des && (grave || x.dedans || !ici.has(x.e.fam))) son = true; } else v.t = now; });
+    A.forEach((x) => { const v = vu[x.e.nom], grave = !!x.e.stop || x.e.etat === 'classe A', des = debut && x.dedans && !grave; if (!v) { vu[x.e.nom] = { t: now, ok: des, g: grave }; if (!des && (grave || x.dedans || !ici.has(x.e.fam))) { son = true; neufs.push(x.e.nom); } } else { if (grave && !v.g) { v.ok = false; son = true; neufs.push(x.e.nom); } v.t = now; v.g = grave; } });   // devenue active en vol : sonne de nouveau
     const L = A.filter((x) => !vu[x.e.nom].ok);
-    return { une: L[0] || null, autres: L.length - 1, son };
+    return { une: L[0] || null, autres: L.length - 1, son, neufs };
   }
   console.assert((() => {
     const carre = (la, lo, d = .1) => [[la - d, lo - d], [la - d, lo + d], [la + d, lo + d], [la + d, lo - d]], sol = () => ({ ft: 1000, sur: true });
@@ -248,7 +248,8 @@
     return a.son && a.une && !b.son && b.une && !c.son && c.une.e.nom === 'R 31 A2' && d.son && !f.son && !f.une && !alerte([{ e: e('X', 'x'), min: 4 }], {}, 0).une; })(), 'alerte : une seule sonnerie par espace, de nouveau après 15 min loin de lui');
 
   console.assert((() => { const e = (nom, x) => ({ nom, fam: 'R 31', ...x }), ici = { e: e('R 31 A1'), min: 0, dedans: true }, s = (x, debut) => alerte([ici, x], { 'R 31 A1': { t: 0, ok: true } }, 0, debut);
-    return s({ e: e('R 31 A2', { stop: true }), min: 2 }).son && s({ e: e('TMA 4', { etat: 'classe A' }), min: 2 }).son && !s({ e: e('R 31 A2'), min: 2 }).son && s({ e: e('P 5', { stop: true }), min: 0, dedans: true }, true).son && s({ e: e('P 5', { stop: true }), min: 0, dedans: true }, true).une.e.nom === 'P 5'; })(), 'alerte : zone interdite ou active et classe A sonnent toujours');
+    return s({ e: e('R 31 A2', { stop: true }), min: 2 }).son && s({ e: e('TMA 4', { etat: 'classe A' }), min: 2 }).son && !s({ e: e('R 31 A2'), min: 2 }).son && s({ e: e('P 5', { stop: true }), min: 0, dedans: true }, true).son && s({ e: e('P 5', { stop: true }), min: 0, dedans: true }, true).une.e.nom === 'P 5'
+      && (() => { const vu = { 'R 46 A': { t: 0, ok: true } }, d = [{ e: e('R 46 A', { stop: true }), min: 0, dedans: true }], a = alerte(d, vu, 1e3), b = alerte(d, vu, 2e3); return a.son && a.une && a.neufs[0] === 'R 46 A' && !b.son && !!b.une; })(); })(), 'alerte : zone interdite ou active et classe A sonnent toujours');
 
   // direction en toutes lettres, pour situer l'avion par rapport à un terrain : 0 → « au nord »
   const vers8 = (deg) => ['au nord', 'au nord-est', 'à l\'est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\'ouest', 'au nord-ouest'][Math.round((((deg % 360) + 360) % 360) / 45) % 8];

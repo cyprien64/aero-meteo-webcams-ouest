@@ -275,11 +275,11 @@
       : `<span>Ici : ${ici.length ? ici.sort((x, y) => !!x.e.info - !!y.e.info).slice(0, 2).map((x) => `<b>${esc(x.e.nom)}</b> ${x.e.freq || ici.length < 2 ? fr(x.e) : ''}`).join(' · ') : 'aucun espace connu du site'}</span><span>Devant : ${suite ? `<b>${esc(suite.e.nom)}</b> dans ${dit(suite)}` : 'rien à moins de 10 min'}</span>`));
     const pl = plane(q); cercles(pl); pose('.v-planeur', planeTxt(pl));
     const debut = !S.vole; if (vol && E) S.vole = true;
-    const su = new Set(Object.keys(S.vu)), al = vol && E ? C.alerte(D, S.vu, now, debut) : { une: null, autres: 0, son: false }, Z = $('.v-alerte');
+    const al = vol && E ? C.alerte(D, S.vu, now, debut) : { une: null, autres: 0, son: false, neufs: [] }, Z = $('.v-alerte');
     // réserve : une minute de suite, pour ne pas sonner sur une vitesse sol passagère ; tout de suite après une lecture des jauges
     if (es && vol && es.etat === 'stop') { S.essence = S.essence || { t: now }; } else if (es && es.etat !== 'stop') S.essence = null;
     const ess = es && S.essence && !S.essence.ok && (now - S.essence.t > 6e4 || (es.j && now - es.j.t < 6e4));
-    const dits = al.son && X ? [ditEspaces(D.filter((x) => !x.e.info && x.min <= 3 && !su.has(x.e.nom)), q)] : [];
+    const dits = al.son && X ? [ditEspaces(D.filter((x) => !x.e.info && x.min <= 3 && al.neufs.includes(x.e.nom)), q)] : [];
     if (ess && !S.essence.son) { S.essence.son = true; al.son = true; dits.unshift(`Carburant. Réserve non couverte. ${Math.floor(Math.max(0, es.arr))} litres prévus à l'arrivée, réserve ${es.b.res} litres.${es.j ? '' : ' Jauges non lues.'}`); }
     const m = montagne(q); if (vol) O2 = PV.passage.oxygene(S.o2 = S.o2 || { ms: 0, t: 0 }, q.alt, now); const mt = vol ? PV.passage.alerte([...O2.al, ...(m ? m.al : [])], S.mont, now) : { neuves: [], une: null }; montUne = mt.une;
     pose('.v-mont', montLigne(m) + (vol && O2.al.length ? `<span>Au-dessus de 10 000 ft : <b class="${O2.m >= 30 ? 'v-att' : ''}">${O2.m} min sur 30 sans oxygène</b></span>` : ''));

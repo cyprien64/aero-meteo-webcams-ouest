@@ -1784,10 +1784,7 @@
     const vOverlap = (z, ft = f.ft) => { const { lo, upFt } = vBounds(z); return (lo === null || lo <= ft + 500) && upFt >= ft - 500; };
     // écart vertical pour le texte des alertes : > 0 au-dessus de la zone, < 0 en dessous, 0 dedans (le calcul garde sa marge de 500 ft)
     const vGap = (z, ft) => { const { lo, upFt } = vBounds(z); return ft > upFt ? ft - upFt : lo !== null && ft < lo ? ft - lo : 0; };
-    const rtbaSlots = (z) => {
-      const key = z.id.replace(/\s/g, '');
-      return [...new Set(acts.filter((a) => a.zone === key && (!a.from || Date.parse(a.from) <= dayStart + 864e5) && (isNaN(Date.parse(a.to)) || Date.parse(a.to) >= dayStart)).flatMap((a) => a.slots))];
-    };
+    const rtbaW = (z) => { const key = z.id.replace(/\s/g, ''); return acts.filter((a) => a.zone === key).flatMap((a) => A.rtbaFenetres(a.slots, a.from, a.to, dayStart)); }, touche = (W, a, b) => W.some((w) => w.t0 < b && w.t1 > a);
     // zones temporaires des SUP AIP en vigueur le jour du vol (contour et limites lus dans le PDF) ; créneaux en UTC, réunis sur toute la période
     const supDay = depT.toISOString().slice(0, 10);
     // « Horaires d'été -01h00 » dans le SUP (z.ete) : créneaux décalés pendant l'heure d'été
@@ -1810,9 +1807,9 @@
         if (!vOverlap(z)) continue;
         if (polyRouteDist(z.poly, userPts) > 40) continue;
         if (z.type === 'P') obstacles.push({ z, why: 'zone interdite' });
-        else if (f.avoid === 'p+rtba' && z.rtba && rtbaSlots(z).some((s) => slotOverlap(s, dayStart, t0, t1))) obstacles.push({ z, why: 'RTBA active' });
+        else if (f.avoid === 'p+rtba' && z.rtba && touche(rtbaW(z), t0, t1)) obstacles.push({ z, why: 'RTBA active' });
         else if (f.avoid === 'p+rtba' && z.sup && z.sup.active) obstacles.push({ z, why: `ZRT active (SUP ${z.sup.num})` });
-        else if (f.avoid === 'easy' && ((z.rtba && rtbaSlots(z).some((s) => slotOverlap(s, dayStart, t0, t1))) || (z.sup && z.sup.active !== false)
+        else if (f.avoid === 'easy' && ((z.rtba && touche(rtbaW(z), t0, t1)) || (z.sup && z.sup.active !== false)
           || (/^[RD]$/.test(z.type) && !z.rtba && zoneStatus(z, t0, t1, N.fir || []).st === 'active'))) obstacles.push({ z, why: z.sup ? 'ZRT' : z.rtba ? 'RTBA active' : 'zone active' });
       }
       // route « VFR facile » : contourne seulement ce qu'on ne peut pas survoler par-dessous : classe A, CTR et espaces C / D qui partent
@@ -1959,10 +1956,10 @@
     }
     zones.sort((a, b) => (a.z.type + a.z.id).localeCompare(b.z.type + b.z.id));
     const rtba = zones.filter((x) => x.z.rtba).map((x) => {
-      const slots = rtbaSlots(x.z);
-      return { ...x, slots, conflict: slots.some((s) => slotOverlap(s, dayStart, T0, T1)), pendant: slots.some((s) => slotOverlap(s, dayStart, depT.getTime() - 18e5, eta.getTime() + 18e5)) };
+      const W = rtbaW(x.z), slots = [...new Set(W.filter((w) => w.k === 0 || (w.t0 < T1 && w.t1 > T0)).map((w) => w.s))];   // ceux du jour, et de la veille ou du lendemain s'ils touchent le vol
+      return { ...x, slots, conflict: touche(W, T0, T1), pendant: touche(W, depT.getTime() - 18e5, eta.getTime() + 18e5) };
     });
-    const azbaKnown = acts.length > 0 && Math.abs(horizon) < 1.5;
+    const azbaKnown = Math.abs(horizon) < 1.5 && acts.some((a) => A.rtbaFenetres(a.slots, a.from, a.to, dayStart).some((w) => w.k === 0 || (w.t0 < T1 && w.t1 > T0)));   // publiés pour CE jour, pas seulement pour la veille
 
     // --- Terrains : briefing départ / arrivée
     // réserve météo : +x % du carburant d'étape si vent de face moyen > 15 kt ou météo en route marginale

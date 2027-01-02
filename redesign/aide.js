@@ -20,7 +20,7 @@
   const rang = (a, t, s) => `<button type="button" class="a-rang" data-a="${a}"><b>${t}</b><span>${s}</span><i aria-hidden="true">›</i></button>`;
   const ETAT = { ok: 'ok', mid: 'verifier', bad: 'panne' }, etat = (k, t) => `<span class="aww-etat" data-etat="${ETAT[k]}">${ico(ETAT[k])}${t}</span>`;
   // PDF fabriqués par tests/guide_pdf.mjs : pages et poids contrôlés par tests/test_site.js
-  const PDF = [['aero-meteo-memo', 'Débuter en deux pages', 2, '0,2'], ['aero-meteo-demarrage', 'Livret de démarrage', 19, '2,6'], ['aero-meteo-guide', 'Guide complet', 81, '11,9']];
+  const PDF = [['aero-meteo-memo', 'Débuter en deux pages', 2, '0,2'], ['aero-meteo-demarrage', 'Livret de démarrage', 19, '2,6'], ['aero-meteo-guide', 'Guide complet', 86, '11,8']];
   const BUTS = [['vol', 'Préparer un vol', 'du départ à la réponse'], ['resultat', 'Comprendre le résultat', 'le verdict, les alertes, les onglets'], ['meteo', 'Regarder la météo', 'tes terrains, les webcams, le radar'], ['carte', 'Me servir de la carte', 'avancer dans le temps, choisir la vue'], ['pars', 'Partir et voler', 'les derniers contrôles avant le départ']];   // petits tutos (redesign/tutos.js)
   const CARTES = {
     async etat() {

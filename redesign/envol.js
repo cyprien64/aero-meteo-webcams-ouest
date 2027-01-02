@@ -3,7 +3,7 @@
    Aide de secours : une valeur inconnue ou ancienne est écrite comme telle, jamais complétée. */
 (function () {
   const A = window.AWW, K = window.AWW_kit, { el } = K, map = A.map, esc = A.esc, H6 = 6 * 36e5;
-  const VIDE = { on: false, t: 0, route: null, k: null, t0: {}, jauge: null, muet: false, vu: {}, fix: null, essence: null, mont: [], o2: null, et: null, pres: null, pose: 0, ciel: null };   // et : dernière étape permise ; pres : étape dont l'arrivée a été approchée en vol ; pose : dernier arrêt au bout d'une étape ; ciel : nuit (true) ou jour (false) pour lequel l'affichage a déjà été choisi
+  const VIDE = { on: false, t: 0, route: null, k: null, t0: {}, jauge: null, muet: false, vu: {}, cop: null, fix: null, essence: null, mont: [], o2: null, et: null, pres: null, pose: 0, ciel: null };   // et : dernière étape permise ; pres : étape dont l'arrivée a été approchée en vol ; pose : dernier arrêt au bout d'une étape ; ciel : nuit (true) ou jour (false) pour lequel l'affichage a déjà été choisi
   let S = { ...VIDE }, PV = null, X = null, C = null, R = [], legs = [], E = null, manque = '', box = null, veille = null, gps = null, minuteur = 0, ref = null, hist = [], suivi = true, feuille = '', litres = 0, garde = 0, gardeT = 0, relance = 0, refus = false, flou = 0, ctx = null;
   let avion = null, trace = null, ligne = null, contour = null, vue = null;
   let sim = null, TR = [], suiv = null;   // sim : vol à blanc (redesign/blanc.js), ses positions et son heure remplacent celles de l'appareil, rien n'est gardé ; TR : trace du vol ; suiv : suivi par un proche
@@ -48,17 +48,23 @@
   }
 
   // ---------- voix : mêmes moments que le bip pour les dangers ; coupée avec le son
-  const VOIX = { danger: ['Dangers', 'zones, carburant, GPS perdu'], point: ['Points tournants', 'cap, altitude et fréquence suivants'], rappel: ['Toutes les 15 min', 'heure et carburant'] };
+  const VOIX = { danger: ['Dangers', 'zones, carburant, GPS perdu'], suite: ['Copilote', 'annonce la suite : espace, point, descente, arrivée'], point: ['Points tournants', 'cap, altitude et fréquence suivants'], rappel: ['Toutes les 15 min', 'heure et carburant'] };
   const parle = (sorte, txt) => { if (X && !S.muet && !S.urg) X.dit(sorte, txt); };
   const voixEtat = () => (X ? X.etat() : 'La voix n\'a pas pu se charger : seul le bip sonne.');
   const voixTxt = () => { if (!box) return; box.querySelectorAll('.v-voix').forEach((e) => { e.textContent = voixEtat(); e.hidden = !e.textContent; }); if (X) box.querySelectorAll('[data-voix]').forEach((b) => { const on = X.regle()[b.dataset.voix]; b.setAttribute('aria-pressed', String(on)); b.querySelector('i').textContent = on ? 'Oui' : 'Non'; }); };
-  const minutes = (m) => { const h = Math.floor(m / 60), n = Math.round(m % 60), t = (x, u) => `${x === 1 ? 'une' : x} ${u}${x > 1 ? 's' : ''}`; return h ? `${t(h, 'heure')}${n ? ` ${n}` : ''}` : t(n, 'minute'); };
+  const minutes = (m) => X.minutes(m);
   function ditEspaces(L, q) {   // les espaces nouveaux de cette sonnerie, deux au plus
     return L.slice(0, 2).map((x) => `${x.e.stop ? (x.e.etat === 'interdite' ? 'Zone interdite. ' : 'Zone active. ') : ''}${x.dedans ? `Tu es dans ${X.nom(x.e.nom)}` : `${X.nom(x.e.nom)} dans ${x.min < 1 ? 'moins d\'une minute' : minutes(Math.round(x.min))}`}. ${X.freq(x.e.freq)}.`).join(' ') + (L.length > 2 ? ` Et ${L.length - 2} autre${L.length > 3 ? 's' : ''}.` : '') + (q.alt == null ? ' Altitude inconnue.' : '') + (q.est ? ' Position estimée.' : '');
   }
   function ditPoint(q, v) {   // branche qui commence : valeurs de la préparation ; absentes : à vérifier, jamais inventées
     const l = legs[q.k], m = l.hm != null ? `Cap prévu ${X.cap(l.hm)}` : `Route ${v == null ? 'vraie ' : ''}${X.cap(l.tc - (v || 0))}, vent inconnu`;
     parle('point', `${X.nom(l.from)}${q.est ? ', position estimée' : ''}. Vers ${X.nom(l.to)}. ${m}. ${l.ft ? `Altitude ${l.ft} pieds` : 'Altitude à vérifier'}. ${l.fq ? `${X.nom(l.fq[0])}. ` : ''}${X.freq(l.fq && l.fq[1])}.`);
+  }
+  function copilote(q, D, l, r, now) {   // ce qui arrive, une phrase à la fois ; rien pendant les deux premières minutes de vol ni sur une position estimée
+    if (!X || q.est || now - (S.t0[l ? l.et : 0] || now) < 12e4 || now - (S.copT || 0) < 2e4) return;
+    const b = l && R[l.et], pres = l && PV.routeDist(q.p, [l.a, l.b]).d <= 3, a = b && A.aptByIcao[b.arr], t = b && b.legs.reduce((s, y) => s + y.dist, 0) - r.nmA;
+    const x = X.suite({ D, l: pres ? l : null, n: legs[q.k + 1], r, tod: b && b.tod ? (b.tod - t) / q.gs * 60 : null, arr: b && { nom: a ? a.name : b.arr, freq: radio(vac(b.arr)) }, dits: S.cop = S.cop || {}, now });
+    if (x) { S.cop[x.k] = S.copT = now; parle('suite', x.txt); }
   }
   function ditRappel(now, es) {
     const d = new Date(now), t0 = S.t0[es ? es.b.et : 0];
@@ -278,6 +284,7 @@
     if (mt.neuves.length) { al.son = true; dits.unshift(...mt.neuves.sort((x, y) => y.lv - x.lv).map((x) => x.dit)); S.nAl = (S.nAl || 0) + 1; }
     if (al.une && S.derAl !== al.une.e.nom) { S.derAl = al.une.e.nom; S.nAl = (S.nAl || 0) + 1; }
     if (al.son) { bip([880, 1175, 880]); parle('danger', dits.join(' ')); sauve(true); }
+    else if (vol) copilote(q, D, l, r, now);
     if (vol && l && q.k !== S.kDit) { const suit = S.kDit != null && q.k > S.kDit && l.et === legs[S.kDit].et; S.kDit = q.k; if (suit && X) ditPoint(q, v); }   // passage d'un point tournant ; ni au départ, ni après un retour en arrière
     if (!vol) S.rappel = 0; else if (!S.rappel) S.rappel = now; else if (now - S.rappel >= 9e5) { S.rappel = now; if (X) ditRappel(now, es); }
     const mo = mt.une && (mt.une.lv === 2 || (!al.une && !ess)) ? mt.une : null;   // le relief trop haut et le dernier demi-tour passent devant tout ; le reste de la montagne, après les espaces et la réserve

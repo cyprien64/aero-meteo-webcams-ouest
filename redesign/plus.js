@@ -28,6 +28,8 @@
     bilan: { t: 'Bilan du mois', css: 1, avant: ['apres'], va: (z) => { window.AWW_bilan(z); } },
     atterr: { t: 'Mes atterrissages', css: 1, avant: ['apres'], style: ['bilan'], va: (z) => window.AWW_atterr(z) },
     parti: { t: 'Et si j\'étais parti ?', css: 1, avant: ['prep'], style: ['suivi', 'bilan'], va: (z, trip) => window.AWW_parti(z, trip) },
+    jumeaux: { t: 'Les jours qui ressemblent', css: 1, avant: ['calendrier'], style: ['suivi', 'calendrier', 'parti'], va: (z, id) => window.AWW_jumeaux(z, id) },
+    remonte: { t: 'Remonter le temps', css: 1, avant: ['calendrier', 'parti', 'jumeaux'], style: ['suivi', 'bilan', 'calendrier', 'parti', 'jumeaux'], va: (z) => window.AWW_remonte(z) },
     calendrier: { t: 'Calendrier du ciel', css: 1, style: ['suivi'], va: (z, id) => window.AWW_calendrier(z, id) },
     allure: { t: 'Mon avion en vrai', css: 1, avant: ['apres'], style: ['suivi', 'bilan'], va: (z) => { window.AWW_allure(z); } },
     pire: { t: 'La panne au pire moment', css: 1, avant: ['prep', 'apres', 'survol', 'piste3d'], style: ['suivi', 'bilan'], va: (z, vol) => window.AWW_pire(z, vol) },

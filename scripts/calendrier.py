@@ -1,6 +1,6 @@
 """Calendrier du ciel : par station METAR, mois et heure UTC, part des observations où le vol à vue était possible.
 Lancé à la main une fois par an : python3 scripts/calendrier.py 2022 2026 [dossier de travail]. Source : archive METAR publique de l'Iowa Environmental Mesonet.
-Résultat : data/calendrier.json. Une station déjà téléchargée dans le dossier de travail n'est pas redemandée."""
+Résultats : data/calendrier.json, et data/ciel/<station>.bin (un octet par heure, pour redesign/jumeaux.js et redesign/remonte.js). Une station déjà téléchargée dans le dossier de travail n'est pas redemandée."""
 import csv
 import io
 import json
@@ -9,6 +9,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from datetime import datetime
 
 URL = 'https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py'
 SITE = 'https://cyprien64.github.io/aero-meteo-webcams-ouest/data/live/metar.json'
@@ -36,6 +37,35 @@ def lecture(r):
     plafond, m = min(hauts, default=99999), vis * 1609.344
     vent = max(_n(r.get('sknt')) or 0, _n(r.get('gust')) or 0)
     return m >= 4990 and plafond >= 1500, m >= 7990 and plafond >= 3000 and vent <= 15
+
+
+VIS, PLAFOND, VENT = (790, 1490, 2990, 4990, 7990, 9900), (200, 500, 1000, 1500, 3000, 5000), (8, 16, 25)   # bornes des classes : mètres, pieds, nœuds
+VIDE = 255
+
+
+def classes(r):
+    """(visibilité 0 à 6, plafond 0 à 6, vent 0 à 3) pour une ligne ; 6 : au moins 10 km, au moins 5 000 ft ou pas de plafond. None comme lecture()."""
+    if lecture(r) is None:
+        return None
+    hauts = [_n(r.get(f'skyl{i}')) or 0 for i in (1, 2, 3) if (r.get(f'skyc{i}') or '').strip() in ('BKN', 'OVC', 'VV')]
+    vent = max(_n(r.get('sknt')) or 0, _n(r.get('gust')) or 0)
+    return sum(_n(r.get('vsby')) * 1609.344 >= x for x in VIS), sum(min(hauts, default=99999) >= x for x in PLAFOND), sum(vent >= x for x in VENT)
+
+
+def histoire(lignes, a, b):
+    """Un octet par heure UTC du 1er janvier de a au 31 décembre de b : visibilité * 32 + plafond * 4 + vent, la pire observation de l'heure ; 255 sans observation."""
+    t0 = datetime(a, 1, 1)
+    o = bytearray([VIDE]) * int((datetime(b + 1, 1, 1) - t0).total_seconds() // 3600)
+    for r in lignes:
+        c = classes(r)
+        if c is None:
+            continue
+        i = int((datetime.fromisoformat(f"{r['valid'][:13]}:00") - t0).total_seconds() // 3600)
+        if 0 <= i < len(o):
+            if o[i] != VIDE:
+                c = min(c[0], o[i] >> 5), min(c[1], o[i] >> 2 & 7), max(c[2], o[i] & 3)
+            o[i] = c[0] * 32 + c[1] * 4 + c[2]
+    return bytes(o)
 
 
 def compte(lignes):
@@ -75,6 +105,7 @@ def prends(url, essais=6):
 def main():
     a, b, dossier = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3] if len(sys.argv) > 3 else 'calendrier-cache'
     os.makedirs(dossier, exist_ok=True)
+    os.makedirs('data/ciel', exist_ok=True)
     d = json.loads(prends(SITE))
     d = d.get('data', d)
     d = d.get('met', d) if isinstance(d, dict) else d
@@ -94,10 +125,13 @@ def main():
                 h.write(txt)
             time.sleep(3)
         with open(f) as h:
-            t = compte(csv.DictReader(io.StringIO(h.read())))
+            lignes = list(csv.DictReader(io.StringIO(h.read())))
+        t = compte(lignes)
         n = sum(x[0] for m in t for x in m)
         print(s, n, flush=True)
         if n >= 3000:
+            with open(f'data/ciel/{s}.bin', 'wb') as h:
+                h.write(histoire(lignes, a, b))
             sortie[s] = {'n': n, 'p': code(t, 1), 'c': code(t, 2)}
     with open('data/calendrier.json', 'w') as h:
         json.dump({'source': 'METAR : archive publique Iowa Environmental Mesonet', 'de': a, 'a': b, 'data': sortie}, h, ensure_ascii=False, separators=(',', ':'))

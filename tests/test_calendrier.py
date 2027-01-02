@@ -14,4 +14,6 @@ assert C.lecture({'vsby': '', 'skyc1': 'FEW'}) is None and C.lecture({'vsby': '3
 L = [{**b, 'valid': f'20{20 + j // 28}-03-{1 + j % 28:02d} 14:{m}', 'vsby': '1.00' if m == '30' and j < 28 else '6.21', 'skyc1': 'NSC'} for j in range(56) for m in ('00', '30')]
 T = C.compte(L)
 assert T[2][14] == [56, 28, 28] and C.code(T, 1)[2][28:30] == '50' and C.code(T, 1)[2][:2] == '--', 'une observation par heure, la pire ; case vide'
+H = C.histoire([{**b, 'valid': '2020-01-01 02:00', 'skyc1': 'BKN', 'skyl1': '1500'}, {**b, 'valid': '2020-01-01 02:30', 'vsby': '3.11', 'skyc1': 'NSC', 'gust': '25'}, {**b, 'valid': '2020-12-31 23:00'}, {**b, 'valid': '2021-01-01 00:00'}], 2020, 2020)
+assert len(H) == 366 * 24 and H[0] == 255 and H[2] == 4 * 32 + 4 * 4 + 3 and H[-1] == 6 * 32 + 6 * 4, 'histoire : la pire observation de l\'heure, trous, bornes'
 print('calendrier : OK')

@@ -46,6 +46,8 @@
     ['Mes atterrissages', 'tes finales en 3D et ton fantôme', 'atterrissage finale approche pente toucher tour de piste fantôme course progrès', ouvre('atterr')],
     ['Mon avion en vrai', 'vitesse, vent et temps mesurés sur tes vols', 'vitesse propre réelle tas croisière consommation vent rencontré montée roulage avion', ouvre('allure')],
     ['Et si j\'étais parti ?', 'tes vols annulés face au temps réel', 'annulé annuler renoncer reporté météo réelle metar parti', ouvre('parti')],
+    ['Les jours qui ressemblent à aujourd\'hui', 'le même ciel les années passées, et ce qu\'il est devenu', 'jours semblables ressemblent passé historique brouillard levée heure dissipation metar', ouvre('jumeaux')],
+    ['Remonter le temps', 'un vrai jour passé : tu décides de partir ou non', 'machine remonter le temps décision entraînement metar jeu passé', ouvre('remonte')],
     ['Calendrier du ciel', 'les mois et les heures où on vole le plus souvent', 'calendrier climat statistiques saison mois heure meilleur moment brouillard', ouvre('calendrier')],
     ['Mon profil et mes avions', 'licence, minimums, avions', 'licence médical certificat minimums avion ajouter immatriculation', moi('profil')],
     ['Alertes et partage', 'groupe, appareils, sortie', 'groupe appareils club amis synchroniser sortie', moi('alertes')],

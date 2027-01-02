@@ -12,14 +12,20 @@
   const creneau = (L, jourH) => { let b = null; for (let h = 0; h < 22; h++) { const V = [h, h + 1, h + 2].map((k) => (jourH(k) ? L[k] : null)); if (V.some((v) => v == null)) continue; const s = V.reduce((x, v) => x + v, 0) / 3; if (!b || s > b.v + .5) b = { h, v: s }; } return b; };
   console.assert((() => { const s = Array.from({ length: 24 }, (_, h) => (h === 3 ? '--' : String(h + 50))).join(''), G = grille(Array(12).fill(s), [1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 1, 1]), j = (m, h) => h >= 8 && h <= 20; return G[0][1] === 50 && G[0][4] === null && G[0][0] === 73 && G[6][14] === 62 && decale(0, 2027) === 1 && decale(6, 2027) === 2 && creneau(G[0], (h) => j(0, h)).h === 18 && Math.round(moyenne(G, j)[0]) === 63 && creneau(Array(24).fill(null), () => true) === null && de(3) === 'd\'avril' && de(0) === 'de janvier'; })(), 'calendrier du ciel : heures locales, trous, meilleur créneau');
 
+  // position d'un terrain ou d'une station ; station de la donnée la plus proche, à 45 NM au plus ; liste à choisir
+  const pos = (i) => { const a = A.aptByIcao[i], m = A.metars[i]; return a ? [+a.la, +a.lo] : m && m.lat != null ? [+m.lat, +m.lon] : null; }, nom = (i) => (A.aptByIcao[i] || {}).name || i;
+  let Dp = null; const donnees = () => (Dp = Dp || fetch('data/calendrier.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch((e) => { Dp = null; throw e; }));
+  const station = (D, i) => { if (D.data[i] && pos(i)) return { i, d: 0 }; const p = pos(i), b = p && Object.keys(D.data).filter(pos).map((s) => ({ i: s, d: A.distKm(...p, ...pos(s)) / 1.852 })).sort((a, c) => a.d - c.d)[0]; return b && b.d <= LOIN ? b : null; };
+  function miens(...plus) { const f = store.get('prep2.form', {}); return [...new Set([...plus, ...A.favs(), f.dep, f.arr, 'LFBP'].filter((i) => typeof i === 'string' && A.aptByIcao[i]))]; }
+  const menu = (D, id, CH, cle) => { const opt = (i) => `<option value="${esc(i)}"${i === id ? ' selected' : ''}>${esc(nom(i))} (${esc(i)})</option>`; return `<select data-k="${cle}"><optgroup label="Mes terrains">${CH.map(opt).join('')}</optgroup><optgroup label="Tous">${Object.keys(A.aptByIcao).filter((i) => !CH.includes(i) && proche(D, i)).sort((a, b) => nom(a).localeCompare(nom(b), 'fr')).map(opt).join('')}</optgroup></select>`; };
+  const vus = new Map(), proche = (D, i) => { if (!vus.has(i)) vus.set(i, !!station(D, i)); return vus.get(i); };
+
   window.AWW_calendrier = async (z, x) => {
-    let D; z.innerHTML = '<p class="p-vide" role="status">Lecture…</p>'; try { D = await fetch('data/calendrier.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); } catch (e) { console.warn('calendrier', e.message); z.innerHTML = '<p class="p-vide" role="alert">Données non chargées : vérifie le réseau, puis rouvre cet écran.</p>'; return; }
-    const pos = (i) => { const a = A.aptByIcao[i], m = A.metars[i]; return a ? [+a.la, +a.lo] : m && m.lat != null ? [+m.lat, +m.lon] : null; }, ST = Object.keys(D.data).filter(pos), nom = (i) => (A.aptByIcao[i] || {}).name || i, an = D.a, dec = MOIS.map((_, m) => decale(m, an)), now = new Date();
-    const station = (i) => { if (D.data[i] && pos(i)) return { i, d: 0 }; const p = pos(i), b = p && ST.map((s) => ({ i: s, d: A.distKm(...p, ...pos(s)) / 1.852 })).sort((a, c) => a.d - c.d)[0]; return b && b.d <= LOIN ? b : null; };
-    const fav = [...A.favs()], form = store.get('prep2.form', {}), CH = [...new Set([x, ...fav, form.dep, form.arr, 'LFBP'].filter((i) => typeof i === 'string' && A.aptByIcao[i]))]; let id = CH[0] || ST[0], quoi = 'p', m = now.getMonth(), h = null;
-    const LISTE = Object.keys(A.aptByIcao).filter((i) => !CH.includes(i) && station(i)).sort((a, b) => nom(a).localeCompare(nom(b), 'fr')), opt = (i) => `<option value="${esc(i)}"${i === id ? ' selected' : ''}>${esc(nom(i))} (${esc(i)})</option>`;
+    let D; z.innerHTML = '<p class="p-vide" role="status">Lecture…</p>'; try { D = await donnees(); } catch (e) { console.warn('calendrier', e.message); z.innerHTML = '<p class="p-vide" role="alert">Données non chargées : vérifie le réseau, puis rouvre cet écran.</p>'; return; }
+    const an = D.a, dec = MOIS.map((_, m) => decale(m, an)), now = new Date();
+    const CH = miens(x); let id = CH[0], quoi = 'p', m = now.getMonth(), h = null;
     function dessine() {
-      const s = station(id), choix = `<label class="ca-ou">Terrain <select data-k="id"><optgroup label="Mes terrains">${CH.map(opt).join('')}</optgroup><optgroup label="Tous">${LISTE.map(opt).join('')}</optgroup></select></label>`; if (!s) { z.innerHTML = `${choix}<p class="p-vide">Pas de METAR à moins de ${LOIN} NM de ce terrain : rien à montrer.</p>`; return; }
+      const s = station(D, id), choix = `<label class="ca-ou">Terrain ${menu(D, id, CH, 'id')}</label>`; if (!s) { z.innerHTML = `${choix}<p class="p-vide">Pas de METAR à moins de ${LOIN} NM de ce terrain : rien à montrer.</p>`; return; }
       const d = D.data[s.i], G = grille(d[quoi], dec), p = pos(s.i), SO = MOIS.map((_, k) => { const t = A.sunTimes(new Date(Date.UTC(an, k, 15, 12)), ...p), f = (v) => (v ? (new Date(v).getUTCHours() + new Date(v).getUTCMinutes() / 60 + dec[k] + 24) % 24 : null); return [f(t && t.rise), f(t && t.set)]; }), jour = (k, q) => SO[k][0] == null || (q + .5 > SO[k][0] && q + .5 < SO[k][1]);
       const Y = moyenne(G, jour), O = Y.map((v, k) => [v, k]).filter((v) => v[0] != null).sort((a, b) => b[0] - a[0]), c = creneau(G[m], (q) => jour(m, q)), v = h == null ? null : G[m][h], t = quoi === 'p' ? 'vol à vue possible' : 'temps confortable';
       z.innerHTML = `${choix}${s.d > 2 ? `<p class="p-mot"><b>D'après ${esc(nom(s.i))}</b>, à ${Math.round(s.d)} NM : ce terrain n'a pas de METAR. Le relief et la mer changent le temps.</p>` : ''}
@@ -34,4 +40,5 @@
     z.addEventListener('keydown', (e) => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!k || !e.target.dataset.m) return; e.preventDefault(); m = +e.target.dataset.m; h = h == null ? 12 : (h + k + 24) % 24; dessine(); z.querySelector(`[data-m="${m}"]`).focus({ preventScroll: true }); });   // au clavier : flèches sur un mois
     dessine();
   };
+  Object.assign(window.AWW_calendrier, { donnees, station, miens, menu, nom, pos });
 })();

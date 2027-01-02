@@ -501,7 +501,9 @@
   }
 
   // ================================================================ Quoi de neuf (une fois après chaque mise à jour)
-  const NEWS = { v: 146, items: [
+  const NEWS = { v: 147, items: [
+    'Les jours qui ressemblent à aujourd\'hui : le même ciel les années passées, et l\'heure où il s\'est levé. En bas de Météo, « Mes terrains ».',
+    'Remonter le temps : un vrai jour passé, les METAR du départ, et c\'est toi qui décides de partir, d\'attendre ou de renoncer.',
     'La panne au pire moment : après un vol, où une panne t\'aurait laissé le moins de choix, en 3D, et ce que 500 ft de plus changeaient.',
     'Mon avion en vrai : sa vitesse propre et le vent rencontré, mesurés sur tes vols et comparés à ta préparation. Dans Moi, « Mes vols ».',
     'Et si j\'étais parti ? Touche « Je ne pars pas » en bas du résultat : le site regardera ensuite le temps qu\'il a vraiment fait.',

@@ -50,13 +50,14 @@
     const v = { id: `${B[0].t0} ${B.map((b) => b.dep).join('-')}-${B[B.length - 1].arr}`, titre: [B[0].dep, ...B.map((b) => b.arr)].join(' → '), dep: B[0].t0, fin: B[B.length - 1].t1, why, S, mins: store.get('minima', {}) }; garde(v); return v;
   }
   const pret = (v) => Date.now() > v.fin + H;
-  async function verifie(v) {
-    if (!v.S.length) { const x = { ...v, r: { lv: null, L: [] } }; garde(x); return x; }
-    const iso = (t) => `${new Date(t).toISOString().slice(0, 16)}Z`, q = new URLSearchParams([...new Set(v.S.map((s) => s.i))].map((i) => ['station', i]).concat([['data', 'metar'], ['sts', iso(v.dep - 3 * H)], ['ets', iso(v.fin + 3 * H)], ['tz', 'UTC'], ['format', 'onlycomma'], ['missing', 'empty'], ['trace', 'empty'], ['report_type', '3'], ['report_type', '4']]));
+  // METAR réels de ces stations entre deux instants : [{ i, t, raw }], dans l'ordre du temps
+  async function archive(ids, t0, t1) {
+    const iso = (t) => `${new Date(t).toISOString().slice(0, 16)}Z`, q = new URLSearchParams([...new Set(ids)].map((i) => ['station', i]).concat([['data', 'metar'], ['sts', iso(t0)], ['ets', iso(t1)], ['tz', 'UTC'], ['format', 'onlycomma'], ['missing', 'empty'], ['trace', 'empty'], ['report_type', '3'], ['report_type', '4']]));
     const r = await fetch(`${URL_IEM}?${q}`, { referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error(`archive ${r.status}`); const T = await r.text(); if (!T.startsWith('station,')) throw new Error('archive illisible');
     const O = T.trim().split('\n').slice(1).map((l) => { const c = l.split(','); return { i: c[0], t: Date.parse(`${c[1].replace(' ', 'T')}Z`), raw: c.slice(2).join(',').replace(/"/g, '').trim() }; }).filter((o) => /^[A-Z]{4}$/.test(o.i) && fini(o.t) && o.raw.startsWith(o.i));
-    if (!O.length) throw new Error('archive vide'); const x = { ...v, r: compare(v, O) }; garde(x); return x;
+    if (!O.length) throw new Error('archive vide'); return O.sort((a, b) => a.t - b.t);
   }
+  async function verifie(v) { const x = { ...v, r: v.S.length ? compare(v, await archive(v.S.map((s) => s.i), v.dep - 3 * H, v.fin + 3 * H)) : { lv: null, L: [] } }; garde(x); return x; }
 
   // ---------- écran
   const jour = (t) => new Date(t).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }), hh = (t) => new Date(t).getHours(), MOT = { 2: ['stop', 'Mauvais temps confirmé'], 1: ['att', 'Météo limite'], 0: ['ok', 'Le temps est resté bon'], null: ['', 'Impossible à dire'] };
@@ -64,10 +65,11 @@
     const lv = v.r.lv; if (v.why !== 'meteo') return 'Tu avais renoncé pour une autre raison que la météo : rien à juger, c\'est juste pour voir.';
     return lv === 2 ? 'La météo t\'a donné raison. Tu as évité un vol à vue impossible ou dangereux à un endroit du trajet.' : lv === 1 ? 'C\'était juste quelque part sur le trajet. Renoncer était un bon choix.' : lv === 0 ? 'Les METAR étaient bons partout à l\'heure prévue. Renoncer restait un choix sûr avec ce que tu savais avant.' : 'Il manque le METAR du départ ou de l\'arrivée.';
   }
+  const detail = (v, r) => `<ul class="pa-l">${r.L.map((x) => `<li><b>${esc(x.i)}</b><small>${esc(x.w)}${x.d > 2 ? `, à ${x.d} NM` : ''}</small><span>${esc(x.why)}</span><div class="pa-f" aria-hidden="true">${x.F.map(([t, l]) => `<i data-lv="${l == null ? '' : MOT[l][0]}"${t + H > v.dep && t <= v.fin ? ' class="pa-vol"' : ''}>${hh(t)}</i>`).join('')}</div>${x.raw ? `<details><summary>METAR retenu</summary><code>${esc(x.raw)}</code></details>` : ''}</li>`).join('')}</ul>`;
   const ligne = (v) => {
     const r = v.r, m = MOT[r ? r.lv : null];
     return `<section class="p-carte pa-v" data-v="${esc(v.id)}"><h3>${esc(v.titre)}</h3><p>${esc(jour(v.dep))}</p>${!r ? `<p class="u-etat" role="status">${pret(v) ? 'Lecture des METAR…' : 'Réponse une heure après l\'arrivée prévue. Rouvre cet écran à ce moment-là.'}</p>` : `<p class="pa-r" data-lv="${m[0]}"><b>${m[1]}</b></p><p>${phrase(v)}</p>
-      ${r.L.length ? `<ul class="pa-l">${r.L.map((x) => `<li><b>${esc(x.i)}</b><small>${esc(x.w)}${x.d > 2 ? `, à ${x.d} NM` : ''}</small><span>${esc(x.why)}</span><div class="pa-f" aria-hidden="true">${x.F.map(([t, l]) => `<i data-lv="${l == null ? '' : MOT[l][0]}"${t + H > v.dep && t <= v.fin ? ' class="pa-vol"' : ''}>${hh(t)}</i>`).join('')}</div>${x.raw ? `<details><summary>METAR retenu</summary><code>${esc(x.raw)}</code></details>` : ''}</li>`).join('')}</ul>` : '<p>Aucune station METAR près de ce trajet.</p>'}`}
+      ${r.L.length ? detail(v, r) : '<p>Aucune station METAR près de ce trajet.</p>'}`}
       <div class="p-actes"><button type="button" class="p-bt" data-a="oter">Retirer</button></div></section>`;
   };
   window.AWW_parti = async (z, trip) => {
@@ -87,5 +89,5 @@
     else { liste(); suite(); }
     return () => { mort = true; };
   };
-  window.AWW_parti.compare = compare;
+  Object.assign(window.AWW_parti, { stations, compare, juge, archive, detail, MOT });
 })();

@@ -19,7 +19,7 @@
   const TYPES = window.AIRCRAFT_TYPES || {}, FLEET = window.AIRCRAFT || [];
   const store = {
     get(k, d) { try { const v = localStorage.getItem('aww.prep2.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-    set(k, v) { try { localStorage.setItem('aww.prep2.' + k, JSON.stringify(v)); } catch { /* ignore */ } },
+    set(k, v) { try { localStorage.setItem('aww.prep2.' + k, JSON.stringify(v)); } catch { window.AWW_plein && window.AWW_plein(); } },
   };
   const pad = (n) => String(n).padStart(2, '0');
   const hhmm = (min) => { const m = Math.round(min); return `${Math.floor(m / 60)}h${pad(m % 60)}`; };
@@ -1478,7 +1478,7 @@
       const st = $('#pf-fields-st' + sfx), out = $('#pf-obst-out' + sfx); st.textContent = 'Recherche des éoliennes et lignes HT…';
       try {
         const o = await PV.osmObstacles(b); st.textContent = ''; b.osmObst = o;
-        const hi = o.turbines.filter((t) => t.top && t.top > (b.f.ft - 1000));
+        const hi = o.turbines.filter((t) => t.top && t.top > Math.min(...b.legs.map((l) => l.ft || b.f.ft)) - 1000);
         out.innerHTML = `<p class="meta">⚡ <b>Éoliennes</b> à moins de 1,5 NM : ${o.turbines.length ? `${o.turbines.length}${o.turbines.some((t) => t.ft) ? `, jusqu'à ${Math.max(...o.turbines.map((t) => t.ft || 0))} ft de haut` : ''} (${[...new Set(o.turbines.map((t) => Math.round(t.along / 5) * 5))].map((a) => `vers ${a} NM`).join(', ')})` : 'aucune sur OpenStreetMap'}${hi.length ? ` — <b style="color:#ff6b6b">${hi.length} à moins de 1000 ft sous la croisière</b>` : ''} · <b>Lignes haute tension</b> croisées : ${o.lines.length ? o.lines.map((l) => `${l.along.toFixed(0)} NM${l.kv ? ` (${l.kv} kV)` : ''}`).join(', ') : 'aucune'}.</p>
           <p class="meta">Données OpenStreetMap incomplètes (hauteur des pylônes rarement connue) : compléter avec la carte OACI et les NOTAM d'obstacles. Turbulence de sillage derrière les éoliennes.</p>`;
         if (routeLayer) { o.turbines.forEach((t) => L.circleMarker(t.p, { radius: 3, color: '#fff', weight: 1, fillColor: '#00e5ff', fillOpacity: 1 }).bindTooltip(`Éolienne${t.ft ? ` ${t.ft} ft` : ''}`, { className: 'tip' }).addTo(routeLayer));
@@ -1781,13 +1781,10 @@
       const lo = parseAlt(z.lower), up = parseAlt(z.upper), g = zoneGround.get(z);
       return { lo, upFt: up === null ? 99999 : !/ASFC|AGL/i.test(z.upper) ? up : g === undefined ? up + 1500 : g === null ? 99999 : up + g };
     };
-    const vOverlap = (z) => { const { lo, upFt } = vBounds(z); return (lo === null || lo <= f.ft + 500) && upFt >= f.ft - 500; };
+    const vOverlap = (z, ft = f.ft) => { const { lo, upFt } = vBounds(z); return (lo === null || lo <= ft + 500) && upFt >= ft - 500; };
     // écart vertical pour le texte des alertes : > 0 au-dessus de la zone, < 0 en dessous, 0 dedans (le calcul garde sa marge de 500 ft)
-    const vGap = (z) => { const { lo, upFt } = vBounds(z); return f.ft > upFt ? f.ft - upFt : lo !== null && f.ft < lo ? f.ft - lo : 0; };
-    const rtbaSlots = (z) => {
-      const key = z.id.replace(/\s/g, '');
-      return [...new Set(acts.filter((a) => a.zone === key && (!a.from || Date.parse(a.from) <= dayStart + 864e5) && (isNaN(Date.parse(a.to)) || Date.parse(a.to) >= dayStart)).flatMap((a) => a.slots))];
-    };
+    const vGap = (z, ft) => { const { lo, upFt } = vBounds(z); return ft > upFt ? ft - upFt : lo !== null && ft < lo ? ft - lo : 0; };
+    const rtbaW = (z) => { const key = z.id.replace(/\s/g, ''); return acts.filter((a) => a.zone === key).flatMap((a) => A.rtbaFenetres(a.slots, a.from, a.to, dayStart)); }, touche = (W, a, b) => W.some((w) => w.t0 < b && w.t1 > a);
     // zones temporaires des SUP AIP en vigueur le jour du vol (contour et limites lus dans le PDF) ; créneaux en UTC, réunis sur toute la période
     const supDay = depT.toISOString().slice(0, 10);
     // « Horaires d'été -01h00 » dans le SUP (z.ete) : créneaux décalés pendant l'heure d'été
@@ -1810,9 +1807,9 @@
         if (!vOverlap(z)) continue;
         if (polyRouteDist(z.poly, userPts) > 40) continue;
         if (z.type === 'P') obstacles.push({ z, why: 'zone interdite' });
-        else if (f.avoid === 'p+rtba' && z.rtba && rtbaSlots(z).some((s) => slotOverlap(s, dayStart, t0, t1))) obstacles.push({ z, why: 'RTBA active' });
+        else if (f.avoid === 'p+rtba' && z.rtba && touche(rtbaW(z), t0, t1)) obstacles.push({ z, why: 'RTBA active' });
         else if (f.avoid === 'p+rtba' && z.sup && z.sup.active) obstacles.push({ z, why: `ZRT active (SUP ${z.sup.num})` });
-        else if (f.avoid === 'easy' && ((z.rtba && rtbaSlots(z).some((s) => slotOverlap(s, dayStart, t0, t1))) || (z.sup && z.sup.active !== false)
+        else if (f.avoid === 'easy' && ((z.rtba && touche(rtbaW(z), t0, t1)) || (z.sup && z.sup.active !== false)
           || (/^[RD]$/.test(z.type) && !z.rtba && zoneStatus(z, t0, t1, N.fir || []).st === 'active'))) obstacles.push({ z, why: z.sup ? 'ZRT' : z.rtba ? 'RTBA active' : 'zone active' });
       }
       // route « VFR facile » : contourne seulement ce qu'on ne peut pas survoler par-dessous : classe A, CTR et espaces C / D qui partent
@@ -1849,6 +1846,9 @@
     // --- Vent en altitude
     // altitudes par branche (1re étape seulement, si leur nombre correspond aux branches de la route calculée)
     const lf = (f.legft || '').split(/[\s,;→>-]+/).filter(Boolean).map(Number), legFt = lf.length === pts.length - 1 && lf.every((x) => x >= 500 && x <= 12500) ? lf : null;
+    const legftNon = lf.length && !legFt ? `Altitudes par branche non utilisées : ${lf.length !== pts.length - 1 ? `${lf.length} donnée${lf.length > 1 ? 's' : ''} pour ${pts.length - 1} branche${pts.length > 2 ? 's' : ''} (contournements compris)` : 'chacune doit être un nombre entre 500 et 12500 ft'}. Tout est calculé à ${f.ft} ft.` : null;
+    // une zone se juge à l'altitude de la branche qui la touche ; plusieurs branches : la pire
+    const vZone = (z) => { const L = legFt ? [...new Set(legFt.filter((_, i) => polyRouteDist(z.poly, [pts[i], pts[i + 1]]) === 0))] : []; return (L.length ? L : [f.ft]).map((ft) => ({ ft, below: vOverlap(z, ft), gap: vGap(z, ft) })).sort((x, y) => y.below - x.below || Math.abs(x.gap) - Math.abs(y.gap))[0]; };
     const mids = []; for (let i = 0; i < pts.length - 1; i++) mids.push([(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2]);
     let winds = null, windErr = null;
     if (horizon < -1 || horizon > 15) windErr = 'Vent non disponible pour cette date (prévisions à 16 jours).';
@@ -1884,7 +1884,7 @@
       }
       safe = safe.map((maxFt) => ({ terrain: Math.round(maxFt), alt: Math.ceil((maxFt + 1000) / 100) * 100 }));
       if (reliefGros) elevErr = 'Relief lu tous les 3 NM seulement (source de secours) : un sommet peut manquer, vérifie l\'altitude de sécurité sur la carte.';
-    } catch (e) { elevErr = 'Relief indisponible (' + e.message + ').'; }
+    } catch (e) { elevErr = 'Relief indisponible (' + e.message + ') : altitude de sécurité, espaces traversés et classe A à vérifier sur la carte.'; }
 
     // --- Branches (1re branche : surplus de montée + roulage)
     const elevOf = (id) => { const v = vacOf(id), a = A.aptByIcao[id]; return v && v.alt != null ? v.alt : (a && +a.elev) || 0; };
@@ -1904,7 +1904,7 @@
           if (seen.has(s)) continue;
           const lo = parseAlt(s.lower), up = parseAlt(s.upper);
           const isFirst = lg === legs[0] && k <= 1, isLast = lg === legs[legs.length - 1] && k >= n - 1;
-          const vert = (lo === null || lo <= f.ft + 300 || ((isFirst || isLast) && s.kind === 'CTR')) && (up === null || up + (/AGL|ASFC/i.test(s.upper) ? 1500 : 0) >= f.ft - 300 || ((isFirst || isLast) && s.kind === 'CTR'));
+          const vert = (lo === null || lo <= lg.ft + 300 || ((isFirst || isLast) && s.kind === 'CTR')) && (up === null || up + (/AGL|ASFC/i.test(s.upper) ? 1500 : 0) >= lg.ft - 300 || ((isFirst || isLast) && s.kind === 'CTR'));
           if (!vert) continue;
           if (inPoly(p, s.poly)) seen.set(s, k / n);
         }
@@ -1912,7 +1912,7 @@
       lg.airspaces = [...seen.entries()].sort((x, y) => x[1] - y[1]).map(([s]) => s);
       // espaces dont le plancher est juste au-dessus (risque d'y pénétrer en montée)
       lg.ceilings = aspAll.filter((s) => !seen.has(s) && s.kind !== 'SIV' && polyRouteDist(s.poly, [lg.a, lg.b]) === 0)
-        .map((s) => ({ s, lo: parseAlt(s.lower) })).filter((x) => x.lo !== null && x.lo > f.ft && x.lo - f.ft <= 1500)
+        .map((s) => ({ s, lo: parseAlt(s.lower) })).filter((x) => x.lo !== null && x.lo > lg.ft && x.lo - lg.ft <= 1500)
         .sort((x, y) => x.lo - y.lo).slice(0, 3).map((x) => x.s);
     }
 
@@ -1929,7 +1929,7 @@
     const T1 = eta.getTime() + 3600e3 + (altLeg ? altLeg.min * 6e4 : 0), T0 = depT.getTime() - 3600e3;
     const overlaps = (n) => (!n.from || Date.parse(n.from) <= T1) && (isNaN(Date.parse(n.to)) || Date.parse(n.to) >= T0);
     const adNotams = adIds.map((id) => ({ id, list: (N.ad[id] || []).filter(overlaps) }));
-    const ceil = f.ft / 100 + 15, enroute = [], general = [], obst = [];
+    const ceil = Math.max(f.ft, ...(legFt || [])) / 100 + 15, enroute = [], general = [], obst = [];
     for (const n of N.fir || []) {
       if (n.la == null || !overlaps(n) || /RTBA/.test(n.e || '')) continue;
       if (n.lower != null && n.lower > ceil) continue;
@@ -1952,14 +1952,14 @@
     for (const z of allZones) {
       const d = polyRouteDist(z.poly, pts);
       if (d > f.cor) continue;
-      zones.push({ z, d, crossed: d === 0, below: vOverlap(z), gap: vGap(z), noGround: /ASFC|AGL/i.test(z.upper || '') && zoneGround.get(z) === null, act: /^[RD]$/.test(z.type) && !z.rtba ? zoneStatus(z, t0, t1, N.fir || []) : null });
+      zones.push({ z, d, crossed: d === 0, ...vZone(z), noGround: /ASFC|AGL/i.test(z.upper || '') && zoneGround.get(z) === null, act: /^[RD]$/.test(z.type) && !z.rtba ? zoneStatus(z, t0, t1, N.fir || []) : null });
     }
     zones.sort((a, b) => (a.z.type + a.z.id).localeCompare(b.z.type + b.z.id));
     const rtba = zones.filter((x) => x.z.rtba).map((x) => {
-      const slots = rtbaSlots(x.z);
-      return { ...x, slots, conflict: slots.some((s) => slotOverlap(s, dayStart, T0, T1)) };
+      const W = rtbaW(x.z), slots = [...new Set(W.filter((w) => w.k === 0 || (w.t0 < T1 && w.t1 > T0)).map((w) => w.s))];   // ceux du jour, et de la veille ou du lendemain s'ils touchent le vol
+      return { ...x, slots, conflict: touche(W, T0, T1), pendant: touche(W, depT.getTime() - 18e5, eta.getTime() + 18e5) };
     });
-    const azbaKnown = acts.length > 0 && Math.abs(horizon) < 1.5;
+    const azbaKnown = Math.abs(horizon) < 1.5 && acts.some((a) => A.rtbaFenetres(a.slots, a.from, a.to, dayStart).some((w) => w.k === 0 || (w.t0 < T1 && w.t1 > T0)));   // publiés pour CE jour, pas seulement pour la veille
 
     // --- Terrains : briefing départ / arrivée
     // réserve météo : +x % du carburant d'étape si vent de face moyen > 15 kt ou météo en route marginale
@@ -2023,8 +2023,8 @@
         notam: Date.parse((A.NOTAM || {}).generated || '') || 0, sup: Date.parse(A.SUPGEN || '') || 0, calc: omOldest || Date.now(), copy: omStale }, wx, wxNear, adNotams, enroute, general, obst, sups, zones, rtba, azbaKnown,
       mb, landMass, depInfo, arrInfo, altInfo, cams: { dep: cams(f.dep), arr: cams(f.arr) },
       profile, mids, depElev: elevOf(f.dep), wxRoute, conf, ens, aq, wxRes, directNm, avoided: [...new Set(routed.detours.map((d) => d.around))], crossedOk: kept,
-      vprofile: PV.verticalProfile(profile, (ETAT.ASP && ETAT.ASP.data) || [], zones, f.ft),
-      generated: new Date(), notamGenerated: N.generated, vacCycle: ETAT.VAC && ETAT.VAC.cycle, aspSource: ETAT.ASP && ETAT.ASP.source,
+      vprofile: PV.verticalProfile(profile, (ETAT.ASP && ETAT.ASP.data) || [], zones, (sg) => PV.ftsEntre(legs, f.ft, sg.from, sg.to)),
+      legftNon, generated: new Date(), notamGenerated: N.generated, vacCycle: ETAT.VAC && ETAT.VAC.cycle, aspSource: ETAT.ASP && ETAT.ASP.source,
     };
     PV.applyRes(res); PV.ajusteSecu(res);
     // route facile en montagne : si la base des nuages passe sous l'altitude de sécurité, on cherche un passage plus bas par les vallées
@@ -2090,7 +2090,7 @@
       const along0 = acc; acc += lg.dist;
       if (hi.ft < 2500) return null;
       // vent et isotherme à hauteur des crêtes (GRAMET)
-      let wind = lg.wind ? { dir: lg.wind.dir, spd: lg.wind.spd, src: `à ${b.f.ft} ft` } : null, iso0 = null;
+      let wind = lg.wind ? { dir: lg.wind.dir, spd: lg.wind.spd, src: `à ${lg.ft || b.f.ft} ft` } : null, iso0 = null;
       const g = b.gramet && !b.gramet.err ? b.gramet : null;
       if (g) {
         const c = g.cols.reduce((m, x) => (Math.abs(x.along - hi.along) < Math.abs(m.along - hi.along) ? x : m), g.cols[0]);
@@ -2108,7 +2108,7 @@
     const warn = [];
     legs.forEach((m) => {
       const n = `${m.lg.from}→${m.lg.to}`;
-      if (b.f.ft < m.minAlt) warn.push(`${n} : croisière ${b.f.ft} ft sous l'altitude de franchissement conseillée ${m.minAlt} ft (relief ${m.hi.ft} ft).`);
+      const ft = m.lg.ft || b.f.ft; if (ft < m.minAlt) warn.push(`${n} : croisière ${ft} ft sous l'altitude de franchissement conseillée ${m.minAlt} ft (relief ${m.hi.ft} ft).`);
       if (m.wind && m.wind.spd > 25) warn.push(`${n} : vent ${Math.round(m.wind.spd)} kt sur les crêtes — vol montagne déconseillé (turbulence, rotors, fortes descendances).`);
       else if (m.wind && m.wind.spd >= 20) warn.push(`${n} : vent ${Math.round(m.wind.spd)} kt sur les crêtes — turbulence et descendances sous le vent.`);
       const wv = waveRisk(m);

@@ -14,7 +14,7 @@
   console.assert(sameType({}, {}) && sameType(5, undefined) && !sameType(null, {}) && !sameType('x', {}) && !sameType({}, []) && !sameType([1], {}) && sameType('a', 'b'), 'store : type de la valeur par défaut');
   const store = {
     get(k, d) { try { const v = localStorage.getItem('aww.' + k); if (v === null) return d; const p = JSON.parse(v); return sameType(p, d) ? p : d; } catch { return d; } },
-    set(k, v) { try { localStorage.setItem('aww.' + k, JSON.stringify(v)); } catch { /* ignore */ } },
+    set(k, v) { try { localStorage.setItem('aww.' + k, JSON.stringify(v)); } catch { window.AWW_plein && window.AWW_plein(); } },
   };
 
   // ---------- Fenêtres webcam (comme les window.open du site d'origine) ----------
@@ -1621,7 +1621,7 @@
   function bindPratique(el, icao, a) {
     const save = el.querySelector('#prat-save');
     if (save) save.addEventListener('click', () => {
-      try { const v = el.querySelector('#prat-note').value.trim(); if (v) localStorage.setItem('aww.prat.' + icao, v); else localStorage.removeItem('aww.prat.' + icao); save.textContent = '✅ Enregistré'; } catch { /* ignore */ }
+      try { const v = el.querySelector('#prat-note').value.trim(); if (v) localStorage.setItem('aww.prat.' + icao, v); else localStorage.removeItem('aww.prat.' + icao); save.textContent = '✅ Enregistré'; } catch { window.AWW_plein && window.AWW_plein(); }
     });
     const share = el.querySelector('#prat-share');
     if (share) share.addEventListener('click', () => {
@@ -1680,7 +1680,7 @@
       try {
         if (v) localStorage.setItem('aww.fee.' + icao, JSON.stringify({ tarif: v, maj: new Date().toISOString().slice(0, 7) }));
         else localStorage.removeItem('aww.fee.' + icao);
-      } catch { /* ignore */ }
+      } catch { window.AWW_plein && window.AWW_plein(); }
       showAerodrome(icao, false); drawAerodromes();
     });
     const share = el.querySelector('#fee-share');
@@ -1867,14 +1867,21 @@
     }).catch((e) => { airLoading = null; throw e; });   // échec (réseau) : nouvel essai à la prochaine coche
     return airLoading;
   }
+  // créneaux RTBA « 0900-1100 » d'un NOTAM → heures réelles, la veille, le jour et le lendemain de day0 (ms, 0 h UTC), dans la seule validité du NOTAM : un NOTAM de la veille fini à 00:59 n'active rien le lendemain à 9 h
+  function rtbaFenetres(slots, from, to, day0) {
+    const a = Date.parse(from), z = Date.parse(to), mn = (x) => (+x.slice(0, 2) * 60 + +x.slice(2, 4)) * 6e4, L = [];
+    for (const s of slots) for (const k of [-1, 0, 1]) { const d = day0 + k * 864e5, de = mn(s), fin = mn(s.slice(5)), t0 = Math.max(d + de, isNaN(a) ? -Infinity : a), t1 = Math.min(d + fin + (fin <= de ? 864e5 : 0), isNaN(z) ? Infinity : z); if (t0 < t1) L.push({ s, k, t0, t1 }); }
+    return L;
+  }
+  console.assert((() => { const j = Date.UTC(2026, 10, 13), f = (S, a, b) => rtbaFenetres(S, a, b, j).map((x) => x.k + x.s).join(), h = '2026-11-12T09:00:00Z', n = '2026-11-13T00:59:00Z';
+    return f(['0900-1100', '1619-0059'], h, n) === '-10900-1100,-11619-0059' && f(['0830-1100'], '2026-11-13T08:30:00Z', '2026-11-13T11:00:00Z') === '00830-1100' && f(['0900-1100'], '2026-11-13T09:15:00Z', undefined) === '00900-1100,10900-1100'; })(), 'rtbaFenetres : créneaux rattachés au bon jour');
   function rtbaToday() {
     const out = {}, now = new Date(), day0 = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
     for (const n of (NOTAM && NOTAM.fir) || []) {
       const t = (n.e || '') + ' ' + (n.efr || '');
       if (!/RTBA/.test(t)) continue;
-      if (n.from && Date.parse(n.from) > day0 + 864e5) continue;
       const re = /ZONE\s+(R\s?\d+\s?[A-Z]?\d?)\s+([A-Z' .-]+?)\s+((?:\d{4}-\d{4}:ACTIVE\s*)+)/g;
-      let m; while ((m = re.exec(t))) { const k = m[1].replace(/\s/g, ''); out[k] = [...new Set([...(out[k] || []), ...m[3].match(/\d{4}-\d{4}/g)])]; }
+      let m; while ((m = re.exec(t))) { const k = m[1].replace(/\s/g, ''); const V = rtbaFenetres(m[3].match(/\d{4}-\d{4}/g), n.from, n.to, day0).filter((w) => w.k === 0 || (w.k < 0 && w.t1 > +now)).map((w) => w.s); if (V.length) out[k] = [...new Set([...(out[k] || []), ...V])]; }
     }
     return out;
   }
@@ -2123,7 +2130,7 @@
     get camStatus() { return camSt; },
     get vigilance() { return VIG; }, depOf: (la, lo) => (depAt(la, lo) || { properties: {} }).properties.n,
     showStack: (la, lo, t) => showStack(la, lo, t),
-    get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, loadNotamAd, rtbaToday, vacOf: (icao) => VACD[icao] || null, pistes: () => loadRunways(), profils: () => loadProfils(), get profilsLus() { return PROFILS; }, pente, facteurPente, penteTxt, profilSvg, loadMetarTaf, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,
+    get NOTAM() { return NOTAM; }, notamAsked: (icao) => notamAsked(icao), loadNotamFull, loadNotamAd, rtbaToday, rtbaFenetres, vacOf: (icao) => VACD[icao] || null, pistes: () => loadRunways(), profils: () => loadProfils(), get profilsLus() { return PROFILS; }, pente, facteurPente, penteTxt, profilSvg, loadMetarTaf, get SUP() { return SUP; }, get SUPGEN() { return SUPGEN; }, escaleOf, loadEscaleFull, feeFor, pprText,
     showPanel(title, html) { showList(title, html); },
     detailBody, detail, store, highlight, rexDe, tafToken, rexRecus,
     setPickOff(v) { pickOff = v; },

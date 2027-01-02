@@ -22,7 +22,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `prep-ou.js` | ~140 | « Où voler ? » et mode entraînement. |
 | `prep-complements.js` | ~590 | Altitude optimale, vent traversier, repères, déroutement, centrage, règles, coût, radio, créneaux, heure limite de départ (`limite`), plan B du vol (`deroutements`, avec `jugeTerrain` de `prep-resultat.js`). |
 | `prep-suivi.js` | ~310 | Comparaison avec le briefing précédent, rappels, surveillance, historique, partage par lien. |
-| `prep-coupes.js` | ~380 | Coupe verticale (relief, espaces, nuages) et GRAMET. Utilise `AWW.prep`. |
+| `prep-coupes.js` | ~380 | Coupe verticale (relief, espaces, nuages) et GRAMET. Altitude prévue de chaque branche : `ftsEntre`, `altsTxt` (à utiliser dans tout contrôle, jamais `b.f.ft` seul). Utilise `AWW.prep`. |
 | `outils-vol.js` | ~160 | Outils partagés, chargés avant `prepavol.js` et par `redesign/carte.js` : fermeture par NOTAM (`isClosure`, `fermetures`), horaires du service (`outsideHours`, `horairesFiche`), prévision des terrains (`adwxHourly`). |
 | `redesign/carte.js` | ~190 | Nouveau graphisme : état des zones écrit sur la carte (`etatZone`), prévision terrain par terrain (`AWW_marques`), haut de la fiche d'un terrain (`AWW_fiche`). Panneau : huit couches courantes (`.aww-couches`), le reste sous « Plus de couches », petite bande sur téléphone (`AWW_tiroir`), `AWW_aller(rubrique, carte)`. |
 | `redesign/depart.js` | ~140 | Écran « Je pars » : recalcul, changements depuis la préparation (`avis`, `tri`), contrôle « Prêt sans réseau » (`lignes`, `etatCopies`). Lu au premier appui. |
@@ -49,7 +49,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `redesign/blanc.js` (surprise) | | Niveau « Surprise » (`surprise`), panne radio (`JEU.radio`) et feux de la tour (`FEUX`, règlement SERA, appendice 1). |
 | `redesign/widget.js`, `redesign/widget-iphone.js` | ~30, ~45 | Widget iPhone : la page qui copie le script, et le script collé dans Scriptable (hors du site, lit `data/live/metar.json`). Testé par `tests/test_site.js`. |
 | `redesign/mots.js` | ~35 | Mots techniques expliqués d'un appui (`AWW_mots(zone)`), lu par le résultat. |
-| `redesign/envol.js`, `redesign/envol.css` | ~230 | Mode en vol du nouveau graphisme : GPS, écran, son, état gardé (`aww.envol`, `aww.envolRoute`). Lu au premier appui sur « En vol » (`AWW_kit.envol`, shell.js). Test : `tests/envol_test.mjs`. |
+| `redesign/envol.js`, `redesign/envol.css` | ~230 | Mode en vol du nouveau graphisme : GPS, écran, espaces refaits quand SUP AIP ou NOTAM arrivent (`espacesAJour`), son, état gardé (`aww.envol`, `aww.envolRoute`). Lu au premier appui sur « En vol » (`AWW_kit.envol`, shell.js). Test : `tests/envol_test.mjs`. |
 | `redesign/nuit.js`, `sol.js`, `forme.js`, `airac.js` | | Fiche nuit, test au sol et batterie, « Suis-je en forme ? », VAC modifiées à ce cycle. |
 | `redesign/tdp.js` (aussi « Reconnaître le terrain » : paramètre `reco`), `piste3d.js`, `decor3d.js` | | Tour de piste et arrivée en 3D, panne autour du terrain : `piste3d.js` calcule (`deVac` : ce que dit la carte, `trajet` et `choisit` : tracé publié ou type, relief IGN, champs, plané), `tdp.js` affiche, `decor3d.js` dessine (ciel, soleil, photo, avion, arbres, bâtiments, tableau de bord ; aussi pour `survol.js`). Le tracé vient de `scripts/circuits.py` (`data/live/circuits.json`, sinon `data/circuits.json`), le côté est recoupé avec `circuits()` de `collect.py`. |
 | `redesign/rex.js` | `map.js` (`rexDe`), `redesign/groupe.js` (`retours`, `retour`) | Retours d'expérience par terrain, privés ou partagés avec le groupe. |
@@ -69,7 +69,7 @@ Règles de contribution : voir `docs/TODO-ameliorations.md` (ne pas committer `d
 | `redesign/trafic.js`, `connector/trafic.js`, `ogn.js`, `alertes.js`, `etat.js`, `volable.js`, `boite.js`, `suivi.js`, `panne.js` | | Service Cloudflare et ses écrans : avions reçus (ADS-B, FLARM), alertes site fermé, état des services, créneau volable, boîtes chiffrées, suivi d'un proche, pannes. Redéployé à la main (`wrangler deploy`). |
 | `prep-docs.js` | ~1130 | Documents : log Excel (modèle ACB), briefing PDF, carte de navigation, GPX, plan de vol FPL. |
 | `carnet.js`, `supabase-config.js` | ~150 | Carnet de vol **en ligne** (Supabase, pilotes invités) : bouton « Mon carnet » visible seulement si `supabase-config.js` est rempli ; `carnet.js` et `lib/supabase/` chargés au clic (`loadCarnet`, extras.js). Base : `supabase/migrations/`, tests `tests/test_supabase_rls.sh` et `tests/carnet_browser_test.mjs`, mise en place `docs/SUPABASE.md`. |
-| `log.js` | ~170 | Journal de fonctionnement, bandeau de chargement, bandeau de plantage, `omWeight` (poids des requêtes Open-Meteo). |
+| `log.js` | ~170 | Journal de fonctionnement, bandeau de chargement, bandeau de plantage, `AWW_plein` (enregistrement refusé), `omWeight` (poids des requêtes Open-Meteo). |
 | `theme.js` | ~30 | Thème clair/sombre (appliqué avant le reste) ; graphisme unique (fichiers `redesign/`, l'ancien est retiré depuis la v115) ; `AWW_col` : couleurs du JS reprises du nouveau graphisme s'il les définit. |
 | `config.js` | 11 | Réglages locaux (**ne pas lire**). |
 | `sw.js` | ~80 | Service worker : coquille hors ligne + fichiers `data/live` (liste `LIVE`). `VERSION` remplacée à la publication. |

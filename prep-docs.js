@@ -255,7 +255,7 @@
   function zonesAVerifier(b) {
     const jour = (d) => d.toISOString().slice(0, 10), azba = b.azbaKnown && (jour(b.depT) <= jour(new Date()) || (b.rtba || []).some((r) => r.slots.length));
     return (b.zones || []).filter((x) => x.crossed && x.below && !x.z.sup && (x.z.rtba ? !azba : x.act && x.act.st === 'activable'))
-      .map((x) => `Zone ${x.z.id} ${x.z.name} (${x.z.lower} – ${x.z.upper}) activable, à vérifier : ${zoneCross(b.f.ft, x.gap, x.z.lower, x.z.upper)} — ${x.z.rtba ? 'créneaux AZBA non publiés' : x.act.why}, demander au SIV.`);
+      .map((x) => `Zone ${x.z.id} ${x.z.name} (${x.z.lower} – ${x.z.upper}) activable, à vérifier : ${zoneCross(x.ft || b.f.ft, x.gap, x.z.lower, x.z.upper)} — ${x.z.rtba ? 'créneaux AZBA non publiés' : x.act.why}, demander au SIV.`);
   }
   function courtAlerts(V, al, b) {
     const L = pdfVerdictAlerts(V, al).lines, autres = L.slice(V.all.length), garde = autres.filter((l) => !/^Zone de (parachutage|voltige) /.test(l.t));

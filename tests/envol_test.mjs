@@ -113,12 +113,15 @@ async function retour(name, br) {   // aller-retour : décollage à l'opposé de
 }
 
 async function libre(name, br) {   // sans route, iPad en sombre ; vitesse et cap calculés entre deux positions
-  const dit = (ok, m) => { if (!ok) problems.push(`[${name}] sans route : ${m}`); }, { ctx, p, errs } = await page0(br, { viewport: { width: 1180, height: 820 }, colorScheme: 'dark' }, new Date(ROUTE[0].t));
+  const dit = (ok, m) => { if (!ok) problems.push(`[${name}] sans route : ${m}`); }, { ctx, p, errs } = await page0(br, { viewport: { width: 1180, height: 820 }, colorScheme: 'dark' }, new Date(ROUTE[0].t)); let sup = null;   // SUP AIP en panne au départ, arrivés en vol
+  await ctx.route(/data\/live\/supaip\.json/, (r) => (sup ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(sup) }) : r.fulfill({ status: 404, body: '' })));
   await p.goto(`http://localhost:${PORT}/map.html?skin=redesign`); await attend(p, () => !!document.querySelector('#aww-envol-btn')); await p.click('#aww-envol-btn'); await attend(p, () => !!document.querySelector('#envol [data-a="libre"]'));
   dit(!await p.locator('#envol [data-a="route"]').count(), 'route proposée sans préparation'); await p.click('#envol [data-a="libre"]'); await attend(p, () => window.AWW.AIR);
   for (let i = 0; i < 12; i++) { await p.evaluate(([x, y]) => window.__fix(x, y, null, null, 2500), P(-10 + i / 3)); await p.clock.runFor(10000); }
   const v = await lit(p); dit(/Sans route/.test(v.titre) && /N ·/.test(v.titre) && /1(1[6-9]|2[0-4]) ?kt/.test(v.vals) && /Terrain proche LF/.test(v.vals) && /CTR CAZAUX/.test(v.esp), JSON.stringify(v)); dit(!await p.locator('#envol [data-a="essence"]').count(), 'jauges sans consommation connue');
   if (SHOT) await p.screenshot({ path: `${SHOT}-${name}-ipad-libre-nuit.png` });
+  dit(/SUP AIP \(ZRT\).* non chargés/.test(v.esp), `SUP AIP manquants non dits : ${v.esp}`); sup = { generated: ROUTE[0].t, data: [{ num: '1/26', title: 'Essai', places: [], zones: [{ name: 'ZRT ESSAI', lower: 'SFC', upper: 'FL 195', hours: [], poly: [[40, -5], [40, 9], [51, 9], [51, -5]] }] }] };
+  await p.evaluate(() => { window.AWW_LOG.tasks.get('NOTAM / SUP AIP').retry().catch(() => {}); }); await attend(p, () => window.AWW.SUP.length === 1); await p.clock.runFor(2000); const w = await lit(p); dit(/ZRT ESSAI/.test(w.esp) && !/SUP AIP \(ZRT\)/.test(w.esp), `SUP AIP arrivés en vol : ${w.esp}`);
   await p.evaluate(() => window.__geo.ko({ code: 1, message: 'refus' })); dit(/Position refusée/.test((await lit(p)).gps) && /NM/.test((await lit(p)).vals), 'refus de position : dernière position effacée');
   errs.forEach((e) => problems.push(`[${name}] ${e}`)); await ctx.close();
 }

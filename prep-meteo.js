@@ -51,7 +51,7 @@
       // secours : terrain publié le plus proche (25 NM) ; point sans prévision de secours : gardé, valeurs absentes = « non prévus, à vérifier » (wxLevel), jamais retiré du verdict
       const near = await Promise.all(samp.map((x) => adNear(x.p, x.at) || metnoAt(x.p, x.at)));
       const pts2 = samp.map((x, i) => { const n = near[i], g = (v) => (n ? n.h[v][n.k] : null);
-        return { ...x, ...wxLevel({ T: g('temperature_2m'), Td: g('dew_point_2m'), low: g('cloud_cover_low'), vis: g('visibility'), rr: g('precipitation'), wc: g('weather_code'), gust: g('wind_gusts_10m'), elevFt: n ? n.elevFt : 0 }, cruiseFt), near: n ? n.a.icao : null }; });
+        return { ...x, ...wxLevel({ T: g('temperature_2m'), Td: g('dew_point_2m'), low: g('cloud_cover_low'), vis: g('visibility'), rr: g('precipitation'), wc: g('weather_code'), gust: g('wind_gusts_10m'), elevFt: n ? n.elevFt : 0 }, legs[x.leg].ft || cruiseFt), near: n ? n.a.icao : null }; });
       if (!near.some(Boolean)) throw e;
       return { pts: pts2, worst: Math.max(0, ...pts2.map((x) => x.level)), fallback: true };
     }
@@ -60,7 +60,7 @@
       const h = d[i].hourly, idx = h.time.indexOf(x.at.toISOString().slice(0, 13) + ':00');
       const g = (k) => (idx >= 0 ? h[k][idx] : null);
       const T = g('temperature_2m'), Td = g('dew_point_2m'), low = g('cloud_cover_low'), vis = g('visibility'), rr = g('precipitation'), wc = g('weather_code'), gust = g('wind_gusts_10m');
-      return { ...x, ...wxLevel({ T, Td, low, vis, rr, wc, gust, elevFt: Math.round((d[i].elevation || 0) * 3.281) }, cruiseFt) };
+      return { ...x, ...wxLevel({ T, Td, low, vis, rr, wc, gust, elevFt: Math.round((d[i].elevation || 0) * 3.281) }, legs[x.leg].ft || cruiseFt) };
     });
     return { pts: pts2, worst: Math.max(0, ...pts2.map((x) => x.level)) };
   }

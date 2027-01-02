@@ -45,14 +45,25 @@
     return { profile, segs, maxTer, total, conflicts: conflictsOf(segs, total, cruiseFt) };
   }
   // espaces et zones pénétrés à une altitude (hors départ et arrivée) : repris par les boutons + / − de la coupe, sans nouveau calcul
+  // cruiseFt : une altitude, ou (espace) => altitudes des branches qui le touchent
   function conflictsOf(segs, total, cruiseFt) {
     return segs.filter((sg) => {
-      if (sg.to <= 8 || sg.from >= total - 8) return false;   // CTR / zones au départ ou à l'arrivée : attendues
+      if (sg.cls !== 'A' && (sg.to <= 8 || sg.from >= total - 8)) return false;   // CTR / zones au départ ou à l'arrivée : attendues ; la classe A, jamais
       const tmax = Math.max(0, ...sg.ter);
       const lo = sg.lower + (sg.aglL ? tmax : 0), up = sg.upper + (sg.aglU ? tmax : 0);
-      return cruiseFt >= lo && cruiseFt <= up;
+      return (typeof cruiseFt === 'function' ? cruiseFt(sg) : [cruiseFt]).some((ft) => ft >= lo && ft <= up);
     });
   }
+  // altitudes prévues (ft) entre deux distances de la route : celles des branches touchées (« Altitudes par branche »), sinon la croisière
+  function ftsEntre(legs, ft, de, a = de) {
+    let acc = 0; const S = new Set();
+    for (const l of legs) { if (acc <= a && acc + l.dist >= de) S.add(l.ft || ft); acc += l.dist; }
+    return S.size ? [...S] : [ft];
+  }
+  const altsTxt = (b) => `${[...new Set(b.legs.map((l) => l.ft || b.f.ft))].join(' / ')} ft`;
+  console.assert((() => { const L = [{ dist: 30, ft: 3000 }, { dist: 30, ft: 5500 }], tma = { name: 'TMA', from: 40, to: 50, lower: 4500, upper: 6500, ter: [] }, a = { ...tma, from: 0, to: 6, lower: 1500, cls: 'A' }, f = (sg) => ftsEntre(L, 3000, sg.from, sg.to);
+    return conflictsOf([tma], 60, f).length === 1 && !conflictsOf([{ ...tma, from: 10, to: 20 }], 60, f).length && conflictsOf([a], 60, 3000).length === 1 && !conflictsOf([{ ...a, cls: 'D' }], 60, 3000).length
+      && ftsEntre(L, 3000, 20, 40).join() === '3000,5500' && ftsEntre([{ dist: 9 }], 2500, 4).join() === '2500' && altsTxt({ f: { ft: 3000 }, legs: L }) === '3000 / 5500 ft'; })(), 'altitudes par branche : espaces de chaque branche, classe A même près du départ');
   console.assert((() => { const sg = { name: 'TMA', from: 20, to: 40, lower: 1500, upper: 6500, ter: [300], aglL: false, aglU: false }, ctr = { ...sg, from: 0, to: 6 };
     return conflictsOf([sg, ctr], 60, 2500).length === 1 && !conflictsOf([sg], 60, 1000).length && !conflictsOf([sg], 60, 7000).length; })(), 'conflictsOf');
   // profil de vol : altitude par branche avec montée (~400 ft/NM) et descente (~300 ft/NM) jusqu'au tour de piste d'arrivée
@@ -278,11 +289,11 @@
       c.elev = (d[i].elevation || 0) * 3.281;
       const iso = (t) => { for (let k = 0; k < c.lv.length - 1; k++) { const a = c.lv[k], z = c.lv[k + 1]; if (a.T >= t && z.T < t) return a.z + (z.z - a.z) * (a.T - t) / (a.T - z.T); } return c.lv.length && c.lv[0].T < t ? 0 : null; };
       c.iso0 = iso(0) ?? c.frz; c.iso10 = iso(-10);
-      c.icing = c.lv.some((x) => x.T <= 0 && x.T >= -15 && (x.cc >= 50 || x.rh >= 90) && Math.abs(x.z - b.f.ft) < 1500);
+      c.icing = c.lv.some((x) => x.T <= 0 && x.T >= -15 && (x.cc >= 50 || x.rh >= 90) && ftsEntre(b.legs, b.f.ft, c.along).some((ft) => Math.abs(x.z - ft) < 1500));
       return c;
     };
     cols.forEach((c, i) => Object.assign(c, lis(i, c.at) || lisIdx(i, 0)));
-    const ex = cols.flatMap((c) => c.lv.filter((x) => Math.abs(x.z - b.f.ft) < 1200)).map((x) => x.cc);
+    const ex = cols.flatMap((c) => c.lv.filter((x) => ftsEntre(b.legs, b.f.ft, c.along).some((ft) => Math.abs(x.z - ft) < 1200))).map((x) => x.cc);
     return { cols, total, lis, maxCcCruise: ex.length ? Math.max(...ex) : 0, icing: cols.some((c) => c.icing), storm: cols.some((c) => (c.wc ?? 0) >= 95 || (c.cape ?? 0) >= 800), minIso0: Math.min(...cols.map((c) => c.iso0 ?? 99999)) };
   }
   function ogimetUrl(b) {
@@ -395,5 +406,5 @@
     return t.join(' · ') + '.';
   }
 
-  Object.assign(PV, { drawGramet, flightPath, gramet, grametSummary, ogimetUrl, bindProfile, cursorOn, cutGeom, cutSvg, nightAlong, profileSvg, verticalProfile });
+  Object.assign(PV, { drawGramet, flightPath, gramet, grametSummary, ogimetUrl, bindProfile, cursorOn, cutGeom, cutSvg, ftsEntre, altsTxt, nightAlong, profileSvg, verticalProfile });
 })();
